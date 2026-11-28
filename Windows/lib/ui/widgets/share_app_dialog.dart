@@ -289,8 +289,6 @@ class _ShareAppDialogState extends State<ShareAppDialog> {
                                 _copied
                                     ? 'لینک مستقیم کپی شد'
                                     : Fa.num('لینک مستقیم دانلود · $fileName'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context)
                                     .textTheme
                                     .labelSmall

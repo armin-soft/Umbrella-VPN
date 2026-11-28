@@ -581,7 +581,12 @@ void main() {
   });
 
   testWidgets('نوار عنوان و نوار کنار ویندوز دکمه اشتراک گذاری دارند و بارکد و لینک مستقیم را باز می کنند', (WidgetTester tester) async {
-    addTearDown(() async => await tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(1280, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
 
     String? copiedText;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -614,7 +619,6 @@ void main() {
       NavDestination(label: 'به روز رسانی', icon: Icons.system_update_outlined, activeIcon: Icons.system_update_rounded),
     ];
 
-    await tester.binding.setSurfaceSize(const Size(1280, 760));
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -695,7 +699,7 @@ void main() {
     await tester.pump();
 
     // همچنین در کوچک ترین پنجره دسکتاپ (800x480) دیالوگ اشتراک گذاری بدون سرریز رندر می شود.
-    await tester.binding.setSurfaceSize(const Size(800, 480));
+    tester.view.physicalSize = const Size(800, 480);
     await tester.tap(find.byKey(const ValueKey<String>('titlebar-share-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
