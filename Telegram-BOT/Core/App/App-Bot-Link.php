@@ -246,7 +246,8 @@ if (!Repository::tryCronLock($UserLock, 120)) { $UserLock = ''; throw new Runtim
 $PhoneLock = 'app_link_phone_' . md5((string)$Hint['Phone']);
 if (!Repository::tryCronLock($PhoneLock, 120)) { $PhoneLock = ''; throw new RuntimeException('busy'); }
 $Linked_Panel = null;
-$Db->transaction(static function ($Db) use ($Context, $Token, &$Linked_Panel): void {
+$UUID = '';
+$Db->transaction(static function ($Db) use ($Context, $Token, &$Linked_Panel, &$UUID): void {
 $Row = $Db->fetch('SELECT * FROM `App_Bot_Link_Requests` WHERE `Token_Hash` = ? FOR UPDATE', [hash('sha256', $Token)]);
 if (!$Row || $Row['Used_At'] !== null || (int)$Row['Expires_At'] < time() || (int)$Row['Telegram_ID'] !== $Context->UserId) throw new RuntimeException('expired');
 $UUID = (string)$Row['User_UUID']; $Phone = (string)$Row['Phone']; $Id = $Context->UserId;

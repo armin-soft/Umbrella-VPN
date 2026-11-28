@@ -142,6 +142,7 @@ class AuthController extends ChangeNotifier {
   bool _savingNightlyReport = false;
   bool get savingNightlyReport => _savingNightlyReport;
   bool get nightlyReportEnabled => account.nightlyReportEnabled;
+  bool _disposed = false;
 
   bool _claimingOffer = false;
   bool get claimingOffer => _claimingOffer;
@@ -2223,7 +2224,15 @@ class AuthController extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _pollTimer?.cancel();
     _clockTimer?.cancel();
     _heartbeatTimer?.cancel();

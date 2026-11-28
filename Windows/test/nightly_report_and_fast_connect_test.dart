@@ -346,15 +346,21 @@ void main() {
       );
       final ToastController toasts = ToastController();
 
-      addTearDown(() async {
+      bool cleanedUp = false;
+      Future<void> cleanUp() async {
+        if (cleanedUp) return;
+        cleanedUp = true;
         await tester.pumpWidget(const SizedBox());
+        await tester.pump();
         subs.dispose();
         settings.dispose();
         power.dispose();
         auth.dispose();
         vpn.dispose();
         toasts.dispose();
-      });
+      }
+
+      addTearDown(cleanUp);
 
       // 1. SettingsPage -> General category
       await tester.pumpWidget(
@@ -430,6 +436,7 @@ void main() {
       expect(serverNightly, isTrue);
       expect(tester.widget<ToggleRow>(accountToggle).value, isTrue);
       expect(tester.takeException(), isNull);
+      await cleanUp();
     });
   });
 

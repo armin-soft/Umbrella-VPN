@@ -871,7 +871,7 @@ class Account {
     if (end == null) {
       return false;
     }
-    return end.toUtc().isBefore((now ?? DateTime.now()).toUtc());
+    return !end.toUtc().isAfter((now ?? DateTime.now()).toUtc());
   }
 
   bool get expired => isExpiredAt();
