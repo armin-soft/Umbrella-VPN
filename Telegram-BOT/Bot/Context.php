@@ -86,10 +86,9 @@ $Fields = [
 'Chat_ID' => $this->ChatId,
 ];
 
+if ($this->Username !== null) {
 $Username = ltrim(trim((string)$this->Username), '@');
-
-if (preg_match('/^[A-Za-z][A-Za-z0-9_]{3,63}$/', $Username) === 1) {
-$Fields['Username'] = $Username;
+$Fields['Username'] = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Username) === 1 ? $Username : null;
 }
 
 Repository::updateUser($this->UserId, $Fields);

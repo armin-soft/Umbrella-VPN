@@ -543,7 +543,10 @@ $Index++;
 $Name = trim((string)($Row['Full_Name'] ?? ''));
 
 if ($Name === '') $Name = trim((string)($Row['First_Name'] ?? '')) ?: 'کاربر';
-$Name_Link = Helper::mention($Name, (int)($Row['User_ID'] ?? 0));
+$RowTgId = (int)($Row['User_ID'] ?? 0);
+$RowUname = ltrim(trim((string)($Row['Username'] ?? '')), '@');
+$RowUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $RowUname) === 1 ? $RowUname : '';
+$Name_Link = Helper::mention($Name, $RowTgId, $RowUname) . ($RowUname !== '' ? ' (@' . $RowUname . ')' : '');
 $Gain = (float)($Row['Gain'] ?? 0);
 $Gain_Bar = $Day_Top_Max > 0 ? min(100.0, ($Gain / $Day_Top_Max) * 100.0) : 0.0;
 $Gain_Marks = $Index === 1 ? '👑' : '';

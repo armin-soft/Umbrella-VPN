@@ -227,7 +227,11 @@ final class AppSecret {}
 final class AppBotLink {}
 final class BotIdentity { public static function link(): string { return 'https://t.me/UmbrellaBot'; } }
 final class IppanelClient {}
-final class ServerClient { public static function getUser(string $U): array { return ['StatusCode' => 200, 'Json' => []]; } public static function liveUsers(): array { return []; } }
+final class ServerClient {
+public static array $Live = [];
+public static function getUser(string $U): array { return ['StatusCode' => 200, 'Json' => []]; }
+public static function liveUsers(): array { return self::$Live; }
+}
 final class SubscriptionFlow {}
 final class UserFlow {}
 final class AppFlow {}
@@ -317,6 +321,42 @@ check(str_contains($Html, '#07080B') && str_contains($Html, '#E11D2E') && str_co
 check(str_contains($Html, '<symbol id="i-globe"') && str_contains($Html, '<use href="#i-globe"/>') && preg_match('/[\x{1F300}-\x{1FAFF}]/u', $Html) !== 1, 'HTML export uses crisp RTL SVG icons with zero system emojis');
 check(str_contains($Html, '@media(max-width:1040px)') && str_contains($Html, '@media(max-width:960px)') && str_contains($Html, 'data-label="نام دستگاه"') && str_contains($Html, 'data-label="نام / نشانی"'), 'HTML export includes responsive tablet/mobile stacked-card breakpoints');
 check(str_contains($Html, '۱.۰.۲') && str_contains($Html, '۵.۱۱۷.۱۵۹.۱۸') && !str_contains($Html, '>1.0.2<') && !str_contains($Html, '>5.117.159.18<'), 'HTML export renders versions and IPs using Persian digits');
+check(!str_contains($Html, 'نام کاربری:'), 'HTML export omits username chip when user has no username');
+check(str_contains($Html, 'کاربران فعال') && !str_contains($Html, 'کاربران ثبت شده'), 'HTML summary displays active users label');
 check(!is_file(TelegramClient::$LastDocument['path'] ?? ''), 'temporary HTML export file is removed after sendDocument');
+
+// 4. Global HTML export filters to active users only, shows English Telegram IDs, and conditionally renders @username
+Repository::$Users = [
+1001 => ['Telegram_ID' => 1001, 'Full_Name' => 'کاربر فعال اول', 'Username' => 'active_one', 'Phone' => '09121111111', 'Is_Blocked' => 0, 'Client_ID' => 'uuid-act-1', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 10, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
+1002 => ['Telegram_ID' => 1002, 'Full_Name' => 'کاربر مسدودی دوم', 'Username' => 'blocked_two', 'Phone' => '09122222222', 'Is_Blocked' => 1, 'Client_ID' => 'uuid-blk-2', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
+1003 => ['Telegram_ID' => 1003, 'Full_Name' => 'کاربر منقضی سوم', 'Username' => '', 'Phone' => '09123333333', 'Is_Blocked' => 0, 'Client_ID' => 'uuid-exp-3', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now - 3600, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
+1004 => ['Telegram_ID' => 1004, 'Full_Name' => 'کاربر بدون دستگاه مجاز', 'Username' => 'untrusted_four', 'Phone' => '09124444444', 'Is_Blocked' => 0, 'Client_ID' => 'uuid-unt-4', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
+1005 => ['Telegram_ID' => 1005, 'Full_Name' => 'کاربر فعال بدون یوزرنیم', 'Username' => '', 'Phone' => '09125555555', 'Is_Blocked' => 0, 'Client_ID' => 'uuid-act-5', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
+];
+Database::$Devices = [
+['ID' => 10, 'Device_ID' => 'dev-act-1', 'Device_Name' => 'Active Phone', 'Full_Name' => 'کاربر فعال اول', 'Platform' => 'Android', 'App_Version' => '1.0.4', 'Phone' => '09121111111', 'Telegram_ID' => 1001, 'User_UUID' => 'uuid-act-1', 'Is_Trusted' => 1, 'First_Seen_At' => '2026-11-28 10:00:00', 'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '1.1.1.1', 'Owner_Name' => 'کاربر فعال اول', 'Owner_Username' => 'active_one', 'Matched_Tg_ID' => 1001, 'Owner_Row_ID' => 10, 'Owner_Is_Blocked' => 0, 'Owner_Client_ID' => 'uuid-act-1', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => $Now + 86400, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 10, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
+['ID' => 11, 'Device_ID' => 'dev-blk-2', 'Device_Name' => 'Blocked Phone', 'Full_Name' => 'کاربر مسدودی دوم', 'Platform' => 'Android', 'App_Version' => '1.0.4', 'Phone' => '09122222222', 'Telegram_ID' => 1002, 'User_UUID' => 'uuid-blk-2', 'Is_Trusted' => 1, 'First_Seen_At' => '2026-11-28 10:00:00', 'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '2.2.2.2', 'Owner_Name' => 'کاربر مسدودی دوم', 'Owner_Username' => 'blocked_two', 'Matched_Tg_ID' => 1002, 'Owner_Row_ID' => 11, 'Owner_Is_Blocked' => 1, 'Owner_Client_ID' => 'uuid-blk-2', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => $Now + 86400, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 5, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
+['ID' => 12, 'Device_ID' => 'dev-exp-3', 'Device_Name' => 'Expired Phone', 'Full_Name' => 'کاربر منقضی سوم', 'Platform' => 'Android', 'App_Version' => '1.0.4', 'Phone' => '09123333333', 'Telegram_ID' => 1003, 'User_UUID' => 'uuid-exp-3', 'Is_Trusted' => 1, 'First_Seen_At' => '2026-11-28 10:00:00', 'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '3.3.3.3', 'Owner_Name' => 'کاربر منقضی سوم', 'Owner_Username' => '', 'Matched_Tg_ID' => 1003, 'Owner_Row_ID' => 12, 'Owner_Is_Blocked' => 0, 'Owner_Client_ID' => 'uuid-exp-3', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => $Now - 3600, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 5, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
+['ID' => 13, 'Device_ID' => 'dev-unt-4', 'Device_Name' => 'Untrusted PC', 'Full_Name' => 'کاربر بدون دستگاه مجاز', 'Platform' => 'Windows', 'App_Version' => '1.0.4', 'Phone' => '09124444444', 'Telegram_ID' => 1004, 'User_UUID' => 'uuid-unt-4', 'Is_Trusted' => 0, 'First_Seen_At' => '2026-11-28 10:00:00', 'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '4.4.4.4', 'Owner_Name' => 'کاربر بدون دستگاه مجاز', 'Owner_Username' => 'untrusted_four', 'Matched_Tg_ID' => 1004, 'Owner_Row_ID' => 13, 'Owner_Is_Blocked' => 0, 'Owner_Client_ID' => 'uuid-unt-4', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => $Now + 86400, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 5, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
+['ID' => 14, 'Device_ID' => 'dev-act-5', 'Device_Name' => 'Active NoUname', 'Full_Name' => 'کاربر فعال بدون یوزرنیم', 'Platform' => 'Windows', 'App_Version' => '1.0.4', 'Phone' => '09125555555', 'Telegram_ID' => 1005, 'User_UUID' => 'uuid-act-5', 'Is_Trusted' => 1, 'First_Seen_At' => '2026-11-28 10:00:00', 'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '5.5.5.5', 'Owner_Name' => 'کاربر فعال بدون یوزرنیم', 'Owner_Username' => '', 'Matched_Tg_ID' => 1005, 'Owner_Row_ID' => 14, 'Owner_Is_Blocked' => 0, 'Owner_Client_ID' => 'uuid-act-5', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => $Now + 86400, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 5, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
+];
+ServerClient::$Live = [];
+$ReportAll = AdminFlow::renderMonitorHtmlReport('all');
+$HtmlAll = (string)$ReportAll['html'];
+check((int)($ReportAll['summary']['users'] ?? -1) === 2, 'global HTML export includes only the 2 active users');
+check(str_contains($HtmlAll, 'کاربر فعال اول') && str_contains($HtmlAll, 'کاربر فعال بدون یوزرنیم'), 'global HTML export retains active users');
+check(!str_contains($HtmlAll, 'کاربر مسدودی دوم') && !str_contains($HtmlAll, 'کاربر منقضی سوم') && !str_contains($HtmlAll, 'کاربر بدون دستگاه مجاز'), 'global HTML export excludes blocked, expired, and untrusted-device users');
+check(str_contains($HtmlAll, '>1001<') && str_contains($HtmlAll, '>1005<') && !str_contains($HtmlAll, '>۱۰۰۱<') && !str_contains($HtmlAll, '>۱۰۰۵<'), 'global HTML export displays numeric Telegram IDs in English digits');
+check(str_contains($HtmlAll, '@active_one') && substr_count($HtmlAll, 'نام کاربری:') === 1, 'global HTML export displays @username when present and omits it completely when missing');
+
+// Live panel map filters out users disabled on the panel even if DB row still says active
+ServerClient::$Live = [
+['uuid' => 'uuid-act-1', 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 10],
+['uuid' => 'uuid-act-5', 'is_active' => false, 'enable' => false, 'usage_limit_GB' => 50, 'current_usage_GB' => 5],
+];
+$ReportLive = AdminFlow::renderMonitorHtmlReport('all');
+$HtmlLive = (string)$ReportLive['html'];
+check((int)($ReportLive['summary']['users'] ?? -1) === 1 && str_contains($HtmlLive, 'کاربر فعال اول') && !str_contains($HtmlLive, 'کاربر فعال بدون یوزرنیم'), 'live panel status excludes panel-disabled user from HTML report');
+ServerClient::$Live = [];
 
 echo "OK app_monitor_split_and_html_test ({$Checks} assertions)\n";

@@ -121,7 +121,7 @@ return false;
 
 /**
  * تبدیل تمام ارقام لاتین و عربی پیام به ارقام فارسی به جز مقادیر فنی قابل کپی
- * (کلیدها، شناسه های یکتا، نشانی های اینترنتی، مسیرها، آی پی، رایانامه و نام های کاربری تلگرام).
+ * (کلیدها، شناسه های یکتا، نشانی های اینترنتی، مسیرها، آی پی، رایانامه، نام های کاربری و آیدی عددی تلگرام کاربران).
  */
 public static function digitsToPersian(string $Text): string {
 if ($Text === '' || preg_match('/[0-9\x{0660}-\x{0669}]/u', $Text) !== 1) {
@@ -141,12 +141,36 @@ $Hold[$Key] = $Value;
 return $Key;
 };
 // بلوک های کد حاوی حروف لاتین یا داده فنی (کلید، لینک، شناسه کلاینت، دامنه، مسیر، آی پی) دست نخورده می مانند؛
-// بلوک های صرفا عددی (شناسه تلگرام، شماره موبایل، کد رهگیری، مبلغ، نسخه) فارسی می شوند.
+// آیدی عددی تلگرام کاربران با ارقام انگلیسی حفظ می شود و سایر مقادیر صرفاً عددی (مانند مبلغ، شماره موبایل، کد رهگیری و شناسه منفی کانال) فارسی می شوند.
 $Text = (string)preg_replace_callback('/`([^`\n]*)`/u', static fn (array $M): string => self::hasTechnicalPayload($M[1]) ? $Keep($M[0]) : $M[0], $Text);
 $Text = (string)preg_replace_callback('#<(code|pre)((?:\s[^>]*)?)>(.*?)</\1>#isu', static function (array $M) use ($Keep): string {
 $Inner = preg_replace('/&(?:amp|lt|gt|quot|apos);/i', '', $M[3]) ?? $M[3];
 return self::hasTechnicalPayload($Inner) ? $Keep($M[0]) : $M[0];
 }, $Text);
+// حفظ آیدی عددی تلگرام کاربران با ارقام انگلیسی (در قالب کد، بک تیک یا متن ساده) بدون تغییر در شناسه کانال (-100...) و شماره موبایل (09...).
+$IdDigits = '[1-9\x{06F1}-\x{06F9}\x{0661}-\x{0669}][0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}]*';
+$IdWrapped = '(?:`' . $IdDigits . '`|<code>' . $IdDigits . '<\/code>|' . $IdDigits . ')';
+$IdLabel = '(?:👤|🆔|🎯|•|\*|<\/?(?:b|strong|i|em)>|\s)*(?:آیدی(?:\s+(?:عددی|تلگرام))?|شناسه(?:\s+(?:تلگرام|عددی|حساب|کاربر|مدیر))?)(?:\s*(?:<\/?(?:b|strong|i|em)>|\*))*\s*[:：]?\s*(?:<\/?(?:b|strong|i|em)>|\*)*\s*';
+$Text = (string)preg_replace_callback(
+'~(' . $IdLabel . ')(' . $IdWrapped . ')(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
+static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])),
+$Text
+);
+$Text = (string)preg_replace_callback(
+'~(🆔\s*)(' . $IdWrapped . ')(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
+static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])),
+$Text
+);
+$Text = (string)preg_replace_callback(
+'~(\(\s*)(`' . $IdDigits . '`|<code>' . $IdDigits . '<\/code>)(\s*\))~u',
+static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])) . $M[3],
+$Text
+);
+$Text = (string)preg_replace_callback(
+'~(کاربر\s+)(`' . $IdDigits . '`|<code>' . $IdDigits . '<\/code>|[1-9\x{06F1}-\x{06F9}\x{0661}-\x{0669}][0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}]{4,})(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
+static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])),
+$Text
+);
 // حفظ تگ های HTML تلگرام پیش از الگوهای دیگر تا صفاتی مانند href و emoji-id بدون تودرتویی بمانند.
 $Text = (string)preg_replace_callback('#</?(?:a|tg-emoji|tg-spoiler|blockquote|b|i|u|s|span|strong|em)(?:\s+[^>\x01-\x1F]*)?>#iu', static fn (array $M): string => $Keep($M[0]), $Text);
 // حفظ پیوندهای Markdown، صفت href، موجودیت های عددی، نشانی های اینترنتی، مسیر فایل، آی پی، رایانامه و نام کاربری.

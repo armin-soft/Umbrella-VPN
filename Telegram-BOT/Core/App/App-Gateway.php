@@ -1908,7 +1908,9 @@ TelegramClient::sendMessage($ChatId, $Text, $Buttons);
 $AdminIds = self::administratorTelegramIds();
 foreach ($AdminIds as $AdminId) {
 if ($AdminId <= 0 || $AdminId === $TelegramId) continue;
-$Mention = method_exists('Helper', 'mention') ? Helper::mention($FullName !== '' ? $FullName : 'کاربر', $TelegramId) : $FullName;
+$ClaimUsername = ltrim(trim((string)($User['Username'] ?? '')), '@');
+$ClaimUsername = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $ClaimUsername) === 1 ? $ClaimUsername : '';
+$Mention = method_exists('Helper', 'mention') ? Helper::mention($FullName !== '' ? $FullName : 'کاربر', $TelegramId, $ClaimUsername) : $FullName;
 $AdminFrame = method_exists('Helper', 'adminGreetingNamed')
 ? Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی هدیه برنامه', $AdminId)
 : '';
@@ -1916,7 +1918,8 @@ $AdminFooter = method_exists('Helper', 'adminFooter') ? Helper::adminFooter() : 
 TelegramClient::sendMessage($AdminId, $AdminFrame
 . "🎁✅دریافت اشتراک *{$Name}* از *{$Platform}*\n"
 . "👤کاربر: {$Mention}\n"
-. "🆔آیدی: `" . Helper::toPersian((string)$TelegramId) . "`\n"
+. "🆔آیدی: `" . (int)$TelegramId . "`\n"
+. ($ClaimUsername !== '' ? "🏷نام کاربری: @{$ClaimUsername}\n" : '')
 . "📦حجم: *{$GbLabel}* | ⏳مدت: *{$DurationLabel}*\n"
 . "📅انقضا: *{$ExpDisplay}*"
 . $AdminFooter,
@@ -2931,6 +2934,10 @@ $UserPhoneLabel = method_exists('Helper', 'formatPhoneDisplay') ? Helper::format
 $Lines[] = '• موبایل: <code>' . self::supportEsc($UserPhoneLabel) . '</code>';
 }
 if ($TgId > 0) $Lines[] = '• آیدی تلگرام: <code>' . $TgId . '</code>';
+$SupportUsername = ltrim(trim((string)($UserRow['Username'] ?? '')), '@');
+if (preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $SupportUsername) === 1) {
+$Lines[] = '• نام کاربری: @' . self::supportEsc($SupportUsername);
+}
 if ($Uuid !== '' && $Uuid !== '_') $Lines[] = '• شناسه سرویس: <code>' . self::supportEsc($Uuid) . '</code>';
 if ($SubPlan !== '' || $SubStatus !== '') {
 $Lines[] = '• وضعیت اشتراک: ' . self::supportEsc(trim($SubPlan . ' (' . $SubStatus . ')', ' ()'));
@@ -3882,8 +3889,16 @@ $Now_Label = method_exists('Helper', 'formatPersianDate')
 ? Helper::formatPersianDate(time(), true)
 : Helper::toPersian(gmdate('Y-m-d H:i'));
 $Tg_Label = $Telegram_Id > 0
-? ('متصل (<code>' . Helper::toPersian((string)$Telegram_Id) . '</code>)')
+? ('متصل (<code>' . (int)$Telegram_Id . '</code>)')
 : 'در انتظار اولین اتصال ربات';
+$SignupUsername = '';
+if ($Telegram_Id > 0 && class_exists('Repository') && method_exists('Repository', 'getUser')) {
+$TgSignupUser = Repository::getUser($Telegram_Id);
+$CandSignupUname = ltrim(trim((string)($TgSignupUser['Username'] ?? '')), '@');
+if (preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $CandSignupUname) === 1) {
+$SignupUsername = $CandSignupUname;
+}
+}
 $Admin_Name = (string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName());
 
 foreach ($Admin_Ids as $Admin_Id) {
@@ -3893,9 +3908,12 @@ Helper::adminGreetingNamed($Admin_Name, 'ثبت نام کاربر جدید (اپ
 '🆕 <b>ثبت نام کاربر جدید از طریق برنامه آمبرلا</b>',
 '➖➖➖➖➖➖➖➖➖',
 '👤 <b>نام و نام خانوادگی:</b> ' . self::supportEsc($Display_Name),
-'📱 <b>شماره موبایل:</b> <code>' . self::supportEsc($Phone) . '</code>',
-'📲 <b>پلتفرم / نسخه:</b> ' . self::supportEsc($Platform_Fa . ($App_Version !== '' ? ' · نسخه ' . Helper::toPersian($App_Version) : '')),
 ];
+if ($SignupUsername !== '') {
+$Lines[] = '🏷 <b>نام کاربری:</b> @' . self::supportEsc($SignupUsername);
+}
+$Lines[] = '📱 <b>شماره موبایل:</b> <code>' . self::supportEsc($Phone) . '</code>';
+$Lines[] = '📲 <b>پلتفرم / نسخه:</b> ' . self::supportEsc($Platform_Fa . ($App_Version !== '' ? ' · نسخه ' . Helper::toPersian($App_Version) : ''));
 if ($Device_Name !== '') {
 $Lines[] = '💻 <b>دستگاه:</b> ' . self::supportEsc($Device_Name);
 }

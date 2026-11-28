@@ -1457,12 +1457,15 @@ Menu::userHome(),
 
 $User_For_Admin = Repository::getUser($Context->UserId);
 $Phone_Admin = (string)($User_For_Admin['Phone'] ?? '');
+$Uname_Admin_Raw = ltrim(trim((string)($Context->Username ?? ($User_For_Admin['Username'] ?? ''))), '@');
+$Uname_Admin = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Uname_Admin_Raw) === 1 ? $Uname_Admin_Raw : '';
 $Phone_Admin_Label = $Phone_Admin !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone_Admin) : Helper::toPersian($Phone_Admin))
 : '';
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId())) . "💳✅پرداخت موفق زرین پال\n\n"
 . "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . Helper::toPersian($Context->UserId) . "`\n"
+. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
 . ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
 . "💎اشتراک: {$Plan_Name}\n"
 . "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
@@ -1479,7 +1482,8 @@ if ($Admin_ID > 0) {
 try {
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin_ID) . "💳✅پرداخت موفق زرین پال\n\n"
 . "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . Helper::toPersian($Context->UserId) . "`\n"
+. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
 . ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
 . ($Is_Pure_Topup ? "🧾نوع تراکنش:💳شارژ اعتبار کیف پول\n" : "💎اشتراک: {$Plan_Name}\n")
 . "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
@@ -1740,17 +1744,20 @@ $First_Name = (string)(($User['First_Name'] ?? '') ?: 'کاربر');
 $Full_Name = trim((string)($User['Full_Name'] ?? ''));
 $Display_Name = $Full_Name !== '' ? $Full_Name : $First_Name;
 $Phone = (string)($User['Phone'] ?? '');
+$Uname_Raw = ltrim(trim((string)($User['Username'] ?? '')), '@');
+$Uname_Clean = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Uname_Raw) === 1 ? $Uname_Raw : '';
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 $Phone_Label = $Phone !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone) : Helper::toPersian($Phone))
 : '';
-$User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . Helper::toPersian($User_ID) . "`" . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
+$User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . (int)$User_ID . "`" . ($Uname_Clean !== '' ? "\n🏷نام کاربری: @{$Uname_Clean}" : '') . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
 
 if (strtoupper($Status) !== 'OK') {
 TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Display_Name, 'پرداخت زرین پال', $User_ID) . "⚠️بازگشت از درگاه با وضعیت ناموفق یا لغوشده دریافت شد.\n➖➖➖➖➖➖➖➖➖\n⚠️اگر وجه کسر شده، دوباره پرداخت نکنید؛ وضعیت را از درگاه یا پشتیبانی پیگیری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin) . "❌پرداخت ناموفق / لغو شده توسط کاربر\n\n"
 . "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n"
-. "🆔آیدی: `" . Helper::toPersian($User_ID) . "`\n"
+. "🆔آیدی: `" . (int)$User_ID . "`\n"
+. ($Uname_Clean !== '' ? "🏷نام کاربری: @{$Uname_Clean}\n" : '')
 . ($Phone_Label !== '' ? "📞موبایل: `{$Phone_Label}`\n" : '')
 . "🚦وضعیت: *ناموفق*\n"
 . ""
@@ -1847,7 +1854,9 @@ Repository::addSubscriptionLog($Context->UserId, 'activate', $Name, $Days, (floa
 $Phone_Admin_Display = $Phone !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone) : Helper::toPersian($Phone))
 : 'ثبت نشده';
-TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "🎁✅لحظاتی پیش اشتراک {$Name} فعال گردید.\n👤نام: " . Helper::mention((string)$Full_Name, (int)$User_ID) . "\n📞شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\n🆔آیدی: `" . Helper::toPersian($User_ID) . "`\n🚀شناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\n📆تاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+$Act_Uname_Raw = ltrim(trim((string)($Context->Username ?? ($User['Username'] ?? ''))), '@');
+$Act_Uname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Act_Uname_Raw) === 1 ? $Act_Uname_Raw : '';
+TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "🎁✅لحظاتی پیش اشتراک {$Name} فعال گردید.\n👤نام: " . Helper::mention((string)$Full_Name, (int)$User_ID, $Act_Uname) . "\n" . ($Act_Uname !== '' ? "🏷نام کاربری: @{$Act_Uname}\n" : '') . "📞شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\n🆔آیدی: `" . (int)$User_ID . "`\n🚀شناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\n📆تاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
 ]));
 

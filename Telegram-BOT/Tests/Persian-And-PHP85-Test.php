@@ -98,7 +98,9 @@ assertOk(Helper::stripZwnj("خط اول\nمی\u{200C}شود") === "خط اول\n
 assertOk(Helper::toPersian('0123456789') === '۰۱۲۳۴۵۶۷۸۹', 'toPersian converts ASCII digits');
 assertOk(Helper::toPersian('٠١٢٣٤٥٦٧٨٩') === '۰۱۲۳۴۵۶۷۸۹', 'toPersian converts Arabic-Indic digits');
 assertOk(Helper::digitsToPersian('نسخه 1.0.0 و کد ٤٥٦') === 'نسخه ۱.۰.۰ و کد ۴۵۶', 'digitsToPersian converts Latin and Arabic digits');
-assertOk(Helper::digitsToPersian('شناسه: <code>6248742705</code> و کانال <code>-1001833514833</code>') === 'شناسه: <code>۶۲۴۸۷۴۲۷۰۵</code> و کانال <code>-۱۰۰۱۸۳۳۵۱۴۸۳۳</code>', 'numeric code blocks become Persian');
+assertOk(Helper::digitsToPersian('شناسه: <code>6248742705</code> و کانال <code>-1001833514833</code>') === 'شناسه: <code>6248742705</code> و کانال <code>-۱۰۰۱۸۳۳۵۱۴۸۳۳</code>', 'numeric user ID stays English while negative channel ID becomes Persian');
+assertOk(Helper::digitsToPersian("🆔آیدی عددی: `987654321`\n🆔<b>شناسه تلگرام:</b> <code>123456789</code>\n🆔شناسه: 55443322\nکاربر 44556677") === "🆔آیدی عددی: `987654321`\n🆔<b>شناسه تلگرام:</b> <code>123456789</code>\n🆔شناسه: 55443322\nکاربر 44556677", 'explicit numeric Telegram user IDs remain in English digits across formats');
+assertOk(Helper::digitsToPersian('تراکنش (`778899`) و ارسال موفق تلگرام: 5 نفر و موبایل `09123456789` و شناسه مرجع پرداخت: `54321`') === 'تراکنش (`778899`) و ارسال موفق تلگرام: ۵ نفر و موبایل `۰۹۱۲۳۴۵۶۷۸۹` و شناسه مرجع پرداخت: `۵۴۳۲۱`', 'parenthesized IDs stay English while non-ID numbers, phones, and payment refs become Persian');
 assertOk(Helper::digitsToPersian('مثال `100000` و کارت `6037-99**-****-1234`') === 'مثال `۱۰۰۰۰۰` و کارت `۶۰۳۷-۹۹**-****-۱۲۳۴`', 'inline numeric code becomes Persian');
 assertOk(str_contains(Helper::digitsToPersian('<pre>key-123+/=</pre>'), '<pre>key-123+/=</pre>'), 'crypto key preserved byte-exact');
 assertOk(str_contains(Helper::digitsToPersian('<code>970f3fa0-3714-4d9a-a95d-8c4ddd696bfd</code>'), '970f3fa0-3714-4d9a-a95d-8c4ddd696bfd'), 'UUID preserved byte-exact');
@@ -120,12 +122,12 @@ assertOk(Helper::formatPlatform('') === 'ثبت نشده', 'empty platform local
 $FormattedDt = Helper::formatDateTimeText('2026-03-21 14:05:00');
 assertOk(preg_match('/[0-9]/', $FormattedDt) !== 1 && str_contains($FormattedDt, '۱۴:۰۵'), 'formatDateTimeText renders Persian Jalali date and time');
 
-// 3. TelegramClient strips ZWNJ and converts all digits in prose and buttons.
+// 3. TelegramClient strips ZWNJ and converts digits in prose/buttons while keeping Telegram user IDs in English digits.
 require_once $Root . '/Bot/Menu.php';
 require_once $Root . '/Core/Telegram/Telegram.php';
 $Rendered = TelegramClient::md("دستگاه\u{200C}های فعال: 3 از ٥ — کلید: <code>wg-key-99</code> — شناسه: <code>12345</code>");
 assertOk(!str_contains($Rendered, "\u{200C}"), 'TelegramClient::md removes all ZWNJ');
-assertOk(str_contains($Rendered, '۳ از ۵') && str_contains($Rendered, '<code>۱۲۳۴۵</code>') && str_contains($Rendered, '<code>wg-key-99</code>'), 'TelegramClient::md renders Persian digits while keeping key intact');
+assertOk(str_contains($Rendered, '۳ از ۵') && str_contains($Rendered, '<code>12345</code>') && str_contains($Rendered, '<code>wg-key-99</code>'), 'TelegramClient::md converts prose digits while keeping Telegram ID and technical key in English');
 $Kb = TelegramClient::inlineKeyboard([[['text' => "صفحه\u{200C}ی 2 از ٤", 'callback_data' => 'page:2']]]);
 $BtnText = $Kb['inline_keyboard'][0][0]['text'] ?? '';
 assertOk($BtnText === 'صفحه ی ۲ از ۴' && ($Kb['inline_keyboard'][0][0]['callback_data'] ?? '') === 'page:2', 'inlineKeyboard removes ZWNJ and renders Persian digits without altering callback_data');

@@ -836,8 +836,12 @@ $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAd
 
 if ($Admin > 0 && $Admin !== $Context->UserId) {
 try {
+$BlockRow = Repository::getUser($Context->UserId);
+$BlockUname = ltrim(trim((string)($Context->Username ?? ($BlockRow['Username'] ?? ''))), '@');
+$BlockUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $BlockUname) === 1 ? $BlockUname : '';
+$BlockMeta = (int)$Context->UserId . ($BlockUname !== '' ? ' | @' . $BlockUname : '');
 TelegramClient::sendMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مسدودیت خودکار', $Admin)
-. "🚫کاربر {$Name_Mention} (" . Helper::toPersian((string)$Context->UserId) . ") به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\n📝متن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
+. "🚫کاربر {$Name_Mention} (`{$BlockMeta}`) به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\n📝متن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
 }
 
 catch (Throwable) {}

@@ -218,7 +218,7 @@ $Devices = [];
 try {
 $Devices = $Db->fetchAll(
 'SELECT `D`.`ID`, `D`.`Device_ID`, `D`.`Device_Name`, `D`.`Full_Name` AS `Device_Full_Name`, `D`.`Platform`, `D`.`Phone`, `D`.`Telegram_ID`, `D`.`User_UUID`, `D`.`Is_Trusted`, `D`.`First_Seen_At`, `D`.`Last_Seen_At`, `D`.`Last_IP`, `D`.`App_Version`, '
-. '`U`.`Full_Name` AS `Owner_Name`, `U`.`Phone` AS `Owner_Phone`, `U`.`Telegram_ID` AS `Matched_Tg_ID` '
+. '`U`.`Full_Name` AS `Owner_Name`, `U`.`Username` AS `Owner_Username`, `U`.`Phone` AS `Owner_Phone`, `U`.`Telegram_ID` AS `Matched_Tg_ID` '
 . 'FROM `App_Devices` AS `D` '
 . 'LEFT JOIN `Users` AS `U` ON `U`.`ID` = ('
 . 'SELECT MIN(`O`.`ID`) FROM `Users` AS `O` WHERE '
@@ -298,11 +298,13 @@ $CandidateName = self::cleanMonitorPersonName((string)($Dev['Owner_Name'] ?? '')
 ?: ($SignInNames['dev'][$DevId] ?? '')
 ?: ($Uuid !== '' && $Uuid !== '_' ? ($SignInNames['uuid'][$Uuid] ?? '') : '')
 ?: ($Phone !== '' ? ($SignInNames['phone'][$Phone] ?? '') : '');
+$CandidateUsername = self::resolveOwnerUsername($TgId, (string)($Dev['Owner_Username'] ?? ''));
 
 if (!isset($Groups[$GroupKey])) {
 $Groups[$GroupKey] = [
 'selector' => $TgId > 0 ? ('t:' . $TgId) : ('d:' . (int)($Dev['ID'] ?? 0)),
 'tg_id' => $TgId,
+'username' => $CandidateUsername,
 'name' => $CandidateName !== '' ? $CandidateName : (trim((string)($Dev['Device_Name'] ?? '')) ?: 'کاربر برنامه'),
 'has_person_name' => $CandidateName !== '',
 'phone' => $Phone,
@@ -313,9 +315,14 @@ $Groups[$GroupKey] = [
 'mobile' => 0,
 'last_seen' => 0,
 ];
-} elseif (!$Groups[$GroupKey]['has_person_name'] && $CandidateName !== '') {
+} else {
+if (!$Groups[$GroupKey]['has_person_name'] && $CandidateName !== '') {
 $Groups[$GroupKey]['name'] = $CandidateName;
 $Groups[$GroupKey]['has_person_name'] = true;
+}
+if ($Groups[$GroupKey]['username'] === '' && $CandidateUsername !== '') {
+$Groups[$GroupKey]['username'] = $CandidateUsername;
+}
 }
 $Groups[$GroupKey]['devices']++;
 if ((int)($Dev['Is_Trusted'] ?? 0) === 1) $Groups[$GroupKey]['trusted']++;
@@ -357,13 +364,15 @@ foreach ($Slice as $Index => $Group) {
 $Num = Helper::toPersian((string)($Page * $PageSize + $Index + 1));
 $NameSafe = self::listText((string)$Group['name']);
 $TgId = (int)$Group['tg_id'];
+$Username = self::cleanUsername((string)($Group['username'] ?? ''));
 $NameLink = $TgId > 0 ? '<a href="tg://user?id=' . $TgId . '">' . $NameSafe . '</a>' : $NameSafe;
 $LastText = $Group['last_seen'] > 0
 ? Helper::formatDateTimeText((string)$Group['last_seen'])
 : 'ثبت نشده';
 
 $Text .= "\n{$Num}. 👤 " . $NameLink . "\n"
-. ($TgId > 0 ? '🆔شناسه تلگرام: <code>' . Helper::toPersian((string)$TgId) . "</code>\n" : '')
+. ($TgId > 0 ? '🆔شناسه تلگرام: <code>' . $TgId . "</code>\n" : '')
+. ($Username !== '' ? '🏷نام کاربری: @' . self::listText($Username) . "\n" : '')
 . ($Group['phone'] !== '' ? '📞شماره: <code>' . self::listText(Helper::toPersian((string)$Group['phone'])) . "</code>\n" : '')
 . '📱دستگاه ها: ' . Helper::toPersian((string)$Group['trusted']) . ' مجاز از ' . Helper::toPersian((string)$Group['devices']) . "\n"
 . '📊رصد ثبت شده: 🌐 ' . Helper::toPersian((string)$Group['sites']) . ' سایت | 💻 ' . Helper::toPersian((string)$Group['software']) . ' نرم افزار | 📱 ' . Helper::toPersian((string)$Group['mobile']) . " اپلیکیشن\n"
@@ -412,6 +421,20 @@ $OwnerTgId = (int)($Seed['Telegram_ID'] ?? 0);
 if ($UserUuid === '' || $UserUuid === '_') $UserUuid = trim((string)($Seed['User_UUID'] ?? ''));
 if ($UserPhone === '') $UserPhone = trim((string)($Seed['Phone'] ?? ''));
 if ($OwnerTgId > 0 && $UserRow === []) $UserRow = Repository::getUser($OwnerTgId);
+}
+}
+if ($UserRow === [] && $UserUuid !== '' && $UserUuid !== '_' && method_exists('Repository', 'getUserByClientId')) {
+$ByUuid = Repository::getUserByClientId($UserUuid);
+if (is_array($ByUuid) && $ByUuid !== []) {
+$UserRow = $ByUuid;
+if ($OwnerTgId <= 0) $OwnerTgId = (int)($ByUuid['Telegram_ID'] ?? 0);
+}
+}
+if ($UserRow === [] && $UserPhone !== '' && method_exists('Repository', 'findUserByPhone')) {
+$ByPhone = Repository::findUserByPhone($UserPhone);
+if (is_array($ByPhone) && $ByPhone !== []) {
+$UserRow = $ByPhone;
+if ($OwnerTgId <= 0) $OwnerTgId = (int)($ByPhone['Telegram_ID'] ?? 0);
 }
 }
 
@@ -491,6 +514,8 @@ $ActConds[] = '`User_UUID` = ?';
 $ActParams[] = $UserUuid;
 }
 
+$DisplayUsername = self::resolveOwnerUsername($OwnerTgId, '', $UserRow);
+
 return [
 'owner_tg_id' => $OwnerTgId,
 'seed_device_id' => $SeedDeviceId,
@@ -498,10 +523,138 @@ return [
 'device_rows' => $DeviceRows,
 'device_ids' => $DeviceIds,
 'display_name' => $DisplayName,
+'display_username' => $DisplayUsername,
 'display_phone' => $DisplayPhone,
 'act_conds' => $ActConds,
 'act_params' => $ActParams,
 ];
+}
+
+private static function cleanUsername(?string $Username): string {
+$Clean = ltrim(trim((string)$Username), '@');
+if ($Clean === '' || strtolower($Clean) === 'null' || $Clean === 'ثبت نشده' || $Clean === '-') {
+return '';
+}
+return preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Clean) === 1 ? $Clean : '';
+}
+
+private static function resolveOwnerUsername(int $TgId, string $RawUsername = '', ?array $UserRow = null): string {
+$Candidate = self::cleanUsername($RawUsername);
+if ($Candidate !== '') return $Candidate;
+if (is_array($UserRow) && !empty($UserRow['Username'])) {
+$Candidate = self::cleanUsername((string)$UserRow['Username']);
+if ($Candidate !== '') return $Candidate;
+}
+if ($TgId > 0 && class_exists('Repository') && method_exists('Repository', 'getUser')) {
+$Row = Repository::getUser($TgId);
+if (is_array($Row) && !empty($Row['Username'])) {
+return self::cleanUsername((string)$Row['Username']);
+}
+}
+return '';
+}
+
+private static function isMonitorHtmlUserActive(array $Entry, array $LiveByUuid = []): bool {
+$DeviceRows = (array)($Entry['devices'] ?? []);
+$TrustedDevices = array_values(array_filter(
+$DeviceRows,
+static fn(array $D): bool => (int)($D['Is_Trusted'] ?? 0) === 1
+));
+if ($TrustedDevices === []) {
+return false;
+}
+
+$UserMeta = is_array($Entry['user_meta'] ?? null) ? $Entry['user_meta'] : [];
+$TgId = (int)($Entry['tg_id'] ?? 0);
+if ($UserMeta === [] && $TgId > 0 && class_exists('Repository') && method_exists('Repository', 'getUser')) {
+$Fetched = Repository::getUser($TgId);
+if (is_array($Fetched) && $Fetched !== []) {
+$UserMeta = $Fetched;
+}
+}
+
+if ($UserMeta !== []) {
+if ((int)($UserMeta['Is_Blocked'] ?? 0) === 1) {
+return false;
+}
+if (array_key_exists('Server_Is_Active', $UserMeta) && $UserMeta['Server_Is_Active'] !== null && (int)$UserMeta['Server_Is_Active'] === 0) {
+return false;
+}
+if (array_key_exists('Server_Enable', $UserMeta) && $UserMeta['Server_Enable'] !== null && (int)$UserMeta['Server_Enable'] === 0) {
+return false;
+}
+$Status = trim((string)($UserMeta['Client_Status'] ?? ''));
+if ($Status !== '') {
+foreach (['غیر', 'منقضی', 'حذف', 'قطع', 'تمام', 'مسدود'] as $Bad) {
+if (str_contains($Status, $Bad)) {
+return false;
+}
+}
+}
+$ExpTs = (int)($UserMeta['Expiration_Time_Stamp'] ?? 0);
+if ($ExpTs > 0 && $ExpTs <= time()) {
+return false;
+}
+$TotalGb = (float)($UserMeta['Total_Usage_GB'] ?? 0);
+$UsedGb = (float)($UserMeta['Used_Usage_GB'] ?? 0);
+if ($TotalGb > 0.0 && $UsedGb >= $TotalGb) {
+return false;
+}
+$HasExplicitClientCol = array_key_exists('Client_ID', $UserMeta);
+$ClientId = trim((string)($UserMeta['Client_ID'] ?? ''));
+$Sub = trim((string)($UserMeta['Subscription'] ?? ''));
+$HasDeviceUuid = false;
+foreach ($TrustedDevices as $Dev) {
+$DevUuid = trim((string)($Dev['User_UUID'] ?? ''));
+if ($DevUuid !== '' && $DevUuid !== '_') {
+$HasDeviceUuid = true;
+break;
+}
+}
+if ($HasExplicitClientCol && ($ClientId === '' || $ClientId === '_') && !$HasDeviceUuid && $Sub === '' && $Status === '') {
+return false;
+}
+}
+
+if ($LiveByUuid !== []) {
+$Uuids = [];
+$OwnerCid = trim((string)($UserMeta['Client_ID'] ?? ''));
+if ($OwnerCid !== '' && $OwnerCid !== '_') $Uuids[] = $OwnerCid;
+foreach ($TrustedDevices as $Dev) {
+$Du = trim((string)($Dev['User_UUID'] ?? ''));
+if ($Du !== '' && $Du !== '_') $Uuids[] = $Du;
+}
+$Uuids = array_values(array_unique($Uuids));
+if ($Uuids !== []) {
+$MatchedAnyActive = false;
+foreach ($Uuids as $Uid) {
+if (!isset($LiveByUuid[$Uid])) continue;
+$Srv = $LiveByUuid[$Uid];
+$SrvActive = !empty($Srv['is_active']) && (!array_key_exists('enable', $Srv) || !empty($Srv['enable']));
+if (!$SrvActive) continue;
+$SrvLimit = (float)($Srv['usage_limit_GB'] ?? 0);
+$SrvUsed = (float)($Srv['current_usage_GB'] ?? 0);
+if ($SrvLimit > 0.0 && $SrvUsed >= $SrvLimit) continue;
+$SrvExpired = false;
+if (class_exists('Common') && method_exists('Common', 'resolveServerSubscriptionTiming')) {
+$Timing = Common::resolveServerSubscriptionTiming($Srv, $UserMeta !== [] ? $UserMeta : null);
+$EndTs = (int)($Timing['expires_at'] ?? 0);
+if ($EndTs > 0 && $EndTs <= time()) {
+$SrvExpired = true;
+}
+}
+if (!$SrvExpired) {
+$MatchedAnyActive = true;
+break;
+}
+}
+if (!$MatchedAnyActive) {
+return false;
+}
+}
+}
+
+return true;
 }
 
 private static function cleanMonitorActivityRow(array $Row): ?array {
@@ -552,6 +705,7 @@ $OwnerTgId = (int)$Target['owner_tg_id'];
 $UserRow = (array)$Target['user_row'];
 $DeviceRows = (array)$Target['device_rows'];
 $DisplayName = (string)$Target['display_name'];
+$DisplayUsername = self::cleanUsername((string)($Target['display_username'] ?? ''));
 $DisplayPhone = (string)$Target['display_phone'];
 $ActConds = (array)$Target['act_conds'];
 $ActParams = (array)$Target['act_params'];
@@ -622,7 +776,8 @@ $TitleLink = $OwnerTgId > 0
 $Text = Helper::adminGreeting($Context, 'رصد فعالیت کاربر')
 . ($Notice !== '' ? $Notice . "\n➖➖➖➖➖➖➖➖➖\n" : '')
 . '👤کاربر: ' . $TitleLink . "\n"
-. ($OwnerTgId > 0 ? '🆔شناسه تلگرام: <code>' . Helper::toPersian((string)$OwnerTgId) . "</code>\n" : '')
+. ($OwnerTgId > 0 ? '🆔شناسه تلگرام: <code>' . $OwnerTgId . "</code>\n" : '')
+. ($DisplayUsername !== '' ? '🏷نام کاربری: @' . self::listText($DisplayUsername) . "\n" : '')
 . ($DisplayPhone !== '' ? '📞شماره موبایل: <code>' . self::listText(Helper::toPersian($DisplayPhone)) . "</code>\n" : '')
 . '📊آمار کل رصد: 🌐 ' . Helper::toPersian((string)$Counts['site']) . ' سایت | 💻 ' . Helper::toPersian((string)$Counts['software']) . ' نرم افزار | 📱 ' . Helper::toPersian((string)$Counts['mobile']) . " اپلیکیشن\n"
 . "🔄بازنشانی خودکار: هر ۲۴ ساعت\n"
@@ -1035,9 +1190,11 @@ $ActParams
 $UsersData[] = [
 'name' => (string)$Target['display_name'],
 'tg_id' => (int)$Target['owner_tg_id'],
+'username' => (string)($Target['display_username'] ?? ''),
 'phone' => (string)$Target['display_phone'],
 'devices' => $DeviceRows,
 'activities' => $RawActs,
+'user_meta' => $UserRow,
 ];
 $ScopeTitle = 'گزارش رصد کاربر: ' . (string)$Target['display_name'];
 }
@@ -1046,7 +1203,26 @@ $Devices = [];
 try {
 $Devices = $Db->fetchAll(
 'SELECT `D`.`ID`, `D`.`Device_ID`, `D`.`Device_Name`, `D`.`Full_Name` AS `Device_Full_Name`, `D`.`Platform`, `D`.`Phone`, `D`.`Telegram_ID`, `D`.`User_UUID`, `D`.`Is_Trusted`, `D`.`First_Seen_At`, `D`.`Last_Seen_At`, `D`.`Last_IP`, `D`.`App_Version`, '
-. '`U`.`Full_Name` AS `Owner_Name`, `U`.`Phone` AS `Owner_Phone`, `U`.`Telegram_ID` AS `Matched_Tg_ID` '
+. '`U`.`ID` AS `Owner_Row_ID`, `U`.`Full_Name` AS `Owner_Name`, `U`.`Username` AS `Owner_Username`, `U`.`Phone` AS `Owner_Phone`, `U`.`Telegram_ID` AS `Matched_Tg_ID`, '
+. '`U`.`Is_Blocked` AS `Owner_Is_Blocked`, `U`.`Client_ID` AS `Owner_Client_ID`, `U`.`Client_Status` AS `Owner_Client_Status`, '
+. '`U`.`Subscription` AS `Owner_Subscription`, `U`.`Expiration_Time_Stamp` AS `Owner_Expiration_Time_Stamp`, '
+. '`U`.`Total_Usage_GB` AS `Owner_Total_Usage_GB`, `U`.`Used_Usage_GB` AS `Owner_Used_Usage_GB`, '
+. '`U`.`Server_Is_Active` AS `Owner_Server_Is_Active`, `U`.`Server_Enable` AS `Owner_Server_Enable` '
+. 'FROM `App_Devices` AS `D` '
+. 'LEFT JOIN `Users` AS `U` ON `U`.`ID` = ('
+. 'SELECT MIN(`O`.`ID`) FROM `Users` AS `O` WHERE '
+. '(`D`.`Telegram_ID` > 0 AND `O`.`Telegram_ID` = `D`.`Telegram_ID`) OR '
+. '(`D`.`User_UUID` IS NOT NULL AND `D`.`User_UUID` != \'\' AND `O`.`Client_ID` = `D`.`User_UUID`) OR '
+. '(COALESCE(`D`.`Telegram_ID`, 0) <= 0 AND `D`.`Phone` IS NOT NULL AND LENGTH(`D`.`Phone`) > 0 AND `O`.`Phone` = `D`.`Phone`)'
+. ') '
+. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC',
+[]
+);
+} catch (Throwable) {
+try {
+$Devices = $Db->fetchAll(
+'SELECT `D`.`ID`, `D`.`Device_ID`, `D`.`Device_Name`, `D`.`Full_Name` AS `Device_Full_Name`, `D`.`Platform`, `D`.`Phone`, `D`.`Telegram_ID`, `D`.`User_UUID`, `D`.`Is_Trusted`, `D`.`First_Seen_At`, `D`.`Last_Seen_At`, `D`.`Last_IP`, `D`.`App_Version`, '
+. '`U`.`Full_Name` AS `Owner_Name`, `U`.`Username` AS `Owner_Username`, `U`.`Phone` AS `Owner_Phone`, `U`.`Telegram_ID` AS `Matched_Tg_ID` '
 . 'FROM `App_Devices` AS `D` '
 . 'LEFT JOIN `Users` AS `U` ON `U`.`ID` = ('
 . 'SELECT MIN(`O`.`ID`) FROM `Users` AS `O` WHERE '
@@ -1058,6 +1234,7 @@ $Devices = $Db->fetchAll(
 []
 );
 } catch (Throwable) {}
+}
 
 $SignInNames = self::fetchMonitorSignInNameMap($Db);
 $AllActs = [];
@@ -1092,19 +1269,54 @@ $CandidateName = self::cleanMonitorPersonName((string)($Dev['Owner_Name'] ?? '')
 ?: ($SignInNames['dev'][$DevId] ?? '')
 ?: ($Uuid !== '' && $Uuid !== '_' ? ($SignInNames['uuid'][$Uuid] ?? '') : '')
 ?: ($Phone !== '' ? ($SignInNames['phone'][$Phone] ?? '') : '');
+$CandidateUsername = self::resolveOwnerUsername($TgId, (string)($Dev['Owner_Username'] ?? ''));
+
+$HasOwnerRow = !empty($Dev['Owner_Row_ID'])
+|| ($Dev['Matched_Tg_ID'] ?? null) !== null
+|| (array_key_exists('Owner_Is_Blocked', $Dev) && $Dev['Owner_Is_Blocked'] !== null)
+|| (array_key_exists('Owner_Client_ID', $Dev) && $Dev['Owner_Client_ID'] !== null)
+|| (array_key_exists('Owner_Client_Status', $Dev) && $Dev['Owner_Client_Status'] !== null);
+$OwnerMeta = [];
+if ($HasOwnerRow) {
+$RawMeta = [
+'Is_Blocked' => $Dev['Owner_Is_Blocked'] ?? 0,
+'Client_ID' => $Dev['Owner_Client_ID'] ?? null,
+'Client_Status' => $Dev['Owner_Client_Status'] ?? null,
+'Subscription' => $Dev['Owner_Subscription'] ?? null,
+'Expiration_Time_Stamp' => $Dev['Owner_Expiration_Time_Stamp'] ?? null,
+'Total_Usage_GB' => $Dev['Owner_Total_Usage_GB'] ?? null,
+'Used_Usage_GB' => $Dev['Owner_Used_Usage_GB'] ?? null,
+'Server_Is_Active' => $Dev['Owner_Server_Is_Active'] ?? null,
+'Server_Enable' => $Dev['Owner_Server_Enable'] ?? null,
+];
+$OwnerMeta = array_filter($RawMeta, static fn($V): bool => $V !== null);
+if (array_key_exists('Owner_Client_ID', $Dev) && $Dev['Owner_Client_ID'] === null) {
+$OwnerMeta['Client_ID'] = '';
+}
+}
 
 if (!isset($Grouped[$GroupKey])) {
 $Grouped[$GroupKey] = [
 'name' => $CandidateName !== '' ? $CandidateName : (trim((string)($Dev['Device_Name'] ?? '')) ?: 'کاربر برنامه'),
 'has_person_name' => $CandidateName !== '',
 'tg_id' => $TgId,
+'username' => $CandidateUsername,
 'phone' => $Phone,
+'user_meta' => $OwnerMeta,
 'devices' => [],
 'activities' => [],
 ];
-} elseif (!$Grouped[$GroupKey]['has_person_name'] && $CandidateName !== '') {
+} else {
+if (!$Grouped[$GroupKey]['has_person_name'] && $CandidateName !== '') {
 $Grouped[$GroupKey]['name'] = $CandidateName;
 $Grouped[$GroupKey]['has_person_name'] = true;
+}
+if ($Grouped[$GroupKey]['username'] === '' && $CandidateUsername !== '') {
+$Grouped[$GroupKey]['username'] = $CandidateUsername;
+}
+if ($Grouped[$GroupKey]['user_meta'] === [] && $OwnerMeta !== []) {
+$Grouped[$GroupKey]['user_meta'] = $OwnerMeta;
+}
 }
 $Grouped[$GroupKey]['devices'][] = $Dev;
 if ($DevId !== '' && isset($ActsByDev[$DevId])) {
@@ -1116,8 +1328,25 @@ $Grouped[$GroupKey]['activities'][] = $A;
 $UsersData = array_values($Grouped);
 }
 
+$LiveByUuid = [];
+if (class_exists('ServerClient') && method_exists('ServerClient', 'liveUsers')) {
+try {
+$LiveRows = ServerClient::liveUsers();
+if (is_array($LiveRows)) {
+foreach ($LiveRows as $SrvRow) {
+if (is_array($SrvRow) && !empty($SrvRow['uuid'])) {
+$LiveByUuid[trim((string)$SrvRow['uuid'])] = $SrvRow;
+}
+}
+}
+} catch (Throwable) {}
+}
+
 $PreparedUsers = [];
 foreach ($UsersData as $Entry) {
+if (!self::isMonitorHtmlUserActive($Entry, $LiveByUuid)) {
+continue;
+}
 $DeviceRows = (array)($Entry['devices'] ?? []);
 $DeviceMap = [];
 $DeviceKindMap = [];
@@ -1170,6 +1399,7 @@ $Summary['bytes'] += $UserBytes;
 $PreparedUsers[] = [
 'name' => (string)($Entry['name'] ?? 'کاربر برنامه'),
 'tg_id' => (int)($Entry['tg_id'] ?? 0),
+'username' => self::cleanUsername((string)($Entry['username'] ?? '')),
 'phone' => (string)($Entry['phone'] ?? ''),
 'devices' => $DeviceRows,
 'trusted_cnt' => $TrustedCnt,
@@ -1207,7 +1437,8 @@ $MobCnt = count($User['buckets']['mobile']);
 $TotalActs = $SiteCnt + $SoftCnt + $MobCnt;
 $LastText = $User['last_seen'] > 0 ? self::faDigits(Helper::formatDateTimeText((string)$User['last_seen'])) : 'ثبت نشده';
 $TgRaw = $User['tg_id'] > 0 ? (string)$User['tg_id'] : '';
-$TgText = $TgRaw !== '' ? self::faNumber($TgRaw) : 'ثبت نشده';
+$TgText = $TgRaw !== '' ? $TgRaw : 'ثبت نشده';
+$UsernameRaw = self::cleanUsername((string)($User['username'] ?? ''));
 $PhoneRaw = $User['phone'];
 $PhoneText = $PhoneRaw !== '' ? self::faNumber($PhoneRaw) : 'ثبت نشده';
 
@@ -1297,7 +1528,7 @@ return '<div class="cat-block cat-' . $CatKey . '" data-cat="' . $CatKey . '">'
 . '</tbody></table></div></div>';
 };
 
-$SearchMeta = strtolower((string)$User['name'] . ' ' . $PhoneRaw . ' ' . $TgRaw);
+$SearchMeta = strtolower((string)$User['name'] . ($UsernameRaw !== '' ? ' @' . $UsernameRaw . ' ' . $UsernameRaw : '') . ' ' . $PhoneRaw . ' ' . $TgRaw);
 foreach ($User['devices'] as $Dev) {
 $SearchMeta .= ' ' . strtolower((string)($Dev['Device_Name'] ?? '') . ' ' . ($Dev['Last_IP'] ?? '') . ' ' . ($Dev['Platform'] ?? ''));
 }
@@ -1310,6 +1541,9 @@ $SearchMeta .= ' ' . strtolower((string)($Act['Target'] ?? ''));
 $TgMetaHtml = $TgRaw !== ''
 ? '<button type="button" class="meta-chip copy-code" data-copy="' . self::htmlEsc($TgRaw) . '" title="کپی شناسه">' . self::monitorSvg('i-telegram', 'ico-sm') . '<span>تلگرام:</span><bdi dir="ltr" class="fa-mono">' . self::htmlEsc($TgText) . '</bdi>' . self::monitorSvg('i-copy', 'ico-sm copy-hint') . '</button>'
 : '<span class="meta-chip">' . self::monitorSvg('i-telegram', 'ico-sm') . '<span>تلگرام:</span><span class="muted">' . self::htmlEsc($TgText) . '</span></span>';
+$UsernameMetaHtml = $UsernameRaw !== ''
+? '<button type="button" class="meta-chip copy-code" data-copy="@' . self::htmlEsc($UsernameRaw) . '" title="کپی نام کاربری">' . self::monitorSvg('i-telegram', 'ico-sm') . '<span>نام کاربری:</span><bdi dir="ltr" class="fa-mono">@' . self::htmlEsc($UsernameRaw) . '</bdi>' . self::monitorSvg('i-copy', 'ico-sm copy-hint') . '</button>'
+: '';
 $PhoneMetaHtml = $PhoneRaw !== ''
 ? '<button type="button" class="meta-chip copy-code" data-copy="' . self::htmlEsc($PhoneRaw) . '" title="کپی شماره">' . self::monitorSvg('i-call', 'ico-sm') . '<span>موبایل:</span><bdi dir="ltr" class="fa-mono">' . self::htmlEsc($PhoneText) . '</bdi>' . self::monitorSvg('i-copy', 'ico-sm copy-hint') . '</button>'
 : '<span class="meta-chip">' . self::monitorSvg('i-call', 'ico-sm') . '<span>موبایل:</span><span class="muted">' . self::htmlEsc($PhoneText) . '</span></span>';
@@ -1322,6 +1556,7 @@ $CardsHtml .= '<section class="user-card" data-has-act="' . ($TotalActs > 0 ? '1
 . '<h3>' . self::htmlEsc((string)$User['name']) . '</h3>'
 . '<div class="user-meta">'
 . $TgMetaHtml
+. $UsernameMetaHtml
 . $PhoneMetaHtml
 . '<span class="meta-chip">' . self::monitorSvg('i-clock', 'ico-sm') . '<span>آخرین فعالیت:</span><strong>' . self::htmlEsc($LastText) . '</strong></span>'
 . '<span class="meta-chip">' . self::monitorSvg('i-activity', 'ico-sm') . '<span>حجم کل:</span><strong>' . self::htmlEsc(self::faBytesDisplay((int)$User['bytes'])) . '</strong></span>'
@@ -1356,7 +1591,7 @@ $CardsHtml .= '<section class="user-card" data-has-act="' . ($TotalActs > 0 ? '1
 }
 
 if ($CardsHtml === '') {
-$CardsHtml = '<div class="empty-state">' . self::monitorSvg('i-empty', 'ico-lg') . '<span>هنوز هیچ کاربر یا فعالیتی در رصد ثبت نشده است.</span></div>';
+$CardsHtml = '<div class="empty-state">' . self::monitorSvg('i-empty', 'ico-lg') . '<span>هنوز هیچ کاربر فعالی در رصد ثبت نشده است.</span></div>';
 }
 
 $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -1516,7 +1751,7 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<button type="button" class="btn primary" onclick="window.print()">' . self::monitorSvg('i-print', 'ico-sm') . '<span>چاپ / ذخیره PDF</span></button>'
 . '</div></header>'
 . '<section class="stats">'
-. '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-users', 'ico-lg') . '</div><div class="stat-body"><div class="k">کاربران ثبت شده</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['users'])) . '</div><div class="subv">در پنل رصد</div></div></div>'
+. '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-users', 'ico-lg') . '</div><div class="stat-body"><div class="k">کاربران فعال</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['users'])) . '</div><div class="subv">در پنل رصد</div></div></div>'
 . '<div class="stat"><div class="stat-ico">' . self::monitorSvg('i-devices', 'ico-lg') . '</div><div class="stat-body"><div class="k">دستگاه های کاربر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['devices'])) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['trusted_devices'])) . ' دستگاه مجاز</div></div></div>'
 . '<div class="stat site"><div class="stat-ico">' . self::monitorSvg('i-globe', 'ico-lg') . '</div><div class="stat-body"><div class="k">سایت های رصد شده</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['site'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctSite)) . '٪</div></div></div>'
 . '<div class="stat soft"><div class="stat-ico">' . self::monitorSvg('i-desktop', 'ico-lg') . '</div><div class="stat-body"><div class="k">نرم افزارهای کامپیوتر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['software'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctSoft)) . '٪</div></div></div>'
@@ -1869,7 +2104,8 @@ $Rows = $Database->fetchAll(
 . '(`D`.`Phone` IS NOT NULL AND LENGTH(`D`.`Phone`) > 0 AND `R`.`Phone` = `D`.`Phone`)'
 . ') AND `R`.`Full_Name` IS NOT NULL AND LENGTH(TRIM(`R`.`Full_Name`)) > 0 ORDER BY `R`.`ID` DESC LIMIT 1)'
 . ') AS `Owner_Name`, '
-. 'CASE WHEN `D`.`Telegram_ID` > 0 THEN `D`.`Telegram_ID` ELSE `U`.`Telegram_ID` END AS `Owner_Telegram_ID` '
+. 'CASE WHEN `D`.`Telegram_ID` > 0 THEN `D`.`Telegram_ID` ELSE `U`.`Telegram_ID` END AS `Owner_Telegram_ID`, '
+. '`U`.`Username` AS `Owner_Username` '
 . 'FROM `App_Devices` AS `D` LEFT JOIN `Users` AS `U` ON `U`.`ID` = ('
 . 'SELECT MIN(`O`.`ID`) FROM `Users` AS `O` WHERE '
 . '(`D`.`Telegram_ID` > 0 AND `O`.`Telegram_ID` = `D`.`Telegram_ID`) OR '
@@ -1905,6 +2141,7 @@ $Owner_Raw = self::cleanMonitorPersonName((string)($Row['Owner_Name'] ?? ''))
 ?: self::cleanMonitorPersonName((string)($Row['Device_Full_Name'] ?? ($Row['Full_Name'] ?? '')));
 $Owner = $Owner_Raw !== '' ? $Owner_Raw : 'نام کامل ثبت نشده';
 $Owner_Id = (int)($Row['Owner_Telegram_ID'] ?? 0);
+$Owner_Username = self::resolveOwnerUsername($Owner_Id, (string)($Row['Owner_Username'] ?? ''));
 $Owner_Label = $Plain($Owner, 190);
 if ($Owner_Id > 0) {
 $Owner_Label = '<a href="tg://user?id=' . $Owner_Id . '">' . $Owner_Label . '</a>';
@@ -1921,7 +2158,8 @@ $Platform_Raw = (string)($Row['Platform'] ?? '');
 $Platform_Label = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($Platform_Raw) : $Platform_Raw;
 $Text .= "\n📱دستگاه شماره {$Number}\n"
 . '👤نام کامل کاربر: ' . $Owner_Label . "\n"
-. '🆔شناسه تلگرام: ' . ($Owner_Id > 0 ? '<code>' . Helper::toPersian((string)$Owner_Id) . '</code>' : 'ثبت نشده؛ منشن در دسترس نیست') . "\n"
+. '🆔شناسه تلگرام: ' . ($Owner_Id > 0 ? '<code>' . $Owner_Id . '</code>' : 'ثبت نشده؛ منشن در دسترس نیست') . "\n"
+. ($Owner_Username !== '' ? '🏷نام کاربری: @' . $Plain($Owner_Username, 64) . "\n" : '')
 . '💻نام دستگاه: ' . $Plain($Device_Name, 64) . "\n"
 . '🖥سیستم عامل: ' . $Plain($Platform_Label, 40) . "\n"
 . '🏷نسخه برنامه: ' . $Plain(Helper::toPersian((string)($Row['App_Version'] ?? '')), 40) . "\n"
@@ -2025,14 +2263,13 @@ if ($Users === []) $Text .= '📭کاربری ثبت نشده است.';
 foreach ($Users as $Index => $User) {
 $Id = (int)$User['Telegram_ID'];
 $Name = trim((string)($User['Full_Name'] ?? '')) ?: (string)($User['First_Name'] ?? 'کاربر');
-$Username = ltrim(trim((string)($User['Username'] ?? '')), '@');
+$Username = self::cleanUsername((string)($User['Username'] ?? ''));
 $Number = Helper::toPersian((string)($Page * 5 + $Index + 1));
 $Text .= "
 {$Number}. " . '<a href="tg://user?id=' . $Id . '">' . self::listText($Name) . '</a>'
+. ($Username !== '' ? "\nنام کاربری: @" . self::listText($Username) : '')
 . "
-نام کاربری: " . ($Username !== '' ? '@' . self::listText($Username) : 'ثبت نشده')
-. "
-شناسه: <code>" . Helper::toPersian((string)$Id) . '</code> | ' . ((int)($User['Is_Blocked'] ?? 0) === 1 ? '🚫مسدود' : '✅غیرمسدود') . "
+شناسه: <code>" . $Id . '</code> | ' . ((int)($User['Is_Blocked'] ?? 0) === 1 ? '🚫مسدود' : '✅غیرمسدود') . "
 ";
 $Buttons[] = [Menu::button($Number . '. ' . mb_substr((string)preg_replace('/[\s\p{C}]+/u', ' ', $Name), 0, 40), 'admin_user_view:' . $Id . ':' . $Page)];
 }
@@ -2044,12 +2281,12 @@ public static function accountUserView(Context $Context, int $Id, int $Page = 0)
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
 if (!$User) { self::accountUsers($Context, $Page); return; }
+$Username = self::cleanUsername((string)($User['Username'] ?? ''));
 $Text = Helper::adminGreeting($Context, 'اطلاعات کاربر')
 . '👤نام کامل: ' . self::listText((string)($User['Full_Name'] ?? $User['First_Name'] ?? ''))
+. ($Username !== '' ? "\nنام کاربری: @" . self::listText($Username) : '')
 . "
-نام کاربری: " . self::listText((string)($User['Username'] ?? ''))
-. "
-شناسه: <code>" . Helper::toPersian((string)$Id) . '</code>'
+شناسه: <code>" . $Id . '</code>'
 . "
 📞شماره: " . self::listText(Helper::toPersian((string)($User['Phone'] ?? '')))
 . "
@@ -3783,8 +4020,9 @@ $FullName = trim((string)($User['First_Name'] ?? '')) ?: 'بدون نام';
 $Usage = (float)($User['Value'] ?? 0);
 $Share = $Rank_Total > 0 ? ($Usage / $Rank_Total) * 100.0 : 0.0;
 $User_ID_Link = (int)($User['Telegram_ID'] ?? 0);
-$Username_Link = trim((string)($User['Username'] ?? ''));
+$Username_Link = self::resolveOwnerUsername($User_ID_Link, (string)($User['Username'] ?? ''));
 $Name_Link = Helper::mention($FullName, $User_ID_Link, $Username_Link);
+$Name_Display = $Name_Link . ($Username_Link !== '' ? ' (@' . $Username_Link . ')' : '') . ($User_ID_Link > 0 ? " `{$User_ID_Link}`" : '');
 
 if (stripos($Name_Link, '](') === false) {
 $No_Mention++;
@@ -3798,7 +4036,7 @@ if ($Share >= 25.0) $Marks .= '🔥';
 if ($Usage >= 100.0) $Marks .= '💎';
 
 $Bar_Percent = $Top_Usage > 0 ? min(100.0, ($Usage / $Top_Usage) * 100.0) : 0.0;
-$Line = Helper::rankLine($Rank_Number, $Name_Link, $Usage_Short, $Share, $Bar_Percent, $Marks);
+$Line = Helper::rankLine($Rank_Number, $Name_Display, $Usage_Short, $Share, $Bar_Percent, $Marks);
 $Ranking_Text .= $Line . "\n";
 $Shown++;
 }
@@ -3874,7 +4112,7 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال بر�
 $Threshold_Days = 3;
 $Now_Ts = time();
 $Rows = Database::getInstance()->fetchAll(
-"SELECT `Telegram_ID`, `Chat_ID`, `Phone`, `Client_ID`, `Full_Name`
+"SELECT `Telegram_ID`, `Chat_ID`, `Phone`, `Client_ID`, `Full_Name`, `Username`
 FROM `Users`
 WHERE `Client_ID` IS NOT NULL
 AND `Client_ID` != ''
@@ -3913,6 +4151,7 @@ if ($Diff_Seconds < ($Threshold_Days * 86400)) continue;
 $Users_List[] = [
 'User_ID' => (int)($Row['Telegram_ID'] ?? 0),
 'Chat_ID' => (int)($Row['Chat_ID'] ?? 0),
+'Username' => self::cleanUsername((string)($Row['Username'] ?? '')),
 'Phone' => trim((string)($Row['Phone'] ?? '')),
 'Full_Name' => trim((string)($Row['Full_Name'] ?? '')),
 'Last_Online' => $Last_Online,
@@ -3941,7 +4180,11 @@ foreach ($Users_List as $U) {
 $Count++;
 
 if ($Count > 10) break;
-$Preview .= "├─" . Helper::toPersian((string)$Count) . ". " . ($U['Full_Name'] !== '' ? $U['Full_Name'] : 'بدون نام') . " - ⏳ " . ((string)($U['Duration'] ?? '') !== '' ? $U['Duration'] : 'نامشخص') . "\n";
+$UIdPre = (int)($U['User_ID'] ?? 0);
+$UnamePre = self::resolveOwnerUsername($UIdPre, (string)($U['Username'] ?? ''));
+$Preview .= "├─" . Helper::toPersian((string)$Count) . ". " . ($U['Full_Name'] !== '' ? self::listText((string)$U['Full_Name']) : 'بدون نام')
+. ($UIdPre > 0 ? ' (<code>' . $UIdPre . '</code>' . ($UnamePre !== '' ? ' | @' . self::listText($UnamePre) : '') . ')' : ($UnamePre !== '' ? ' (@' . self::listText($UnamePre) . ')' : ''))
+. " - ⏳ " . ((string)($U['Duration'] ?? '') !== '' ? $U['Duration'] : 'نامشخص') . "\n";
 }
 
 $Preview .= "\n⚠️<b>پس از تایید، پیام به تمام این کاربران (هم تلگرام و هم پیامک) ارسال خواهد شد.</b>" . Helper::adminFooter();
@@ -4012,12 +4255,15 @@ $Idle_Days_Number_Label = Helper::toPersian((string)$Idle_Days);
 $Idle_Weeks_Label = trim((string)($U['Long_Duration'] ?? ''));
 $Idle_Weeks_Label = $Idle_Weeks_Label !== '' ? $Idle_Weeks_Label : $Idle_Days_Label;
 $Sms_Text = self::renderIdleSms($Sms_Template, $Name, $Duration, $Last_Online_Label, $Idle_Days_Number_Label);
+$Idle_Username = self::resolveOwnerUsername((int)$User_ID, (string)($U['Username'] ?? ''));
 $Tg_Text = Helper::frame('کاربر', $Name, 'گزارش عدم استفاده', $User_ID)
 . "🔔<b>اطلاع رسانی سرور آمبرلا</b>\n"
 . "⏳<b>مدت عدم استفاده شما از سرور:</b> <b>{$Duration}</b>\n"
 . "📅<b>معادل این مدت:</b> <b>{$Idle_Weeks_Label}</b>\n"
 . "🕓<b>آخرین اتصال شما:</b> <b>{$Last_Online_Label}</b>\n"
-. "🆔<b>شناسه حساب:</b> <code>" . Helper::toPersian((string)$User_ID) . "</code>\n\n"
+. "🆔<b>شناسه حساب:</b> <code>" . (int)$User_ID . "</code>\n"
+. ($Idle_Username !== '' ? "🏷<b>نام کاربری:</b> @" . self::listText($Idle_Username) . "\n" : '')
+. "\n"
 . "<blockquote>✅<b>اشتراک شما همچنان فعال است</b>\n"
 . "✅هیچ محدودیتی روی حساب شما اعمال نشده است؛ فقط کافیست یک بار اپلیکیشن را باز کنید و به سرور وصل شوید.</blockquote>\n\n"
 . "💡<b>نیاز به راهنمایی دارید؟</b> از بخش «🎫تیکت ها و پشتیبانی» درخواست خود را ثبت کنید.\n"
@@ -4230,9 +4476,10 @@ $Rank++;
 $Full_Name = trim((string)($Row['Full_Name'] ?? ''));
 $Display = $Full_Name !== '' ? $Full_Name : ((trim((string)($Row['First_Name'] ?? '')) !== '') ? trim((string)($Row['First_Name'] ?? '')) : 'بدون نام');
 $UID = (int)($Row['Telegram_ID'] ?? 0);
+$Username_Blocked = self::resolveOwnerUsername($UID, (string)($Row['Username'] ?? ''), $Row);
 $Safe_Name = str_replace(['[', ']', "\r", "\n"], '', $Display);
 $Name_Mention = ($UID > 0 && $Safe_Name !== '') ? ('[' . $Safe_Name . '](tg://user?id=' . $UID . ')') : $Display;
-$Text .= Helper::toPersian((string)$Rank) . ".🔴{$Name_Mention} —🆔" . Helper::toPersian((string)$UID) . "\n";
+$Text .= Helper::toPersian((string)$Rank) . ".🔴{$Name_Mention} —🆔`" . $UID . "`" . ($Username_Blocked !== '' ? ' (@' . $Username_Blocked . ')' : '') . "\n";
 }
 
 $Text .= "\n📊تعداد کل مسدود شده ها: *" . Helper::toPersian((string)count($Blocked_Users)) . "* نفر";
@@ -4387,7 +4634,10 @@ $User = self::findUserInAppDevices($Target_Input);
 }
 
 if ($User === null) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: کاربری با شناسه `" . Helper::toPersian($Target_Input) . "` در سیستم یافت نشد.\n➖➖➖➖➖➖➖➖➖\n⚠️دلایل ممکن: کاربر ربات را استارت نکرده، شناسه اشتباه وارد شده یا شماره موبایل در پروفایل یا کلاینت سرور ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
+$CleanInput = trim(Helper::toEnglish($Target_Input));
+$IsNumericId = preg_match('/^[1-9][0-9]*$/', $CleanInput) === 1;
+$InputDisplay = $IsNumericId ? $CleanInput : Helper::toPersian($Target_Input);
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: کاربری با شناسه `" . $InputDisplay . "` در سیستم یافت نشد.\n➖➖➖➖➖➖➖➖➖\n⚠️دلایل ممکن: کاربر ربات را استارت نکرده، شناسه اشتباه وارد شده یا شماره موبایل در پروفایل یا کلاینت سرور ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
 return null;
 }
 
@@ -4576,26 +4826,27 @@ TelegramClient::sendMessage($Channell_ID_Int, $Chunk);
 }
 
 private static function targetDisplayName(int $Target, array $User): string {
-$Full_Name = (string)($User['Full_Name'] ?? '');
-$First_Name = (string)($User['First_Name'] ?? '');
+$Full_Name = trim((string)($User['Full_Name'] ?? ''));
+$First_Name = trim((string)($User['First_Name'] ?? ''));
+$Username = self::resolveOwnerUsername($Target, (string)($User['Username'] ?? ''), $User);
+$UnamePart = $Username !== '' ? ' | @' . $Username : '';
+$Name = $Full_Name !== '' ? $Full_Name : $First_Name;
 
-if ($Full_Name !== '') {
-return $Full_Name . " (`" . Helper::toPersian($Target) . "`)";
+if ($Name !== '') {
+return $Name . " (`{$Target}`{$UnamePart})";
 }
 
-if ($First_Name !== '') {
-return $First_Name . " (`" . Helper::toPersian($Target) . "`)";
-}
-
-return "`" . Helper::toPersian($Target) . "`";
+return "`{$Target}`" . ($Username !== '' ? " (@{$Username})" : '');
 }
 
 public static function notifyAdminServerError(string $Operation, int $User_ID, string $Name, int $Status_Code, string $Error): void {
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 $Status_Text = $Status_Code > 0 ? 'کد وضعیت ' . Helper::toPersian((string)$Status_Code) : 'خطا در ارتباط';
+$ErrUsername = self::resolveOwnerUsername($User_ID);
 TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'خطای سرور', $Admin) . "❌خطای سرور در عملیات: {$Operation}\n\n"
 . "👤کاربر: {$Name}\n"
-. "🆔آیدی: `" . Helper::toPersian($User_ID) . "`\n"
+. "🆔آیدی: `{$User_ID}`\n"
+. ($ErrUsername !== '' ? "🏷نام کاربری: @{$ErrUsername}\n" : '')
 . "📡وضعیت: {$Status_Text}\n"
 . "⚠️پاسخ: " . mb_substr($Error, 0, 500) . "\n"
 . "➖➖➖➖➖➖➖➖➖\n"
@@ -4633,12 +4884,13 @@ return;
 $Amount_Persian = Helper::formatCurrency($Amount);
 $User = Repository::getUser($Target);
 $Name = self::targetDisplayName($Target, $User);
+$Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['First_Name'] ?? '')) ?: 'کاربر');
 
 if ($Add) {
 Repository::addMoney($Target, $Amount);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💰مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت شارژ گردید.\n➖➖➖➖➖➖➖➖➖\n💳اعتبار کنونی: " . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 
-$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت شارژ گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت شارژ گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][CreditNotify] User {$Target} notification failed: " . json_encode($User_Notify));
@@ -4653,7 +4905,7 @@ return;
 }
 
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💳مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت کسر گردید. ✅" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
-$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت کسر گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت کسر گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][CreditNotify] User {$Target} notification failed: " . json_encode($User_Notify));
@@ -4701,10 +4953,11 @@ return;
 Repository::setBlocked($Target, $Block);
 $Action = $Block ? 'مسدود' : 'آزاد';
 $Name = self::targetDisplayName($Target, $User);
+$Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['First_Name'] ?? '')) ?: 'کاربر');
 $Action_Mark = $Block ? '⛔️' : '🔓';
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "{$Action_Mark}کاربر {$Name} با موفقیت {$Action} گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربران', $Start_Call)));
 
-TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "⛔️با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "✅🔓مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "⛔️با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "✅🔓مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '📞🧑‍💻ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
 Menu::userHome(),
 ]));
@@ -5017,8 +5270,10 @@ $Mode_Label = self::deliveryModeLabel($Mode);
 
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target, 'Flow' => 'admin:notify_text', 'Broadcast_Mode' => $Mode]);
 $Name = $Target > 0 ? self::targetDisplayName($Target, $User) : trim((string)($User['Full_Name'] ?? 'کاربر برنامه'));
-$TargetTag = $Target > 0 ? Helper::toPersian((string)$Target) : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "👌متن اطلاع رسانی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `" . $TargetTag . "`" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
+$TargetTag = $Target > 0 ? (string)$Target : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
+$TargetUsername = self::resolveOwnerUsername($Target > 0 ? $Target : 0, (string)($User['Username'] ?? ''), $User);
+$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\n🏷نام کاربری: @{$TargetUsername}" : '';
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "👌متن اطلاع رسانی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
 }
 
 private static function notifyUser(Context $Context, string $Message): void {
@@ -5247,7 +5502,11 @@ $TargetUid = -$DevRowId;
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:app_push_text', 'Temp_UID' => $TargetUid]);
-$Label = $TargetUid > 0 ? Helper::toPersian((string)$TargetUid) : Helper::toPersian((string)($User['Phone'] ?? 'دستگاه کاربر'));
+$Label = $TargetUid > 0 ? (string)$TargetUid : Helper::toPersian((string)($User['Phone'] ?? 'دستگاه کاربر'));
+$PushUsername = self::resolveOwnerUsername($TargetUid > 0 ? $TargetUid : 0, (string)($User['Username'] ?? ''), $User);
+if ($PushUsername !== '') {
+$Label .= ' (@' . $PushUsername . ')';
+}
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه')
 . '📝 حالا متن پیام را بفرستید؛ برای دستگاه های کاربر ' . $Label . ' ارسال می شود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
 }
@@ -5601,16 +5860,21 @@ $Device_Lines = "└─⭕️در حال حاضر دستگاه فعالی ثبت
 }
 
 $Name = trim((string)($User['Full_Name'] ?? '')) ?: '—';
+$DeviceLimitUsername = self::resolveOwnerUsername($Telegram_Id, (string)($User['Username'] ?? ''), $User);
 $PhoneDisplay = method_exists('Helper', 'formatPhoneDisplay')
 ? Helper::formatPhoneDisplay($Phone)
 : Helper::toPersian($Phone);
-$Text = self::header($Context, 'مجوز دستگاه کاربران')
-. Menu::section('📱', 'کاربر انتخاب شده', [
+$LimitRows = [
 '👤نام: ' . $Name,
-'🆔شناسه: ' . Helper::toPersian((string)$Telegram_Id),
-'📞شماره: ' . $PhoneDisplay,
-'🔐مجوز فعلی: ' . Helper::toPersian((string)$Limit) . ' دستگاه',
-])
+'🆔شناسه: `' . $Telegram_Id . '`',
+];
+if ($DeviceLimitUsername !== '') {
+$LimitRows[] = '🏷نام کاربری: @' . $DeviceLimitUsername;
+}
+$LimitRows[] = '📞شماره: ' . $PhoneDisplay;
+$LimitRows[] = '🔐مجوز فعلی: ' . Helper::toPersian((string)$Limit) . ' دستگاه';
+$Text = self::header($Context, 'مجوز دستگاه کاربران')
+. Menu::section('📱', 'کاربر انتخاب شده', $LimitRows)
 . "\n📲*دستگاه های فعال:*\n" . $Device_Lines
 . "👇چند دستگاه برای این حساب مجاز باشد؟";
 
@@ -5659,8 +5923,9 @@ $Max = AppDeviceLimit::setMaxDevices($Telegram_Id, $Max);
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null]);
 Repository::logAdminAction((int)$Context->UserId, 'device_limit_set', $Telegram_Id, 'max=' . $Max);
 
+$SetUsername = self::resolveOwnerUsername($Telegram_Id);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران')
-. "✅*انجام شد.*\n📱از این به بعد کاربر " . Helper::toPersian((string)$Telegram_Id) . " می تواند روی *" . Helper::toPersian((string)$Max) . " دستگاه* به طور همزمان فعال باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
+. "✅*انجام شد.*\n📱از این به بعد کاربر `" . $Telegram_Id . '`' . ($SetUsername !== '' ? ' (@' . $SetUsername . ')' : '') . " می تواند روی *" . Helper::toPersian((string)$Max) . " دستگاه* به طور همزمان فعال باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
 [['text' => '📲فهرست دستگاه ها', 'callback_data' => 'admin_devices']],
 ], Menu::adminNav('مجوز دستگاه', 'device_limit_menu'))));
 }
@@ -5764,8 +6029,10 @@ $Mode_Label = self::deliveryModeLabel($Mode);
 
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target, 'Flow' => 'admin:sms_single_text', 'Broadcast_Mode' => $Mode]);
 $Name = $Target > 0 ? self::targetDisplayName($Target, $User) : trim((string)($User['Full_Name'] ?? 'کاربر برنامه'));
-$TargetTag = $Target > 0 ? Helper::toPersian((string)$Target) : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "👌متن پیامک تکی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `" . $TargetTag . "`" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
+$TargetTag = $Target > 0 ? (string)$Target : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
+$TargetUsername = self::resolveOwnerUsername($Target > 0 ? $Target : 0, (string)($User['Username'] ?? ''), $User);
+$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\n🏷نام کاربری: @{$TargetUsername}" : '';
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "👌متن پیامک تکی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
 }
 
 private static function singleSmsModeRetry(Context $Context): void {
@@ -6306,7 +6573,8 @@ $Summary .= "\n📋*نمونه کاربران همگام شده:*\n";
 $Shown = 0;
 foreach ($Prepared_Users as $Uid => $U_Row) {
 $Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '🟢' : '🔴';
-$Line = $Status_Icon . $U_Row['Full_Name'] . ' — 🆔`' . Helper::toPersian((string)$Uid) . "`\n└─🔑`" . $U_Row['Client_ID'] . "`\n";
+$UnameSync = self::resolveOwnerUsername((int)$Uid);
+$Line = $Status_Icon . $U_Row['Full_Name'] . ' — 🆔`' . (int)$Uid . '`' . ($UnameSync !== '' ? ' (@' . $UnameSync . ')' : '') . "\n└─🔑`" . $U_Row['Client_ID'] . "`\n";
 if (mb_strlen($Summary . $Line) > 2600 || $Shown >= 10) {
 $Remaining_Count = count($Prepared_Users) - $Shown;
 if ($Remaining_Count > 0) {
@@ -6361,7 +6629,7 @@ if ($Duplicate_Tg_Rows !== []) {
 $Dup_Text = self::header($Context, 'تضاد آیدی عددی در سرور')
 . "⚠️*رکوردهای با `telegram_id` تکراری در پاسخ سرور (نسخه فعال/جدیدتر نگه داشته شد):*\n➖➖➖➖➖➖➖➖➖\n";
 foreach (array_slice($Duplicate_Tg_Rows, 0, 15) as $Dup) {
-$Dup_Text .= '• ' . $Dup['name'] . ' (`' . Helper::toPersian((string)$Dup['telegram_id']) . '`) — `' . $Dup['uuid'] . "`\n";
+$Dup_Text .= '• ' . $Dup['name'] . ' (`' . (int)$Dup['telegram_id'] . '`) — `' . $Dup['uuid'] . "`\n";
 }
 TelegramClient::sendMessage($Context->ChatId, mb_substr($Dup_Text, 0, 3200) . Helper::adminFooter(), TelegramClient::inlineKeyboard($Action_Nav));
 }
@@ -6869,10 +7137,12 @@ $End_Display = ($End_Timestamp > 0 && method_exists('Helper', 'formatExpirationD
 ? Helper::formatExpirationDateTime($End_Timestamp)
 : $End_Date_Persian;
 
+$Target_Username = self::resolveOwnerUsername((int)$Target_Telegram_ID, '', $Local_User ?? ($Local_By_Client ?? null));
 $Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران') . "📋جزئیات کامل کاربر از سرور آمبرلا\n"
 . "➖➖➖➖➖➖➖➖➖\n\n"
-. "👤*نام کامل:* " . Helper::mention((string)$Display_Name, (int)$Target_Telegram_ID) . "\n"
-. "🆔*شناسه تلگرام:* `" . Helper::toPersian((string)$Target_Telegram_ID) . "`\n"
+. "👤*نام کامل:* " . Helper::mention((string)$Display_Name, (int)$Target_Telegram_ID, $Target_Username) . "\n"
+. "🆔*شناسه تلگرام:* `" . (int)$Target_Telegram_ID . "`\n"
+. ($Target_Username !== '' ? "🏷*نام کاربری:* @{$Target_Username}\n" : '')
 . "📱*شماره تماس:* {$Phone_Label}\n"
 . "📶*اپراتور پایه (پیش شماره):* {$Operator_Label}\n"
 . "🔑*شناسه کلاینت:* `{$Server_UUID}`\n\n"
@@ -6903,7 +7173,7 @@ if ($Target_Telegram_ID > 0) {
 TelegramClient::sendSystemMessage($Target_Telegram_ID, Common::greet(new Context([], $Target_Telegram_ID, $Target_Telegram_ID, $Display_Name, false, null, null, null, null), 'بروز رسانی اشتراک') . "🔄لحظاتی پیش اطلاعات اشتراک شما توسط مدیریت بروزرسانی گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Common::backTo('👤پروفایل کاربری', 'پروفایل کاربری'), Menu::userHome()]));
 }
 
-return "✅{$Display_Name} — `{$Server_UUID}`" . ($Target_Telegram_ID > 0 ? ' (شناسه: ' . Helper::toPersian((string)$Target_Telegram_ID) . ')' : '');
+return "✅{$Display_Name} — `{$Server_UUID}`" . ($Target_Telegram_ID > 0 ? ' (شناسه: ' . (int)$Target_Telegram_ID . ($Target_Username !== '' ? ' | @' . $Target_Username : '') . ')' : '');
 }
 
 private static function packageLabel(int $Days): string {
@@ -6940,7 +7210,7 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 $Stats = Repository::globalStatistics();
 $Top = Database::getInstance()->fetchAll(
-"SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Total_Recharge` FROM `Users` WHERE `Total_Recharge` > 0 ORDER BY `Total_Recharge` DESC LIMIT 5"
+"SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Username`, `Total_Recharge` FROM `Users` WHERE `Total_Recharge` > 0 ORDER BY `Total_Recharge` DESC LIMIT 5"
 );
 
 $Top_Text = '';
@@ -6951,7 +7221,9 @@ $Recharge_Base = max(0.0, (float)$Stats['total_recharge']);
 foreach ($Top as $U) {
 $Rank++;
 $Name = trim((string)($U['Full_Name'] ?? '')) ?: (trim((string)($U['First_Name'] ?? '')) ?: 'کاربر');
-$Name_Link = Helper::mention($Name, (int)($U['Telegram_ID'] ?? 0));
+$TgIdTop = (int)($U['Telegram_ID'] ?? 0);
+$UnameTop = self::cleanUsername((string)($U['Username'] ?? ''));
+$Name_Link = Helper::mention($Name, $TgIdTop, $UnameTop) . ($UnameTop !== '' ? ' (@' . $UnameTop . ')' : '');
 $Recharge = (float)$U['Total_Recharge'];
 $Share = $Recharge_Base > 0 ? ($Recharge / $Recharge_Base) * 100.0 : 0.0;
 $Marks = $Rank === 1 ? '👑' : '';
@@ -7026,10 +7298,19 @@ return;
 }
 
 $Messages = Repository::getTicketMessages($Ticket_ID);
-$User = Repository::getUser((int)$Ticket['User_ID']);
+$Ticket_User_ID = (int)($Ticket['User_ID'] ?? 0);
+$User = Repository::getUser($Ticket_User_ID);
 $User_Name = (string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر');
+$User_Username = self::resolveOwnerUsername($Ticket_User_ID, (string)($User['Username'] ?? ''), $User);
+$User_Display = $Ticket_User_ID > 0 ? '<a href="tg://user?id=' . $Ticket_User_ID . '">' . self::listText($User_Name) . '</a>' : self::listText($User_Name);
 $Text = Helper::adminGreeting($Context, 'تیکت #' . $Ticket_ID) . '🎫';
-$Text .= "👤کاربر: {$User_Name}\n";
+$Text .= "👤کاربر: {$User_Display}\n";
+if ($Ticket_User_ID > 0) {
+$Text .= '🆔شناسه تلگرام: <code>' . $Ticket_User_ID . "</code>\n";
+}
+if ($User_Username !== '') {
+$Text .= '🏷نام کاربری: @' . self::listText($User_Username) . "\n";
+}
 $Text .= "📋موضوع: " . $Ticket['Subject'] . "\n";
 $Persian_Category = Helper::ticketCategoryLabel((string)($Ticket['Category'] ?? 'other'));
 $Persian_Priority = Helper::ticketPriorityLabel((string)($Ticket['Priority'] ?? 'medium'));

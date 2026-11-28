@@ -330,7 +330,7 @@ $Offset = max(0, (int)$Offset);
 
 try {
 $Rows = Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `Full_Name`, `First_Name`, `Phone`, `Blocked_At` FROM `Users`
+'SELECT `Telegram_ID`, `Full_Name`, `First_Name`, `Username`, `Phone`, `Blocked_At` FROM `Users`
 WHERE `Is_Blocked` = 1 ORDER BY `Telegram_ID` ASC
 LIMIT ' . $Limit . ' OFFSET ' . $Offset
 );
@@ -1326,7 +1326,7 @@ $Date = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format(
 
 try {
 $Rows = Database::getInstance()->fetchAll(
-'SELECT S.`User_ID` AS `User_ID`, COALESCE(NULLIF(U.`Full_Name`, ""), NULLIF(U.`First_Name`, ""), "کاربر") AS `Full_Name`, (S.`Last_Used_GB` - S.`Start_Used_GB`) AS `Gain`
+'SELECT S.`User_ID` AS `User_ID`, COALESCE(NULLIF(U.`Full_Name`, ""), NULLIF(U.`First_Name`, ""), "کاربر") AS `Full_Name`, U.`Username` AS `Username`, (S.`Last_Used_GB` - S.`Start_Used_GB`) AS `Gain`
 FROM `Usage_Snapshots` AS S
 INNER JOIN `Users` AS U ON U.`Telegram_ID` = S.`User_ID`
 WHERE S.`Snapshot_Date` = ? AND (S.`Last_Used_GB` - S.`Start_Used_GB`) > 0
@@ -1353,6 +1353,7 @@ $Clean[] = [
 'User_ID' => (int)($Row['User_ID'] ?? 0),
 'Full_Name' => trim((string)($Row['Full_Name'] ?? '')) ?: 'کاربر',
 'First_Name' => '',
+'Username' => trim((string)($Row['Username'] ?? '')),
 'Gain' => round($Gain, 3),
 ];
 }

@@ -187,6 +187,8 @@ PanelClient::update($UUID, ['telegram_id' => $UserId]);
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 if ($Admin > 0) {
 $Display = trim($FullName) !== '' ? $FullName : (trim((string)($User['Full_Name'] ?? ($User['First_Name'] ?? 'کاربر'))) ?: 'کاربر');
+$JoinUname = ltrim(trim((string)($User['Username'] ?? '')), '@');
+$JoinUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $JoinUname) === 1 ? $JoinUname : '';
 try {
 TelegramClient::sendSystemMessage(
 $Admin,
@@ -196,7 +198,8 @@ Helper::adminGreetingNamed(
 $Admin
 ) . "✅لحظاتی پیش کاربر جدیدی عضو ربات گردید.\n\n👤نام: "
 . "[" . $Display . "](tg://user?id=" . $UserId . ")\n🆔آیدی عددی: `"
-. Helper::toPersian((int)$UserId) . "`"
+. (int)$UserId . "`"
+. ($JoinUname !== '' ? "\n🏷نام کاربری: @{$JoinUname}" : '')
 . Helper::adminFooter()
 );
 } catch (Throwable) {}
@@ -296,6 +299,8 @@ $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAd
 if ($Admin <= 0) return;
 
 try {
+$RegUname = ltrim(trim((string)($Context->Username ?? ($User['Username'] ?? ''))), '@');
+$RegUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $RegUname) === 1 ? $RegUname : '';
 TelegramClient::sendSystemMessage(
 $Admin,
 Helper::adminGreetingNamed(
@@ -304,7 +309,8 @@ Helper::adminGreetingNamed(
 $Admin
 ) . "✅لحظاتی پیش کاربر جدیدی عضو ربات گردید.\n\n👤نام: "
 . "[" . $Context->profileName() . "](tg://user?id=" . $Context->UserId . ")\n🆔آیدی عددی: `"
-. Helper::toPersian((int)$Context->UserId) . "`"
+. (int)$Context->UserId . "`"
+. ($RegUname !== '' ? "\n🏷نام کاربری: @{$RegUname}" : '')
 . Helper::adminFooter()
 );
 }
@@ -953,10 +959,13 @@ $Sub_Text .= "└─📤حجم باقیمانده: *{$Remaining_GB_Label}*";
 $PhoneDisplay = method_exists('Helper', 'formatPhoneDisplay')
 ? Helper::formatPhoneDisplay((string)$Phone)
 : Helper::toPersian((string)$Phone);
-$Profile_Text = "👤نام و نام خانوادگی: *" . Helper::mention((string)$FullName, $Context->UserId) . "*\n"
+$ProfileUname = ltrim(trim((string)($User['Username'] ?? ($Context->Username ?? ''))), '@');
+$ProfileUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $ProfileUname) === 1 ? $ProfileUname : '';
+$Profile_Text = "👤نام و نام خانوادگی: *" . Helper::mention((string)$FullName, $Context->UserId, $ProfileUname) . "*\n"
+. ($ProfileUname !== '' ? "🏷نام کاربری: @{$ProfileUname}\n" : '')
 . "📞شماره موبایل: {$PhoneDisplay} (*اپراتور پایه: {$Operator}*)\n"
 . "💳اعتبار حساب: *{$Balance_Formatted}*\n"
-. "🆔شناسه تلگرام: `" . Helper::toPersian((string)$Context->UserId) . "`\n"
+. "🆔شناسه تلگرام: `" . (int)$Context->UserId . "`\n"
 . "📅تاریخ عضویت: *{$Created_At_Label}*\n"
 . "🕰آخرین بروزرسانی پروفایل: *{$Profile_Updated_Label}*"
 . $Sub_Text;
@@ -1236,7 +1245,7 @@ $Text .= "🔸{$Action}: {$Plan}\n";
 $Text .= "🏷️انجام شده توسط: <b>{$Source_Label}</b>\n";
 
 if ($Actor > 0 && $Actor !== $Context->UserId) {
-$Text .= "👤شناسه مدیر: `" . Helper::toPersian((string)$Actor) . "`\n";
+$Text .= "👤شناسه مدیر: `" . (int)$Actor . "`\n";
 }
 
 if ($Days > 0) {
@@ -1471,7 +1480,10 @@ Repository::addNotification($Context->UserId, 'ticket', '🎫تیکت ایجاد
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 
 if ($Admin > 0) {
-$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مدیریت تیکت ها', $Admin) . "🎫تیکت جدید #{$Ticket_ID}\n➖➖➖➖➖➖➖➖➖\n👤کاربر: " . $Context->profileName() . "\n📋موضوع: {$Subject}\n" . "📂دسته: {$Category_Label}\n🚦اولویت: {$Priority_Label}\n";
+$TicketUserRow = Repository::getUser($Context->UserId);
+$TicketUname = ltrim(trim((string)($Context->Username ?? ($TicketUserRow['Username'] ?? ''))), '@');
+$TicketUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $TicketUname) === 1 ? $TicketUname : '';
+$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مدیریت تیکت ها', $Admin) . "🎫تیکت جدید #{$Ticket_ID}\n➖➖➖➖➖➖➖➖➖\n👤کاربر: [" . $Context->profileName() . "](tg://user?id=" . $Context->UserId . ")\n🆔آیدی: `" . (int)$Context->UserId . "`\n" . ($TicketUname !== '' ? "🏷نام کاربری: @{$TicketUname}\n" : '') . "📋موضوع: {$Subject}\n" . "📂دسته: {$Category_Label}\n🚦اولویت: {$Priority_Label}\n";
 
 if ($Description !== '' && $Description !== 'ندارد') {
 $Admin_Text .= "📝توضیحات: {$Description}\n";
@@ -1622,7 +1634,10 @@ Repository::addTicketMessage($Ticket_ID, $Context->UserId, 'user', $Text, null, 
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 
 if ($Admin > 0) {
-TelegramClient::sendReadableMessage($Admin, null, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مدیریت تیکت ها', $Admin) . "📨پاسخ جدید به تیکت #{$Ticket_ID}\n➖➖➖➖➖➖➖➖➖\n{$Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+$ReplyUserRow = Repository::getUser($Context->UserId);
+$ReplyUname = ltrim(trim((string)($Context->Username ?? ($ReplyUserRow['Username'] ?? ''))), '@');
+$ReplyUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $ReplyUname) === 1 ? $ReplyUname : '';
+TelegramClient::sendReadableMessage($Admin, null, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مدیریت تیکت ها', $Admin) . "📨پاسخ جدید به تیکت #{$Ticket_ID}\n➖➖➖➖➖➖➖➖➖\n👤کاربر: [" . $Context->profileName() . "](tg://user?id=" . $Context->UserId . ")\n🆔آیدی: `" . (int)$Context->UserId . "`\n" . ($ReplyUname !== '' ? "🏷نام کاربری: @{$ReplyUname}\n" : '') . "➖➖➖➖➖➖➖➖➖\n{$Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 [['text' => '🎫مشاهده تیکت', 'callback_data' => 'ticket_view:' . $Ticket_ID]],
 ]));
 if ($Media !== null && !TicketMedia::send($Admin, $Media)) TelegramClient::sendMessage($Admin, '⚠️پیوست دریافت نشد؛ از پیوست های تیکت دوباره تلاش کنید.');

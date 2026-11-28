@@ -237,4 +237,22 @@ AdminFlow::deleteUserConfirm($Admin);
 check(Repository::$UserUpdates === [] && AppAccountRevocation::$Revoked === [], 'network failure does not discard local data or revoke app sessions');
 check(str_contains(TelegramClient::$Text, 'connection timeout'), 'transport error is shown to admin for retry');
 
+// Missing username must omit the username line across user lists, user detail, and device cards
+Database::$Users = [
+8 => ['Telegram_ID' => 8, 'Full_Name' => 'No Username User', 'Username' => '', 'Phone' => '09120000008', 'Is_Blocked' => 0],
+];
+AdminFlow::accountUsers($Admin, 0);
+check(!str_contains(TelegramClient::$Text, 'نام کاربری:') && str_contains(TelegramClient::$Text, '<code>8</code>'), 'accountUsers omits username line when absent and keeps English ID');
+AdminFlow::accountUserView($Admin, 8, 0);
+check(!str_contains(TelegramClient::$Text, 'نام کاربری:') && str_contains(TelegramClient::$Text, '<code>8</code>'), 'accountUserView omits username line when absent and keeps English ID');
+
+Database::$Users = [];
+Database::$Devices = [
+1 => ['ID' => 1, 'Device_ID' => 'dev-u-1', 'Device_Name' => 'Device With Username', 'Owner_Name' => 'Ali', 'Owner_Telegram_ID' => 501, 'Owner_Username' => 'dev_owner', 'Is_Trusted' => 1],
+2 => ['ID' => 2, 'Device_ID' => 'dev-u-2', 'Device_Name' => 'Device No Username', 'Owner_Name' => 'Sara', 'Owner_Telegram_ID' => 502, 'Owner_Username' => '', 'Is_Trusted' => 1],
+];
+AdminFlow::appDevicesMenu($Admin, 0);
+check(str_contains(TelegramClient::$Text, '@dev_owner') && substr_count(TelegramClient::$Text, 'نام کاربری:') === 1, 'appDevicesMenu shows @username only for owners that have one');
+check(str_contains(TelegramClient::$Text, '<code>501</code>') && str_contains(TelegramClient::$Text, '<code>502</code>'), 'appDevicesMenu keeps owner Telegram IDs in English digits');
+
 echo "OK admin device deletion, user deletion and users list ($Count assertions)\n";

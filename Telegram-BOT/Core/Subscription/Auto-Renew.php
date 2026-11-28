@@ -177,10 +177,13 @@ TelegramClient::inlineKeyboard([Common::mainButton()])
 try {
 $Admin_User = Repository::getUser(Environment::getAdminUserId());
 $Admin_Name = trim((string)($Admin_User['Full_Name'] ?? '')) ?: (trim((string)($Admin_User['First_Name'] ?? '')) ?: 'مدیر');
+$Renew_Username = ltrim(trim((string)($User_Now['Username'] ?? '')), '@');
+$Renew_Username = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Renew_Username) === 1 ? $Renew_Username : '';
 $Admin_Text = Helper::adminGreetingNamed($Admin_Name, 'تمدید خودکار', Environment::getAdminUserId())
 . "💰✅تمدید خودکار انجام شد.\n"
-. "├─👤کاربر: " . Helper::mention($Full_Name, $User_ID) . "\n"
-. "├─🆔آیدی: `" . Helper::toPersian((string)$User_ID) . "`\n"
+. "├─👤کاربر: " . Helper::mention($Full_Name, $User_ID, $Renew_Username) . "\n"
+. "├─🆔آیدی: `" . (int)$User_ID . "`\n"
+. ($Renew_Username !== '' ? "├─🏷نام کاربری: @{$Renew_Username}\n" : '')
 . "├─📦پلن: {$Plan_Name}\n"
 . "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
 . "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
