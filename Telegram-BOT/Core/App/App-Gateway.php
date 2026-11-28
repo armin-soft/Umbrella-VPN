@@ -92,6 +92,7 @@ if ($Route === 'auth/resend') { self::resend(self::body()); return; }
 if ($Route === 'auth/signout') { self::signOut(self::body()); return; }
 if ($Route === 'auth/device') { self::heartbeat(self::body()); return; }
 if ($Route === 'account/refresh') { self::refreshAccount(); return; }
+if ($Route === 'account/nightly-report') { self::updateNightlyReport(self::body()); return; }
 if ($Route === 'account/bot-link') { self::botMembershipLink(self::body()); return; }
 if ($Route === 'account/bot-link-status') { self::botMembershipStatus(); return; }
 if ($Route === 'filter/save') { self::saveFilter(self::body()); return; }
@@ -938,6 +939,7 @@ $UUID,
 $LinkedTg = self::syncLinkedBotUserFromPanel($UUID, $LinkedTg, $Account);
 $ChannelState = self::syncChannelState($LinkedTg, $UUID, $Account);
 $Profile = self::accountPayloadWithExtras($Account, $UUID, $LinkedTg, $ChannelState);
+self::syncAndNotifyAppSubscriptionState($UUID, $LinkedTg, $Account, $Profile, (string)($Session['Device_ID'] ?? ''));
 self::touchDeviceSeen((string)$Session['Device_ID'], $UUID, $LinkedTg, trim((string)($Profile['name'] ?? '')), (string)($Session['Token_Hash'] ?? ''));
 try {
 if (class_exists('AppSchema') && method_exists('AppSchema', 'deduplicateTrustedDevices')) {
@@ -1028,7 +1030,9 @@ AppSchema::deduplicateTrustedDevices(Database::getInstance(), $DeviceId, $UUID, 
 }
 } catch (Throwable) {}
 $ChannelState = self::syncChannelState($LinkedTg, $UUID, $PanelAccount);
-$Payload['account'] = self::accountPayloadWithExtras($PanelAccount, $UUID, $LinkedTg, $ChannelState);
+$Profile = self::accountPayloadWithExtras($PanelAccount, $UUID, $LinkedTg, $ChannelState);
+self::syncAndNotifyAppSubscriptionState($UUID, $LinkedTg, $PanelAccount, $Profile, $DeviceId);
+$Payload['account'] = $Profile;
 $Payload['bot_linked'] = $LinkedTg > 0 && (int)($PanelAccount['telegram_id'] ?? 0) === $LinkedTg;
 $Payload['filter'] = self::filterPayload($UUID);
 $Payload['offers'] = self::offersPayload($UUID, $LinkedTg, $PanelAccount);
@@ -1213,6 +1217,66 @@ AppBypass::save($UUID, $settings);
 self::ok(['settings' => self::filterPayload($UUID)]);
 }
 
+private static function isNightlyReportEnabled(string $UUID, int $LinkedTg = 0): bool {
+if ($LinkedTg > 0 && class_exists('Repository')) {
+$ExplicitUser = method_exists('Repository', 'getSetting')
+? trim((string)Repository::getSetting('Nightly_Report_User_' . $LinkedTg, ''))
+: '';
+if ($ExplicitUser !== '') {
+return $ExplicitUser !== '0';
+}
+if ($UUID !== '' && $UUID !== '_' && method_exists('Repository', 'getSetting')) {
+$ExplicitApp = trim((string)Repository::getSetting('Nightly_Report_App_' . $UUID, ''));
+if ($ExplicitApp !== '') {
+return $ExplicitApp !== '0';
+}
+}
+if (method_exists('Repository', 'nightlyReportEnabled')) {
+return Repository::nightlyReportEnabled($LinkedTg);
+}
+}
+if ($UUID !== '' && $UUID !== '_' && class_exists('Repository') && method_exists('Repository', 'getSetting')) {
+return (string)Repository::getSetting('Nightly_Report_App_' . $UUID, '1') !== '0';
+}
+return true;
+}
+
+private static function updateNightlyReport(array $Body): void {
+$Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
+if ($Session === null) {
+self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
+}
+if (!array_key_exists('enabled', $Body)) {
+self::fail(422, 'invalid_settings', 'وضعیت گزارش شبانه ارسال نشد.');
+}
+$RawEnabled = $Body['enabled'];
+$Enabled = is_bool($RawEnabled)
+? $RawEnabled
+: !in_array(strtolower(trim((string)$RawEnabled)), ['0', 'false', 'off', 'no', ''], true);
+
+$UUID = trim((string)($Session['User_UUID'] ?? ''));
+$TelegramId = self::autoLinkTelegramOwner(
+(string)($Session['Device_ID'] ?? ''),
+$UUID,
+(int)($Session['Telegram_ID'] ?? 0)
+);
+$BotUser = self::resolveBotUser($UUID, $TelegramId);
+if ($TelegramId <= 0 && is_array($BotUser)) {
+$TelegramId = (int)($BotUser['Telegram_ID'] ?? 0);
+}
+if ($UUID !== '' && $UUID !== '_' && class_exists('Repository') && method_exists('Repository', 'setSetting')) {
+Repository::setSetting('Nightly_Report_App_' . $UUID, $Enabled ? '1' : '0');
+}
+if ($TelegramId > 0 && class_exists('Repository')) {
+if (method_exists('Repository', 'setNightlyReportEnabled')) {
+Repository::setNightlyReportEnabled($TelegramId, $Enabled);
+} elseif (method_exists('Repository', 'setSetting')) {
+Repository::setSetting('Nightly_Report_User_' . $TelegramId, $Enabled ? '1' : '0');
+}
+}
+self::ok(['nightly_report_enabled' => $Enabled]);
+}
+
 /** Looks up the linked bot `Users` row by Telegram ID or panel UUID. */
 private static function resolveBotUser(string $UUID, int $TelegramId = 0): ?array {
 $Database = Database::getInstance();
@@ -1255,6 +1319,22 @@ if (trim((string)($Profile['telegram_id'] ?? '')) === '' && $LinkedTg > 0) {
 $Profile['telegram_id'] = (string)$LinkedTg;
 }
 $BotUser = self::resolveBotUser($UUID, $LinkedTg);
+$Timing = self::resolveTimingForApp($Account, $BotUser);
+if ($Timing !== [] && !empty($Timing['exact'])) {
+try {
+$Zone = new DateTimeZone('Asia/Tehran');
+$RawStart = trim((string)($Profile['start_date'] ?? ''));
+$RawExp = trim((string)($Profile['expiry_date'] ?? ''));
+$StartHasClock = $RawStart !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $RawStart) !== 1 && !preg_match('/^\d{4}-\d{2}-\d{2}[T\s]00:00:00/', $RawStart);
+$ExpHasClock = $RawExp !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $RawExp) !== 1 && !preg_match('/^\d{4}-\d{2}-\d{2}[T\s]00:00:00/', $RawExp);
+if ((int)($Timing['started_at'] ?? 0) > 0 && !$StartHasClock) {
+$Profile['start_date'] = (new DateTimeImmutable('@' . (int)$Timing['started_at']))->setTimezone($Zone)->format('c');
+}
+if ((int)($Timing['expires_at'] ?? 0) > 0 && !$ExpHasClock) {
+$Profile['expiry_date'] = (new DateTimeImmutable('@' . (int)$Timing['expires_at']))->setTimezone($Zone)->format('c');
+}
+} catch (Throwable) {}
+}
 if ($BotUser !== null) {
 $RawName = trim((string)($Profile['name'] ?? ''));
 $BotName = trim((string)($BotUser['Full_Name'] ?? ''));
@@ -1300,6 +1380,7 @@ $ChannelGraceRemaining = max(0, $GraceSeconds - max(0, time() - $GraceStartedAt)
 $Profile['channel_status'] = $ChannelStatus;
 $Profile['channel_grace_remaining_seconds'] = $ChannelGraceRemaining;
 $Profile['channel_disabled'] = $ChannelDisabled;
+$Profile['nightly_report_enabled'] = self::isNightlyReportEnabled($UUID, $LinkedTg);
 $Base = PanelClient::accountBase($Account);
 $Profile['account_base'] = $Base;
 $Profile['subscription_url'] = self::subscriptionUrl($Account, $Base, $UUID);
@@ -1445,6 +1526,11 @@ $HasTerm = true;
 $Expired = $ExpTs <= time();
 }
 } elseif ($StartRaw !== '' && $Days > 0) {
+$Timing = self::resolveTimingForApp($PanelAccount, $User);
+if ($Timing !== [] && (int)($Timing['expires_at'] ?? 0) > 0) {
+$HasTerm = true;
+$Expired = (int)$Timing['expires_at'] <= time();
+} else {
 $StartDate = substr($StartRaw, 0, 10);
 try {
 $Zone = new DateTimeZone('Asia/Tehran');
@@ -1457,6 +1543,7 @@ $Expired = $End->getTimestamp() <= time();
 }
 }
 } catch (Throwable) {}
+}
 } elseif ($Days > 0) {
 $HasTerm = true;
 }
@@ -1563,19 +1650,479 @@ return [
 ];
 }
 
+private static function resolveTimingForApp(array $Account, ?array $BotUser = null): array {
+if (class_exists('Common') && method_exists('Common', 'resolveServerSubscriptionTiming')) {
+try {
+return Common::resolveServerSubscriptionTiming($Account, $BotUser);
+} catch (Throwable) {}
+}
+
+$Uuid = trim((string)($Account['uuid'] ?? ''));
+$Days = (int)($Account['package_days'] ?? 0);
+$StartRaw = trim((string)($Account['start_date'] ?? ''));
+$StartDate = substr($StartRaw, 0, 10);
+$ExpRaw = trim((string)($Account['expiry_date'] ?? ($Account['expire_date'] ?? ($Account['end_date'] ?? ''))));
+try {
+$Zone = new DateTimeZone('Asia/Tehran');
+if ($ExpRaw !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $ExpRaw) !== 1 && !str_starts_with($ExpRaw, '0000-00-00') && !str_starts_with($ExpRaw, '0001-01-01')) {
+$HasTz = str_contains($ExpRaw, 'Z') || str_contains($ExpRaw, 'z') || preg_match('/[+-]\d{2}:?\d{2}$/', $ExpRaw) === 1;
+$ExpDt = ($HasTz ? new DateTimeImmutable($ExpRaw) : new DateTimeImmutable($ExpRaw, $Zone))->setTimezone($Zone);
+$StartDt = $Days > 0 ? $ExpDt->modify('-' . $Days . ' days') : $ExpDt;
+if ($StartDt instanceof DateTimeImmutable) {
+return [
+'start_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $StartDate) === 1 ? $StartDate : $StartDt->format('Y-m-d'),
+'package_days' => max(0, $Days),
+'started_at' => $StartDt->getTimestamp(),
+'expires_at' => $ExpDt->getTimestamp(),
+'exact' => true,
+];
+}
+}
+if ($Uuid !== '' && class_exists('Repository') && method_exists('Repository', 'getSetting')) {
+$Raw = trim((string)Repository::getSetting('Sub_Timing_' . $Uuid, ''));
+if ($Raw !== '') {
+$Saved = json_decode($Raw, true);
+if (is_array($Saved) && (string)($Saved['start_date'] ?? '') === $StartDate && (int)($Saved['started_at'] ?? 0) > 0) {
+$StartDt = (new DateTimeImmutable('@' . (int)$Saved['started_at']))->setTimezone($Zone);
+$EndDt = ((int)($Saved['package_days'] ?? 0) === $Days && (int)($Saved['expires_at'] ?? 0) > $StartDt->getTimestamp())
+? (new DateTimeImmutable('@' . (int)$Saved['expires_at']))->setTimezone($Zone)
+: ($Days > 0 ? $StartDt->modify('+' . $Days . ' days') : null);
+if ($EndDt instanceof DateTimeImmutable) {
+return [
+'start_date' => $StartDate,
+'package_days' => $Days,
+'started_at' => $StartDt->getTimestamp(),
+'expires_at' => $EndDt->getTimestamp(),
+'exact' => true,
+];
+}
+}
+}
+}
+$ExistingExp = is_array($BotUser) ? (int)($BotUser['Expiration_Time_Stamp'] ?? 0) : 0;
+if ($ExistingExp > 0 && $Days > 0 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $StartDate) === 1) {
+$Midnight = DateTimeImmutable::createFromFormat('!Y-m-d', $StartDate, $Zone);
+$CandEnd = (new DateTimeImmutable('@' . $ExistingExp))->setTimezone($Zone);
+if ($Midnight instanceof DateTimeImmutable) {
+$Expected = $Midnight->modify('+' . $Days . ' days');
+if ($Expected instanceof DateTimeImmutable && $CandEnd->format('Y-m-d') === $Expected->format('Y-m-d') && $CandEnd->format('H:i:s') !== '00:00:00') {
+$CandStart = $CandEnd->modify('-' . $Days . ' days');
+if ($CandStart instanceof DateTimeImmutable) {
+return [
+'start_date' => $StartDate,
+'package_days' => $Days,
+'started_at' => $CandStart->getTimestamp(),
+'expires_at' => $CandEnd->getTimestamp(),
+'exact' => true,
+];
+}
+}
+}
+}
+} catch (Throwable) {}
+return [];
+}
+
+private static function persistTimingForApp(string $Uuid, int $StartedAt, int $Days, string $StartDate = ''): array {
+if (class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+try {
+return Common::recordSubscriptionTiming($Uuid, $StartedAt, $Days, $StartDate);
+} catch (Throwable) {}
+}
+$Uuid = trim($Uuid);
+if ($Uuid === '' || $Uuid === '_' || $StartedAt <= 0 || $Days <= 0) return [];
+try {
+$Zone = new DateTimeZone('Asia/Tehran');
+$Start = (new DateTimeImmutable('@' . $StartedAt))->setTimezone($Zone);
+$End = $Start->modify('+' . $Days . ' days');
+if (!$End instanceof DateTimeImmutable) return [];
+$Record = [
+'uuid' => $Uuid,
+'start_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($StartDate)) === 1 ? trim($StartDate) : $Start->format('Y-m-d'),
+'package_days' => $Days,
+'started_at' => $Start->getTimestamp(),
+'expires_at' => $End->getTimestamp(),
+];
+if (class_exists('Repository') && method_exists('Repository', 'setSetting')) {
+Repository::setSetting('Sub_Timing_' . $Uuid, json_encode($Record, JSON_UNESCAPED_SLASHES) ?: '{}');
+}
+return $Record;
+} catch (Throwable) {
+return [];
+}
+}
+
+private static function devicePlatformLabel(string $DeviceId = '', string $PlatformOverride = ''): string {
+$Raw = trim($PlatformOverride);
+if ($Raw === '' && $DeviceId !== '' && class_exists('Database')) {
+try {
+$Row = Database::getInstance()->fetch('SELECT `Platform` FROM `App_Devices` WHERE `Device_ID` = ? LIMIT 1', [$DeviceId]);
+$Raw = trim((string)($Row['Platform'] ?? ''));
+} catch (Throwable) {}
+}
+$Lower = strtolower($Raw);
+if ($Lower !== '' && str_contains($Lower, 'android')) return 'اپلیکیشن اندروید';
+if ($Lower !== '' && (str_contains($Lower, 'win') || str_contains($Lower, 'desktop'))) return 'نرم افزار ویندوز';
+if ($Raw !== '' && method_exists('Helper', 'formatPlatform')) {
+$Formatted = trim((string)Helper::formatPlatform($Raw));
+if ($Formatted !== '' && $Formatted !== 'نامشخص') return $Formatted;
+}
+return 'برنامه آمبرلا';
+}
+
+private static function formatDateTimeLabelForTg(int $Stamp): string {
+if ($Stamp <= 0) return 'نامشخص';
+if (method_exists('Helper', 'formatExpirationDateTime')) {
+return Helper::formatExpirationDateTime($Stamp);
+}
+if (method_exists('Helper', 'formatExpirationShort')) {
+return Helper::formatExpirationShort($Stamp);
+}
+try {
+return Helper::toPersian((new DateTimeImmutable('@' . $Stamp))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('Y-m-d H:i'));
+} catch (Throwable) {
+return 'نامشخص';
+}
+}
+
+private static function claimAppSettingOnce(string $Key, string $Value = '1'): bool {
+if (!class_exists('Repository') || !method_exists('Repository', 'getSetting') || !method_exists('Repository', 'setSetting')) {
+return false;
+}
+try {
+if (trim((string)Repository::getSetting($Key, '')) !== '') {
+return false;
+}
+Repository::setSetting($Key, $Value);
+return true;
+} catch (Throwable) {
+return false;
+}
+}
+
+private static function notifyTelegramAppFreeSignup(
+int $TelegramId,
+string $UUID,
+array $Account,
+int $StartedAt,
+int $ExpireStamp,
+array $DeviceMeta = []
+): void {
+if ($TelegramId <= 0 || $UUID === '' || $UUID === '_') return;
+$OnceKey = 'AppSignupTgNotice_' . $UUID;
+if (!self::claimAppSettingOnce($OnceKey, (string)time())) return;
+try {
+$User = class_exists('Repository') && method_exists('Repository', 'getUser') ? (Repository::getUser($TelegramId) ?? []) : [];
+$ChatId = (int)(($User['Chat_ID'] ?? 0) ?: $TelegramId);
+if ($ChatId <= 0) return;
+$FullName = trim((string)($User['Full_Name'] ?? ($Account['name'] ?? 'کاربر')));
+$Frame = method_exists('Helper', 'frame')
+? Helper::frame('کاربر', $FullName !== '' ? $FullName : 'کاربر', 'اشتراک رایگان خوش آمدگویی', $TelegramId)
+: '';
+$Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
+$Platform = self::devicePlatformLabel(trim((string)($DeviceMeta['device_id'] ?? '')), trim((string)($DeviceMeta['platform'] ?? '')));
+$Gb = (float)($Account['usage_limit_GB'] ?? self::FREE_PLAN_GB);
+$Days = max(1, (int)($Account['package_days'] ?? self::FREE_PLAN_DAYS));
+$GbLabel = method_exists('Helper', 'formatGB') ? Helper::formatGB($Gb) : Helper::toPersian((string)$Gb) . ' گیگابایت';
+$DurationLabel = $Days === 1 ? '۱ روز (۲۴ ساعت)' : (method_exists('Helper', 'durationLabel') ? Helper::durationLabel($Days) : Helper::toPersian((string)$Days) . ' روز');
+$StartDisplay = self::formatDateTimeLabelForTg($StartedAt);
+$ExpDisplay = self::formatDateTimeLabelForTg($ExpireStamp);
+$Text = $Frame
+. "🎉ثبت نام شما از طریق *{$Platform}* با موفقیت انجام و اشتراک رایگان خوش آمدگویی فعال گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "🎁نوع اشتراک: *اشتراک رایگان ۱ روزه*\n"
+. "📦حجم اشتراک: *{$GbLabel}*\n"
+. "⏳مدت اعتبار: *{$DurationLabel}*\n"
+. "🕒شروع اعتبار: *{$StartDisplay}*\n"
+. "📅پایان اعتبار: *{$ExpDisplay}*"
+. $Footer;
+$Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
+? TelegramClient::inlineKeyboard([
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+Menu::userHome(),
+])
+: TelegramClient::inlineKeyboard([
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+]);
+TelegramClient::sendMessage($ChatId, $Text, $Buttons);
+if (class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
+SystemNotifications::queue(
+$TelegramId,
+'اشتراک رایگان خوش آمدگویی فعال شد',
+$GbLabel . ' · ' . $DurationLabel . ' · پایان اعتبار: ' . $ExpDisplay,
+'app-signup-free:' . $UUID,
+'success'
+);
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][App-Signup-Notice] delivery failed: ' . $Error->getMessage());
+}
+}
+
+private static function notifyTelegramAppClaim(
+int $TelegramId,
+string $UUID,
+string $Type,
+string $Name,
+int $Gb,
+int $Days,
+float $UsageLimit,
+int $StartedAt,
+int $ExpireStamp,
+string $DeviceId = ''
+): void {
+if ($TelegramId <= 0 || $UUID === '' || $UUID === '_') return;
+try {
+$User = class_exists('Repository') && method_exists('Repository', 'getUser') ? (Repository::getUser($TelegramId) ?? []) : [];
+$ChatId = (int)(($User['Chat_ID'] ?? 0) ?: $TelegramId);
+if ($ChatId <= 0) return;
+$FullName = trim((string)($User['Full_Name'] ?? ($User['First_Name'] ?? 'کاربر')));
+$Section = $Type === 'nowruz' ? 'اشتراک نوروزی' : 'اشتراک رایگان';
+$Frame = method_exists('Helper', 'frame')
+? Helper::frame('کاربر', $FullName !== '' ? $FullName : 'کاربر', $Section, $TelegramId)
+: '';
+$Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
+$Platform = self::devicePlatformLabel($DeviceId);
+$GbLabel = method_exists('Helper', 'formatGB') ? Helper::formatGB($UsageLimit) : Helper::toPersian((string)$UsageLimit) . ' گیگابایت';
+$DurationLabel = $Days === 1 ? '۱ روز (۲۴ ساعت)' : (method_exists('Helper', 'durationLabel') ? Helper::durationLabel($Days) : Helper::toPersian((string)$Days) . ' روز');
+$StartDisplay = self::formatDateTimeLabelForTg($StartedAt);
+$ExpDisplay = self::formatDateTimeLabelForTg($ExpireStamp);
+$Text = $Frame
+. "🎁اشتراک *{$Name}* شما از طریق *{$Platform}* با موفقیت فعال گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "⏳مدت اعتبار: *{$DurationLabel}*\n"
+. "📦حجم اشتراک: *{$GbLabel}*\n"
+. "🕒شروع اعتبار: *{$StartDisplay}*\n"
+. "📅پایان اعتبار: *{$ExpDisplay}*"
+. $Footer;
+$Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
+? TelegramClient::inlineKeyboard([
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+Menu::userHome(),
+])
+: TelegramClient::inlineKeyboard([
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+]);
+TelegramClient::sendMessage($ChatId, $Text, $Buttons);
+
+$AdminIds = self::administratorTelegramIds();
+foreach ($AdminIds as $AdminId) {
+if ($AdminId <= 0 || $AdminId === $TelegramId) continue;
+$Mention = method_exists('Helper', 'mention') ? Helper::mention($FullName !== '' ? $FullName : 'کاربر', $TelegramId) : $FullName;
+$AdminFrame = method_exists('Helper', 'adminGreetingNamed')
+? Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی هدیه برنامه', $AdminId)
+: '';
+$AdminFooter = method_exists('Helper', 'adminFooter') ? Helper::adminFooter() : '';
+TelegramClient::sendMessage($AdminId, $AdminFrame
+. "🎁✅دریافت اشتراک *{$Name}* از *{$Platform}*\n"
+. "👤کاربر: {$Mention}\n"
+. "🆔آیدی: `" . Helper::toPersian((string)$TelegramId) . "`\n"
+. "📦حجم: *{$GbLabel}* | ⏳مدت: *{$DurationLabel}*\n"
+. "📅انقضا: *{$ExpDisplay}*"
+. $AdminFooter,
+TelegramClient::inlineKeyboard([[['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $TelegramId]]])
+);
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][App-Claim-Notice] delivery failed: ' . $Error->getMessage());
+}
+}
+
+private static function syncAndNotifyAppSubscriptionState(
+string $UUID,
+int $LinkedTg,
+array $PanelAccount,
+array $Profile,
+string $DeviceId = ''
+): void {
+if ($UUID === '' || $UUID === '_' || $LinkedTg <= 0) return;
+try {
+$User = self::resolveBotUser($UUID, $LinkedTg) ?? [];
+$ChatId = (int)(($User['Chat_ID'] ?? 0) ?: $LinkedTg);
+$FullName = trim((string)($User['Full_Name'] ?? ($Profile['name'] ?? 'کاربر')));
+if ($FullName === '') $FullName = 'کاربر';
+$Days = max(0, (int)($Profile['package_days'] ?? ($PanelAccount['package_days'] ?? 0)));
+$SubName = trim((string)($User['Subscription'] ?? ''));
+if ($SubName === '') {
+$SubName = $Days === 1 ? '۱ روزه' : ($Days > 0 && method_exists('Helper', 'durationLabel') ? Helper::durationLabel($Days) : 'فعلی');
+}
+
+$Now = time();
+$ExpStamp = 0;
+$ExpIso = trim((string)($Profile['expiry_date'] ?? ''));
+if ($ExpIso !== '') {
+$Parsed = strtotime($ExpIso);
+if ($Parsed !== false && $Parsed > 0) $ExpStamp = (int)$Parsed;
+}
+if ($ExpStamp <= 0) {
+$ExpStamp = (int)($User['Expiration_Time_Stamp'] ?? 0);
+}
+
+$LimitGb = (float)($Profile['usage_limit_GB'] ?? ($PanelAccount['usage_limit_GB'] ?? 0));
+$UsedGb = (float)($Profile['current_usage_GB'] ?? ($PanelAccount['current_usage_GB'] ?? 0));
+$StartRaw = substr(trim((string)($Profile['start_date'] ?? ($PanelAccount['start_date'] ?? ''))), 0, 10);
+$IsBlocked = (int)($User['Is_Blocked'] ?? 0) === 1;
+if ($IsBlocked) return;
+
+// 1. Exact expiration reached (including 24h free trials when their exact hour ends).
+if ($ExpStamp > 0 && $ExpStamp <= $Now && $Days > 0) {
+$EventSeed = $User !== [] ? ($User + ['Expiration_Time_Stamp' => $ExpStamp, 'Client_ID' => $UUID]) : ['Client_ID' => $UUID, 'Expiration_Time_Stamp' => $ExpStamp];
+$ExpiredEvent = (class_exists('IppanelClient') && method_exists('IppanelClient', 'subscriptionEvent'))
+? IppanelClient::subscriptionEvent('expired', $EventSeed)
+: ('expired:' . $UUID . ':' . $ExpStamp);
+$ExpireAppKey = 'ExpireNotice_' . hash('sha256', $LinkedTg . ':' . $ExpiredEvent . ':app');
+$ExpireTgKey = 'ExpireNotice_' . hash('sha256', $LinkedTg . ':' . $ExpiredEvent . ':telegram');
+
+$StillActiveOnPanel = !empty($PanelAccount['is_active']) && (!array_key_exists('enable', $PanelAccount) || !empty($PanelAccount['enable']));
+$PanelDisabled = true;
+if ($StillActiveOnPanel) {
+$UpdatedOff = PanelClient::update($UUID, ['is_active' => false, 'enable' => false]);
+$PanelDisabled = is_array($UpdatedOff) && $UpdatedOff !== [];
+}
+if ($User !== []) {
+try {
+Repository::updateUser($LinkedTg, [
+'Client_Status' => '🚫غیر فعال',
+'Server_Is_Active' => 0,
+'Server_Enable' => 0,
+'Expiration_Time_Stamp' => $ExpStamp,
+]);
+} catch (Throwable) {}
+}
+
+$ExpDisplay = self::formatDateTimeLabelForTg($ExpStamp);
+if (self::claimAppSettingOnce($ExpireAppKey, '1') && class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
+SystemNotifications::queue(
+$LinkedTg,
+'انقضای اشتراک',
+'اشتراک ' . $SubName . ' شما در ' . $ExpDisplay . ' به پایان رسید؛ برای ادامه سرویس تمدید کنید.',
+'expired:' . $ExpStamp,
+'warning'
+);
+}
+if ($ChatId > 0 && self::claimAppSettingOnce($ExpireTgKey, '1')) {
+$Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullName, 'انقضای اشتراک', $LinkedTg) : '';
+$Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
+$StatusNotice = $PanelDisabled ? '⚠️اتصال شما از سرور قطع گردید.' : '⚠️اشتراک شما به اتمام رسید و به زودی از سرور قطع خواهد شد.';
+$Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
+? TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+Menu::userHome(),
+])
+: TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+]);
+TelegramClient::sendMessage($ChatId, $Frame . "🌹اشتراک *{$SubName}* شما به اتمام رسید.\n\n📅زمان پایان: *{$ExpDisplay}*\n{$StatusNotice}" . $Footer, $Buttons);
+}
+return;
+}
+
+// 2. Data quota exhausted (e.g. 3 GB free trial or paid plan finished before expiry time).
+$HasFiniteLimit = $LimitGb > 0.0 && $LimitGb < 9999.0;
+if ($HasFiniteLimit && $UsedGb >= $LimitGb && ($ExpStamp <= 0 || $ExpStamp > $Now)) {
+$QuotaEvent = $UUID . ':' . number_format($LimitGb, 2, '.', '') . ':' . $ExpStamp;
+$QuotaAppKey = 'ExhaustedNotice_' . hash('sha256', $LinkedTg . ':' . $QuotaEvent . ':app');
+$QuotaTgKey = 'ExhaustedNotice_' . hash('sha256', $LinkedTg . ':' . $QuotaEvent . ':telegram');
+$FmtGb = static fn(float $V): string => method_exists('Helper', 'formatGB')
+? Helper::formatGB($V)
+: Helper::toPersian((string)round($V, 2)) . ' گیگابایت';
+$LimitLabel = $FmtGb($LimitGb);
+$UsedLabel = $FmtGb($UsedGb);
+$ExpDisplay = $ExpStamp > 0 ? self::formatDateTimeLabelForTg($ExpStamp) : 'نامشخص';
+
+if (self::claimAppSettingOnce($QuotaAppKey, '1') && class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
+SystemNotifications::queue(
+$LinkedTg,
+'اتمام حجم اشتراک',
+'حجم اشتراک ' . $SubName . ' شما (' . $LimitLabel . ') به پایان رسید؛ برای ادامه اتصال تمدید کنید.',
+'exhausted:' . $QuotaEvent,
+'warning'
+);
+}
+if ($ChatId > 0 && self::claimAppSettingOnce($QuotaTgKey, '1')) {
+$Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullName, 'اتمام حجم اشتراک', $LinkedTg) : '';
+$Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
+$Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
+? TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+Menu::userHome(),
+])
+: TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+]);
+TelegramClient::sendMessage($ChatId, $Frame
+. "⚠️حجم اشتراک *{$SubName}* شما به پایان رسید و اتصال متوقف شده است.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "📦حجم کل بسته: *{$LimitLabel}*\n"
+. "📥حجم مصرف شده: *{$UsedLabel}*\n"
+. ($ExpStamp > 0 ? "📅پایان دوره فعلی: *{$ExpDisplay}*\n" : '')
+. "\n💡برای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
+. $Footer, $Buttons);
+}
+return;
+}
+
+// 3. Short-term (<24h, e.g. 1-day free trial) reminder when <= 3 hours remain.
+if ($ExpStamp > $Now && ($ExpStamp - $Now) <= 10800 && $Days > 0 && $Days <= 2) {
+$ShortKey = 'ShortExpiryWarn_' . hash('sha256', $LinkedTg . ':' . $UUID . ':' . $ExpStamp);
+$ExpDisplay = self::formatDateTimeLabelForTg($ExpStamp);
+$RemText = method_exists('Helper', 'remainingDuration') ? Helper::remainingDuration($ExpStamp, 2) : 'کمتر از ۳ ساعت';
+if ($ChatId > 0 && self::claimAppSettingOnce($ShortKey, '1')) {
+$Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullName, 'یادآور پایان اشتراک', $LinkedTg) : '';
+$Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
+$Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
+? TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+Menu::userHome(),
+])
+: TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+]);
+TelegramClient::sendMessage($ChatId, $Frame
+. "⏳کمتر از ۳ ساعت تا پایان اشتراک *{$SubName}* شما باقی مانده است.\n"
+. "├─⌛زمان باقیمانده: *{$RemText}*\n"
+. "└─📅پایان اعتبار: *{$ExpDisplay}*\n\n"
+. "💡برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
+. $Footer, $Buttons);
+if (class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
+SystemNotifications::queue(
+$LinkedTg,
+'هشدار پایان اشتراک',
+'اشتراک ' . $SubName . ' شما در ' . $ExpDisplay . ' به پایان می رسد.',
+'short-warn:' . $ExpStamp,
+'warning'
+);
+}
+}
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][App-State-Notify] failed: ' . $Error->getMessage());
+}
+}
+
 /** Notification delivery must not turn a committed purchase into an error. */
-private static function appPaymentNotice(int $TelegramId, string $Text): void {
+private static function appPaymentNotice(int $TelegramId, string $Text, bool $IncludeVerifyButton = true, string $Section = 'پرداخت زرین پال'): void {
 try {
 $User = class_exists('Repository') && method_exists('Repository', 'getUser') ? Repository::getUser($TelegramId) : [];
 $UserName = trim((string)($User['Full_Name'] ?? ($User['First_Name'] ?? '')));
 $Frame = method_exists('Helper', 'frame')
-? Helper::frame('کاربر', $UserName !== '' ? $UserName : 'کاربر', 'پرداخت زرین پال', $TelegramId)
+? Helper::frame('کاربر', $UserName !== '' ? $UserName : 'کاربر', $Section, $TelegramId)
 : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
-TelegramClient::sendMessage($TelegramId, $Frame . '💳 ' . $Text . $Footer, TelegramClient::inlineKeyboard([
+$Rows = $IncludeVerifyButton
+? [
 [['text' => '✅بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
 [['text' => '💳خرید و تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
-]));
+]
+: (class_exists('Menu') && method_exists('Menu', 'userHome')
+? [
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+Menu::userHome(),
+]
+: [
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+]);
+TelegramClient::sendMessage($TelegramId, $Frame . '💳 ' . $Text . $Footer, TelegramClient::inlineKeyboard($Rows));
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][App-Payment-Notice] delivery failed: ' . $Error->getMessage());
 }
@@ -1587,7 +2134,9 @@ self::ok(self::walletPayload((int)$User['Telegram_ID']));
 }
 
 private static function walletTopup(array $Body): void {
-$User = self::walletUser((string)($Body['token'] ?? self::bearer()));
+$Token = (string)($Body['token'] ?? self::bearer());
+$Session = self::sessionRow($Token);
+$User = self::walletUser($Token);
 $Raw = $Body['amount'] ?? null;
 $Terms = SubscriptionFlow::appWalletTerms();
 if (!(is_int($Raw) || (is_string($Raw) && preg_match('/^[0-9]{1,9}$/D', $Raw) === 1))) self::fail(422, 'invalid_topup', 'مبلغ شارژ باید عدد صحیح به تومان باشد.');
@@ -1603,7 +2152,9 @@ if ($Code === 'gateway_unavailable') self::fail(503, $Code, 'درگاه پردا
 error_log('[Umbrella-Bot][App-Wallet] order failed: ' . $Code);
 self::fail(502, 'gateway_request_failed', 'ساخت درخواست پرداخت ناموفق بود؛ دوباره تلاش کنید.');
 }
-self::appPaymentNotice((int)$User['Telegram_ID'], 'درخواست شارژ کیف پول از برنامه ساخته شد. پس از تأیید درگاه، نتیجه در همین ربات اعلام می شود.');
+$Platform = self::devicePlatformLabel((string)($Session['Device_ID'] ?? ''));
+$AmountLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Amount) : Helper::toPersian((string)$Amount) . ' تومان';
+self::appPaymentNotice((int)$User['Telegram_ID'], "درخواست شارژ کیف پول به مبلغ *{$AmountLabel}* از *{$Platform}* ساخته شد. پس از تأیید درگاه، نتیجه در همین ربات اعلام می شود.");
 self::ok(['status' => 'payment_required', 'pending_id' => self::walletPayload((int)$User['Telegram_ID'])['pending_id'], 'credit' => $Amount,
 'gateway_amount' => (float)$Payment['Amount'], 'fee' => (float)($Payment['Fee'] ?? 0),
 'checkout_url' => Zarinpal::payLink($Payment)]);
@@ -1724,12 +2275,34 @@ if ($Quote !== null && !(is_int($Quote) && $Quote > 0)) self::fail(422, 'invalid
 if ($Quote !== null && $Quote !== $Price) self::fail(409, 'price_changed', 'تعرفه تغییر کرده است؛ پلن ها را تازه سازی و دوباره تأیید کنید.');
 
 $Balance = \Repository::getBalance($UserId);
+$Platform = self::devicePlatformLabel((string)($Session['Device_ID'] ?? ''));
+$PlanName = (string)($Plan['name'] ?? 'اشتراک');
 if ($Balance >= $Price) {
 try {
 $Result = $Type === 'custom'
 ? \SubscriptionFlow::purchaseCustomFromAppWallet($UserId, $Days, $GB, $Quote)
 : \SubscriptionFlow::purchaseFromAppWallet($UserId, $Month, $Quote);
-self::appPaymentNotice($UserId, 'خرید اشتراک از برنامه با موجودی کیف پول انجام و اشتراک فعال شد.');
+$PriceLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Price) : Helper::toPersian((string)$Price) . ' تومان';
+$NewBalanceLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Result['balance']) : Helper::toPersian((string)round((float)$Result['balance'])) . ' تومان';
+$ExpDisplay = self::formatDateTimeLabelForTg((int)($Result['expires_at'] ?? 0));
+self::appPaymentNotice(
+$UserId,
+"خرید *{$PlanName}* از طریق *{$Platform}* با موجودی کیف پول انجام و اشتراک فعال شد.\n"
+. "├─💰مبلغ کسرشده: *{$PriceLabel}*\n"
+. "├─💵موجودی باقیمانده: *{$NewBalanceLabel}*\n"
+. "└─📅پایان اعتبار: *{$ExpDisplay}*",
+false,
+'خرید اشتراک از برنامه'
+);
+if (class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
+SystemNotifications::queue(
+$UserId,
+'اشتراک فعال شد',
+$PlanName . ' · پرداخت از کیف پول: ' . $PriceLabel . ' · اعتبار: ' . $ExpDisplay,
+'app-wallet-purchase:' . (int)($Result['expires_at'] ?? time()) . ':' . md5($PlanName),
+'success'
+);
+}
 self::ok(['status' => 'activated', 'balance' => (int)round($Result['balance']), 'expires_at' => $Result['expires_at'], 'message' => 'اشتراک با موجودی کیف پول مشترک فعال شد.']);
 } catch (Throwable $Error) {
 $Code = $Error->getMessage();
@@ -1761,7 +2334,8 @@ error_log('[Umbrella-Bot][App-Purchase] gateway order creation failed for user '
 self::fail(502, 'gateway_request_failed', 'ساخت درخواست پرداخت انجام نشد؛ دوباره تلاش کنید.');
 }
 $FinalAmount = (float)($Payment['Amount'] ?? ($Price - $Balance));
-self::appPaymentNotice($UserId, 'درخواست پرداخت اشتراک از برنامه ساخته شد. پس از تأیید درگاه، نتیجه در همین ربات اعلام می شود.');
+$PayLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency($FinalAmount) : Helper::toPersian((string)round($FinalAmount)) . ' تومان';
+self::appPaymentNotice($UserId, "درخواست پرداخت *{$PlanName}* از *{$Platform}* (مبلغ درگاه: *{$PayLabel}*) ساخته شد. پس از تأیید درگاه، نتیجه در همین ربات اعلام می شود.");
 self::ok([
 'status' => 'payment_required',
 'checkout_url' => \Zarinpal::payLink($Payment),
@@ -1876,8 +2450,10 @@ Repository::setSetting('App_Free_Claimed_' . $UUID, '1');
 BotConfig::markNowruzClaimed($Uid, $UUID);
 }
 
+self::persistTimingForApp($UUID, $NowTehran->getTimestamp(), $Days, $Today);
 $UsageLimit = (float)max($Gb, (float)($Updated['usage_limit_GB'] ?? $Gb));
 $Fresh = PanelClient::get($UUID) ?? $Updated;
+$ExpDisplay = self::formatDateTimeLabelForTg($ExpireStamp);
 
 if ($Uid > 0 && $User !== null) {
 $Fields = [
@@ -1920,18 +2496,19 @@ Repository::schedule('منقضی اشتراک', $Uid, $ExpireStamp);
 SystemNotifications::queue(
 $Uid,
 $Type === 'free' ? 'اشتراک رایگان فعال شد' : 'اشتراک نوروزی فعال شد',
-\Helper::toPersian((string)$Gb) . ' گیگابایت · ' . \Helper::toPersian((string)$Days) . ' روز اعتبار',
+\Helper::toPersian((string)$Gb) . ' گیگابایت · ' . ($Days === 1 ? '۱ روز (۲۴ ساعت)' : \Helper::toPersian((string)$Days) . ' روز') . ' · پایان اعتبار: ' . $ExpDisplay,
 'claim-' . $Type . ':' . $ExpireStamp,
 'success'
 );
+self::notifyTelegramAppClaim($Uid, $UUID, $Type, $Name, $Gb, $Days, $UsageLimit, $NowTehran->getTimestamp(), $ExpireStamp, (string)($Session['Device_ID'] ?? ''));
 }
 
 $Profile = self::accountPayloadWithExtras($Fresh, $UUID, $Uid);
 
 self::ok([
 'message' => $Type === 'free'
-? 'اشتراک رایگان (۳ گیگابایت، ۱ روز) فعال شد.'
-: 'اشتراک نوروزی (۵ گیگابایت، ۱۳ روز) فعال شد.',
+? 'اشتراک رایگان (۳ گیگابایت، ۲۴ ساعت تا ' . $ExpDisplay . ') فعال شد.'
+: 'اشتراک نوروزی (۵ گیگابایت، ۱۳ روز تا ' . $ExpDisplay . ') فعال شد.',
 'account' => $Profile,
 'filter' => self::filterPayload($UUID),
 'offers' => self::offersPayload($UUID, $Uid, $Fresh),
@@ -2537,7 +3114,7 @@ private static function ping(): void {
 self::ok([
 'time' => gmdate('c'),
 'version' => '4',
-'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert'],
+'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report'],
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 ]);
@@ -3185,6 +3762,12 @@ return [];
 }
 
 $New_UUID = trim((string)($Created['uuid'] ?? ''));
+$Tehran = new DateTimeZone('Asia/Tehran');
+$NowTehran = new DateTimeImmutable('now', $Tehran);
+$StartDateStr = preg_match('/^\d{4}-\d{2}-\d{2}$/', substr(trim((string)($Created['start_date'] ?? '')), 0, 10)) === 1
+? substr(trim((string)$Created['start_date']), 0, 10)
+: $NowTehran->format('Y-m-d');
+$ExpireStamp = $NowTehran->modify('+' . self::FREE_PLAN_DAYS . ' days')->getTimestamp();
 
 if ($New_UUID !== '') {
 try {
@@ -3193,12 +3776,40 @@ Repository::setSetting('App_Free_Claimed_' . $New_UUID, '1');
 catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Gateway] automatic free plan marker failed for masked-' . substr(md5($Phone), 0, 8) . ': ' . $Error->getMessage());
 }
+self::persistTimingForApp($New_UUID, $NowTehran->getTimestamp(), self::FREE_PLAN_DAYS, $StartDateStr);
 }
 
 if ($Telegram_Id > 0 && $New_UUID !== '') {
 self::syncBotUserClientId($Telegram_Id, $New_UUID);
 try { Repository::updateUser($Telegram_Id, ['Free_Plan_Claimed' => 1]); }
 catch (Throwable $Error) { error_log('[Umbrella-Bot][Gateway] automatic free plan user flag failed: ' . $Error->getMessage()); }
+try {
+$FreeLimit = (float)max(self::FREE_PLAN_GB, (float)($Created['usage_limit_GB'] ?? self::FREE_PLAN_GB));
+Repository::updateUser($Telegram_Id, [
+'Subscription' => '۱ روزه',
+'Package_Duration' => method_exists('Helper', 'durationLabel') ? Helper::durationLabel(self::FREE_PLAN_DAYS) : '۱ روز',
+'Package_Start_Date' => method_exists('Helper', 'formatPersianDate') ? Helper::formatPersianDate($NowTehran->getTimestamp()) : $StartDateStr,
+'Expiration_Date' => method_exists('Helper', 'formatExpiration') ? Helper::formatExpiration($ExpireStamp) : $StartDateStr,
+'Expiration_Time_Stamp' => $ExpireStamp,
+'Total_Usage_GB' => $FreeLimit,
+'Used_Usage_GB' => 0.0,
+'Remaining_Usage_GB' => $FreeLimit,
+'Percent_Usage' => 0.0,
+'Client_Status' => '✅فعال',
+'Server_Is_Active' => 1,
+'Server_Enable' => 1,
+'Channel_Client_Disabled_At' => null,
+'Deactivation_Message' => null,
+]);
+if (method_exists('Repository', 'schedule')) {
+Repository::schedule('منقضی اشتراک', $Telegram_Id, $ExpireStamp);
+}
+if (method_exists('Repository', 'addSubscriptionLog')) {
+Repository::addSubscriptionLog($Telegram_Id, 'activate_free', '۱ روزه', self::FREE_PLAN_DAYS, $FreeLimit, $New_UUID, 'app', $Telegram_Id);
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Gateway] automatic free plan user fields failed: ' . $Error->getMessage());
+}
 if ((int)($Created['telegram_id'] ?? 0) !== $Telegram_Id) {
 try {
 $LinkedCreated = method_exists(PanelClient::class, 'linkTelegramId')
@@ -3211,6 +3822,7 @@ $Created['telegram_id'] = $Telegram_Id;
 catch (Throwable $Error) { error_log('[Umbrella-Bot][Gateway] telegram_id link after create failed for ' . $Phone . ': ' . $Error->getMessage()); }
 }
 self::syncLinkedBotUserFromPanel($New_UUID, $Telegram_Id, $Created);
+self::notifyTelegramAppFreeSignup($Telegram_Id, $New_UUID, $Created, $NowTehran->getTimestamp(), $ExpireStamp, $Device_Meta);
 }
 
 Repository::addNotification(null, 'app_signup', 'حساب جدید ساخته شد', $Phone . ' - ' . $Full_Name);

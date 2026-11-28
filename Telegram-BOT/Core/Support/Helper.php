@@ -548,6 +548,22 @@ return 'نامشخص';
 return static::gregorianToJalali($Date->format('Y-m-d'));
 }
 
+public static function formatExpirationDateTime(int $Time_Stamp): string {
+if ($Time_Stamp <= 0) return 'نامشخص';
+
+try {
+$Date = (new DateTimeImmutable('@' . $Time_Stamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
+}
+
+catch (Throwable) {
+return 'نامشخص';
+}
+
+$Shamsi = static::gregorianToJalali($Date->format('Y-m-d'));
+$Clock = static::toPersian($Date->format('H:i'));
+return "{$Shamsi} • ساعت {$Clock}";
+}
+
 
 
 public static function gregorianToJalali(string $GregorianDate): string {

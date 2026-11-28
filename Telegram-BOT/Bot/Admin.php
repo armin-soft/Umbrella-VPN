@@ -6409,8 +6409,9 @@ $Subscription_Label = (method_exists('Helper', 'durationLabel') && !in_array($Pa
 : self::packageLabel($Package_Days);
 }
 
+$Existing_Local = ($Telegram_ID > 0 && method_exists('Repository', 'getUser')) ? Repository::getUser($Telegram_ID) : [];
 $Date_Fields = (class_exists('Common') && method_exists('Common', 'subscriptionFieldsFromServer'))
-? Common::subscriptionFieldsFromServer($Row)
+? Common::subscriptionFieldsFromServer($Row, is_array($Existing_Local) ? $Existing_Local : [])
 : [];
 $Start_Raw = substr(trim((string)($Row['start_date'] ?? '')), 0, 10);
 $Start_Date_Persian = (string)($Date_Fields['Package_Start_Date'] ?? '');
@@ -6682,7 +6683,7 @@ return "❌فاقد آیدی عددی — `{$Server_UUID}`";
 $Remaining = max(0, $Server_Usage_Limit - $Server_Used);
 $Percent = $Server_Usage_Limit > 0 ? round(($Server_Used / $Server_Usage_Limit) * 100, 1) : 0;
 $Date_Fields = (class_exists('Common') && method_exists('Common', 'subscriptionFieldsFromServer'))
-? Common::subscriptionFieldsFromServer($Data)
+? Common::subscriptionFieldsFromServer($Data, is_array($Local_User ?? null) ? $Local_User : [])
 : [];
 $Start_Date_Persian = (string)($Date_Fields['Package_Start_Date'] ?? '');
 $End_Date_Persian = (string)($Date_Fields['Expiration_Date'] ?? '');
@@ -6864,6 +6865,9 @@ $Used_Label = Helper::formatGB($Server_Used);
 $Remaining_Label = Helper::formatGB($Remaining);
 $Percent_Label = Helper::formatPercent($Percent);
 $Days_Label = Helper::toPersian((string)$Server_Package_Days);
+$End_Display = ($End_Timestamp > 0 && method_exists('Helper', 'formatExpirationDateTime'))
+? Helper::formatExpirationDateTime($End_Timestamp)
+: $End_Date_Persian;
 
 $Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران') . "📋جزئیات کامل کاربر از سرور آمبرلا\n"
 . "➖➖➖➖➖➖➖➖➖\n\n"
@@ -6878,7 +6882,7 @@ $Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده ه�
 . "├─📦روزهای بسته: *{$Days_Label} روز*\n"
 . "├─📅مدت دقیق: *{$Duration_Breakdown}*\n"
 . "├─⏱️تاریخ شروع: *{$Start_Date_Persian}*\n"
-. "├─⏳ تاریخ انقضا: *{$End_Date_Persian}*\n"
+. "├─⏳ تاریخ انقضا: *{$End_Display}*\n"
 . "└─🕒زمان باقیمانده: *{$Remaining_Time_Label}*\n\n"
 . "➖➖➖➖➖➖➖➖➖\n"
 . "📊*اطلاعات مصرف:*\n"

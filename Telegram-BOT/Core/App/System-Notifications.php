@@ -110,6 +110,12 @@ $FinalLevel = self::inferLevel($RawBodyForLevel);
 $CleanTitle = 'تمدید اشتراک';
 } elseif ($CleanTitle === 'انقضای اشتراک') {
 $CleanTitle = 'پایان اشتراک';
+} elseif (str_contains($CleanTitle, 'اتمام حجم')) {
+$CleanTitle = 'اتمام حجم اشتراک';
+$FinalLevel = 'warning';
+} elseif (str_contains($CleanTitle, 'نزدیک به پایان')) {
+$CleanTitle = 'هشدار پایان اشتراک';
+$FinalLevel = 'warning';
 } elseif ($CleanTitle === 'فعالسازی پس از عضویت کانال') {
 $CleanTitle = 'اشتراک فعال شد';
 } elseif ($CleanTitle === 'قطع به دلیل عضویت کانال') {
@@ -215,6 +221,7 @@ private static function inferTitle(string $Plain): string {
 if (str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'تمدید شد')) return 'اشتراک تمدید شد';
 if (str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'فعال شد')) return 'اشتراک فعال شد';
 if (str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'تمدید نشد')) return 'خطا در فعال سازی';
+if (str_contains($Plain, 'حجم اشتراک') && (str_contains($Plain, 'پایان رسید') || str_contains($Plain, 'اتمام'))) return 'اتمام حجم اشتراک';
 if (str_contains($Plain, 'کیف پول') && str_contains($Plain, 'شارژ')) return 'شارژ کیف پول';
 if (str_contains($Plain, 'کیف پول') && str_contains($Plain, 'کسر')) return 'برداشت از کیف پول';
 if (str_contains($Plain, 'تیکت') || str_contains($Plain, 'پشتیبانی')) return 'پشتیبانی';
@@ -223,7 +230,7 @@ return 'اعلان سیستم';
 }
 
 private static function inferLevel(string $Plain): string {
-if (str_contains($Plain, '❌') || str_contains($Plain, '⚠️') || str_contains($Plain, '⛔') || str_contains($Plain, 'فعال نشد')) return 'warning';
+if (str_contains($Plain, '❌') || str_contains($Plain, '⚠️') || str_contains($Plain, '⛔') || str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'به پایان رسید') || str_contains($Plain, 'به اتمام رسید')) return 'warning';
 if (str_contains($Plain, '✅') || str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'شارژ شد')) return 'success';
 return 'info';
 }

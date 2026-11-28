@@ -141,6 +141,31 @@ class _SettingsPageState extends State<SettingsPage>
     with WidgetsBindingObserver {
   SettingsCategory? _section;
   bool _httpsCaBusy = false;
+  bool _savingNightlyReport = false;
+
+  Future<void> _toggleNightlyReport(
+    AuthController auth,
+    ToastController toasts,
+    bool enabled,
+  ) async {
+    if (_savingNightlyReport) return;
+    setState(() => _savingNightlyReport = true);
+    try {
+      final bool ok = await auth.setNightlyReportEnabled(enabled);
+      if (!mounted) return;
+      if (ok) {
+        toasts.success(
+          enabled ? 'گزارش شبانه مصرف فعال شد' : 'گزارش شبانه مصرف خاموش شد',
+        );
+      } else if (auth.error.isNotEmpty) {
+        toasts.error('تغییر گزارش شبانه انجام نشد', auth.error);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _savingNightlyReport = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -497,6 +522,7 @@ class _SettingsPageState extends State<SettingsPage>
     ToastController toasts,
     AppSettings cfg,
   ) {
+    final AuthController? auth = context.maybeWatch<AuthController>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -630,6 +656,22 @@ class _SettingsPageState extends State<SettingsPage>
                 value: cfg.occasionEffects,
                 onChanged: settings.setOccasionEffects,
               ),
+              if (auth != null && auth.signedIn) ...<Widget>[
+                const Divider(height: AppMetrics.space3),
+                ToggleRow(
+                  key: const ValueKey<String>('settings-nightly-report-toggle'),
+                  icon: Icons.nightlight_round,
+                  title: 'گزارش شبانه مصرف در تلگرام',
+                  subtitle: _savingNightlyReport
+                      ? 'در حال همگام سازی با ربات تلگرام...'
+                      : auth.account.nightlyReportEnabled
+                          ? 'فعال است؛ هر شب گزارش مصرف در ربات ارسال می شود (همگام با ربات)'
+                          : 'خاموش است (تغییر این گزینه با ربات تلگرام همگام می شود)',
+                  value: auth.account.nightlyReportEnabled,
+                  onChanged: (bool next) =>
+                      _toggleNightlyReport(auth, toasts, next),
+                ),
+              ],
               const Divider(height: AppMetrics.space4),
               Wrap(
                 spacing: AppMetrics.space2,

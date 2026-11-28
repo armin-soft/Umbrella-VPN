@@ -53,6 +53,7 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   bool _syncInFlight = false;
+  bool _savingNightlyReport = false;
   bool _accountFresh = false;
   bool _wasTabActive = false;
   DateTime _now = DateTime.now();
@@ -774,12 +775,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 ? 'منقضی شده'
                 : (daysLeft > 0
                     ? '${Fa.grouped(daysLeft)} روز'
-                    : '${Fa.num(remDuration.inHours)} ساعت')),
+                    : Fa.spanFa(remDuration, includeMinutes: true))),
         caption: expiry == null
             ? 'بدون محدودیت زمانی'
             : (expired
-                ? 'پایان در ${Fa.tehranDate(expiry)}'
-                : 'تا ${Fa.longDate(Fa.toTehran(expiry))}'),
+                ? 'پایان در ${Fa.tehranCompactDateTime(expiry, seconds: false)}'
+                : 'تا ${Fa.longDate(Fa.toTehran(expiry))} • ساعت ${Fa.tehranClock(expiry, seconds: false)}'),
       ),
       _AccountMetricTile(
         icon: Icons.trending_up_rounded,
@@ -938,7 +939,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     renewalNotice: renewalNotice,
                     renewalTone: renewalTone,
                   ),
-                  _buildProfileTab(account: account, name: name, toasts: toasts),
+                  _buildProfileTab(
+                    auth: auth,
+                    account: account,
+                    name: name,
+                    toasts: toasts,
+                  ),
                 ],
               ),
             ),
@@ -1191,7 +1197,32 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _toggleNightlyReport(
+    AuthController auth,
+    ToastController toasts,
+    bool enabled,
+  ) async {
+    if (_savingNightlyReport) return;
+    setState(() => _savingNightlyReport = true);
+    try {
+      final bool ok = await auth.setNightlyReportEnabled(enabled);
+      if (!mounted) return;
+      if (ok) {
+        toasts.success(
+          enabled ? 'گزارش شبانه مصرف فعال شد' : 'گزارش شبانه مصرف خاموش شد',
+        );
+      } else if (auth.error.isNotEmpty) {
+        toasts.error('تغییر گزارش شبانه انجام نشد', auth.error);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _savingNightlyReport = false);
+      }
+    }
+  }
+
   Widget _buildProfileTab({
+    required AuthController auth,
     required Account account,
     required String name,
     required ToastController toasts,
@@ -1329,6 +1360,20 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
+                const Divider(height: AppMetrics.space3),
+                ToggleRow(
+                  key: const ValueKey<String>('account-nightly-report-toggle'),
+                  icon: Icons.nightlight_round,
+                  title: 'گزارش شبانه مصرف در تلگرام',
+                  subtitle: _savingNightlyReport
+                      ? 'در حال همگام سازی با ربات تلگرام...'
+                      : account.nightlyReportEnabled
+                          ? 'فعال است؛ هر شب گزارش مصرف در ربات ارسال می شود (همگام با ربات)'
+                          : 'خاموش است (تغییر این گزینه با ربات تلگرام همگام می شود)',
+                  value: account.nightlyReportEnabled,
+                  onChanged: (bool next) =>
+                      _toggleNightlyReport(auth, toasts, next),
+                ),
               ],
             ),
           ),
@@ -1615,7 +1660,7 @@ class _DaysCard extends StatelessWidget {
                     Text(
                       start == null
                           ? 'تاریخ شروع پس از نخستین اتصال ثبت می شود'
-                          : 'سپری شده از شروع: ${Fa.spanFa(elapsed, includeMinutes: false)}',
+                          : 'سپری شده از شروع: ${elapsed.inDays > 0 ? Fa.spanFa(elapsed, includeMinutes: false) : Fa.spanFa(elapsed, includeMinutes: true)}',
                       style: Theme.of(context)
                           .textTheme
                           .labelMedium
@@ -1652,7 +1697,7 @@ class _DaysCard extends StatelessWidget {
             label: 'تاریخ شروع بسته',
             value: start == null
                 ? 'ثبت نشده'
-                : '${Fa.tehranFullDate(start)} (${Fa.tehranDate(start)})',
+                : '${Fa.tehranFullDateTime(start, seconds: false)} (${Fa.tehranDate(start)})',
             tooltip: true,
           ),
           const Divider(height: AppMetrics.space2),
@@ -1661,7 +1706,7 @@ class _DaysCard extends StatelessWidget {
             label: 'تاریخ پایان اعتبار',
             value: expiry == null
                 ? 'نامحدود'
-                : '${Fa.tehranFullDate(expiry)} (${Fa.tehranDate(expiry)})',
+                : '${Fa.tehranFullDateTime(expiry, seconds: false)} (${Fa.tehranDate(expiry)})',
             valueColor: expired ? colors.danger : colors.textPrimary,
             tooltip: true,
           ),
@@ -2035,9 +2080,7 @@ class _ActiveSubscriptionCard extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     final String expiryLabel = expiry == null
         ? 'بدون محدودیت زمانی'
-        : (daysLeft > 0
-            ? '${Fa.grouped(daysLeft)} روز باقی مانده'
-            : Fa.spanFa(account.remainingDuration()));
+        : '${daysLeft > 0 ? '${Fa.grouped(daysLeft)} روز باقی مانده' : Fa.spanFa(account.remainingDuration())} (تا ${Fa.tehranCompactDateTime(expiry, seconds: false)})';
 
     return GlassCard(
       key: const ValueKey<String>('account-active-subscription'),

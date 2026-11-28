@@ -2038,12 +2038,16 @@ object UmbrellaSecurityScanner {
             }
         }.getOrDefault(emptyList())
 
-        val enabledA11y = runCatching {
-            AndroidSettings.Secure.getString(
-                context.contentResolver,
-                AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            ) ?: ""
-        }.getOrDefault("").lowercase()
+        val enabledA11y = if (quick) {
+            ""
+        } else {
+            runCatching {
+                AndroidSettings.Secure.getString(
+                    context.contentResolver,
+                    AndroidSettings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                ) ?: ""
+            }.getOrDefault("").lowercase()
+        }
 
         var scannedFiles = 0
         for (app in packages) {
@@ -2063,7 +2067,7 @@ object UmbrellaSecurityScanner {
                 loaded
             }
             val hit = matchKnownPackageOrLabel(app.packageName, label, selfPkg)
-                ?: inspectInstalledAppBehavioralRisk(context, pm, app, label, enabledA11y)
+                ?: (if (!quick) inspectInstalledAppBehavioralRisk(context, pm, app, label, enabledA11y) else null)
                 ?: continue
             val sha = packageSigningSha256(pm, app.packageName)
             findings.putIfAbsent(
@@ -2086,6 +2090,7 @@ object UmbrellaSecurityScanner {
             )
         }
 
+        if (!quick) {
         // Recursive bounded scan across accessible app-private, downloads, Telegram, media, and documents folders
         val candidateDirs = candidateWatchDirectories(context, quick = quick)
         val dirMaxDepth = if (quick) 1 else 3
@@ -2194,6 +2199,7 @@ object UmbrellaSecurityScanner {
                     "blockedByPolicy" to true,
                 ),
             )
+        }
         }
 
         // Live conflicting VPN tunnel detection when Umbrella itself is disconnected

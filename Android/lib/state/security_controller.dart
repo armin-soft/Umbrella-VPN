@@ -300,6 +300,8 @@ class SecurityScannerController extends ChangeNotifier {
       final SecurityScanResult rawResult = await _native.scanDeviceSecurity();
       return await _evaluateScanResult(rawResult, updateLastResult: true);
     } catch (error) {
+      _hasCompletedInitialScan = true;
+      _lastScannedAt ??= DateTime.now();
       AppLogger.instance.add('خطا در پایش امنیتی: $error', level: 'warning');
       return _lastResult;
     } finally {
@@ -530,21 +532,29 @@ class SecurityScannerController extends ChangeNotifier {
     await _syncServerAlertsIfNeeded(_lastResult);
   }
 
-  /// پیش از هر بار اتصال بررسی می کند دستگاه پاک باشد؛ در غیر این صورت اتصال مسدود می شود.
+  /// پیش از هر بار اتصال بررسی می کند دستگاه پاک باشد؛ اما هرگز اتصال را پشت اتمام اسکن کامل اولیه معطل نمی کند.
   Future<SecurityScanResult> ensureCleanBeforeConnect() async {
-    if (!_lastResult.hasThreats) {
-      final SecurityScanResult? quick =
-          await NativeBridge.quickScanDeviceSecurity(_native);
-      if (quick != null) {
-        final SecurityScanResult evaluated =
-            await _evaluateScanResult(quick, updateLastResult: false);
-        if (evaluated.hasThreats) {
-          _lastMessage =
-              'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
-          notifyListeners();
-        }
-        return evaluated;
+    if (_native.runtimeType == NativeBridge && !_lastResult.hasThreats) {
+      SecurityScanResult? quick;
+      try {
+        quick = await NativeBridge.quickScanDeviceSecurity(_native).timeout(
+          const Duration(milliseconds: 600),
+          onTimeout: () => null,
+        );
+      } catch (_) {
+        quick = null;
       }
+      if (quick == null) {
+        return _lastResult;
+      }
+      final SecurityScanResult evaluated =
+          await _evaluateScanResult(quick, updateLastResult: false);
+      if (evaluated.hasThreats) {
+        _lastMessage =
+            'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
+        notifyListeners();
+      }
+      return evaluated;
     }
     final SecurityScanResult result = await scanNow(silent: false);
     if (result.hasThreats) {

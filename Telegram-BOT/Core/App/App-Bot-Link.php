@@ -322,15 +322,63 @@ $Db->execute('UPDATE `App_SignIn_Requests` SET `Telegram_ID` = ? WHERE `User_UUI
 $Db->execute('UPDATE `App_Bot_Link_Requests` SET `Used_At` = ? WHERE `Token_Hash` = ?', [time(), hash('sha256', $Token)]);
 });
 self::clearPendingToken($Context->UserId);
+if (class_exists('Repository') && method_exists('Repository', 'getSetting') && method_exists('Repository', 'setNightlyReportEnabled')) {
+try {
+$App_Nightly = trim((string)Repository::getSetting('Nightly_Report_App_' . $UUID, ''));
+$User_Nightly = trim((string)Repository::getSetting('Nightly_Report_User_' . $Context->UserId, ''));
+if ($App_Nightly !== '' && $User_Nightly === '') {
+Repository::setNightlyReportEnabled($Context->UserId, $App_Nightly !== '0');
+}
+} catch (Throwable) {}
+}
+$Synced_User = null;
 if (is_array($Linked_Panel) && class_exists('Common') && method_exists('Common', 'syncSubscriptionFromServer') && method_exists('Repository', 'getUser')) {
 try {
 $Fresh_User = Repository::getUser($Context->UserId);
 if ($Fresh_User !== []) {
-Common::syncSubscriptionFromServer($Fresh_User, $Linked_Panel);
+$Synced_User = Common::syncSubscriptionFromServer($Fresh_User, $Linked_Panel);
 }
 } catch (Throwable) {}
 }
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '✅حساب برنامه و ربات متصل شد. اطلاعات در پنل و برنامه همگام می شود.' . self::footerText());
+$Summary_Lines = '';
+if (is_array($Linked_Panel)) {
+$Sub_Label = is_array($Synced_User) ? trim((string)($Synced_User['Subscription'] ?? '')) : '';
+$Pkg_Days = (int)($Linked_Panel['package_days'] ?? 0);
+if ($Sub_Label === '' && $Pkg_Days > 0) {
+$Sub_Label = $Pkg_Days === 1 ? '۱ روزه (۲۴ ساعت)' : (method_exists('Helper', 'durationLabel') ? Helper::durationLabel($Pkg_Days) : Helper::toPersian((string)$Pkg_Days) . ' روزه');
+}
+$Limit_GB = (float)($Linked_Panel['usage_limit_GB'] ?? 0);
+$Used_GB = (float)($Linked_Panel['current_usage_GB'] ?? 0);
+$Rem_GB = max(0.0, $Limit_GB - $Used_GB);
+$Exp_Stamp = is_array($Synced_User) ? (int)($Synced_User['Expiration_Time_Stamp'] ?? 0) : 0;
+if ($Sub_Label !== '' || $Limit_GB > 0 || $Exp_Stamp > 0) {
+$Summary_Lines .= "\n➖➖➖➖➖➖➖➖➖\n💎وضعیت فعلی اشتراک شما:";
+if ($Sub_Label !== '') {
+$Summary_Lines .= "\n├─🪪بسته: " . $Sub_Label;
+}
+if ($Limit_GB > 0) {
+$Fmt = static fn(float $V): string => method_exists('Helper', 'formatGB')
+? Helper::formatGB($V)
+: Helper::toPersian(rtrim(rtrim(number_format($V, 2, '.', ''), '0'), '.')) . ' گیگابایت';
+$Summary_Lines .= "\n├─📦حجم باقیمانده: " . $Fmt($Rem_GB) . ' از ' . $Fmt($Limit_GB);
+}
+if ($Exp_Stamp > 0) {
+$Exp_Text = method_exists('Helper', 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Exp_Stamp)
+: (method_exists('Helper', 'formatExpirationShort') ? Helper::formatExpirationShort($Exp_Stamp) : '');
+if ($Exp_Text !== '') {
+$Summary_Lines .= "\n└─📅پایان اعتبار: " . $Exp_Text;
+}
+}
+}
+}
+$Link_Markup = class_exists('Menu') && method_exists('TelegramClient', 'inlineKeyboard')
+? TelegramClient::inlineKeyboard([
+[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+Menu::userHome(),
+])
+: [];
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '✅حساب برنامه و ربات متصل شد. اطلاعات در پنل و برنامه همگام می شود.' . $Summary_Lines . self::footerText(), $Link_Markup);
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][App-Bot-Link] ' . $Error->getMessage());
 if ($Error->getMessage() === 'expired') {

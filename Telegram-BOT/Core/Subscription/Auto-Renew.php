@@ -135,6 +135,10 @@ $Renew_Fields = [
 'Channel_Client_Disabled_At' => null,
 ];
 $Json = $Response['Json'] ?? null;
+$Resolved_Uuid = is_array($Json) && !empty($Json['uuid']) ? trim((string)$Json['uuid']) : $Client_ID;
+if (class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now->getTimestamp(), $Days, $Today);
+}
 if (is_array($Json)) {
 foreach ([
 'ed25519_private_key' => 'ED_25519_Private_Key',
@@ -153,15 +157,19 @@ Repository::updateUser($User_ID, $Renew_Fields);
 $User_Now = Repository::getUser($User_ID);
 $Full_Name = (string)($User_Now['Full_Name'] ?? '');
 
+$Expire_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($New_Expire->getTimestamp())
+: Helper::formatExpirationShort($New_Expire->getTimestamp());
+
 TelegramClient::sendSystemMessage(
-(int)($User_Now['Chat_ID'] ?? 0),
+(int)(($User_Now['Chat_ID'] ?? 0) ?: $User_ID),
 Helper::frame('کاربر', $Full_Name, 'تمدید خودکار', $User_ID)
 . "✨*تمدید خودکار اشتراک با موفقیت انجام شد.*\n"
 . "├─📦پلن: {$Plan_Name}\n"
 . "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
 . "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
 . "├─💵موجودی کیف پول: " . Helper::formatCurrency((float)(Repository::getBalance($User_ID))) . "\n"
-. "└─📅تاریخ انقضای جدید: " . Helper::formatExpirationShort($New_Expire->getTimestamp())
+. "└─📅تاریخ انقضای جدید: " . $Expire_Display
 . Helper::userFooter(),
 TelegramClient::inlineKeyboard([Common::mainButton()])
 );
@@ -176,7 +184,7 @@ $Admin_Text = Helper::adminGreetingNamed($Admin_Name, 'تمدید خودکار',
 . "├─📦پلن: {$Plan_Name}\n"
 . "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
 . "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
-. "└─📅انقضای جدید: " . Helper::formatExpirationShort($New_Expire->getTimestamp())
+. "└─📅انقضای جدید: " . $Expire_Display
 . Helper::adminFooter();
 
 TelegramClient::sendSystemMessage(Environment::getAdminUserId(), $Admin_Text, TelegramClient::inlineKeyboard([

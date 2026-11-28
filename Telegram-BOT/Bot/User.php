@@ -773,6 +773,10 @@ $Rows[] = [Menu::button('✏️ویرایش پروفایل', 'ویرایش پر�
 }
 if (self::nightlyMenuVisible($User, $Live)) {
 $On = Repository::nightlyReportEnabled($Context->UserId);
+$Client_ID = trim((string)($User['Client_ID'] ?? ''));
+if ($On && $Client_ID !== '' && $Client_ID !== '_' && method_exists('Repository', 'getSetting') && trim((string)Repository::getSetting('Nightly_Report_User_' . $Context->UserId, '')) === '' && (string)Repository::getSetting('Nightly_Report_App_' . $Client_ID, '1') === '0') {
+$On = false;
+}
 $Rows[] = [Menu::button($On ? '🔔گزارش شبانه: روشن — خاموش کردن' : '🔕گزارش شبانه: خاموش — روشن کردن', $On ? 'nightly_report_off' : 'nightly_report_on')];
 }
 self::categoryMenu($Context, 'حساب کاربری', $Rows);
@@ -789,7 +793,13 @@ self::categoryMenu($Context, 'دستگاه من', Menu::rows([
 
 public static function setNightlyReport(Context $Context, bool $Enabled): void {
 [$User, $Live] = self::subscriptionMenuState($Context->UserId, true);
-if (self::nightlyMenuVisible($User, $Live)) Repository::setNightlyReportEnabled($Context->UserId, $Enabled);
+if (self::nightlyMenuVisible($User, $Live)) {
+Repository::setNightlyReportEnabled($Context->UserId, $Enabled);
+$Client_ID = trim((string)($User['Client_ID'] ?? ''));
+if ($Client_ID !== '' && $Client_ID !== '_' && method_exists('Repository', 'setSetting')) {
+Repository::setSetting('Nightly_Report_App_' . $Client_ID, $Enabled ? '1' : '0');
+}
+}
 self::accountMenu($Context);
 }
 
@@ -908,7 +918,9 @@ $Fmt_GB = static fn(float $Gb): string => method_exists(Helper::class, 'formatGB
 $Remaining_Time = method_exists(Helper::class, 'remainingDuration')
 ? Helper::remainingDuration($Exp_Stamp)
 : ($Exp_Stamp > 0 ? Helper::toPersian((string)$Exp_Stamp) : 'نامشخص');
-$Exp_Date_Label = $Exp_Stamp > 0 ? Helper::formatExpirationShort($Exp_Stamp) : 'نامشخص';
+$Exp_Date_Label = $Exp_Stamp > 0
+? (method_exists(Helper::class, 'formatExpirationDateTime') ? Helper::formatExpirationDateTime($Exp_Stamp) : Helper::formatExpirationShort($Exp_Stamp))
+: 'نامشخص';
 
 $Used_Label = $Fmt_GB($Used_GB);
 $Total_Label = $Is_Unlimited ? 'نامحدود' : $Fmt_GB($Total_GB);
@@ -1697,7 +1709,10 @@ $Text .= "├─🧮<b>میانگین مصرف ۷ روز اخیر:</b> <b>نام
 $Text .= "\n💎<b>وضعیت اشتراک:</b>\n";
 $Text .= "├─🪪<b>نوع اشتراک:</b> <b>{$Subscription}</b>\n";
 $Text .= "├─⏳<b>زمان باقیمانده:</b> <b>" . Helper::remainingDuration($Exp_Stamp) . "</b>\n";
-$Text .= "├─📅<b>تاریخ انقضا:</b> <b>" . ($Exp_Stamp > 0 ? Helper::formatExpirationShort($Exp_Stamp) : 'نامشخص') . "</b>\n";
+$Usage_Exp_Label = $Exp_Stamp > 0
+? (method_exists(Helper::class, 'formatExpirationDateTime') ? Helper::formatExpirationDateTime($Exp_Stamp) : Helper::formatExpirationShort($Exp_Stamp))
+: 'نامشخص';
+$Text .= "├─📅<b>تاریخ انقضا:</b> <b>" . $Usage_Exp_Label . "</b>\n";
 $Text .= "└─🕓<b>آخرین اتصال:</b> " . ($Is_Online ? "🟢" : "⚪️") . " <b>" . $Last_Online_Label . "</b>\n";
 
 $Text .= Helper::userFooter();

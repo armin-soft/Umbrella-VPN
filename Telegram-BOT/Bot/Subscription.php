@@ -1058,6 +1058,9 @@ if (is_array($Data) && ($Response['StatusCode'] ?? 0) < 300 && isset($Data['uuid
 $Gb = max($Gb, (int)round((float)($Data['usage_limit_GB'] ?? 0)));
 if ($Type === 'free') {
 Repository::updateUser($Context->UserId, ['Free_Plan_Claimed' => 1]);
+if (method_exists(Repository::class, 'setSetting')) {
+Repository::setSetting('App_Free_Claimed_' . (string)$Data['uuid'], '1');
+}
 } elseif ($Type === 'nowruz') {
 BotConfig::markNowruzClaimed($Context->UserId, (string)$Data['uuid']);
 }
@@ -1813,8 +1816,27 @@ ServerClient::updateUser((string)$Data['uuid'], $Profile_Push);
 }
 
 $Greeting = Common::greet($Context, 'فعالسازی اشتراک');
+$Resolved_Uuid = trim((string)($Data['uuid'] ?? ''));
+if ($Resolved_Uuid !== '' && class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now_Tehran->getTimestamp(), $Days, $Now_Tehran->format('Y-m-d'));
+}
 
-TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت فعال گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+$Chat_ID = (int)(($Context->ChatId > 0 ? $Context->ChatId : ($User['Chat_ID'] ?? 0)) ?: $User_ID);
+$Duration_Badge = $Days === 1 ? '۱ روز (۲۴ ساعت)' : self::durationLabel($Days);
+$Start_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Now_Tehran->getTimestamp())
+: Helper::formatPersianDate($Now_Tehran->getTimestamp(), true);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Expire_Time_Stamp)
+: Helper::formatExpirationShort($Expire_Time_Stamp);
+$Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB((float)$Gb) : Helper::toPersian((string)$Gb) . ' گیگابایت';
+
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت فعال گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
+. "📦حجم اشتراک: *{$Gb_Label}*\n"
+. "🕒شروع اعتبار: *{$Start_Display}*\n"
+. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
@@ -1892,6 +1914,9 @@ return;
 
 $Usage_Limit = (float)max($Gb, (float)($Data['usage_limit_GB'] ?? $Gb));
 $Resolved_Uuid = (string)($Data['uuid'] ?? $Client_ID);
+if ($Resolved_Uuid !== '' && class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now_Tehran->getTimestamp(), $Days, $Today);
+}
 $User_Fields = [
 'Client_ID'  => $Resolved_Uuid,
 'Subscription'  => $Name,
@@ -1935,7 +1960,22 @@ BotConfig::markNowruzClaimed($User_ID, $Resolved_Uuid);
 }
 Repository::updateUserSession($User_ID, ['Pending_Plan' => null]);
 
-TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت تمدید گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+$Chat_ID = (int)(($Context->ChatId > 0 ? $Context->ChatId : ($User['Chat_ID'] ?? 0)) ?: $User_ID);
+$Duration_Badge = $Days === 1 ? '۱ روز (۲۴ ساعت)' : self::durationLabel($Days);
+$Start_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Now_Tehran->getTimestamp())
+: Helper::formatPersianDate($Now_Tehran->getTimestamp(), true);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Expire_Time_Stamp)
+: Helper::formatExpirationShort($Expire_Time_Stamp);
+$Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB($Usage_Limit) : Helper::toPersian((string)$Usage_Limit) . ' گیگابایت';
+
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت تمدید گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
+. "📦حجم اشتراک: *{$Gb_Label}*\n"
+. "🕒شروع اعتبار: *{$Start_Display}*\n"
+. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));

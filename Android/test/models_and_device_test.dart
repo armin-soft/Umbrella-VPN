@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:umbrella_vpn/core/app_config.dart';
+import 'package:umbrella_vpn/core/persian.dart';
 import 'package:umbrella_vpn/core/storage.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
@@ -327,6 +328,38 @@ void main() {
       expect(await ctrl.downloadAndInstall(), isFalse);
       expect(ctrl.error, contains('معتبر یا کامل نیست'));
       expect(File(native.installedPaths.last).existsSync(), isFalse);
+    });
+  });
+
+  group('24-hour subscription timing & Tehran clock formatting', () {
+    test('1-day plan activated at 16:00 remains active past midnight for a full 24h', () {
+      final Account freePlan = Account.fromJson(<String, dynamic>{
+        'uuid': '11111111-2222-3333-4444-555555555555',
+        'is_active': true,
+        'enable': true,
+        'usage_limit_GB': 3.0,
+        'current_usage_GB': 0.2,
+        'package_days': 1,
+        'start_date': '2026-11-22T16:00:00+03:30',
+        'expiry_date': '2026-11-23T16:00:00+03:30',
+      });
+
+      final DateTime afterMidnightTehran =
+          DateTime.utc(2026, 11, 23, 0, 10).subtract(Fa.tehranOffset);
+      final DateTime exactExpiryTehran =
+          DateTime.utc(2026, 11, 23, 16, 0).subtract(Fa.tehranOffset);
+
+      expect(freePlan.isExpiredAt(afterMidnightTehran), isFalse);
+      expect(
+        freePlan.remainingDuration(afterMidnightTehran),
+        const Duration(hours: 15, minutes: 50),
+      );
+      expect(freePlan.isExpiredAt(exactExpiryTehran), isTrue);
+      expect(
+        Fa.tehranFullDateTime(freePlan.effectiveExpiryDate, seconds: false),
+        contains('۱۶:۰۰'),
+      );
+      expect(Fa.packageTitleFa(1), contains('۲۴ ساعت'));
     });
   });
 }

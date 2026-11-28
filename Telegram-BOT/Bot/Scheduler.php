@@ -95,6 +95,7 @@ self::purgeOldDailyNoticesIfDue();
 self::purgeUserActivityIfDue();
 self::checkChannelMemberships();
 self::sendExpiryWarnings();
+self::sendShortTermExpiryWarnings();
 self::sendDailyReportIfDue();
 self::sendUserUsageReportsIfDue();
 self::sendNowruzWishesIfDue();
@@ -279,6 +280,7 @@ Repository::removeSchedule((int)$Job['ID']);
 
 self::catchExpiredSubscriptions();
 self::autoRefreshUsages();
+self::catchExhaustedSubscriptions();
 self::processAutoRenewals();
 self::processPaymentQueue();
 }
@@ -326,7 +328,7 @@ if (trim((string)($User['Deactivation_Message'] ?? '')) !== '') continue;
 $Status = (string)($User['Client_Status'] ?? '');
 if ($Status !== '' && str_contains($Status, 'غیر')) continue;
 
-$Chat_ID = (int)($User['Chat_ID'] ?? 0);
+$Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Phone = (string)($User['Phone'] ?? '');
 $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
 $Subscription = trim((string)($User['Subscription'] ?? ''));
@@ -334,6 +336,9 @@ $Exp_Stamp = (int)($User['Expiration_Time_Stamp'] ?? 0);
 if ($Subscription === '' || $Exp_Stamp <= $Now) continue;
 
 $Remaining_Label = Helper::remainingDuration($Exp_Stamp);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Exp_Stamp)
+: (method_exists(Helper::class, 'formatExpirationShort') ? Helper::formatExpirationShort($Exp_Stamp) : '');
 $Event = implode(':', [$User_ID, $Exp_Stamp, $Days]);
 
 // هر مرز انقضا برای هر اشتراک فقط یک بار و برای هر کاربر در کل روز حداکثر
@@ -351,8 +356,9 @@ $Telegram_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':telegram');
 if (!self::hasSetting($Telegram_Key) && self::claimDaily('renewal_tg', $User_ID, $Today)) {
 if (self::claimOnce($Telegram_Key, '1')) {
 Repository::setSetting($Telegram_Key, '1');
+$Expire_Line = $Exp_Display !== '' ? "\n📅تاریخ پایان: *{$Exp_Display}*" : '';
 $Message = "⚠️اشتراک {$Subscription} شما " . Helper::toPersian((string)$Days)
-. " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
+. " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
 $Result = TelegramClient::sendMessage(
 $Chat_ID,
 Helper::frame('کاربر', $Full_Name, 'تمدید اشتراک', $User_ID) . "📨{$Message}" . Helper::userFooter(),
@@ -695,6 +701,10 @@ $Chat_ID = (int)($U['Chat_ID'] ?? 0);
 if ($User_ID <= 0 || isset($Seen_Users[$User_ID])) continue;
 $Seen_Users[$User_ID] = true;
 if (!Repository::nightlyReportEnabled($User_ID)) continue;
+$U_Client = trim((string)($U['Client_ID'] ?? ''));
+if ($U_Client !== '' && $U_Client !== '_' && method_exists('Repository', 'getSetting') && trim((string)Repository::getSetting('Nightly_Report_User_' . $User_ID, '')) === '' && (string)Repository::getSetting('Nightly_Report_App_' . $U_Client, '1') === '0') {
+continue;
+}
 $U = Repository::getUser($User_ID) ?? [];
 $Live = $Live_Map[$User_ID] ?? null;
 if (!self::nightlyRecipientEligible($U, $Live)) continue;
@@ -727,7 +737,10 @@ $Exp_Stamp = (int)($U['Expiration_Time_Stamp'] ?? 0);
 $Expire_Line = "⏳زمان باقیمانده اشتراک: *" . Helper::remainingDuration($Exp_Stamp) . "*\n";
 
 if ($Exp_Stamp > 0) {
-$Expire_Line .= "📅تاریخ انقضا: *" . Helper::formatExpirationShort($Exp_Stamp) . "*\n";
+$Expire_Str = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Exp_Stamp)
+: Helper::formatExpirationShort($Exp_Stamp);
+$Expire_Line .= "📅تاریخ انقضا: *" . $Expire_Str . "*\n";
 }
 
 $Last_Online_Line = "📡آخرین اتصال: *" . ($Live === null ? 'نامشخص (دادهٔ زنده در دسترس نیست)' : 'نامشخص') . "*\n";
@@ -769,6 +782,9 @@ $Fresh_User = Repository::getUser($User_ID) ?? [];
 if (!Repository::nightlyReportEnabled($User_ID)
 || !self::nightlyRecipientEligible($Fresh_User, $Live)) continue;
 $Client_Key = trim((string)($Fresh_User['Client_ID'] ?? ($U['Client_ID'] ?? '')));
+if ($Client_Key !== '' && $Client_Key !== '_' && method_exists('Repository', 'getSetting') && trim((string)Repository::getSetting('Nightly_Report_User_' . $User_ID, '')) === '' && (string)Repository::getSetting('Nightly_Report_App_' . $Client_Key, '1') === '0') {
+continue;
+}
 if ($Chat_ID > 0 && isset($Seen_Chats[$Chat_ID])) continue;
 if ($Client_Key !== '' && $Client_Key !== '_' && isset($Seen_Clients[$Client_Key])) continue;
 if (!self::claimDaily('nightly_report', $User_ID, $Today)) continue;
@@ -877,6 +893,167 @@ $User_ID = (int)($Row['Telegram_ID'] ?? 0);
 
 if ($User_ID <= 0) continue;
 self::expireSubscription($User_ID);
+}
+}
+
+private static function catchExhaustedSubscriptions(): void {
+if (!Repository::tryCronLock('exhausted_notices', 300)) return;
+
+try {
+$Now = time();
+$Rows = Database::getInstance()->fetchAll(
+"SELECT `Telegram_ID` FROM `Users`
+WHERE `Is_Blocked` = 0
+AND `Subscription` IS NOT NULL AND `Subscription` != ''
+AND `Total_Usage_GB` IS NOT NULL AND `Total_Usage_GB` > 0 AND `Total_Usage_GB` < 9999
+AND `Used_Usage_GB` IS NOT NULL AND `Used_Usage_GB` >= `Total_Usage_GB`
+AND (`Expiration_Time_Stamp` IS NULL OR `Expiration_Time_Stamp` <= 0 OR `Expiration_Time_Stamp` > ?)",
+[$Now]
+);
+if (!is_array($Rows) || $Rows === []) return;
+
+$Seen = [];
+foreach ($Rows as $Row) {
+$User_ID = (int)($Row['Telegram_ID'] ?? 0);
+if ($User_ID <= 0 || isset($Seen[$User_ID])) continue;
+$Seen[$User_ID] = true;
+
+$User = Repository::getUser($User_ID);
+if (!is_array($User) || $User === [] || (int)($User['Is_Blocked'] ?? 0) !== 0) continue;
+if (trim((string)($User['Deactivation_Message'] ?? '')) !== '') continue;
+$Status = (string)($User['Client_Status'] ?? '');
+if ($Status !== '' && str_contains($Status, 'غیر')) continue;
+
+$Subscription = trim((string)($User['Subscription'] ?? ''));
+$Uuid = trim((string)($User['Client_ID'] ?? ''));
+$Limit = (float)($User['Total_Usage_GB'] ?? 0);
+$Used = (float)($User['Used_Usage_GB'] ?? 0);
+$Exp_Stamp = (int)($User['Expiration_Time_Stamp'] ?? 0);
+if ($Subscription === '' || $Uuid === '' || $Uuid === '_' || $Limit <= 0.0 || $Limit >= 9999.0 || $Used < $Limit) continue;
+if ($Exp_Stamp > 0 && $Exp_Stamp <= $Now) continue;
+
+$Quota_Event = $Uuid . ':' . number_format($Limit, 2, '.', '') . ':' . $Exp_Stamp;
+$App_Key = 'ExhaustedNotice_' . hash('sha256', $User_ID . ':' . $Quota_Event . ':app');
+$Tg_Key = 'ExhaustedNotice_' . hash('sha256', $User_ID . ':' . $Quota_Event . ':telegram');
+$Limit_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB($Limit) : Helper::toPersian((string)round($Limit, 2)) . ' گیگابایت';
+$Used_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB($Used) : Helper::toPersian((string)round($Used, 2)) . ' گیگابایت';
+$Exp_Display = $Exp_Stamp > 0
+? (method_exists(Helper::class, 'formatExpirationDateTime') ? Helper::formatExpirationDateTime($Exp_Stamp) : Helper::formatExpirationShort($Exp_Stamp))
+: '';
+
+if (!self::hasSetting($App_Key) && self::claimOnce($App_Key, '1')) {
+SystemNotifications::queue(
+$User_ID,
+'اتمام حجم اشتراک',
+'حجم اشتراک ' . $Subscription . ' شما (' . $Limit_Label . ') به پایان رسید؛ برای ادامه اتصال تمدید کنید.',
+'exhausted:' . $Quota_Event,
+'warning'
+);
+}
+
+$Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
+if ($Chat_ID > 0 && !self::hasSetting($Tg_Key) && self::claimOnce($Tg_Key, '1')) {
+Repository::setSetting($Tg_Key, '1');
+$Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
+$Exp_Line = $Exp_Display !== '' ? "📅پایان دوره فعلی: *{$Exp_Display}*\n" : '';
+TelegramClient::sendMessage(
+$Chat_ID,
+Helper::frame('کاربر', $Full_Name, 'اتمام حجم اشتراک', $User_ID)
+. "⚠️حجم اشتراک *{$Subscription}* شما به پایان رسید و اتصال متوقف شده است.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "📦حجم کل بسته: *{$Limit_Label}*\n"
+. "📥حجم مصرف شده: *{$Used_Label}*\n"
+. $Exp_Line
+. "\n💡برای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
+. Helper::userFooter(),
+TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+Common::mainButton(),
+])
+);
+}
+}
+} finally {
+Repository::releaseCronLock('exhausted_notices');
+}
+}
+
+private static function sendShortTermExpiryWarnings(): void {
+if (!Repository::tryCronLock('short_expiry_warnings', 600)) return;
+
+try {
+$Now = time();
+$Rows = Database::getInstance()->fetchAll(
+"SELECT `Telegram_ID` FROM `Users`
+WHERE `Is_Blocked` = 0
+AND `Subscription` IS NOT NULL AND `Subscription` != ''
+AND `Expiration_Time_Stamp` IS NOT NULL
+AND `Expiration_Time_Stamp` > ?
+AND `Expiration_Time_Stamp` <= ?",
+[$Now, $Now + 10800]
+);
+if (!is_array($Rows) || $Rows === []) return;
+
+$Seen = [];
+foreach ($Rows as $Row) {
+$User_ID = (int)($Row['Telegram_ID'] ?? 0);
+if ($User_ID <= 0 || isset($Seen[$User_ID])) continue;
+$Seen[$User_ID] = true;
+
+$User = Repository::getUser($User_ID);
+if (!is_array($User) || $User === [] || (int)($User['Is_Blocked'] ?? 0) !== 0) continue;
+if (trim((string)($User['Deactivation_Message'] ?? '')) !== '') continue;
+$Status = (string)($User['Client_Status'] ?? '');
+if ($Status !== '' && str_contains($Status, 'غیر')) continue;
+
+$Subscription = trim((string)($User['Subscription'] ?? ''));
+$Uuid = trim((string)($User['Client_ID'] ?? ''));
+$Exp_Stamp = (int)($User['Expiration_Time_Stamp'] ?? 0);
+if ($Subscription === '' || $Uuid === '' || $Uuid === '_' || $Exp_Stamp <= $Now || ($Exp_Stamp - $Now) > 10800) continue;
+
+$Raw_Days = (string)($User['Package_Duration'] ?? '');
+$Norm_Days = method_exists(Helper::class, 'toEnglish')
+? Helper::toEnglish($Raw_Days)
+: strtr($Raw_Days, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+$Days = (int)preg_replace('/[^0-9]/', '', $Norm_Days);
+if ($Days <= 0 || $Days > 2) continue;
+
+$Short_Key = 'ShortExpiryWarn_' . hash('sha256', $User_ID . ':' . $Uuid . ':' . $Exp_Stamp);
+if (self::hasSetting($Short_Key) || !self::claimOnce($Short_Key, '1')) continue;
+
+$Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
+$Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
+$Rem_Label = Helper::remainingDuration($Exp_Stamp, 2);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Exp_Stamp)
+: Helper::formatExpirationShort($Exp_Stamp);
+
+SystemNotifications::queue(
+$User_ID,
+'هشدار پایان اشتراک',
+'اشتراک ' . $Subscription . ' شما در ' . $Exp_Display . ' به پایان می رسد.',
+'short-warn:' . $Exp_Stamp,
+'warning'
+);
+
+if ($Chat_ID > 0) {
+TelegramClient::sendMessage(
+$Chat_ID,
+Helper::frame('کاربر', $Full_Name, 'یادآور پایان اشتراک', $User_ID)
+. "⏳کمتر از ۳ ساعت تا پایان اشتراک *{$Subscription}* شما باقی مانده است.\n"
+. "├─⌛زمان باقیمانده: *{$Rem_Label}*\n"
+. "└─📅پایان اعتبار: *{$Exp_Display}*\n\n"
+. "💡برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
+. Helper::userFooter(),
+TelegramClient::inlineKeyboard([
+[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+Common::mainButton(),
+])
+);
+}
+}
+} finally {
+Repository::releaseCronLock('short_expiry_warnings');
 }
 }
 
@@ -1168,7 +1345,7 @@ return;
 
 $Full_Name = (string)($Row['Full_Name'] ?? 'کاربر');
 $Phone = (string)($Row['Phone'] ?? '');
-$Chat_ID = (int)($Row['Chat_ID'] ?? 0);
+$Chat_ID = (int)(($Row['Chat_ID'] ?? 0) ?: $User_ID);
 $Client_ID = (string)($Row['Client_ID'] ?? '');
 $Keep_For_Auto_Renew = trim((string)($Row["Auto_Renew_Plan"] ?? "")) !== "";
 $Server_Disabled = true;
@@ -1204,8 +1381,12 @@ SystemNotifications::queue($User_ID, 'انقضای اشتراک', 'اشتراک 
 if ($Chat_ID > 0) {
 $Expire_Tg_Key = 'ExpireNotice_' . hash('sha256', $User_ID . ':' . $Expired_Event . ':telegram');
 if (!self::hasSetting($Expire_Tg_Key) && self::claimDaily('expired_tg', $User_ID) && self::claimOnce($Expire_Tg_Key, '1')) {
+$Exp_Stamp_For_Notice = (int)($Row['Expiration_Time_Stamp'] ?? 0);
+$Exp_Line = ($Exp_Stamp_For_Notice > 0 && method_exists(Helper::class, 'formatExpirationDateTime'))
+? "\n📅زمان پایان: *" . Helper::formatExpirationDateTime($Exp_Stamp_For_Notice) . "*"
+: '';
 $Status_Notice = $Server_Disabled ? '⚠️اتصال شما از سرور قطع گردید.' : '⚠️سرور موقتا در دسترس نیست. اشتراک شما به زودی در سرور نیز غیرفعال خواهد شد.';
-TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $User_ID) . "🌹اشتراک {$Subscription} شما به اتمام رسید.\n\n{$Status_Notice}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $User_ID) . "🌹اشتراک {$Subscription} شما به اتمام رسید.{$Exp_Line}\n\n{$Status_Notice}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Common::mainButton(),
 ]));

@@ -433,7 +433,44 @@ bool VerifyWindowsCatalogSignature(const std::wstring& path) {
 }
 
 bool VerifyTrustedWindowsSignature(const std::wstring& path) {
-  return VerifyAuthenticodeSignature(path) || VerifyWindowsCatalogSignature(path);
+  if (path.empty()) return false;
+  WIN32_FILE_ATTRIBUTE_DATA fad = {};
+  uint64_t fsize = 0;
+  uint64_t ftime = 0;
+  bool has_stamp = false;
+  if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fad) &&
+      (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+    fsize = (static_cast<uint64_t>(fad.nFileSizeHigh) << 32) |
+            static_cast<uint64_t>(fad.nFileSizeLow);
+    ftime = (static_cast<uint64_t>(fad.ftLastWriteTime.dwHighDateTime) << 32) |
+            static_cast<uint64_t>(fad.ftLastWriteTime.dwLowDateTime);
+    has_stamp = true;
+  }
+  struct SigCacheEntry {
+    uint64_t size = 0;
+    uint64_t time = 0;
+    bool trusted = false;
+  };
+  static std::mutex sig_cache_mutex;
+  static std::unordered_map<std::wstring, SigCacheEntry> sig_cache;
+  if (has_stamp) {
+    std::lock_guard<std::mutex> lock(sig_cache_mutex);
+    const auto it = sig_cache.find(path);
+    if (it != sig_cache.end() && it->second.size == fsize &&
+        it->second.time == ftime) {
+      return it->second.trusted;
+    }
+  }
+  const bool trusted =
+      VerifyAuthenticodeSignature(path) || VerifyWindowsCatalogSignature(path);
+  if (has_stamp) {
+    std::lock_guard<std::mutex> lock(sig_cache_mutex);
+    if (sig_cache.size() >= 2048 && sig_cache.find(path) == sig_cache.end()) {
+      sig_cache.clear();
+    }
+    sig_cache[path] = SigCacheEntry{fsize, ftime, trusted};
+  }
+  return trusted;
 }
 
 std::string NormalizeWinPathLower(std::string value) {
@@ -582,22 +619,7 @@ bool ContainsIdentifierToken(const std::string& haystack_lower,
 /// Optional live Windows Antimalware Scan Interface (AMSI) check via dynamic loading.
 class AmsiScanner {
  public:
-  AmsiScanner() {
-    module_ = LoadLibraryW(L"amsi.dll");
-    if (module_ == nullptr) return;
-    init_fn_ = reinterpret_cast<InitFn>(GetProcAddress(module_, "AmsiInitialize"));
-    uninit_fn_ = reinterpret_cast<UninitFn>(GetProcAddress(module_, "AmsiUninitialize"));
-    open_fn_ = reinterpret_cast<OpenSessionFn>(GetProcAddress(module_, "AmsiOpenSession"));
-    close_fn_ = reinterpret_cast<CloseSessionFn>(GetProcAddress(module_, "AmsiCloseSession"));
-    scan_fn_ = reinterpret_cast<ScanBufferFn>(GetProcAddress(module_, "AmsiScanBuffer"));
-    if (init_fn_ && open_fn_ && scan_fn_) {
-      if (SUCCEEDED(init_fn_(L"UmbrellaVPNSecurity", &ctx_)) && ctx_ != nullptr) {
-        if (FAILED(open_fn_(ctx_, &session_))) {
-          session_ = nullptr;
-        }
-      }
-    }
-  }
+  AmsiScanner() = default;
 
   ~AmsiScanner() {
     if (close_fn_ && ctx_ && session_) close_fn_(ctx_, session_);
@@ -605,7 +627,8 @@ class AmsiScanner {
     if (module_) FreeLibrary(module_);
   }
 
-  bool ScanFile(const std::wstring& path, int* out_result) const {
+  bool ScanFile(const std::wstring& path, int* out_result) {
+    EnsureInitialized();
     if (!ctx_ || !scan_fn_) return false;
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -633,12 +656,32 @@ class AmsiScanner {
   }
 
  private:
+  void EnsureInitialized() {
+    if (initialized_) return;
+    initialized_ = true;
+    module_ = LoadLibraryW(L"amsi.dll");
+    if (module_ == nullptr) return;
+    init_fn_ = reinterpret_cast<InitFn>(GetProcAddress(module_, "AmsiInitialize"));
+    uninit_fn_ = reinterpret_cast<UninitFn>(GetProcAddress(module_, "AmsiUninitialize"));
+    open_fn_ = reinterpret_cast<OpenSessionFn>(GetProcAddress(module_, "AmsiOpenSession"));
+    close_fn_ = reinterpret_cast<CloseSessionFn>(GetProcAddress(module_, "AmsiCloseSession"));
+    scan_fn_ = reinterpret_cast<ScanBufferFn>(GetProcAddress(module_, "AmsiScanBuffer"));
+    if (init_fn_ && open_fn_ && scan_fn_) {
+      if (SUCCEEDED(init_fn_(L"UmbrellaVPNSecurity", &ctx_)) && ctx_ != nullptr) {
+        if (FAILED(open_fn_(ctx_, &session_))) {
+          session_ = nullptr;
+        }
+      }
+    }
+  }
+
   using InitFn = HRESULT(WINAPI*)(LPCWSTR, void**);
   using UninitFn = void(WINAPI*)(void*);
   using OpenSessionFn = HRESULT(WINAPI*)(void*, void**);
   using CloseSessionFn = void(WINAPI*)(void*, void*);
   using ScanBufferFn = HRESULT(WINAPI*)(void*, PVOID, ULONG, LPCWSTR, void*, int*);
 
+  bool initialized_ = false;
   HMODULE module_ = nullptr;
   InitFn init_fn_ = nullptr;
   UninitFn uninit_fn_ = nullptr;
@@ -2633,7 +2676,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
   const std::string win_dir = ToLowerAscii(ToUtf8(win_dir_w));
 
   // 1. Running processes inspection (cached PE version metadata; skip Windows system binaries)
-  const auto processes = SnapshotProcesses(true, win_dir, true);
+  const auto processes = SnapshotProcesses(!quick, win_dir, true);
   report.scanned_processes = static_cast<int>(processes.size());
   for (const auto& proc : processes) {
     if (IsUmbrellaSafeBinary(proc.path.empty() ? proc.name : proc.path)) continue;
@@ -2691,16 +2734,33 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     if (IsSystemNoiseProcess(proc.lower_name)) continue;
     const std::wstring proc_wpath = ToWide(proc.path);
     const std::string proc_plower = ToLowerAscii(proc.path);
-    if (!proc.path.empty() && IsNonRemovableSystemFileW(proc_wpath, proc_plower)) {
-      continue;
+    if (!proc.path.empty()) {
+      if (quick) {
+        if (IsProtectedWindowsSystemPath(proc_plower)) continue;
+      } else if (IsNonRemovableSystemFileW(proc_wpath, proc_plower)) {
+        continue;
+      }
     }
 
-    const bool proc_signed = !proc.path.empty() && VerifyTrustedWindowsSignature(proc_wpath);
+    const bool proc_in_sys_or_pf =
+        !proc_plower.empty() &&
+        ((!win_dir.empty() && proc_plower.rfind(win_dir, 0) == 0) ||
+         proc_plower.find(":\\program files\\") != std::string::npos ||
+         proc_plower.find(":\\program files (x86)\\") != std::string::npos);
+    const bool proc_signed = quick
+        ? proc_in_sys_or_pf
+        : (!proc.path.empty() && VerifyTrustedWindowsSignature(proc_wpath));
     const std::string combined =
         proc.name + " " + proc.path + " " + proc.product_name + " " +
         proc.company_name + " " + proc.cmdline;
     const SignatureHit sig = MatchKnownThreatText(combined, !proc_signed);
     if (sig.matched) {
+      const bool verified_sig = quick
+          ? (!proc.path.empty() && VerifyTrustedWindowsSignature(proc_wpath))
+          : proc_signed;
+      if (quick && verified_sig && sig.category == "malware") {
+        continue;
+      }
       SecurityThreatEntry item;
       item.key = sig.family_key;
       item.name = sig.name;
@@ -2713,7 +2773,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       item.process_name = proc.name;
       item.active = true;
       if (!proc.path.empty()) {
-        item.signed_valid = proc_signed;
+        item.signed_valid = verified_sig;
         item.sha256 = ComputeFileSha256(proc_wpath);
       }
       add_finding(std::move(item));
@@ -2721,7 +2781,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     }
 
     // Live binary + AMSI inspection for active non-system unsigned processes outside Program Files
-    if (!proc.path.empty() && !win_dir.empty() && !proc_signed) {
+    if (!quick && !proc.path.empty() && !win_dir.empty() && !proc_signed) {
       const bool in_windows = proc_plower.rfind(win_dir, 0) == 0;
       const bool in_program_files =
           proc_plower.find(":\\program files\\") != std::string::npos ||
@@ -2780,6 +2840,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     }
   }
 
+  if (!quick) {
   // 2. Installed programs (Registry Uninstall)
   std::vector<RegistryAppRecord> reg_apps;
   EnumerateUninstallRoot(
@@ -3697,6 +3758,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       }
     }
   }
+  }  // end if (!quick)
 
   report.threats.reserve(findings.size());
   for (auto& kv : findings) {

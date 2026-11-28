@@ -139,6 +139,10 @@ class AuthController extends ChangeNotifier {
   bool _savingFilter = false;
   bool get savingFilter => _savingFilter;
 
+  bool _savingNightlyReport = false;
+  bool get savingNightlyReport => _savingNightlyReport;
+  bool get nightlyReportEnabled => account.nightlyReportEnabled;
+
   bool _claimingOffer = false;
   bool get claimingOffer => _claimingOffer;
   String _claimingPlanType = '';
@@ -1282,6 +1286,8 @@ class AuthController extends ChangeNotifier {
           ? next.accountBase
           : prev.accountBase,
       emergencyEnabled: emergencyEnabledOverride ?? next.emergencyEnabled,
+      nightlyReportEnabled:
+          _savingNightlyReport ? prev.nightlyReportEnabled : next.nightlyReportEnabled,
     );
   }
 
@@ -1312,7 +1318,8 @@ class AuthController extends ChangeNotifier {
         a.emergencyEnabled == b.emergencyEnabled &&
         a.channelStatus == b.channelStatus &&
         a.channelGraceRemainingSeconds == b.channelGraceRemainingSeconds &&
-        a.channelDisabled == b.channelDisabled;
+        a.channelDisabled == b.channelDisabled &&
+        a.nightlyReportEnabled == b.nightlyReportEnabled;
   }
 
   static bool _subscriptionNeedsResync(Account prev, Account next) {
@@ -1577,6 +1584,68 @@ class AuthController extends ChangeNotifier {
       return false;
     } finally {
       _savingFilter = false;
+      notifyListeners();
+    }
+  }
+
+  /// فعال یا غیرفعال کردن گزارش شبانه مصرف با همگام سازی دوطرفه با ربات تلگرام.
+  Future<bool> setNightlyReportEnabled(bool enabled) async {
+    final SessionData? session = _session;
+    if (session == null || session.token.isEmpty || _savingNightlyReport) {
+      return false;
+    }
+    final bool previous = session.account.nightlyReportEnabled;
+    _savingNightlyReport = true;
+    _error = '';
+    _session = session.copyWith(
+      account: session.account.copyWith(nightlyReportEnabled: enabled),
+    );
+    notifyListeners();
+    try {
+      final bool confirmed = await _gateway.setNightlyReport(
+        token: session.token,
+        enabled: enabled,
+      );
+      final SessionData? current = _session;
+      if (current != null && current.token == session.token) {
+        _session = current.copyWith(
+          account: current.account.copyWith(nightlyReportEnabled: confirmed),
+        );
+        await _store.writeJson(StoreKeys.session, _session!.toJson());
+      }
+      _log.add(
+        confirmed
+            ? 'گزارش شبانه مصرف فعال شد.'
+            : 'گزارش شبانه مصرف غیرفعال شد.',
+      );
+      return true;
+    } on ApiError catch (error) {
+      final SessionData? current = _session;
+      if (current != null && current.token == session.token) {
+        _session = current.copyWith(
+          account: current.account.copyWith(nightlyReportEnabled: previous),
+        );
+      }
+      if (error.code == 'device_revoked') {
+        await _handleDeviceRevoked(error.message);
+      } else {
+        _error = error.message;
+        _logError(error.message);
+      }
+      return false;
+    } catch (_) {
+      final SessionData? current = _session;
+      if (current != null && current.token == session.token) {
+        _session = current.copyWith(
+          account: current.account.copyWith(nightlyReportEnabled: previous),
+        );
+      }
+      const String fallback = 'تغییر وضعیت گزارش شبانه ناموفق بود؛ دوباره تلاش کنید.';
+      _error = fallback;
+      _logError(fallback);
+      return false;
+    } finally {
+      _savingNightlyReport = false;
       notifyListeners();
     }
   }

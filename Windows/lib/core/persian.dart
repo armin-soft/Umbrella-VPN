@@ -499,6 +499,9 @@ class Fa {
     if (packageDays <= 0) {
       return 'نامحدود زمانی';
     }
+    if (packageDays == 1) {
+      return 'یک روزه (${num(24)} ساعت)';
+    }
     if (packageDays == 365 || packageDays == 366) {
       return 'یک ساله (${grouped(packageDays)} روز)';
     }

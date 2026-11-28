@@ -633,6 +633,7 @@ class Account {
     this.channelStatus = 'member',
     this.channelGraceRemainingSeconds = 0,
     this.channelDisabled = false,
+    this.nightlyReportEnabled = true,
   });
 
   final int panelId;
@@ -662,6 +663,7 @@ class Account {
   final String channelStatus;
   final int channelGraceRemainingSeconds;
   final bool channelDisabled;
+  final bool nightlyReportEnabled;
 
   Account copyWith({
     int? panelId,
@@ -692,6 +694,7 @@ class Account {
     String? channelStatus,
     int? channelGraceRemainingSeconds,
     bool? channelDisabled,
+    bool? nightlyReportEnabled,
   }) {
     return Account(
       panelId: panelId ?? this.panelId,
@@ -722,6 +725,7 @@ class Account {
       channelGraceRemainingSeconds:
           channelGraceRemainingSeconds ?? this.channelGraceRemainingSeconds,
       channelDisabled: channelDisabled ?? this.channelDisabled,
+      nightlyReportEnabled: nightlyReportEnabled ?? this.nightlyReportEnabled,
     );
   }
 
@@ -1042,6 +1046,7 @@ class Account {
         'channel_status': channelStatus,
         'channel_grace_remaining_seconds': channelGraceRemainingSeconds,
         'channel_disabled': channelDisabled,
+        'nightly_report_enabled': nightlyReportEnabled,
       };
 
   factory Account.fromJson(Map<String, dynamic> json) {
@@ -1079,6 +1084,8 @@ class Account {
       channelGraceRemainingSeconds:
           JsonX.integer(json['channel_grace_remaining_seconds']),
       channelDisabled: JsonX.boolean(json['channel_disabled']),
+      nightlyReportEnabled:
+          JsonX.boolean(json['nightly_report_enabled'], fallback: true),
     );
   }
 
