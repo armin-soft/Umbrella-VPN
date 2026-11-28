@@ -27,26 +27,15 @@ function loadClassFrom(string $RelPath, string $ClassSignature): void {
     eval(preg_replace('/\?>\s*$/', '', substr($Src, $Pos)));
 }
 
+$_SERVER['ADMIN_USER_ID'] = '99';
+$_SERVER['ADMIN_FULL_NAME'] = 'مدیر سیستم';
+$_SERVER['BOT_TOKEN'] = 'test-token';
+$_SERVER['UMBRELLA_BASE_URL'] = '';
+$_SERVER['DATE_TIME_API_URL'] = '';
+$_SERVER['DATE_TIME_API_LICENSE'] = '';
+
+require_once dirname(__DIR__) . '/Core/Support/Helper.php';
 require_once dirname(__DIR__) . '/Bot/Menu.php';
-
-final class HttpClient {
-    public static function get(string $Url, array $Headers = [], int $Timeout = 5): array {
-        return ['StatusCode' => 0, 'Body' => '', 'Json' => null];
-    }
-    public static function post(string $Url, array $Payload = []): array {
-        return ['StatusCode' => 200, 'Body' => '{}', 'Json' => ['ok' => true]];
-    }
-}
-
-final class Environment {
-    public static function getAdminUserId(): int { return 99; }
-    public static function getAdminFullName(): string { return 'مدیر سیستم'; }
-    public static function getUmbrellaBaseUrl(): string { return ''; }
-    public static function getDateTimeApiUrl(): string { return ''; }
-    public static function getDateTimeApiLicense(): string { return ''; }
-    public static function getBotToken(): string { return 'test-token'; }
-    public static function getSmsApiKey(): string { return ''; }
-}
 
 final class BotConfig {
     public static function getChannelUrl(): string { return 'https://t.me/UmbrellaVPN_Channel'; }
@@ -181,7 +170,6 @@ final class Database {
     public function transaction(callable $Cb): mixed { return $Cb($this); }
 }
 
-loadClassFrom('Core/Support/Helper.php', 'final class Helper {');
 loadClassFrom('Bot/Context.php', 'final readonly class Context {');
 
 final class TelegramClient {
