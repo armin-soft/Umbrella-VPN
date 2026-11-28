@@ -917,6 +917,9 @@ class Account {
     if (comment.trim().isNotEmpty && !_looksLikePhone(comment)) {
       return Fa.num(comment.trim());
     }
+    if (packageDays == 1) {
+      return 'بسته ${Fa.packageTitleFa(packageDays)}';
+    }
     if (packageDays > 0) {
       return 'بسته ${Fa.num(packageDays)} روزه';
     }
