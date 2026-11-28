@@ -158,7 +158,7 @@ assertSync(str_contains($GatewaySrc, "\$Route === 'account/nightly-report'"), 'g
 assertSync(str_contains($GatewaySrc, "'nightly_report'"), 'gateway ping advertises nightly_report feature');
 assertSync(str_contains($GatewaySrc, "\$Profile['nightly_report_enabled'] = self::isNightlyReportEnabled(\$UUID, \$LinkedTg);"), 'account payload includes nightly_report_enabled');
 assertSync(str_contains($GatewaySrc, "Repository::setSetting('Nightly_Report_App_' . \$UUID"), 'gateway persists app-scoped nightly toggle');
-assertSync(str_contains($GatewaySrc, 'Repository::setNightlyReportEnabled($LinkedTg, $Enabled);'), 'gateway syncs linked Telegram user setting');
+assertSync(str_contains($GatewaySrc, 'Repository::setNightlyReportEnabled($TelegramId, $Enabled);'), 'gateway syncs linked Telegram user setting');
 
 assertSync(str_contains($UserSrc, "'Nightly_Report_App_' . \$Client_ID"), 'bot setNightlyReport and accountMenu synchronize app-scoped setting');
 assertSync(str_contains($LinkSrc, "Repository::getSetting('Nightly_Report_App_' . \$UUID"), 'bot link confirm migrates app nightly setting to user');

@@ -1271,6 +1271,7 @@ class AuthController extends ChangeNotifier {
     Account prev,
     Account next, {
     bool? emergencyEnabledOverride,
+    bool? nightlyReportEnabledOverride,
   }) {
     return next.copyWith(
       panelId: next.panelId > 0 ? next.panelId : prev.panelId,
@@ -1287,7 +1288,7 @@ class AuthController extends ChangeNotifier {
           : prev.accountBase,
       emergencyEnabled: emergencyEnabledOverride ?? next.emergencyEnabled,
       nightlyReportEnabled:
-          _savingNightlyReport ? prev.nightlyReportEnabled : next.nightlyReportEnabled,
+          nightlyReportEnabledOverride ?? next.nightlyReportEnabled,
     );
   }
 
@@ -1348,7 +1349,12 @@ class AuthController extends ChangeNotifier {
         return false;
       }
       final Account prev = session.account;
-      final Account preserved = _mergeAccount(prev, fresh.account);
+      final Account preserved = _mergeAccount(
+        prev,
+        fresh.account,
+        nightlyReportEnabledOverride:
+            _savingNightlyReport ? prev.nightlyReportEnabled : null,
+      );
       final FilterSettings previousFilter = session.filter;
       final bool needsSubResync =
           preserved.canConnect && _subscriptionNeedsResync(prev, preserved);
@@ -1415,6 +1421,8 @@ class AuthController extends ChangeNotifier {
         current.account,
         account,
         emergencyEnabledOverride: emergencyEnabled,
+        nightlyReportEnabledOverride:
+            _savingNightlyReport ? current.account.nightlyReportEnabled : null,
       );
     } else if (emergencyEnabled != null &&
         current.account.emergencyEnabled != emergencyEnabled) {
