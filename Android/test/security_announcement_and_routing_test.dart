@@ -925,6 +925,51 @@ void main() {
         ),
         isNotNull,
       );
+      // ۷. معافیت کامل دامین های رسمی و CDN های معتبر بدون خطای مثبت
+      for (final String legitimateHost in const <String>[
+        'store-images.s-microsoft.com',
+        'c.s-microsoft.com',
+        'img-s-msn-com.akamaized.net',
+        'www.microsoft.com.edgekey.net',
+        'images.apple.com.edgesuite.net',
+        'store-images.s-microsoft.com.akamaized.net',
+        'msftncsi.com',
+        'download.windowsupdate.com',
+        'fonts.gstatic.com',
+        'i.ytimg.com',
+        'cdn1.telegram-cdn.org',
+        'scontent.cdninstagram.com',
+        'accounts.google.co.uk',
+        'support.microsoft.de',
+        'www.paypal.co.uk',
+        'login.pineapple.com',
+        'update.snappy.io',
+        'login.tejaratnews.ir',
+        'portal.pasargad-insurance.ir',
+        'umbrellas.com',
+        'googol.com',
+        'millat.org',
+        'e-microsoft.example',
+        'apple-macbook.local',
+      ]) {
+        expect(
+          MaliciousLinkGuard.inspectHost(legitimateHost),
+          isNull,
+          reason: 'Expected legitimate host $legitimateHost not to be flagged',
+        );
+      }
+      expect(
+        MaliciousLinkGuard.inspectUrl(
+          'http://sso.portal.uni.ac.ir/login?next=dashboard&session=abcdefghij1234567890abcdefghij1234567890abcdefghij1234567890',
+        ),
+        isNull,
+      );
+      // ۸. ادامه تشخیص دقیق تایپواسکواتینگ و جعل برند واقعی
+      expect(MaliciousLinkGuard.inspectHost('micro-soft.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('paypa1.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('microsoft-verify.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('telegram.verify-account.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('verify.telegram-iran.com'), isNotNull);
     });
 
     test('SafeUrlLauncher ریدایرکت کوتاه کننده لینک را پیش از باز شدن مسدود می کند', () async {

@@ -152,74 +152,363 @@ class MaliciousLinkGuard {
     'github.com',
     'githubusercontent.com',
     'github.io',
+    'githubassets.com',
+    'github.dev',
+    'ghcr.io',
     'telegram.org',
+    'telegram.me',
     't.me',
     'telegra.ph',
     'telesco.pe',
     'tdesktop.com',
+    'telegram-cdn.org',
+    'cdn-telegram.org',
+    'tg.dev',
+    'fragment.com',
+    'ton.org',
     'whatsapp.com',
     'wa.me',
     'whatsapp.net',
+    'whatsapp.biz',
     'instagram.com',
+    'cdninstagram.com',
     'ig.me',
+    'facebook.com',
+    'fb.com',
+    'fbcdn.net',
+    'meta.com',
     'google.com',
     'googleapis.com',
     'googleusercontent.com',
     'googlevideo.com',
+    'googlemail.com',
+    'gstatic.com',
+    'ggpht.com',
+    'ytimg.com',
+    'gvt1.com',
+    'gvt2.com',
+    '1e100.net',
     'youtube.com',
     'youtu.be',
     'gmail.com',
+    'android.com',
+    'googlesource.com',
+    'google-analytics.com',
+    'googletagmanager.com',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'doubleclick.net',
+    'adtrafficquality.google',
+    'dns.google',
+    'withgoogle.com',
+    'googleblog.com',
+    'g.co',
+    'goo.gle',
     'apple.com',
     'icloud.com',
+    'icloud-content.com',
+    'apple-dns.net',
+    'mzstatic.com',
+    'cdn-apple.com',
+    'aaplimg.com',
+    'itunes.com',
+    'me.com',
+    'mac.com',
     'microsoft.com',
+    's-microsoft.com',
+    'microsoftonline.com',
+    'microsoftstore.com',
     'live.com',
+    'live.net',
     'outlook.com',
     'office.com',
-    'microsoftonline.com',
+    'office365.com',
+    'office.net',
     'azure.com',
+    'azureedge.net',
+    'azurefd.net',
+    'windows.com',
+    'windows.net',
+    'windowsupdate.com',
+    'msftncsi.com',
+    'msftconnecttest.com',
+    'msn.com',
+    's-msn.com',
+    'bing.com',
+    'bing.net',
+    'bingapis.com',
+    'msedge.net',
+    'msecnd.net',
+    'trafficmanager.net',
+    'aspnetcdn.com',
+    'sfx.ms',
+    'gfx.ms',
+    '1drv.ms',
+    'aka.ms',
+    'onedrive.com',
+    'sharepoint.com',
+    'skype.com',
+    'skypeassets.com',
+    'xbox.com',
+    'xboxlive.com',
+    'visualstudio.com',
+    'vscode.dev',
+    'msauth.net',
+    'msftauth.net',
+    'msidentity.com',
+    'msocdn.com',
+    'hotmail.com',
+    'passport.net',
+    'virtualearth.net',
+    'linkedin.com',
+    'licdn.com',
+    'nuget.org',
+    'powershellgallery.com',
     'paypal.com',
     'paypal.me',
+    'paypalobjects.com',
+    'braintreegateway.com',
     'binance.com',
     'bnbstatic.com',
+    'binance.org',
+    'binance.vision',
+    'bnbchain.org',
+    'trustwallet.com',
     'nobitex.ir',
     'nobitex.net',
     'shaparak.ir',
     'bankmellat.ir',
+    'mellat.ir',
+    'behpardakht.com',
     'bsi.ir',
     'bmi.ir',
     'bpi.ir',
     'pep.co.ir',
     'tejaratbank.ir',
     'refah-bank.ir',
+    'sb24.ir',
+    'samanbank.ir',
+    'parsian-bank.ir',
+    'pec.ir',
+    'sep.ir',
+    'sadadpsp.ir',
+    'asanpardakht.ir',
+    'zarinpal.com',
+    'zibal.ir',
     'digikala.com',
+    'digistyle.com',
+    'fidibo.com',
     'snapp.ir',
     'snapp.market',
+    'snappfood.ir',
+    'snapp.taxi',
+    'snapp.express',
     'divar.ir',
+    'divarcdn.com',
+    'aparat.com',
+    'cafebazaar.ir',
+    'myket.ir',
+    'rubika.ir',
+    'eitaa.com',
+    'bale.ai',
+    'ble.ir',
+    'wallex.ir',
+    'ramzinex.com',
+    'bitpin.ir',
     'cloudflare.com',
+    'cloudflare-dns.com',
+    'cloudflare.net',
+    'cloudflareinsights.com',
+    'edgekey.net',
+    'edgesuite.net',
+    'akamaized.net',
+    'akamaiedge.net',
+    'akamaihd.net',
+    'akadns.net',
+    'fastly.net',
+    'fastlylb.net',
+    'jsdelivr.net',
+    'unpkg.com',
     'speedtest.net',
   ];
 
   /// نگاشت برندهای هدف فیشینگ به دامین های رسمی خودشان برای بررسی دقیق.
   static const Map<String, List<String>> _brandOfficialDomains =
       <String, List<String>>{
-    'telegram': <String>['telegram.org', 't.me', 'telegra.ph', 'telesco.pe', 'tdesktop.com'],
-    'whatsapp': <String>['whatsapp.com', 'wa.me', 'whatsapp.net'],
-    'instagram': <String>['instagram.com', 'ig.me'],
-    'google': <String>['google.com', 'googleapis.com', 'googleusercontent.com', 'googlevideo.com', 'gmail.com', 'youtube.com'],
-    'apple': <String>['apple.com', 'icloud.com'],
-    'microsoft': <String>['microsoft.com', 'live.com', 'outlook.com', 'office.com', 'microsoftonline.com', 'azure.com', 'github.com'],
-    'paypal': <String>['paypal.com', 'paypal.me'],
-    'binance': <String>['binance.com', 'bnbstatic.com'],
+    'telegram': <String>[
+      'telegram.org',
+      'telegram.me',
+      't.me',
+      'telegra.ph',
+      'telesco.pe',
+      'tdesktop.com',
+      'telegram-cdn.org',
+      'cdn-telegram.org',
+      'tg.dev',
+      'fragment.com',
+      'ton.org',
+    ],
+    'whatsapp': <String>['whatsapp.com', 'wa.me', 'whatsapp.net', 'whatsapp.biz'],
+    'instagram': <String>['instagram.com', 'cdninstagram.com', 'ig.me'],
+    'google': <String>[
+      'google.com',
+      'googleapis.com',
+      'googleusercontent.com',
+      'googlevideo.com',
+      'googlemail.com',
+      'gstatic.com',
+      'ggpht.com',
+      'ytimg.com',
+      'gvt1.com',
+      'gvt2.com',
+      '1e100.net',
+      'gmail.com',
+      'youtube.com',
+      'youtu.be',
+      'android.com',
+      'googlesource.com',
+      'google-analytics.com',
+      'googletagmanager.com',
+      'googlesyndication.com',
+      'googleadservices.com',
+      'doubleclick.net',
+      'adtrafficquality.google',
+      'dns.google',
+      'withgoogle.com',
+      'googleblog.com',
+      'g.co',
+      'goo.gle',
+    ],
+    'apple': <String>[
+      'apple.com',
+      'icloud.com',
+      'icloud-content.com',
+      'apple-dns.net',
+      'mzstatic.com',
+      'cdn-apple.com',
+      'aaplimg.com',
+      'itunes.com',
+      'me.com',
+      'mac.com',
+    ],
+    'microsoft': <String>[
+      'microsoft.com',
+      's-microsoft.com',
+      'microsoftonline.com',
+      'microsoftstore.com',
+      'live.com',
+      'live.net',
+      'outlook.com',
+      'office.com',
+      'office365.com',
+      'office.net',
+      'azure.com',
+      'azureedge.net',
+      'azurefd.net',
+      'windows.com',
+      'windows.net',
+      'windowsupdate.com',
+      'msftncsi.com',
+      'msftconnecttest.com',
+      'msn.com',
+      's-msn.com',
+      'bing.com',
+      'bing.net',
+      'bingapis.com',
+      'msedge.net',
+      'msecnd.net',
+      'trafficmanager.net',
+      'aspnetcdn.com',
+      'sfx.ms',
+      'gfx.ms',
+      '1drv.ms',
+      'aka.ms',
+      'onedrive.com',
+      'sharepoint.com',
+      'skype.com',
+      'skypeassets.com',
+      'xbox.com',
+      'xboxlive.com',
+      'visualstudio.com',
+      'vscode.dev',
+      'msauth.net',
+      'msftauth.net',
+      'msidentity.com',
+      'msocdn.com',
+      'hotmail.com',
+      'passport.net',
+      'virtualearth.net',
+      'linkedin.com',
+      'licdn.com',
+      'github.com',
+      'githubusercontent.com',
+      'github.io',
+      'githubassets.com',
+      'github.dev',
+      'ghcr.io',
+    ],
+    'paypal': <String>['paypal.com', 'paypal.me', 'paypalobjects.com', 'braintreegateway.com'],
+    'binance': <String>['binance.com', 'bnbstatic.com', 'binance.org', 'binance.vision', 'bnbchain.org', 'trustwallet.com'],
     'nobitex': <String>['nobitex.ir', 'nobitex.net'],
     'shaparak': <String>['shaparak.ir'],
-    'mellat': <String>['bankmellat.ir', 'mellat.ir', 'shaparak.ir'],
+    'mellat': <String>['bankmellat.ir', 'mellat.ir', 'behpardakht.com', 'shaparak.ir'],
     'saderat': <String>['bsi.ir'],
     'pasargad': <String>['bpi.ir', 'pep.co.ir'],
     'tejarat': <String>['tejaratbank.ir'],
-    'digikala': <String>['digikala.com'],
-    'snapp': <String>['snapp.ir', 'snapp.market'],
-    'divar': <String>['divar.ir'],
+    'digikala': <String>['digikala.com', 'digistyle.com'],
+    'snapp': <String>['snapp.ir', 'snapp.market', 'snappfood.ir', 'snapp.taxi', 'snapp.express'],
+    'divar': <String>['divar.ir', 'divarcdn.com'],
     'umbrella': <String>['armin-soft.ir', 'umbrellavpn.ir', 'umbrella-vpn.example'],
+  };
+
+  /// پسوندهای کشوری رسمی برای برندهای جهانی معتبر تا دامنه های منطقه ای اصلی مسدود نشوند.
+  static const Set<String> _globalBrandBrands = <String>{
+    'google',
+    'microsoft',
+    'apple',
+    'paypal',
+    'binance',
+    'whatsapp',
+    'instagram',
+  };
+
+  static const Set<String> _safeRegionalCcTldSuffixes = <String>{
+    'co.uk',
+    'org.uk',
+    'com.au',
+    'com.br',
+    'com.tr',
+    'co.jp',
+    'co.in',
+    'co.kr',
+    'com.sg',
+    'com.hk',
+    'com.tw',
+    'com.mx',
+    'com.ar',
+    'de',
+    'fr',
+    'ca',
+    'nl',
+    'it',
+    'es',
+    'se',
+    'no',
+    'dk',
+    'fi',
+    'ch',
+    'at',
+    'be',
+    'pl',
+    'ie',
+    'pt',
+    'ae',
+    'sa',
+    'in',
+    'jp',
+    'kr',
+    'sg',
+    'nz',
   };
 
   /// برندهای با طول حداقل ۶ حرف که برای تشخیص typosquatting فاصله ویرایشی ۱ بررسی می شوند.
@@ -243,12 +532,24 @@ class MaliciousLinkGuard {
   static const Set<String> _benignDictionaryWords = <String>{
     'goggle',
     'goggles',
+    'googol',
+    'googly',
+    'googles',
     'snappy',
+    'snapper',
     'apple',
     'apples',
     'diver',
     'divar',
     'melat',
+    'millat',
+    'paypak',
+    'paypals',
+    'umbrellas',
+    'telegrams',
+    'instagrams',
+    'bellat',
+    'moogle',
   };
 
   static const List<String> _phishingPrefixes = <String>[
@@ -294,6 +595,7 @@ class MaliciousLinkGuard {
     'bonus',
     'ebank',
     'ebanking',
+    'pay',
     'payment',
     'gateway',
     'portal',
@@ -305,6 +607,31 @@ class MaliciousLinkGuard {
     'crack',
     'mod',
   ];
+
+  /// کلیدواژه های قطعی فریب و احراز هویت در نشانی های فیشینگ.
+  static const Set<String> _strongPhishingTokens = <String>{
+    'login',
+    'signin',
+    'verify',
+    'confirm',
+    'wallet',
+    'recover',
+    'unlock',
+    'airdrop',
+    'claim',
+    'ebank',
+    'ebanking',
+    'pay',
+    'payment',
+    'gateway',
+    'captcha',
+    'crack',
+    'mod',
+    'gift',
+    'stars',
+    'password',
+    'otp',
+  };
 
   static const List<String> _credentialPathKeywords = <String>[
     'login',
@@ -780,6 +1107,100 @@ class MaliciousLinkGuard {
     return entropy;
   }
 
+  /// بررسی اینکه آیا هاست یک نشانی محلی شبکه داخلی (mDNS/NetBIOS/LAN) است یا نه.
+  static bool _isLocalOrPrivateHostName(String host) {
+    if (_isLoopbackHost(host)) {
+      return true;
+    }
+    if (!host.contains('.')) {
+      return _detectObfuscatedIp(host) == null;
+    }
+    const List<String> localSuffixes = <String>[
+      '.local',
+      '.lan',
+      '.home',
+      '.internal',
+      '.arpa',
+      '.localdomain',
+      '.intranet',
+    ];
+    for (final String suffix in localSuffixes) {
+      if (host.endsWith(suffix)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// استخراج توکن های مستقل دامنه با جداکننده نقطه و خط تیره.
+  static List<String> _extractHostTokens(String value) {
+    if (value.isEmpty) {
+      return const <String>[];
+    }
+    return value
+        .split(RegExp(r'[.-]+'))
+        .where((String t) => t.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  /// بررسی ترکیب حروف و ارقام شبه حرفی درون یک توکن (مثل paypa1 یا g00gle).
+  static bool _isMixedLetterDigitToken(String token) {
+    bool hasLetter = false;
+    bool hasDigit = false;
+    for (final int cu in token.codeUnits) {
+      if (cu >= 0x61 && cu <= 0x7A) {
+        hasLetter = true;
+      } else if (cu >= 0x30 && cu <= 0x39) {
+        hasDigit = true;
+      }
+      if (hasLetter && hasDigit) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// بررسی تطبیق دقیق توکن برند در دامنه یا زیردامنه بدون خطا روی کلمات عادی مثل pineapple یا snappy.
+  static bool _matchesBrandInTokens(
+    List<String> tokens,
+    String brand, {
+    bool allowMixedLeet = false,
+  }) {
+    for (final String rawTok in tokens) {
+      if (rawTok == brand) {
+        return true;
+      }
+      if (allowMixedLeet && _isMixedLetterDigitToken(rawTok)) {
+        final String skel = _toHomoglyphSkeleton(
+          rawTok,
+          includeLeetspeak: true,
+        );
+        if (skel == brand) {
+          return true;
+        }
+        if (brand.length >= 7 &&
+            (skel.startsWith(brand) || skel.endsWith(brand))) {
+          final String rest = skel.startsWith(brand)
+              ? skel.substring(brand.length)
+              : skel.substring(0, skel.length - brand.length);
+          if (_phishingIntentTokens.contains(rest)) {
+            return true;
+          }
+        }
+      }
+      if (brand.length >= 7 &&
+          (rawTok.startsWith(brand) || rawTok.endsWith(brand))) {
+        final String rest = rawTok.startsWith(brand)
+            ? rawTok.substring(brand.length)
+            : rawTok.substring(0, rawTok.length - brand.length);
+        if (_phishingIntentTokens.contains(rest)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// بررسی اینکه آیا هاست برای یک برند خاص جزو دامین های رسمی آن برند هست یا نه.
   static bool _isOfficialForBrand(String host, String brand) {
     final List<String>? official = _brandOfficialDomains[brand];
@@ -791,13 +1212,23 @@ class MaliciousLinkGuard {
         return true;
       }
     }
+    if (_globalBrandBrands.contains(brand)) {
+      final ({String registrable, String sld, String tld}) parts =
+          _splitDomainParts(host);
+      if (parts.sld == brand && parts.registrable.length > brand.length + 1) {
+        final String suffix = parts.registrable.substring(brand.length + 1);
+        if (_safeRegionalCcTldSuffixes.contains(suffix)) {
+          return true;
+        }
+      }
+    }
     return false;
   }
 
   /// بازرسی یک هاست (دامنه یا IP) بر اساس شاخص های ۲۰۲۶ بدون نیاز به ارسال شبکه ای.
   static MaliciousLinkMatch? inspectHost(String rawHost) {
     final String host = _normalizeHost(rawHost);
-    if (host.isEmpty || _isLoopbackHost(host)) {
+    if (host.isEmpty || _isLocalOrPrivateHostName(host)) {
       return null;
     }
     if (_isTrustedHost(host)) {
@@ -875,10 +1306,13 @@ class MaliciousLinkGuard {
               labelTokens.any(
                 (String tok) => _damerauLevenshtein(tok, brand) <= 1,
               );
-          if (skeleton.contains(brand) ||
-              plainLower.contains(brand) ||
-              rawPunyLiteral ||
-              nearHomoglyph) {
+          final bool exactTokenHomoglyph =
+              _matchesBrandInTokens(labelTokens, brand, allowMixedLeet: true) ||
+                  _matchesBrandInTokens(
+                    _extractHostTokens(plainLower),
+                    brand,
+                  );
+          if (exactTokenHomoglyph || rawPunyLiteral || nearHomoglyph) {
             return MaliciousLinkMatch(
               key: 'link:homoglyph:$host',
               host: host,
@@ -916,6 +1350,11 @@ class MaliciousLinkGuard {
     final String subdomainPart = host.length > parts.registrable.length
         ? host.substring(0, host.length - parts.registrable.length - 1)
         : '';
+    final List<String> sldTokens = _extractHostTokens(parts.sld);
+    final List<String> subTokens = _extractHostTokens(subdomainPart);
+    final List<String> subLabels = subdomainPart.isEmpty
+        ? const <String>[]
+        : subdomainPart.split('.');
 
     for (final MapEntry<String, List<String>> entry
         in _brandOfficialDomains.entries) {
@@ -942,20 +1381,46 @@ class MaliciousLinkGuard {
         }
       }
 
-      // ب) Combosquatting: نام برند (یا اسکلت لیتی) + واژه فریبنده یا TLD پرخطر
-      final String hostSkeleton = _toHomoglyphSkeleton(
-        host,
-        includeLeetspeak: true,
+      // ب) Combosquatting دقیق بر اساس توکن برند و نشانه فیشینگ در دامنه اصلی یا زیردامنه
+      final bool brandInSld = _matchesBrandInTokens(
+        sldTokens,
+        brand,
+        allowMixedLeet: true,
       );
-      if (host.contains(brand) || hostSkeleton.contains(brand)) {
-        final bool hasIntent = _phishingIntentTokens.any(
-          (String tok) =>
-              host.contains('-$tok') ||
-              host.contains('${tok}-') ||
-              host.contains('.$tok.') ||
-              host.startsWith('$tok.'),
-        );
-        if (hasIntent || _highRiskTlds.contains(parts.tld)) {
+      final bool brandStandaloneInSub = subLabels.contains(brand);
+
+      if (brandInSld) {
+        final bool sldHasIntent = sldTokens.any(_phishingIntentTokens.contains) ||
+            sldTokens.any(
+              (String t) =>
+                  brand.length >= 7 &&
+                  (t.startsWith(brand) || t.endsWith(brand)) &&
+                  _phishingIntentTokens.contains(
+                    t.startsWith(brand)
+                        ? t.substring(brand.length)
+                        : t.substring(0, t.length - brand.length),
+                  ),
+            );
+        final bool strongSubIntent =
+            brand.length >= 7 && subTokens.any(_strongPhishingTokens.contains);
+        if (sldHasIntent ||
+            strongSubIntent ||
+            _highRiskTlds.contains(parts.tld)) {
+          return MaliciousLinkMatch(
+            key: 'link:brand_combo:$host',
+            host: host,
+            target: host,
+            title: 'دامنه جعلی شبیه سازی برند «$brand» ($host)',
+            detail:
+                'این دامنه نام «$brand» را با پسوند یا عبارت های ورود/تایید برای فیشینگ ترکیب کرده است.',
+            severity: 'high',
+            riskScore: 88,
+          );
+        }
+      } else if (brandStandaloneInSub) {
+        final bool anyIntent = sldTokens.any(_phishingIntentTokens.contains) ||
+            subTokens.any(_phishingIntentTokens.contains);
+        if (anyIntent || _highRiskTlds.contains(parts.tld)) {
           return MaliciousLinkMatch(
             key: 'link:brand_combo:$host',
             host: host,
@@ -970,21 +1435,29 @@ class MaliciousLinkGuard {
       }
     }
 
-    // ج) Typosquatting فاصله ویرایشی ۱ روی برچسب اصلی دامنه (SLD)
-    final String sldClean = parts.sld.replaceAll('-', '');
+    // ج) Typosquatting فاصله ویرایشی ۱ روی برچسب اصلی دامنه (SLD) با حفظ خط تیره
+    final String rawSld = parts.sld;
+    final String sldClean = rawSld.replaceAll('-', '');
     final String sldLeet = _toHomoglyphSkeleton(
       sldClean,
       includeLeetspeak: true,
     );
     if (sldClean.length >= 6 &&
+        !_benignDictionaryWords.contains(rawSld) &&
         !_benignDictionaryWords.contains(sldClean)) {
+      final bool hasAsciiLetter = RegExp(r'[a-z]').hasMatch(rawSld);
       for (final String brand in _typoTargetBrands) {
-        if (sldClean == brand || _isOfficialForBrand(host, brand)) {
+        if (rawSld == brand ||
+            rawSld == '${brand}s' ||
+            _isOfficialForBrand(host, brand)) {
           continue;
         }
-        if (sldLeet == brand ||
-            _damerauLevenshtein(sldClean, brand) == 1 ||
-            _damerauLevenshtein(sldLeet, brand) == 1) {
+        final bool splitWithHyphen =
+            rawSld.contains('-') && sldClean == brand;
+        final bool exactLeetSpoof = hasAsciiLetter && sldLeet == brand;
+        final bool singleCharTypo =
+            !rawSld.contains('-') && _damerauLevenshtein(rawSld, brand) == 1;
+        if (splitWithHyphen || exactLeetSpoof || singleCharTypo) {
           return MaliciousLinkMatch(
             key: 'link:typosquat:$host',
             host: host,
@@ -1481,9 +1954,7 @@ class MaliciousLinkGuard {
           uri.query.toLowerCase().contains(kw),
     );
     if (hasCredentialWord) {
-      score += (uri.scheme == 'http' || isRawIp || _highRiskTlds.contains(tld))
-          ? 35
-          : 15;
+      score += (isRawIp || _highRiskTlds.contains(tld)) ? 35 : 15;
     }
 
     if (exeDownload) {
