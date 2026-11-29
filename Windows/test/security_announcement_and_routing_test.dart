@@ -861,6 +861,35 @@ void main() {
         'millat.org',
         'e-microsoft.example',
         'apple-macbook.local',
+        'snapp.ir',
+        'snapp-pay.ir',
+        'api.snappfood.ir',
+        'www.digikala.com',
+        'app.mydigipay.com',
+        'dkstatics.com',
+        'app.tapsi.ir',
+        'tap30.ir',
+        'cafebazaar.ir',
+        'dl.bazaarcache.ir',
+        'myket.ir',
+        'cdn.myketcdn.ir',
+        'divar.ir',
+        's100.divarcdn.com',
+        'www.aparat.com',
+        'www.filimo.com',
+        'rubika.ir',
+        'eitaa.com',
+        'ble.ir',
+        'torob.com',
+        'basalam.com',
+        'www.alibaba.ir',
+        'panel.arvancloud.ir',
+        'www.zarinpal.com',
+        'bpm.shaparak.ir',
+        'pep.behpardakht.com',
+        'app.blubank.com',
+        'my.gov.ir',
+        'portal.ut.ac.ir',
       ]) {
         expect(
           MaliciousLinkGuard.inspectHost(legitimateHost),
@@ -880,6 +909,9 @@ void main() {
       expect(MaliciousLinkGuard.inspectHost('microsoft-verify.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('telegram.verify-account.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('verify.telegram-iran.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('snapp-gift.top'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('cafebazaar-crack.com'), isNotNull);
+      expect(MaliciousLinkGuard.inspectHost('tapsi-verify.xyz'), isNotNull);
     });
 
     test('SafeUrlLauncher ریدایرکت کوتاه کننده لینک را پیش از باز شدن مسدود می کند', () async {
