@@ -1854,8 +1854,8 @@ class MaliciousLinkGuard {
           lower.startsWith('data:image/svg+xml') ||
           lower.startsWith('data:text/javascript') ||
           lower.startsWith('data:application/') ||
-          lower.contains('tvqqaam') ||
-          lower.contains('uesdb');
+          raw.contains('TVqQAAM') ||
+          raw.contains('UEsDB');
       if (unsafeData) {
         return MaliciousLinkMatch(
           key: 'link:data_payload',
@@ -2126,9 +2126,8 @@ class MaliciousLinkGuard {
       if (val.isEmpty) {
         continue;
       }
-      final String valLower = val.toLowerCase();
-      // نشانه باینری پنهان شده داخل پیوند
-      if (valLower.contains('tvqqaam') || valLower.contains('uesdb')) {
+      // نشانه باینری پنهان شده داخل پیوند (حساس به حروف بزرگ/کوچک Base64)
+      if (val.contains('TVqQAAM') || val.startsWith('UEsDB')) {
         return MaliciousLinkMatch(
           key: 'link:b64_payload:$parentHost',
           host: parentHost,

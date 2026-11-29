@@ -698,7 +698,14 @@ bool ContainsElfHeaderAt(const std::vector<BYTE>& buf, size_t offset);
 bool ContainsDexHeaderAt(const std::vector<BYTE>& buf, size_t offset);
 bool ReadFileSampleBytes(const std::wstring& path, size_t max_bytes,
                          std::vector<BYTE>* out);
+bool ReadFileTailBytes(const std::wstring& path, size_t tail_bytes,
+                       std::vector<BYTE>* out);
 bool ContainsDangerousUrlOrPayload(const std::string& lower_text);
+bool InspectZipBufferForPayloads(const std::vector<BYTE>& buf,
+                                 bool is_office_openxml,
+                                 std::string* hit_entry_out,
+                                 const std::vector<BYTE>* tail_buf = nullptr,
+                                 bool strict_macro = false);
 
 double ComputeShannonEntropy(const BYTE* data, size_t len) {
   if (data == nullptr || len == 0) return 0.0;
@@ -715,6 +722,102 @@ double ComputeShannonEntropy(const BYTE* data, size_t len) {
   return ent;
 }
 
+bool HasConfirmedDropperScriptString(const std::string& lower_text) {
+  if (lower_text.empty()) return false;
+  if (lower_text.find("eicar-standard-antivirus-test-file") != std::string::npos) {
+    return true;
+  }
+  const bool ps_b64 =
+      lower_text.find("frombase64string") != std::string::npos &&
+      (lower_text.find("invoke-expression") != std::string::npos ||
+       lower_text.find("iex(") != std::string::npos ||
+       lower_text.find("gzipstream") != std::string::npos ||
+       lower_text.find("-bxor") != std::string::npos);
+  const bool ps_enc =
+      lower_text.find("powershell -enc") != std::string::npos ||
+      lower_text.find("powershell.exe -enc") != std::string::npos ||
+      lower_text.find("encodedcommand") != std::string::npos;
+  const bool wscript_dropper =
+      lower_text.find("wscript.shell") != std::string::npos &&
+      (lower_text.find("http://") != std::string::npos ||
+       lower_text.find("https://") != std::string::npos ||
+       lower_text.find("urldownloadtofile") != std::string::npos ||
+       lower_text.find("powershell") != std::string::npos ||
+       lower_text.find("cmd.exe") != std::string::npos);
+  const bool url_down =
+      lower_text.find("urldownloadtofile") != std::string::npos &&
+      (lower_text.find("http://") != std::string::npos ||
+       lower_text.find("https://") != std::string::npos ||
+       lower_text.find(".exe") != std::string::npos ||
+       lower_text.find(".dll") != std::string::npos);
+  const bool eval_atob = lower_text.find("eval(atob(") != std::string::npos;
+  const bool html_dropper =
+      lower_text.find("<script") != std::string::npos &&
+      (lower_text.find("wscript.shell") != std::string::npos ||
+       lower_text.find("activexobject") != std::string::npos ||
+       lower_text.find("urldownloadtofile") != std::string::npos ||
+       lower_text.find("eval(atob(") != std::string::npos ||
+       lower_text.find("frombase64string") != std::string::npos ||
+       lower_text.find("powershell -enc") != std::string::npos);
+  const bool apk_loader =
+      lower_text.find("dexclassloader") != std::string::npos &&
+      (lower_text.find("androidmanifest.xml") != std::string::npos ||
+       lower_text.find("classes.dex") != std::string::npos ||
+       lower_text.find("getassets") != std::string::npos);
+  return ps_b64 || ps_enc || wscript_dropper || url_down ||
+         eval_atob || html_dropper || apk_loader;
+}
+
+bool HasConfirmedDropperScriptText(const std::vector<BYTE>& buf,
+                                   size_t start_offset = 0) {
+  if (start_offset >= buf.size()) return false;
+  if (start_offset == 0) {
+    if (ContainsAsciiBytesCi(buf, "eicar-standard-antivirus-test-file")) return true;
+    const bool ps_b64 =
+        ContainsAsciiBytesCi(buf, "frombase64string") &&
+        (ContainsAsciiBytesCi(buf, "invoke-expression") ||
+         ContainsAsciiBytesCi(buf, "iex(") ||
+         ContainsAsciiBytesCi(buf, "gzipstream") ||
+         ContainsAsciiBytesCi(buf, "-bxor"));
+    const bool ps_enc =
+        ContainsAsciiBytesCi(buf, "powershell -enc") ||
+        ContainsAsciiBytesCi(buf, "powershell.exe -enc") ||
+        ContainsAsciiBytesCi(buf, "encodedcommand");
+    const bool wscript_dropper =
+        ContainsAsciiBytesCi(buf, "wscript.shell") &&
+        (ContainsAsciiBytesCi(buf, "http://") ||
+         ContainsAsciiBytesCi(buf, "https://") ||
+         ContainsAsciiBytesCi(buf, "urldownloadtofile") ||
+         ContainsAsciiBytesCi(buf, "powershell") ||
+         ContainsAsciiBytesCi(buf, "cmd.exe"));
+    const bool url_down =
+        ContainsAsciiBytesCi(buf, "urldownloadtofile") &&
+        (ContainsAsciiBytesCi(buf, "http://") ||
+         ContainsAsciiBytesCi(buf, "https://") ||
+         ContainsAsciiBytesCi(buf, ".exe") ||
+         ContainsAsciiBytesCi(buf, ".dll"));
+    const bool eval_atob = ContainsAsciiBytesCi(buf, "eval(atob(");
+    const bool html_dropper =
+        ContainsAsciiBytesCi(buf, "<script") &&
+        (ContainsAsciiBytesCi(buf, "wscript.shell") ||
+         ContainsAsciiBytesCi(buf, "activexobject") ||
+         ContainsAsciiBytesCi(buf, "urldownloadtofile") ||
+         ContainsAsciiBytesCi(buf, "eval(atob(") ||
+         ContainsAsciiBytesCi(buf, "frombase64string") ||
+         ContainsAsciiBytesCi(buf, "powershell -enc"));
+    const bool apk_loader =
+        ContainsAsciiBytesCi(buf, "dexclassloader") &&
+        (ContainsAsciiBytesCi(buf, "androidmanifest.xml") ||
+         ContainsAsciiBytesCi(buf, "classes.dex") ||
+         ContainsAsciiBytesCi(buf, "getassets"));
+    return ps_b64 || ps_enc || wscript_dropper || url_down ||
+           eval_atob || html_dropper || apk_loader;
+  }
+  std::vector<BYTE> slice(
+      buf.begin() + static_cast<std::ptrdiff_t>(start_offset), buf.end());
+  return HasConfirmedDropperScriptText(slice, 0);
+}
+
 bool ContainsBinderOrPayloadBytes(const std::vector<BYTE>& buf,
                                   size_t start_offset = 0) {
   if (start_offset >= buf.size()) return false;
@@ -725,47 +828,25 @@ bool ContainsBinderOrPayloadBytes(const std::vector<BYTE>& buf,
         ContainsDexHeaderAt(buf, pos)) {
       return true;
     }
-    if (pos + 4 <= buf.size() && buf[pos] == 'P' && buf[pos + 1] == 'K' &&
+  }
+  size_t pk_hits = 0;
+  for (size_t pos = start_offset; pos + 30 <= buf.size(); ++pos) {
+    if (buf[pos] == 'P' && buf[pos + 1] == 'K' &&
         buf[pos + 2] == 0x03 && buf[pos + 3] == 0x04) {
-      return true;
-    }
-    if (pos + 7 <= buf.size() && buf[pos] == 'R' && buf[pos + 1] == 'a' &&
-        buf[pos + 2] == 'r' && buf[pos + 3] == '!' && buf[pos + 4] == 0x1A &&
-        buf[pos + 5] == 0x07) {
-      return true;
-    }
-    if (pos + 6 <= buf.size() && buf[pos] == '7' && buf[pos + 1] == 'z' &&
-        buf[pos + 2] == 0xBC && buf[pos + 3] == 0xAF &&
-        buf[pos + 4] == 0x27 && buf[pos + 5] == 0x1C) {
-      return true;
+      pk_hits++;
+      if (pk_hits > 8) break;
+      std::vector<BYTE> tail_buf(
+          buf.begin() + static_cast<std::ptrdiff_t>(pos), buf.end());
+      std::string zip_hit;
+      if ((ContainsAsciiBytesCi(tail_buf, "androidmanifest.xml") &&
+           ContainsAsciiBytesCi(tail_buf, "classes.dex")) ||
+          InspectZipBufferForPayloads(tail_buf, false, &zip_hit)) {
+        return true;
+      }
+      pos += 3;
     }
   }
-  std::vector<BYTE> slice;
-  if (start_offset == 0) {
-    return ContainsAsciiBytesCi(buf, "eicar-standard-antivirus-test-file") ||
-           ContainsAsciiBytesCi(buf, "<script") ||
-           ContainsAsciiBytesCi(buf, "wscript.shell") ||
-           ContainsAsciiBytesCi(buf, "urldownloadtofile") ||
-           ContainsAsciiBytesCi(buf, "frombase64string") ||
-           ContainsAsciiBytesCi(buf, "invoke-expression") ||
-           ContainsAsciiBytesCi(buf, "powershell -enc") ||
-           ContainsAsciiBytesCi(buf, "basestart-") ||
-           ContainsAsciiBytesCi(buf, "-baseend") ||
-           ContainsAsciiBytesCi(buf, "tvqqaam") ||
-           ContainsAsciiBytesCi(buf, "uesdb");
-  }
-  slice.assign(buf.begin() + static_cast<std::ptrdiff_t>(start_offset), buf.end());
-  return ContainsAsciiBytesCi(slice, "eicar-standard-antivirus-test-file") ||
-         ContainsAsciiBytesCi(slice, "<script") ||
-         ContainsAsciiBytesCi(slice, "wscript.shell") ||
-         ContainsAsciiBytesCi(slice, "urldownloadtofile") ||
-         ContainsAsciiBytesCi(slice, "frombase64string") ||
-         ContainsAsciiBytesCi(slice, "invoke-expression") ||
-         ContainsAsciiBytesCi(slice, "powershell -enc") ||
-         ContainsAsciiBytesCi(slice, "basestart-") ||
-         ContainsAsciiBytesCi(slice, "-baseend") ||
-         ContainsAsciiBytesCi(slice, "tvqqaam") ||
-         ContainsAsciiBytesCi(slice, "uesdb");
+  return HasConfirmedDropperScriptText(buf, start_offset);
 }
 
 struct PeHeuristicResult {
@@ -875,7 +956,22 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
                  &ov_read, nullptr) != 0 &&
         ov_read >= 64) {
       overlay.resize(ov_read);
-      if (ContainsBinderOrPayloadBytes(overlay, 0)) {
+      const bool overlay_is_zip_sfx =
+          overlay.size() >= 30 && overlay[0] == 'P' && overlay[1] == 'K' &&
+          overlay[2] == 0x03 && overlay[3] == 0x04;
+      bool overlay_hit = false;
+      if (overlay_is_zip_sfx) {
+        std::vector<BYTE> ov_tail;
+        if (overlay_len > overlay.size()) {
+          ReadFileTailBytes(path, 256 * 1024, &ov_tail);
+        }
+        std::string zip_hit;
+        overlay_hit = InspectZipBufferForPayloads(
+            overlay, false, &zip_hit, ov_tail.empty() ? nullptr : &ov_tail);
+      } else {
+        overlay_hit = ContainsBinderOrPayloadBytes(overlay, 0);
+      }
+      if (overlay_hit) {
         CloseHandle(file);
         res.suspicious = true;
         res.deterministic = true;
@@ -934,7 +1030,7 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
       combined_view.find("amsiscanbuffer") != std::string::npos &&
       combined_view.find("virtualprotect") != std::string::npos &&
       (combined_view.find("etweventwrite") != std::string::npos ||
-       high_entropy_code_section || ent >= 7.35);
+       high_entropy_code_section);
 
   const bool has_hook_api =
       combined_view.find("setwindowshookexa") != std::string::npos ||
@@ -1029,22 +1125,22 @@ SignatureHit MatchKnownThreatText(const std::string& text,
     return SignatureHit{};
   }
   if (include_malware_signatures &&
-      (ContainsIdentifierToken(lower, "xworm") ||
-       ContainsIdentifierToken(lower, "asyncrat") ||
+      (lower.find("xworm") != std::string::npos ||
+       lower.find("asyncrat") != std::string::npos ||
        ContainsIdentifierToken(lower, "remcos") ||
-       ContainsIdentifierToken(lower, "njrat") ||
+       lower.find("njrat") != std::string::npos ||
        lower.find("quasar rat") != std::string::npos ||
        ContainsIdentifierToken(lower, "nanocore") ||
-       ContainsIdentifierToken(lower, "darkcomet") ||
+       lower.find("darkcomet") != std::string::npos ||
        ContainsIdentifierToken(lower, "dcrat") ||
-       ContainsIdentifierToken(lower, "lummastealer") ||
+       lower.find("lummastealer") != std::string::npos ||
        lower.find("lumma_stealer") != std::string::npos ||
-       ContainsIdentifierToken(lower, "vidarstealer") ||
-       ContainsIdentifierToken(lower, "redlinestealer") ||
-       ContainsIdentifierToken(lower, "agenttesla") ||
-       ContainsIdentifierToken(lower, "castleloader") ||
-       ContainsIdentifierToken(lower, "latrodectus") ||
-       ContainsIdentifierToken(lower, "deerstealer") ||
+       lower.find("vidarstealer") != std::string::npos ||
+       lower.find("redlinestealer") != std::string::npos ||
+       lower.find("agenttesla") != std::string::npos ||
+       lower.find("castleloader") != std::string::npos ||
+       lower.find("latrodectus") != std::string::npos ||
+       lower.find("deerstealer") != std::string::npos ||
        ContainsIdentifierToken(lower, "stealc"))) {
     return SignatureHit{
         true,
@@ -1675,6 +1771,43 @@ bool ReadFileHeadAndTailBytes(const std::wstring& path, size_t head_bytes,
   return true;
 }
 
+bool ReadFileTailBytes(const std::wstring& path, size_t tail_bytes,
+                       std::vector<BYTE>* out) {
+  out->clear();
+  HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  LARGE_INTEGER size = {};
+  if (!GetFileSizeEx(file, &size) || size.QuadPart <= 0) {
+    CloseHandle(file);
+    return false;
+  }
+  const uint64_t total = static_cast<uint64_t>(size.QuadPart);
+  const size_t to_read = static_cast<size_t>(
+      std::min<uint64_t>(total, static_cast<uint64_t>(tail_bytes)));
+  out->resize(to_read);
+  if (total > to_read) {
+    LARGE_INTEGER tail_offset = {};
+    tail_offset.QuadPart = static_cast<LONGLONG>(total - to_read);
+    if (SetFilePointerEx(file, tail_offset, nullptr, FILE_BEGIN) == 0) {
+      CloseHandle(file);
+      out->clear();
+      return false;
+    }
+  }
+  DWORD read_bytes = 0;
+  bool ok = ReadFile(file, out->data(), static_cast<DWORD>(to_read),
+                     &read_bytes, nullptr) != 0;
+  CloseHandle(file);
+  if (!ok || read_bytes == 0) {
+    out->clear();
+    return false;
+  }
+  out->resize(read_bytes);
+  return true;
+}
+
 bool HasValidImageMagic(const std::string& lower_fn,
                         const std::vector<BYTE>& bytes) {
   if ((EndsWithCi(lower_fn, ".jpg") || EndsWithCi(lower_fn, ".jpeg")) &&
@@ -1737,13 +1870,22 @@ bool HasPeHeaderAt(const std::vector<BYTE>& buf, size_t offset) {
       (static_cast<uint32_t>(buf[offset + 0x3F]) << 24);
   if (pe_rel < 0x20 || pe_rel > 0x2000) return false;
   const size_t pe = offset + static_cast<size_t>(pe_rel);
-  if (pe + 6 > buf.size()) return false;
+  if (pe + 26 > buf.size()) return false;
   if (buf[pe] != 'P' || buf[pe + 1] != 'E' || buf[pe + 2] != 0 || buf[pe + 3] != 0) {
     return false;
   }
   const uint16_t machine = static_cast<uint16_t>(buf[pe + 4]) |
                            (static_cast<uint16_t>(buf[pe + 5]) << 8);
-  return machine == 0x014C || machine == 0x8664 || machine == 0xAA64;
+  if (machine != 0x014C && machine != 0x8664 && machine != 0xAA64) return false;
+  const uint16_t num_sections = static_cast<uint16_t>(buf[pe + 6]) |
+                                (static_cast<uint16_t>(buf[pe + 7]) << 8);
+  if (num_sections == 0 || num_sections > 96) return false;
+  const uint16_t opt_hdr_size = static_cast<uint16_t>(buf[pe + 20]) |
+                                (static_cast<uint16_t>(buf[pe + 21]) << 8);
+  if (opt_hdr_size < 24) return false;
+  const uint16_t opt_magic = static_cast<uint16_t>(buf[pe + 24]) |
+                             (static_cast<uint16_t>(buf[pe + 25]) << 8);
+  return opt_magic == 0x010B || opt_magic == 0x020B;
 }
 
 bool HasRloSpoofCharW(const std::wstring& name) {
@@ -1798,14 +1940,24 @@ bool InspectShortcutThreat(const std::wstring& lnk_path, std::string* reason_out
       link->GetPath(target, MAX_PATH * 2, nullptr, SLGP_RAWPATH);
       link->GetArguments(args, 2048);
       const std::string combined = ToLowerAscii(ToUtf8(target) + " " + ToUtf8(args));
-      const bool suspicious_runner =
+      const bool suspicious_script_runner =
           combined.find("powershell") != std::string::npos ||
-          combined.find("cmd.exe") != std::string::npos ||
           combined.find("mshta") != std::string::npos ||
           combined.find("wscript") != std::string::npos ||
           combined.find("cscript") != std::string::npos ||
           combined.find("certutil") != std::string::npos ||
           combined.find("bitsadmin") != std::string::npos;
+      const bool cmd_dropper =
+          combined.find("cmd.exe") != std::string::npos &&
+          (combined.find(" -enc") != std::string::npos ||
+           combined.find("encodedcommand") != std::string::npos ||
+           combined.find("frombase64string") != std::string::npos ||
+           combined.find("downloadstring") != std::string::npos ||
+           combined.find("invoke-webrequest") != std::string::npos ||
+           combined.find("iwr ") != std::string::npos ||
+           combined.find("powershell") != std::string::npos ||
+           combined.find("mshta") != std::string::npos ||
+           combined.find("\\temp\\") != std::string::npos);
       const bool suspicious_payload =
           combined.find(" -enc") != std::string::npos ||
           combined.find("encodedcommand") != std::string::npos ||
@@ -1815,7 +1967,7 @@ bool InspectShortcutThreat(const std::wstring& lnk_path, std::string* reason_out
           combined.find("http://") != std::string::npos ||
           combined.find("https://") != std::string::npos ||
           combined.find("\\temp\\") != std::string::npos;
-      if (suspicious_runner && suspicious_payload) {
+      if ((suspicious_script_runner && suspicious_payload) || cmd_dropper) {
         malicious = true;
         *reason_out = "میانبر فریبنده برای اجرای کد پنهان یا دانلود تروجان شناسایی شد.";
       }
@@ -1866,7 +2018,11 @@ bool HasSafeMotionPhotoTrailer(const std::vector<BYTE>& tail) {
   if (ContainsBinderOrPayloadBytes(tail, 0)) return false;
   return ContainsAsciiBytesCi(tail, "ftypmp4") ||
          ContainsAsciiBytesCi(tail, "ftypisom") ||
-         ContainsAsciiBytesCi(tail, "seft");
+         ContainsAsciiBytesCi(tail, "ftypqt") ||
+         ContainsAsciiBytesCi(tail, "seft") ||
+         ContainsAsciiBytesCi(tail, "urn:iso:std:iso:ts:21496") ||
+         ContainsAsciiBytesCi(tail, "adobe") ||
+         ContainsAsciiBytesCi(tail, "xpacket");
 }
 
 bool InspectImagePolyglotW(const std::wstring& path,
@@ -1921,9 +2077,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
         if (ReadFile(file, cbuf.data(), static_cast<DWORD>(cap), &d_read, nullptr) != 0 &&
             d_read > 0) {
           cbuf.resize(d_read);
-          if (ContainsBinderOrPayloadBytes(cbuf, 0) ||
-              (!IsOfficialPngChunk(ctype) && d_read >= 8192 &&
-               ComputeShannonEntropy(cbuf.data(), d_read) >= 7.65)) {
+          if (ContainsBinderOrPayloadBytes(cbuf, 0)) {
             CloseHandle(file);
             *key_tag_out = "dl:png_chunk:";
             *reason_out = "داده یا فایل چسبیده شده درون بخش مخفی تصویر پی ان جی شناسایی شد.";
@@ -1952,9 +2106,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
         while (first_nz < trailer.size() && trailer[first_nz] == 0) first_nz++;
         const size_t meaningful = trailer.size() - first_nz;
         if (meaningful >= 16) {
-          if (ContainsBinderOrPayloadBytes(trailer, first_nz) ||
-              (meaningful >= 512 &&
-               ComputeShannonEntropy(trailer.data() + first_nz, meaningful) >= 7.35)) {
+          if (ContainsBinderOrPayloadBytes(trailer, first_nz)) {
             CloseHandle(file);
             *key_tag_out = "dl:png_eof:";
             *reason_out = "فایل یا بدافزار چسبیده شده پس از پایان تصویر پی ان جی شناسایی شد.";
@@ -2014,12 +2166,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
           if (ReadFile(file, seg.data(), static_cast<DWORD>(seg_cap), &sread, nullptr) != 0 &&
               sread > 0) {
             seg.resize(sread);
-            if (ContainsAsciiBytesCi(seg, "<script") ||
-                ContainsAsciiBytesCi(seg, "basestart-") ||
-                ContainsAsciiBytesCi(seg, "tvqqaam") ||
-                ContainsAsciiBytesCi(seg, "frombase64string") ||
-                ContainsAsciiBytesCi(seg, "powershell -enc") ||
-                ContainsAsciiBytesCi(seg, "wscript.shell")) {
+            if (ContainsBinderOrPayloadBytes(seg, 0)) {
               CloseHandle(file);
               *key_tag_out = "dl:jpg_meta:";
               *reason_out = "کد یا برنامه تروجانی تزریق شده درون اطلاعات تصویر جپگ شناسایی شد.";
@@ -2057,9 +2204,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
             std::vector<BYTE> appended(
                 tail.begin() + static_cast<std::ptrdiff_t>(first_nz), tail.end());
             if (!HasSafeMotionPhotoTrailer(appended) &&
-                (ContainsBinderOrPayloadBytes(appended, 0) ||
-                 (extra >= 1024 &&
-                  ComputeShannonEntropy(appended.data(), appended.size()) >= 7.45))) {
+                ContainsBinderOrPayloadBytes(appended, 0)) {
               CloseHandle(file);
               *key_tag_out = "dl:jpg_eoi:";
               *reason_out = "فایل یا بدافزار چسبیده شده پس از پایان تصویر جپگ شناسایی شد.";
@@ -2092,8 +2237,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
           ReadFile(file, extra.data(), static_cast<DWORD>(cap), &tread, nullptr) != 0 &&
           tread >= 64) {
         extra.resize(tread);
-        if (ContainsBinderOrPayloadBytes(extra, 0) ||
-            ComputeShannonEntropy(extra.data(), extra.size()) >= 7.35) {
+        if (ContainsBinderOrPayloadBytes(extra, 0)) {
           CloseHandle(file);
           *key_tag_out = "dl:bmp_eof:";
           *reason_out = "داده یا فایل اجرایی چسبیده شده در انتهای تصویر بی ام پی شناسایی شد.";
@@ -2130,9 +2274,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
         if (extra >= 64) {
           std::vector<BYTE> appended(
               tail.begin() + static_cast<std::ptrdiff_t>(first_nz), tail.end());
-          if (ContainsBinderOrPayloadBytes(appended, 0) ||
-              (extra >= 1024 &&
-               ComputeShannonEntropy(appended.data(), appended.size()) >= 7.45)) {
+          if (ContainsBinderOrPayloadBytes(appended, 0)) {
             CloseHandle(file);
             *key_tag_out = "dl:gif_eof:";
             *reason_out = "فایل یا بدافزار چسبیده شده در انتهای تصویر گیف شناسایی شد.";
@@ -2164,8 +2306,7 @@ bool InspectImagePolyglotW(const std::wstring& path,
           ReadFile(file, extra.data(), static_cast<DWORD>(cap), &tread, nullptr) != 0 &&
           tread >= 64) {
         extra.resize(tread);
-        if (ContainsBinderOrPayloadBytes(extra, 0) ||
-            ComputeShannonEntropy(extra.data(), extra.size()) >= 7.35) {
+        if (ContainsBinderOrPayloadBytes(extra, 0)) {
           CloseHandle(file);
           *key_tag_out = "dl:webp_eof:";
           *reason_out = "داده یا فایل اجرایی چسبیده شده در انتهای تصویر وب پی شناسایی شد.";
@@ -2215,28 +2356,106 @@ std::string NormalizeObfuscatedScript(const std::vector<BYTE>& bytes) {
   return out;
 }
 
+bool IsPdfDelimiterByte(BYTE b) {
+  return b == 0 || b == '\t' || b == '\n' || b == '\r' || b == '\f' ||
+         b == ' ' || b == '/' || b == '<' || b == '>' || b == '(' ||
+         b == ')' || b == '[' || b == ']' || b == '{' || b == '}' || b == '%';
+}
+
+bool HasPdfNameToken(const std::vector<BYTE>& haystack, const char* name,
+                     bool forbid_slash_after = false) {
+  const size_t nlen = std::strlen(name);
+  if (nlen == 0 || haystack.size() < nlen) return false;
+  for (size_t i = 0; i + nlen <= haystack.size(); ++i) {
+    bool match = true;
+    for (size_t j = 0; j < nlen; ++j) {
+      if (std::tolower(haystack[i + j]) !=
+          std::tolower(static_cast<unsigned char>(name[j]))) {
+        match = false;
+        break;
+      }
+    }
+    if (!match) continue;
+    const bool after_ok = (i + nlen == haystack.size()) ||
+                          (IsPdfDelimiterByte(haystack[i + nlen]) &&
+                           (!forbid_slash_after || haystack[i + nlen] != '/'));
+    if (!after_ok) continue;
+    if (i > 0) {
+      const BYTE prev = haystack[i - 1];
+      if (!IsPdfDelimiterByte(prev) && prev != ':' && prev != '.') {
+        continue;
+      }
+      // Skip URL path segments such as https://site.com/js/app.js
+      if (prev != '/' && i >= 3) {
+        const size_t back_start = (i >= 16) ? (i - 16) : 0;
+        bool url_ctx = false;
+        for (size_t k = back_start; k + 2 < i; ++k) {
+          if (haystack[k] == ':' && haystack[k + 1] == '/' &&
+              haystack[k + 2] == '/') {
+            url_ctx = true;
+            break;
+          }
+        }
+        if (url_ctx) continue;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 bool InspectPdfPayload(const std::vector<BYTE>& doc_bytes,
-                       std::string* reason_out) {
+                       std::string* reason_out,
+                       const std::vector<BYTE>* tail_bytes = nullptr) {
   if (doc_bytes.size() < 8) return false;
-  const bool has_js_or_launch =
-      ContainsAsciiBytesCi(doc_bytes, "/js") ||
-      ContainsAsciiBytesCi(doc_bytes, "/javascript") ||
-      ContainsAsciiBytesCi(doc_bytes, "/launch");
-  const bool has_auto_or_embed =
-      ContainsAsciiBytesCi(doc_bytes, "/openaction") ||
-      ContainsAsciiBytesCi(doc_bytes, "/aa ") ||
-      ContainsAsciiBytesCi(doc_bytes, "/aa<<") ||
-      ContainsAsciiBytesCi(doc_bytes, "/embeddedfile") ||
-      ContainsAsciiBytesCi(doc_bytes, "/richmedia");
-  if (has_js_or_launch && has_auto_or_embed) {
+  const bool has_js_action =
+      HasPdfNameToken(doc_bytes, "/javascript") ||
+      HasPdfNameToken(doc_bytes, "/js", true);
+  const bool has_launch_action = HasPdfNameToken(doc_bytes, "/launch");
+  const bool has_auto_action =
+      HasPdfNameToken(doc_bytes, "/openaction") ||
+      HasPdfNameToken(doc_bytes, "/aa");
+  const bool has_js_exploit_sink =
+      ContainsAsciiBytesCi(doc_bytes, "app.launchurl") ||
+      ContainsAsciiBytesCi(doc_bytes, "exportdataobject") ||
+      ContainsAsciiBytesCi(doc_bytes, "importtextdata") ||
+      ContainsAsciiBytesCi(doc_bytes, "submitform") ||
+      ContainsAsciiBytesCi(doc_bytes, "util.printf") ||
+      ContainsAsciiBytesCi(doc_bytes, "spell.customdictionaryopen") ||
+      ContainsAsciiBytesCi(doc_bytes, "eval(") ||
+      ContainsAsciiBytesCi(doc_bytes, "unescape(") ||
+      ContainsAsciiBytesCi(doc_bytes, "fromcharcode") ||
+      ContainsAsciiBytesCi(doc_bytes, "wscript.shell") ||
+      ContainsAsciiBytesCi(doc_bytes, "powershell") ||
+      ContainsAsciiBytesCi(doc_bytes, "cmd.exe") ||
+      ContainsAsciiBytesCi(doc_bytes, "mshta");
+  const bool has_launch_sink =
+      HasPdfNameToken(doc_bytes, "/win") ||
+      HasPdfNameToken(doc_bytes, "/unix") ||
+      HasPdfNameToken(doc_bytes, "/mac") ||
+      ContainsAsciiBytesCi(doc_bytes, "cmd.exe") ||
+      ContainsAsciiBytesCi(doc_bytes, "powershell") ||
+      ContainsAsciiBytesCi(doc_bytes, "mshta") ||
+      ContainsAsciiBytesCi(doc_bytes, "wscript") ||
+      ContainsAsciiBytesCi(doc_bytes, ".exe") ||
+      ContainsAsciiBytesCi(doc_bytes, ".bat") ||
+      ContainsAsciiBytesCi(doc_bytes, ".ps1") ||
+      ContainsAsciiBytesCi(doc_bytes, ".vbs") ||
+      ContainsAsciiBytesCi(doc_bytes, ".hta");
+
+  if ((has_js_action && (has_auto_action || has_js_exploit_sink)) ||
+      (has_launch_action && (has_auto_action || has_launch_sink))) {
     *reason_out = "سند پی دی اف حاوی اسکریپت یا فرمان خودکار اجرایی مخرب است.";
     return true;
   }
+
+  const std::vector<BYTE>& eof_buf =
+      (tail_bytes != nullptr && !tail_bytes->empty()) ? *tail_bytes : doc_bytes;
   const std::string tail_text = ToLowerAscii(std::string(
-      reinterpret_cast<const char*>(doc_bytes.data()), doc_bytes.size()));
+      reinterpret_cast<const char*>(eof_buf.data()), eof_buf.size()));
   const size_t last_eof = tail_text.rfind("%%eof");
-  if (last_eof != std::string::npos && last_eof + 64 < doc_bytes.size()) {
-    if (ContainsBinderOrPayloadBytes(doc_bytes, last_eof + 5)) {
+  if (last_eof != std::string::npos && last_eof + 64 < eof_buf.size()) {
+    if (ContainsBinderOrPayloadBytes(eof_buf, last_eof + 5)) {
       *reason_out = "فایل چسبیده شده یا کد اجرایی مخفی شده پس از پایان سند پی دی اف شناسایی شد.";
       return true;
     }
@@ -2245,84 +2464,334 @@ bool InspectPdfPayload(const std::vector<BYTE>& doc_bytes,
 }
 
 bool ContainsElfHeaderAt(const std::vector<BYTE>& buf, size_t offset) {
-  return offset + 4 <= buf.size() && buf[offset] == 0x7F &&
-         buf[offset + 1] == 'E' && buf[offset + 2] == 'L' &&
-         buf[offset + 3] == 'F';
+  if (offset + 52 > buf.size()) return false;
+  if (buf[offset] != 0x7F || buf[offset + 1] != 'E' ||
+      buf[offset + 2] != 'L' || buf[offset + 3] != 'F') {
+    return false;
+  }
+  const BYTE elf_class = buf[offset + 4];
+  const BYTE elf_data = buf[offset + 5];
+  const BYTE elf_ident_ver = buf[offset + 6];
+  if ((elf_class != 1 && elf_class != 2) ||
+      (elf_data != 1 && elf_data != 2) ||
+      elf_ident_ver != 1) {
+    return false;
+  }
+  if (elf_class == 2 && offset + 64 > buf.size()) return false;
+  const bool le = (elf_data == 1);
+  const uint16_t e_type = le
+      ? (static_cast<uint16_t>(buf[offset + 16]) |
+         (static_cast<uint16_t>(buf[offset + 17]) << 8))
+      : ((static_cast<uint16_t>(buf[offset + 16]) << 8) |
+         static_cast<uint16_t>(buf[offset + 17]));
+  if (e_type < 1 || e_type > 4) return false;
+  const uint32_t e_ver = le
+      ? (static_cast<uint32_t>(buf[offset + 20]) |
+         (static_cast<uint32_t>(buf[offset + 21]) << 8) |
+         (static_cast<uint32_t>(buf[offset + 22]) << 16) |
+         (static_cast<uint32_t>(buf[offset + 23]) << 24))
+      : ((static_cast<uint32_t>(buf[offset + 20]) << 24) |
+         (static_cast<uint32_t>(buf[offset + 21]) << 16) |
+         (static_cast<uint32_t>(buf[offset + 22]) << 8) |
+         static_cast<uint32_t>(buf[offset + 23]));
+  if (e_ver != 1) return false;
+  const size_t eh_off = (elf_class == 1) ? (offset + 40) : (offset + 52);
+  const uint16_t e_ehsize = le
+      ? (static_cast<uint16_t>(buf[eh_off]) |
+         (static_cast<uint16_t>(buf[eh_off + 1]) << 8))
+      : ((static_cast<uint16_t>(buf[eh_off]) << 8) |
+         static_cast<uint16_t>(buf[eh_off + 1]));
+  return e_ehsize == ((elf_class == 1) ? 52 : 64);
 }
 
 bool ContainsDexHeaderAt(const std::vector<BYTE>& buf, size_t offset) {
-  return offset + 6 <= buf.size() && buf[offset] == 'd' &&
-         buf[offset + 1] == 'e' && buf[offset + 2] == 'x' &&
-         buf[offset + 3] == '\n' && buf[offset + 4] == '0' &&
-         buf[offset + 5] == '3';
+  if (offset + 112 > buf.size()) return false;
+  if (buf[offset] != 'd' || buf[offset + 1] != 'e' ||
+      buf[offset + 2] != 'x' || buf[offset + 3] != '\n' ||
+      buf[offset + 4] != '0') {
+    return false;
+  }
+  const BYTE vhi = buf[offset + 5];
+  const BYTE vlo = buf[offset + 6];
+  if ((vhi != '3' && vhi != '4') || vlo < '0' || vlo > '9' ||
+      buf[offset + 7] != 0) {
+    return false;
+  }
+  const uint32_t hdr_size =
+      static_cast<uint32_t>(buf[offset + 0x24]) |
+      (static_cast<uint32_t>(buf[offset + 0x25]) << 8) |
+      (static_cast<uint32_t>(buf[offset + 0x26]) << 16) |
+      (static_cast<uint32_t>(buf[offset + 0x27]) << 24);
+  if (hdr_size != 0x70) return false;
+  const uint32_t endian_tag =
+      static_cast<uint32_t>(buf[offset + 0x28]) |
+      (static_cast<uint32_t>(buf[offset + 0x29]) << 8) |
+      (static_cast<uint32_t>(buf[offset + 0x2A]) << 16) |
+      (static_cast<uint32_t>(buf[offset + 0x2B]) << 24);
+  return endian_tag == 0x12345678U || endian_tag == 0x78563412U;
+}
+
+bool IsValidZipEntryName(const std::string& raw_name) {
+  if (raw_name.empty() || raw_name.size() > 512) return false;
+  for (size_t i = 0; i < raw_name.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(raw_name[i]);
+    if (c < 0x20 || c == 0x7F) return false;
+  }
+  return true;
+}
+
+bool HasUnambiguousRatTokenInName(const std::string& lower_name) {
+  static const char* kRatTokens[] = {
+      "spynote", "spymax", "craxsrat", "ahmyth", "cypherrat", "droidjack",
+      "androrat", "eaglespy", "xworm", "asyncrat", "asyncclient", "remcos",
+      "njrat", "nanocore", "darkcomet", "dcrat", "lummastealer", "lumma_stealer",
+      "vidarstealer", "redlinestealer", "agenttesla", "castleloader",
+      "latrodectus", "deerstealer", "cobaltstrike", "meterpreter",
+  };
+  for (const char* tok : kRatTokens) {
+    if (ContainsIdentifierToken(lower_name, tok)) return true;
+  }
+  return false;
+}
+
+bool IsArchiveEntryPayloadMalicious(const std::string& lower_name,
+                                    const std::vector<BYTE>& bytes) {
+  if (bytes.empty()) return false;
+  if (ContainsAsciiBytesCi(bytes, "eicar-standard-antivirus-test-file")) {
+    return true;
+  }
+  if (EndsWithCi(lower_name, "vbaproject.bin")) {
+    if (HasPeHeaderAt(bytes, 0)) return true;
+    const bool has_auto_exec =
+        ContainsAsciiBytesCi(bytes, "autoopen") ||
+        ContainsAsciiBytesCi(bytes, "auto_open") ||
+        ContainsAsciiBytesCi(bytes, "document_open") ||
+        ContainsAsciiBytesCi(bytes, "workbook_open") ||
+        ContainsAsciiBytesCi(bytes, "autoexec") ||
+        ContainsAsciiBytesCi(bytes, "shell(");
+    const bool has_dropper_api =
+        ContainsAsciiBytesCi(bytes, "wscript.shell") ||
+        ContainsAsciiBytesCi(bytes, "urldownloadtofile") ||
+        ContainsAsciiBytesCi(bytes, "powershell") ||
+        ContainsAsciiBytesCi(bytes, "cmd.exe") ||
+        ContainsAsciiBytesCi(bytes, "mshta") ||
+        ContainsAsciiBytesCi(bytes, "adodb.stream") ||
+        ContainsAsciiBytesCi(bytes, "xmlhttp") ||
+        ContainsAsciiBytesCi(bytes, "frombase64string");
+    return has_auto_exec && has_dropper_api;
+  }
+  if (HasConfirmedDropperScriptText(bytes, 0)) return true;
+  const bool is_script_or_web =
+      EndsWithCi(lower_name, ".bat") || EndsWithCi(lower_name, ".cmd") ||
+      EndsWithCi(lower_name, ".ps1") || EndsWithCi(lower_name, ".vbs") ||
+      EndsWithCi(lower_name, ".vbe") || EndsWithCi(lower_name, ".js") ||
+      EndsWithCi(lower_name, ".jse") || EndsWithCi(lower_name, ".wsf") ||
+      EndsWithCi(lower_name, ".wsh") || EndsWithCi(lower_name, ".hta") ||
+      EndsWithCi(lower_name, ".sh") || EndsWithCi(lower_name, ".html") ||
+      EndsWithCi(lower_name, ".htm") || EndsWithCi(lower_name, ".url") ||
+      EndsWithCi(lower_name, ".lnk") || EndsWithCi(lower_name, ".svg");
+  if (is_script_or_web) {
+    return ContainsAsciiBytesCi(bytes, "ms-msdt:") ||
+           ContainsAsciiBytesCi(bytes, "search-ms:") ||
+           ContainsAsciiBytesCi(bytes, "grabify.link") ||
+           ContainsAsciiBytesCi(bytes, "iplogger.org") ||
+           ContainsAsciiBytesCi(bytes, "iplogger.com") ||
+           (ContainsAsciiBytesCi(bytes, "powershell") &&
+            (ContainsAsciiBytesCi(bytes, "-enc") ||
+             ContainsAsciiBytesCi(bytes, "downloadstring") ||
+             ContainsAsciiBytesCi(bytes, "invoke-webrequest")));
+  }
+  const bool is_exec_entry =
+      EndsWithCi(lower_name, ".exe") || EndsWithCi(lower_name, ".scr") ||
+      EndsWithCi(lower_name, ".pif") || EndsWithCi(lower_name, ".com") ||
+      EndsWithCi(lower_name, ".dll") || EndsWithCi(lower_name, ".msi") ||
+      EndsWithCi(lower_name, ".apk");
+  if (is_exec_entry) {
+    static const char* kBinMarkers[] = {
+        "xworm", "asyncrat", "remcos", "njrat", "lummastealer", "agenttesla",
+        "nanocore", "darkcomet", "cobaltstrike", "meterpreter", "spynote",
+        "craxsrat", "ahmyth",
+    };
+    for (const char* marker : kBinMarkers) {
+      if (ContainsAsciiBytesCi(bytes, marker)) return true;
+    }
+    return false;
+  }
+  const bool is_doc_or_media =
+      EndsWithCi(lower_name, ".jpg") || EndsWithCi(lower_name, ".jpeg") ||
+      EndsWithCi(lower_name, ".png") || EndsWithCi(lower_name, ".gif") ||
+      EndsWithCi(lower_name, ".webp") || EndsWithCi(lower_name, ".pdf") ||
+      EndsWithCi(lower_name, ".txt") || EndsWithCi(lower_name, ".csv") ||
+      EndsWithCi(lower_name, ".doc") || EndsWithCi(lower_name, ".docx");
+  if (is_doc_or_media) {
+    return HasPeHeaderAt(bytes, 0) || ContainsElfHeaderAt(bytes, 0) ||
+           ContainsDexHeaderAt(bytes, 0);
+  }
+  return false;
 }
 
 bool IsDangerousArchiveEntryName(const std::string& lower_name,
-                                 bool is_office_openxml) {
-  if (lower_name.empty()) return false;
+                                 bool is_office_openxml,
+                                 const std::vector<BYTE>* entry_bytes = nullptr,
+                                 bool strict_macro = false) {
+  if (lower_name.empty() || lower_name.back() == '/') return false;
   if (HasDoubleMasqueradeExtension(lower_name)) return true;
-  if (MatchKnownThreatText(lower_name).matched) return true;
+  if (HasUnambiguousRatTokenInName(lower_name)) return true;
   if (is_office_openxml) {
-    if (lower_name.find("vbaproject.bin") != std::string::npos) return true;
     static const char* kOfficeDangerExts[] = {
         ".exe", ".scr", ".pif", ".com", ".bat", ".cmd", ".vbs", ".vbe",
         ".js",  ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk",
-        ".dll", ".apk",
+        ".dll", ".apk", ".sh",  ".jar",
     };
     for (const char* ext : kOfficeDangerExts) {
       if (EndsWithCi(lower_name, ext)) return true;
     }
+    if (EndsWithCi(lower_name, "vbaproject.bin")) {
+      return strict_macro ||
+             (entry_bytes != nullptr &&
+              IsArchiveEntryPayloadMalicious(lower_name, *entry_bytes));
+    }
     return false;
   }
-  static const char* kLureArchiveExts[] = {
-      ".scr", ".pif", ".bat", ".cmd", ".vbs", ".vbe",
-      ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".lnk",
-  };
-  for (const char* ext : kLureArchiveExts) {
-    if (EndsWithCi(lower_name, ext)) return true;
-  }
-  if (EndsWithCi(lower_name, ".js") &&
-      lower_name.find('/') == std::string::npos &&
-      lower_name.find('\\') == std::string::npos) {
-    return true;
+  if (entry_bytes != nullptr) {
+    return IsArchiveEntryPayloadMalicious(lower_name, *entry_bytes);
   }
   return false;
 }
 
 bool InspectZipBufferForPayloads(const std::vector<BYTE>& buf,
                                  bool is_office_openxml,
-                                 std::string* hit_entry_out) {
-  // Scan PKZIP Local File Headers (PK\x03\x04) and Central Directory entries (PK\x01\x02)
-  // directly inside the sampled buffer — zero external dependencies required.
-  for (size_t i = 0; i + 46 < buf.size(); ++i) {
-    if (buf[i] != 'P' || buf[i + 1] != 'K') continue;
-    if (buf[i + 2] == 0x03 && buf[i + 3] == 0x04 && i + 30 < buf.size()) {
+                                 std::string* hit_entry_out,
+                                 const std::vector<BYTE>* tail_buf,
+                                 bool strict_macro) {
+  auto is_valid_zip_method = [](uint16_t method) -> bool {
+    return method == 0 || method == 8 || method == 9 || method == 12 ||
+           method == 14 || method == 93 || method == 98 || method == 99;
+  };
+  bool cd_parsed = false;
+
+  // 1. Prefer Central Directory (uncompressed metadata via EOCD PK\x05\x06) in tail_buf or buf.
+  const std::vector<BYTE>& eocd_src =
+      (tail_buf != nullptr && tail_buf->size() >= 22) ? *tail_buf : buf;
+  if (eocd_src.size() >= 22) {
+    const size_t min_eocd =
+        (eocd_src.size() > 65558) ? (eocd_src.size() - 65558) : 0;
+    size_t eocd_pos = std::string::npos;
+    for (size_t p = eocd_src.size() - 22;; --p) {
+      if (eocd_src[p] == 'P' && eocd_src[p + 1] == 'K' &&
+          eocd_src[p + 2] == 0x05 && eocd_src[p + 3] == 0x06) {
+        eocd_pos = p;
+        break;
+      }
+      if (p == min_eocd) break;
+    }
+    if (eocd_pos != std::string::npos) {
+      const uint32_t cd_size =
+          static_cast<uint32_t>(eocd_src[eocd_pos + 12]) |
+          (static_cast<uint32_t>(eocd_src[eocd_pos + 13]) << 8) |
+          (static_cast<uint32_t>(eocd_src[eocd_pos + 14]) << 16) |
+          (static_cast<uint32_t>(eocd_src[eocd_pos + 15]) << 24);
+      if (cd_size >= 46 && static_cast<size_t>(cd_size) <= eocd_pos) {
+        size_t cur = eocd_pos - static_cast<size_t>(cd_size);
+        size_t count = 0;
+        while (cur + 46 <= eocd_pos && count < 4000) {
+          if (eocd_src[cur] != 'P' || eocd_src[cur + 1] != 'K' ||
+              eocd_src[cur + 2] != 0x01 || eocd_src[cur + 3] != 0x02) {
+            break;
+          }
+          count++;
+          const uint16_t name_len =
+              static_cast<uint16_t>(eocd_src[cur + 28]) |
+              (static_cast<uint16_t>(eocd_src[cur + 29]) << 8);
+          const uint16_t extra_len =
+              static_cast<uint16_t>(eocd_src[cur + 30]) |
+              (static_cast<uint16_t>(eocd_src[cur + 31]) << 8);
+          const uint16_t comment_len =
+              static_cast<uint16_t>(eocd_src[cur + 32]) |
+              (static_cast<uint16_t>(eocd_src[cur + 33]) << 8);
+          const size_t next_off = cur + 46 + name_len + extra_len + comment_len;
+          if (next_off > eocd_pos) break;
+          if (name_len > 0 && name_len <= 512) {
+            std::string entry_name(
+                reinterpret_cast<const char*>(eocd_src.data() + cur + 46),
+                name_len);
+            if (IsValidZipEntryName(entry_name)) {
+              const std::string lower_entry = ToLowerAscii(entry_name);
+              if (IsDangerousArchiveEntryName(lower_entry, is_office_openxml,
+                                              nullptr, strict_macro)) {
+                if (hit_entry_out) *hit_entry_out = entry_name;
+                return true;
+              }
+            }
+          }
+          cur = next_off;
+        }
+        if (count > 0) cd_parsed = true;
+      }
+    }
+  }
+
+  // 2. Validated Local File Headers (PK\x03\x04) for uncompressed stored payload inspection
+  //    or embedded ZIP polyglots without Central Directory.
+  size_t i = 0;
+  while (i + 30 < buf.size()) {
+    if (buf[i] == 'P' && buf[i + 1] == 'K' &&
+        buf[i + 2] == 0x03 && buf[i + 3] == 0x04) {
+      const uint16_t ver_needed =
+          static_cast<uint16_t>(buf[i + 4]) |
+          (static_cast<uint16_t>(buf[i + 5]) << 8);
+      const uint16_t flags =
+          static_cast<uint16_t>(buf[i + 6]) |
+          (static_cast<uint16_t>(buf[i + 7]) << 8);
+      const uint16_t method =
+          static_cast<uint16_t>(buf[i + 8]) |
+          (static_cast<uint16_t>(buf[i + 9]) << 8);
+      const uint32_t comp_size =
+          static_cast<uint32_t>(buf[i + 18]) |
+          (static_cast<uint32_t>(buf[i + 19]) << 8) |
+          (static_cast<uint32_t>(buf[i + 20]) << 16) |
+          (static_cast<uint32_t>(buf[i + 21]) << 24);
       const uint16_t name_len =
           static_cast<uint16_t>(buf[i + 26]) |
           (static_cast<uint16_t>(buf[i + 27]) << 8);
-      if (name_len > 0 && name_len <= 512 && i + 30 + name_len <= buf.size()) {
-        std::string entry_name(
-            reinterpret_cast<const char*>(buf.data() + i + 30), name_len);
-        const std::string lower_entry = ToLowerAscii(entry_name);
-        if (IsDangerousArchiveEntryName(lower_entry, is_office_openxml)) {
-          *hit_entry_out = entry_name;
-          return true;
-        }
-      }
-    } else if (buf[i + 2] == 0x01 && buf[i + 3] == 0x02 && i + 46 < buf.size()) {
-      const uint16_t name_len =
+      const uint16_t extra_len =
           static_cast<uint16_t>(buf[i + 28]) |
           (static_cast<uint16_t>(buf[i + 29]) << 8);
-      if (name_len > 0 && name_len <= 512 && i + 46 + name_len <= buf.size()) {
+      if (ver_needed >= 10 && ver_needed <= 63 && is_valid_zip_method(method) &&
+          name_len > 0 && name_len <= 512 && extra_len <= 4096 &&
+          i + 30 + name_len <= buf.size()) {
         std::string entry_name(
-            reinterpret_cast<const char*>(buf.data() + i + 46), name_len);
-        const std::string lower_entry = ToLowerAscii(entry_name);
-        if (IsDangerousArchiveEntryName(lower_entry, is_office_openxml)) {
-          *hit_entry_out = entry_name;
-          return true;
+            reinterpret_cast<const char*>(buf.data() + i + 30), name_len);
+        if (IsValidZipEntryName(entry_name)) {
+          const size_t data_start = i + 30 + name_len + extra_len;
+          const std::string lower_entry = ToLowerAscii(entry_name);
+          std::vector<BYTE> stored_bytes;
+          const bool has_stored =
+              method == 0 && comp_size > 0 && comp_size <= 512U * 1024U &&
+              static_cast<uint64_t>(data_start) + comp_size <= buf.size();
+          if (has_stored) {
+            stored_bytes.assign(
+                buf.begin() + static_cast<std::ptrdiff_t>(data_start),
+                buf.begin() + static_cast<std::ptrdiff_t>(data_start + comp_size));
+          }
+          if (IsDangerousArchiveEntryName(lower_entry, is_office_openxml,
+                                          has_stored ? &stored_bytes : nullptr,
+                                          strict_macro)) {
+            if (hit_entry_out) *hit_entry_out = entry_name;
+            return true;
+          }
+          if ((flags & 0x08) == 0 && comp_size > 0 &&
+              static_cast<uint64_t>(data_start) + comp_size <= buf.size()) {
+            i = data_start + static_cast<size_t>(comp_size);
+            continue;
+          }
         }
       }
+      if (cd_parsed) break;
+    } else if (cd_parsed) {
+      break;
     }
+    ++i;
   }
   return false;
 }
@@ -2780,9 +3249,10 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     const bool proc_signed = quick
         ? proc_in_sys_or_pf
         : (!proc.path.empty() && VerifyTrustedWindowsSignature(proc_wpath));
-    const std::string combined =
-        proc.name + " " + proc.path + " " + proc.product_name + " " +
-        proc.company_name + " " + proc.cmdline;
+    const std::string combined = proc_signed
+        ? (proc.name + " " + proc.path + " " + proc.product_name + " " + proc.company_name)
+        : (proc.name + " " + proc.path + " " + proc.product_name + " " +
+           proc.company_name + " " + proc.cmdline);
     const SignatureHit sig = MatchKnownThreatText(combined, !proc_signed);
     if (sig.matched) {
       const bool verified_sig = quick
@@ -3018,24 +3488,31 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
             std::wcscmp(vname, L"MRUList") != 0) {
           const std::string cmd_str = ToUtf8(reinterpret_cast<wchar_t*>(vdata));
           const std::string cmd_l = ToLowerAscii(cmd_str);
-          const bool clickfix_mru =
-              !IsUmbrellaSafeBinary(cmd_l) &&
-              (cmd_l.find("powershell") != std::string::npos ||
-               cmd_l.find("pwsh") != std::string::npos ||
-               cmd_l.find("mshta") != std::string::npos ||
-               cmd_l.find("cmd ") != std::string::npos ||
-               cmd_l.find("rundll32") != std::string::npos ||
-               cmd_l.find("finger ") != std::string::npos) &&
-              (cmd_l.find(" -enc") != std::string::npos ||
-               cmd_l.find("encodedcommand") != std::string::npos ||
-               cmd_l.find("frombase64string") != std::string::npos ||
-               cmd_l.find("iex(") != std::string::npos ||
-               cmd_l.find("invoke-expression") != std::string::npos ||
-               cmd_l.find("invoke-restmethod") != std::string::npos ||
-               cmd_l.find("irm ") != std::string::npos ||
-               cmd_l.find("downloadstring") != std::string::npos ||
+          const bool clickfix_script_exec =
+              cmd_l.find("powershell") != std::string::npos ||
+              cmd_l.find("pwsh") != std::string::npos ||
+              cmd_l.find("cmd ") != std::string::npos ||
+              cmd_l.find("rundll32") != std::string::npos ||
+              cmd_l.find("finger ") != std::string::npos;
+          const bool clickfix_payload =
+              cmd_l.find(" -enc") != std::string::npos ||
+              cmd_l.find("encodedcommand") != std::string::npos ||
+              cmd_l.find("frombase64string") != std::string::npos ||
+              cmd_l.find("iex(") != std::string::npos ||
+              cmd_l.find("| iex") != std::string::npos ||
+              cmd_l.find("|iex") != std::string::npos ||
+              cmd_l.find("invoke-expression") != std::string::npos ||
+              cmd_l.find("invoke-restmethod") != std::string::npos ||
+              cmd_l.find("irm ") != std::string::npos ||
+              cmd_l.find("downloadstring") != std::string::npos;
+          const bool clickfix_mshta =
+              cmd_l.find("mshta") != std::string::npos &&
+              (clickfix_payload ||
                cmd_l.find("http://") != std::string::npos ||
                cmd_l.find("https://") != std::string::npos);
+          const bool clickfix_mru =
+              !IsUmbrellaSafeBinary(cmd_l) &&
+              ((clickfix_script_exec && clickfix_payload) || clickfix_mshta);
           if (clickfix_mru) {
             const std::string vn = ToUtf8(vname);
             SecurityThreatEntry item;
@@ -3144,12 +3621,15 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
         continue;
       }
       if (EndsWithCi(lower_fn, ".tmp") || EndsWithCi(lower_fn, ".crdownload") ||
-          EndsWithCi(lower_fn, ".part")) {
+          EndsWithCi(lower_fn, ".part") || EndsWithCi(lower_fn, ".opdownload")) {
         continue;
       }
       if (!visited_paths.insert(full_lower).second) continue;
 
       report.scanned_files++;
+      if (fsize == 0) {
+        continue;
+      }
       if (IsCleanFileCached(full_lower, fsize, mtime)) {
         continue;
       }
@@ -3191,19 +3671,22 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                             EndsWithCi(lower_fn, ".m4a") ||
                             EndsWithCi(lower_fn, ".aac") ||
                             EndsWithCi(lower_fn, ".opus");
-      const bool is_archive = EndsWithCi(lower_fn, ".zip") ||
+      const bool is_zip_archive = EndsWithCi(lower_fn, ".zip");
+      const bool is_archive = is_zip_archive ||
                               EndsWithCi(lower_fn, ".rar") ||
                               EndsWithCi(lower_fn, ".7z") ||
                               EndsWithCi(lower_fn, ".tar") ||
                               EndsWithCi(lower_fn, ".gz") ||
                               EndsWithCi(lower_fn, ".iso") ||
                               EndsWithCi(lower_fn, ".img");
-      const bool is_office = EndsWithCi(lower_fn, ".doc") ||
-                             EndsWithCi(lower_fn, ".docx") ||
+      const bool is_office_openxml =
+          EndsWithCi(lower_fn, ".docx") || EndsWithCi(lower_fn, ".xlsx") ||
+          EndsWithCi(lower_fn, ".pptx") || EndsWithCi(lower_fn, ".docm") ||
+          EndsWithCi(lower_fn, ".xlsm") || EndsWithCi(lower_fn, ".pptm");
+      const bool is_office = is_office_openxml ||
+                             EndsWithCi(lower_fn, ".doc") ||
                              EndsWithCi(lower_fn, ".xls") ||
-                             EndsWithCi(lower_fn, ".xlsx") ||
                              EndsWithCi(lower_fn, ".ppt") ||
-                             EndsWithCi(lower_fn, ".pptx") ||
                              EndsWithCi(lower_fn, ".rtf");
       const bool is_link_or_doc = is_archive || is_office ||
                                   EndsWithCi(lower_fn, ".lnk") ||
@@ -3269,12 +3752,41 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
             if (!ReadFileSampleBytes(wfull, 2 * 1024 * 1024, &img_bytes)) {
               return false;
             }
-            if (ContainsAsciiBytesCi(img_bytes, "<script") ||
-                ContainsAsciiBytesCi(img_bytes, "onload=") ||
-                ContainsAsciiBytesCi(img_bytes, "onerror=") ||
-                ContainsAsciiBytesCi(img_bytes, "javascript:") ||
-                ContainsAsciiBytesCi(img_bytes, "wscript.shell") ||
-                ContainsAsciiBytesCi(img_bytes, "eicar-standard-antivirus-test-file")) {
+            const bool svg_script =
+                ContainsAsciiBytesCi(img_bytes, "<script") &&
+                (ContainsAsciiBytesCi(img_bytes, "eval(") ||
+                 ContainsAsciiBytesCi(img_bytes, "atob(") ||
+                 ContainsAsciiBytesCi(img_bytes, "frombase64string") ||
+                 ContainsAsciiBytesCi(img_bytes, "activexobject") ||
+                 ContainsAsciiBytesCi(img_bytes, "wscript.shell") ||
+                 ContainsAsciiBytesCi(img_bytes, "window.location") ||
+                 ContainsAsciiBytesCi(img_bytes, "document.location") ||
+                 ContainsAsciiBytesCi(img_bytes, "document.write") ||
+                 ContainsAsciiBytesCi(img_bytes, "createobjecturl") ||
+                 ContainsAsciiBytesCi(img_bytes, "new blob(") ||
+                 ContainsAsciiBytesCi(img_bytes, "xmlhttprequest") ||
+                 ContainsAsciiBytesCi(img_bytes, "fetch(") ||
+                 ContainsAsciiBytesCi(img_bytes, "<form"));
+            const bool svg_handler =
+                (ContainsAsciiBytesCi(img_bytes, "onload=") ||
+                 ContainsAsciiBytesCi(img_bytes, "onerror=")) &&
+                (ContainsAsciiBytesCi(img_bytes, "eval(") ||
+                 ContainsAsciiBytesCi(img_bytes, "atob(") ||
+                 ContainsAsciiBytesCi(img_bytes, "window.location") ||
+                 ContainsAsciiBytesCi(img_bytes, "document.location") ||
+                 ContainsAsciiBytesCi(img_bytes, "fetch(") ||
+                 ContainsAsciiBytesCi(img_bytes, "xmlhttprequest") ||
+                 ContainsAsciiBytesCi(img_bytes, "activexobject") ||
+                 ContainsAsciiBytesCi(img_bytes, "wscript.shell"));
+            const bool svg_js_uri =
+                ContainsAsciiBytesCi(img_bytes, "javascript:") &&
+                (ContainsAsciiBytesCi(img_bytes, "eval(") ||
+                 ContainsAsciiBytesCi(img_bytes, "atob(") ||
+                 ContainsAsciiBytesCi(img_bytes, "document.") ||
+                 ContainsAsciiBytesCi(img_bytes, "window.") ||
+                 ContainsAsciiBytesCi(img_bytes, "alert("));
+            if (ContainsAsciiBytesCi(img_bytes, "eicar-standard-antivirus-test-file") ||
+                svg_script || svg_handler || svg_js_uri) {
               const std::string sha = ComputeFileSha256(wfull);
               SecurityThreatEntry item;
               item.key = !sha.empty() ? ("dl:svg:" + sha.substr(0, 16))
@@ -3352,12 +3864,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                ContainsElfHeaderAt(img_bytes, 0) ||
                ContainsDexHeaderAt(img_bytes, 0) ||
                ContainsAsciiBytesCi(img_bytes, "<script") ||
-               ContainsAsciiBytesCi(img_bytes, "wscript.shell") ||
-               ContainsAsciiBytesCi(img_bytes, "activexobject") ||
-               ContainsAsciiBytesCi(img_bytes, "powershell") ||
-               ContainsAsciiBytesCi(img_bytes, "frombase64string") ||
-               ContainsAsciiBytesCi(img_bytes, "basestart-") ||
-               ContainsAsciiBytesCi(img_bytes, "eicar-standard-antivirus-test-file"))) {
+               HasConfirmedDropperScriptText(img_bytes, 0))) {
             const std::string sha = ComputeFileSha256(wfull);
             SecurityThreatEntry item;
             item.key = !sha.empty() ? ("dl:fake_img:" + sha.substr(0, 16))
@@ -3376,25 +3883,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
             return false;
           }
 
-          bool embedded_payload = false;
-          for (size_t pos = 16; pos + 0x40 < img_bytes.size(); ++pos) {
-            if ((img_bytes[pos] == 0x4D && img_bytes[pos + 1] == 0x5A &&
-                 HasPeHeaderAt(img_bytes, pos)) ||
-                ContainsElfHeaderAt(img_bytes, pos) ||
-                ContainsDexHeaderAt(img_bytes, pos)) {
-              embedded_payload = true;
-              break;
-            }
-          }
-          if (embedded_payload ||
-              ContainsAsciiBytesCi(img_bytes, "eicar-standard-antivirus-test-file") ||
-              ContainsAsciiBytesCi(img_bytes, "<script") ||
-              ContainsAsciiBytesCi(img_bytes, "wscript.shell") ||
-              ContainsAsciiBytesCi(img_bytes, "urldownloadtofile") ||
-              ContainsAsciiBytesCi(img_bytes, "frombase64string") ||
-              ContainsAsciiBytesCi(img_bytes, "basestart-") ||
-              ContainsAsciiBytesCi(img_bytes, "tvqqaam") ||
-              ContainsAsciiBytesCi(img_bytes, "powershell -enc")) {
+          if (ContainsBinderOrPayloadBytes(img_bytes, valid_magic ? 16 : 0)) {
             const std::string sha = ComputeFileSha256(wfull);
             SecurityThreatEntry item;
             item.key = !sha.empty() ? ("dl:poly_img:" + sha.substr(0, 16))
@@ -3447,35 +3936,9 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
               HasPeHeaderAt(media_bytes, 0) ||
               ContainsElfHeaderAt(media_bytes, 0) ||
               ContainsDexHeaderAt(media_bytes, 0);
-          bool media_threat =
+          const bool media_threat =
               binary_header ||
-              ContainsAsciiBytesCi(media_bytes, "eicar-standard-antivirus-test-file") ||
-              ContainsAsciiBytesCi(media_bytes, "<script") ||
-              ContainsAsciiBytesCi(media_bytes, "wscript.shell") ||
-              ContainsAsciiBytesCi(media_bytes, "urldownloadtofile") ||
-              ContainsAsciiBytesCi(media_bytes, "frombase64string") ||
-              ContainsAsciiBytesCi(media_bytes, "basestart-") ||
-              ContainsAsciiBytesCi(media_bytes, "tvqqaam") ||
-              ContainsAsciiBytesCi(media_bytes, "powershell -enc");
-          if (!media_threat) {
-            for (size_t pos = 16; pos + 0x40 < media_bytes.size(); ++pos) {
-              if ((media_bytes[pos] == 0x4D && media_bytes[pos + 1] == 0x5A &&
-                   HasPeHeaderAt(media_bytes, pos)) ||
-                  ContainsElfHeaderAt(media_bytes, pos) ||
-                  ContainsDexHeaderAt(media_bytes, pos) ||
-                  (pos + 7 <= media_bytes.size() && media_bytes[pos] == 'R' &&
-                   media_bytes[pos + 1] == 'a' && media_bytes[pos + 2] == 'r' &&
-                   media_bytes[pos + 3] == '!' && media_bytes[pos + 4] == 0x1A &&
-                   media_bytes[pos + 5] == 0x07) ||
-                  (pos + 6 <= media_bytes.size() && media_bytes[pos] == '7' &&
-                   media_bytes[pos + 1] == 'z' && media_bytes[pos + 2] == 0xBC &&
-                   media_bytes[pos + 3] == 0xAF && media_bytes[pos + 4] == 0x27 &&
-                   media_bytes[pos + 5] == 0x1C)) {
-                media_threat = true;
-                break;
-              }
-            }
-          }
+              ContainsBinderOrPayloadBytes(media_bytes, 16);
           if (media_threat) {
             const std::string sha = ComputeFileSha256(wfull);
             SecurityThreatEntry item;
@@ -3526,7 +3989,19 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                 EndsWithCi(lower_fn, ".htm")) {
               std::string body_lower = ToLowerAscii(std::string(
                   reinterpret_cast<const char*>(doc_bytes.data()), doc_bytes.size()));
-              if (ContainsDangerousUrlOrPayload(body_lower) ||
+              const bool is_url_file = EndsWithCi(lower_fn, ".url");
+              const bool html_phish_or_dropper =
+                  HasConfirmedDropperScriptString(body_lower) ||
+                  body_lower.find("ms-msdt:") != std::string::npos ||
+                  body_lower.find("search-ms:") != std::string::npos ||
+                  body_lower.find("grabify.link") != std::string::npos ||
+                  body_lower.find("iplogger.org") != std::string::npos ||
+                  body_lower.find("iplogger.com") != std::string::npos ||
+                  body_lower.find("2no.co") != std::string::npos ||
+                  body_lower.find("blasze.com") != std::string::npos ||
+                  body_lower.find("ezstat.ru") != std::string::npos;
+              if ((is_url_file && ContainsDangerousUrlOrPayload(body_lower)) ||
+                  (!is_url_file && html_phish_or_dropper) ||
                   HasPeHeaderAt(doc_bytes, 0)) {
                 const std::string sha = ComputeFileSha256(wfull);
                 SecurityThreatEntry item;
@@ -3545,36 +4020,62 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                 add_finding(std::move(item));
                 return false;
               }
+            } else if (EndsWithCi(lower_fn, ".txt") || EndsWithCi(lower_fn, ".csv")) {
+              if (HasPeHeaderAt(doc_bytes, 0) ||
+                  ContainsElfHeaderAt(doc_bytes, 0) ||
+                  ContainsDexHeaderAt(doc_bytes, 0) ||
+                  ContainsAsciiBytesCi(doc_bytes, "eicar-standard-antivirus-test-file")) {
+                const std::string sha = ComputeFileSha256(wfull);
+                SecurityThreatEntry item;
+                item.key = !sha.empty() ? ("dl:doc:" + sha.substr(0, 16))
+                                        : ("dl:doc:" + lower_fn);
+                item.name = "سند یا فایل دانلودی آلوده (" + fname + ")";
+                item.category = "malicious_download";
+                item.severity = "critical";
+                item.target = full;
+                item.detail =
+                    "فایل متنی در واقع حاوی فایل اجرایی یا امضای بدافزار است.";
+                item.remediation_kind = "file";
+                item.path = full;
+                item.process_name = fname;
+                item.sha256 = sha;
+                add_finding(std::move(item));
+                return false;
+              }
+              return true;
             } else {
-              // Inspect ZIP / Office OpenXML entries + disguised PE/script payloads inside docs/archives.
-              const bool check_zip = is_archive || is_office;
+              // Inspect genuine ZIP / Office OpenXML entries + disguised PE/ELF/DEX/PDF payloads.
+              const bool looks_like_zip =
+                  doc_bytes.size() >= 4 && doc_bytes[0] == 'P' &&
+                  doc_bytes[1] == 'K' &&
+                  (doc_bytes[2] == 0x03 || doc_bytes[2] == 0x05);
+              std::vector<BYTE> tail_bytes;
+              bool has_tail = false;
+              if (fsize > doc_bytes.size() &&
+                  ((looks_like_zip && (is_zip_archive || is_office_openxml)) ||
+                   EndsWithCi(lower_fn, ".pdf"))) {
+                has_tail = ReadFileTailBytes(wfull, 1024 * 1024, &tail_bytes);
+              }
+              const bool strict_macro =
+                  EndsWithCi(lower_fn, ".docx") ||
+                  EndsWithCi(lower_fn, ".xlsx") ||
+                  EndsWithCi(lower_fn, ".pptx");
               std::string dangerous_entry;
               const bool has_bad_zip_entry =
-                  check_zip &&
-                  InspectZipBufferForPayloads(doc_bytes, is_office, &dangerous_entry);
+                  (is_zip_archive || is_office_openxml) && looks_like_zip &&
+                  InspectZipBufferForPayloads(
+                      doc_bytes, is_office_openxml, &dangerous_entry,
+                      has_tail ? &tail_bytes : nullptr, strict_macro);
               std::string pdf_reason;
               const bool bad_pdf =
                   EndsWithCi(lower_fn, ".pdf") &&
-                  InspectPdfPayload(doc_bytes, &pdf_reason);
-              bool embedded_pe = HasPeHeaderAt(doc_bytes, 0) ||
-                                 ContainsElfHeaderAt(doc_bytes, 0);
-              if (!embedded_pe && !is_archive) {
-                for (size_t pos = 16; pos + 0x40 < doc_bytes.size(); ++pos) {
-                  if (doc_bytes[pos] == 0x4D && doc_bytes[pos + 1] == 0x5A &&
-                      HasPeHeaderAt(doc_bytes, pos)) {
-                    embedded_pe = true;
-                    break;
-                  }
-                }
-              }
+                  InspectPdfPayload(doc_bytes, &pdf_reason,
+                                    has_tail ? &tail_bytes : nullptr);
+              const bool embedded_pe = HasPeHeaderAt(doc_bytes, 0) ||
+                                     ContainsElfHeaderAt(doc_bytes, 0) ||
+                                     ContainsDexHeaderAt(doc_bytes, 0);
               if (has_bad_zip_entry || bad_pdf || embedded_pe ||
-                  ContainsAsciiBytesCi(doc_bytes, "eicar-standard-antivirus-test-file") ||
-                  ContainsAsciiBytesCi(doc_bytes, "basestart-") ||
-                  (!is_archive &&
-                   (ContainsAsciiBytesCi(doc_bytes, "wscript.shell") ||
-                    ContainsAsciiBytesCi(doc_bytes, "urldownloadtofile") ||
-                    ContainsAsciiBytesCi(doc_bytes, "frombase64string") ||
-                    ContainsAsciiBytesCi(doc_bytes, "powershell -enc")))) {
+                  ContainsAsciiBytesCi(doc_bytes, "eicar-standard-antivirus-test-file")) {
                 const std::string sha = ComputeFileSha256(wfull);
                 SecurityThreatEntry item;
                 item.key = !sha.empty() ? ("dl:doc:" + sha.substr(0, 16))
@@ -3622,16 +4123,55 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // F. Unknown / extensionless files: detect disguised PE/ELF/DEX, scripts, EICAR, or AMSI hits
+        // F. Unknown / extensionless files vs benign data/code/asset files
         if (!is_exec) {
+          const bool is_disguised_data_ext =
+              EndsWithCi(lower_fn, ".json") || EndsWithCi(lower_fn, ".xml") ||
+              EndsWithCi(lower_fn, ".log") || EndsWithCi(lower_fn, ".md") ||
+              EndsWithCi(lower_fn, ".ini") || EndsWithCi(lower_fn, ".cfg") ||
+              EndsWithCi(lower_fn, ".srt") || EndsWithCi(lower_fn, ".vtt") ||
+              EndsWithCi(lower_fn, ".vcf") || EndsWithCi(lower_fn, ".ics") ||
+              EndsWithCi(lower_fn, ".yaml") || EndsWithCi(lower_fn, ".yml");
+          const bool is_known_safe_dev_or_asset =
+              EndsWithCi(lower_fn, ".so") || EndsWithCi(lower_fn, ".o") ||
+              EndsWithCi(lower_fn, ".a") || EndsWithCi(lower_fn, ".lib") ||
+              EndsWithCi(lower_fn, ".pdb") || EndsWithCi(lower_fn, ".wasm") ||
+              EndsWithCi(lower_fn, ".ttf") || EndsWithCi(lower_fn, ".otf") ||
+              EndsWithCi(lower_fn, ".woff") || EndsWithCi(lower_fn, ".woff2") ||
+              EndsWithCi(lower_fn, ".pak") || EndsWithCi(lower_fn, ".bin") ||
+              EndsWithCi(lower_fn, ".dat") || EndsWithCi(lower_fn, ".cpp") ||
+              EndsWithCi(lower_fn, ".c") || EndsWithCi(lower_fn, ".h") ||
+              EndsWithCi(lower_fn, ".hpp") || EndsWithCi(lower_fn, ".py") ||
+              EndsWithCi(lower_fn, ".dart") || EndsWithCi(lower_fn, ".kt") ||
+              EndsWithCi(lower_fn, ".java") || EndsWithCi(lower_fn, ".rs") ||
+              EndsWithCi(lower_fn, ".go") || EndsWithCi(lower_fn, ".ts") ||
+              EndsWithCi(lower_fn, ".tsx") || EndsWithCi(lower_fn, ".jsx") ||
+              EndsWithCi(lower_fn, ".css") || EndsWithCi(lower_fn, ".scss") ||
+              EndsWithCi(lower_fn, ".sql") || EndsWithCi(lower_fn, ".map") ||
+              EndsWithCi(lower_fn, ".dex") || EndsWithCi(lower_fn, ".class") ||
+              EndsWithCi(lower_fn, ".jar") || EndsWithCi(lower_fn, ".db") ||
+              EndsWithCi(lower_fn, ".sqlite") || EndsWithCi(lower_fn, ".sqlite3") ||
+              EndsWithCi(lower_fn, ".pb") || EndsWithCi(lower_fn, ".onnx") ||
+              EndsWithCi(lower_fn, ".gguf") || EndsWithCi(lower_fn, ".pt") ||
+              EndsWithCi(lower_fn, ".safetensors");
+          const size_t dot_pos = lower_fn.find_last_of('.');
+          const bool is_extensionless = (dot_pos == std::string::npos || dot_pos == 0);
           std::vector<BYTE> unknown_bytes;
           if (ReadFileSampleBytes(wfull, 2 * 1024 * 1024, &unknown_bytes)) {
-            if (HasPeHeaderAt(unknown_bytes, 0) ||
-                ContainsElfHeaderAt(unknown_bytes, 0) ||
-                ContainsDexHeaderAt(unknown_bytes, 0) ||
-                ContainsAsciiBytesCi(unknown_bytes, "eicar-standard-antivirus-test-file") ||
-                ContainsAsciiBytesCi(unknown_bytes, "wscript.shell") ||
-                ContainsAsciiBytesCi(unknown_bytes, "powershell -enc")) {
+            const bool is_eicar = ContainsAsciiBytesCi(
+                unknown_bytes, "eicar-standard-antivirus-test-file");
+            const bool disguised_bin =
+                is_disguised_data_ext &&
+                (HasPeHeaderAt(unknown_bytes, 0) ||
+                 ContainsElfHeaderAt(unknown_bytes, 0) ||
+                 ContainsDexHeaderAt(unknown_bytes, 0));
+            const bool extensionless_threat =
+                is_extensionless &&
+                (HasPeHeaderAt(unknown_bytes, 0) ||
+                 ContainsElfHeaderAt(unknown_bytes, 0) ||
+                 ContainsDexHeaderAt(unknown_bytes, 0) ||
+                 HasConfirmedDropperScriptText(unknown_bytes, 0));
+            if (is_eicar || disguised_bin || extensionless_threat) {
               const std::string sha = ComputeFileSha256(wfull);
               SecurityThreatEntry item;
               item.key = !sha.empty() ? ("dl:unk:" + sha.substr(0, 16))
@@ -3650,24 +4190,26 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
               return false;
             }
           }
-          int amsi_unk = 0;
-          if (amsi.ScanFile(wfull, &amsi_unk)) {
-            const std::string sha = ComputeFileSha256(wfull);
-            SecurityThreatEntry item;
-            item.key = !sha.empty() ? ("dl:amsi_unk:" + sha.substr(0, 16))
-                                    : ("dl:amsi_unk:" + lower_fn);
-            item.name = "فایل بدافزاری شناسایی شده (" + fname + ")";
-            item.category = "malicious_download";
-            item.severity = "critical";
-            item.target = full;
-            item.detail =
-                "موتور امنیتی ویندوز این فایل را به عنوان بدافزار شناسایی کرد.";
-            item.remediation_kind = "file";
-            item.path = full;
-            item.process_name = fname;
-            item.sha256 = sha;
-            add_finding(std::move(item));
-            return false;
+          if (!is_disguised_data_ext && !is_known_safe_dev_or_asset) {
+            int amsi_unk = 0;
+            if (amsi.ScanFile(wfull, &amsi_unk)) {
+              const std::string sha = ComputeFileSha256(wfull);
+              SecurityThreatEntry item;
+              item.key = !sha.empty() ? ("dl:amsi_unk:" + sha.substr(0, 16))
+                                      : ("dl:amsi_unk:" + lower_fn);
+              item.name = "فایل بدافزاری شناسایی شده (" + fname + ")";
+              item.category = "malicious_download";
+              item.severity = "critical";
+              item.target = full;
+              item.detail =
+                  "موتور امنیتی ویندوز این فایل را به عنوان بدافزار شناسایی کرد.";
+              item.remediation_kind = "file";
+              item.path = full;
+              item.process_name = fname;
+              item.sha256 = sha;
+              add_finding(std::move(item));
+              return false;
+            }
           }
           return true;
         }
@@ -3722,23 +4264,16 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           if (ReadFileSampleBytes(wfull, 1024 * 1024, &script_bytes)) {
             const std::string norm_script =
                 NormalizeObfuscatedScript(script_bytes);
+            const std::string raw_script_str(
+                reinterpret_cast<const char*>(script_bytes.data()),
+                script_bytes.size());
+            const bool has_b64_pe =
+                raw_script_str.find("TVqQAAM") != std::string::npos;
             const bool obfuscated_dropper =
-                (norm_script.find("frombase64string") != std::string::npos &&
-                 (norm_script.find("invoke-expression") != std::string::npos ||
-                  norm_script.find("iex(") != std::string::npos ||
-                  norm_script.find("-bxor") != std::string::npos ||
-                  norm_script.find("gzipstream") != std::string::npos)) ||
-                (norm_script.find("wscript.shell") != std::string::npos &&
-                 (norm_script.find("http://") != std::string::npos ||
-                  norm_script.find("https://") != std::string::npos ||
-                  norm_script.find("powershell") != std::string::npos ||
-                  norm_script.find("urldownloadtofile") != std::string::npos)) ||
-                norm_script.find("urldownloadtofile") != std::string::npos ||
-                norm_script.find("eval(atob(") != std::string::npos ||
-                norm_script.find("basestart-") != std::string::npos ||
-                norm_script.find("tvqqaam") != std::string::npos ||
-                norm_script.find("eicar-standard-antivirus-test-file") !=
-                    std::string::npos;
+                HasConfirmedDropperScriptString(norm_script) ||
+                norm_script.find("ms-msdt:") != std::string::npos ||
+                norm_script.find("search-ms:") != std::string::npos ||
+                has_b64_pe;
             if (obfuscated_dropper) {
               const std::string sha = ComputeFileSha256(wfull);
               SecurityThreatEntry item;

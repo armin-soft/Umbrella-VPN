@@ -1002,6 +1002,27 @@ void main() {
       expect(MaliciousLinkGuard.inspectHost('snapp-gift.top'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('cafebazaar-crack.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('tapsi-verify.xyz'), isNotNull);
+      // ۹. حساسیت به حروف بزرگ/کوچک برای سرآیند Base64 باینری (جلوگیری از تشخیص کاذب)
+      expect(
+        MaliciousLinkGuard.inspectUrl('https://example.com/?token=abcd_uesdb_xyz'),
+        isNull,
+      );
+      expect(
+        MaliciousLinkGuard.inspectUrl('https://example.com/?q=abc_tvqqaam_123'),
+        isNull,
+      );
+      expect(
+        MaliciousLinkGuard.inspectUrl('data:text/plain,hello_tvqqaam_world'),
+        isNull,
+      );
+      expect(
+        MaliciousLinkGuard.inspectUrl('https://example.com/?u=UEsDBBQAAAAI'),
+        isNotNull,
+      );
+      expect(
+        MaliciousLinkGuard.inspectUrl('data:text/plain;base64,TVqQAAMAAAA='),
+        isNotNull,
+      );
     });
 
     test('SafeUrlLauncher ریدایرکت کوتاه کننده لینک را پیش از باز شدن مسدود می کند', () async {
@@ -3076,6 +3097,13 @@ void main() {
       expect(scannerKt.contains('vpnExactTokens'), isTrue);
       expect(scannerKt.contains('isWindowsInstaller'), isTrue);
       expect(scannerKt.contains('if (isOfficeOpenXml)'), isTrue);
+      expect(scannerKt.contains('hasElfHeaderAt'), isTrue);
+      expect(scannerKt.contains('hasDexHeaderAt'), isTrue);
+      expect(scannerKt.contains('isValidZipEntryName'), isTrue);
+      expect(scannerKt.contains('hasPdfNameToken'), isTrue);
+      expect(scannerKt.contains('strictMacro'), isTrue);
+      expect(scannerKt.contains('>= 7.45'), isFalse);
+      expect(scannerKt.contains('>= 7.55'), isFalse);
       expect(handlerKt.contains("substringBefore(':')"), isTrue);
       expect(secCtrl.contains('ClashApi.friendlyProcessName('), isTrue);
       expect(vpnCtrl.contains("p.contains(':')"), isTrue);

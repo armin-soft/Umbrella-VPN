@@ -24,6 +24,7 @@ import ir.umbrella.vpn.constant.Status
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -124,10 +125,13 @@ object UmbrellaSecurityScanner {
             "com.bitdefender.", "com.avast.", "com.teamviewer.",
             "com.anydesk.", "com.carriez.flutter_hbb", "org.videolan.",
             "com.mxtech.", "com.valvesoftware.", "us.zoom.",
+            "com.termux", "moe.shizuku.", "net.dinglisch.android.",
+            "com.arlosoft.", "org.thoughtcrime.securesms", "com.viber.voip",
+            "com.linkedin.android", "com.github.android",
             // Trusted Iranian stores, messengers, superapps, banks & fintech
             "com.farsitel.bazaar", "ir.cafebazaar.", "ir.mservices.market",
-            "ir.tgbs.android.iranapp", "ir.sibapp.",
-            "ir.eitaa.", "ir.nasim", "app.rbmain.", "com.rubika.", "ir.rubika.",
+            "ir.myket.", "ir.tgbs.android.iranapp", "ir.sibapp.",
+            "ir.eitaa.", "ir.nasim", "ir.bale.", "app.rbmain.", "com.rubika.", "ir.rubika.",
             "ir.soroush.", "ir.igap.", "net.igap.", "ir.gap.", "com.gapafzar.",
             "ir.medu.shad", "ir.shad.",
             "cab.snapp.", "com.snapp.", "ir.snapp.", "com.snappfood.", "com.zoodfood.",
@@ -250,12 +254,13 @@ object UmbrellaSecurityScanner {
         packageName: String,
         label: String,
         selfPkg: String,
+        includeAmbiguousFamilies: Boolean = false,
     ): SignatureMatch? {
         if (packageName == selfPkg || packageName.startsWith("ir.umbrella.")) {
             return null
         }
         val combined = "${packageName.lowercase()} ${label.lowercase()}"
-        if (combined.contains("spynote") ||
+        val strictRatHit = combined.contains("spynote") ||
             combined.contains("spymax") ||
             combined.contains("craxsrat") ||
             combined.contains("ahmyth") ||
@@ -263,6 +268,15 @@ object UmbrellaSecurityScanner {
             combined.contains("droidjack") ||
             combined.contains("androrat") ||
             combined.contains("eaglespy") ||
+            containsIdentifierToken(combined, "xworm") ||
+            containsIdentifierToken(combined, "asyncrat") ||
+            containsIdentifierToken(combined, "remcos") ||
+            containsIdentifierToken(combined, "njrat") ||
+            containsIdentifierToken(combined, "nanocore") ||
+            containsIdentifierToken(combined, "darkcomet") ||
+            containsIdentifierToken(combined, "lummastealer") ||
+            containsIdentifierToken(combined, "agenttesla")
+        val ambiguousFamilyHit = includeAmbiguousFamilies && (
             containsIdentifierToken(combined, "ermac") ||
             containsIdentifierToken(combined, "hookbot") ||
             containsIdentifierToken(combined, "brata") ||
@@ -273,7 +287,8 @@ object UmbrellaSecurityScanner {
             containsIdentifierToken(combined, "sharkbot") ||
             containsIdentifierToken(combined, "vultur") ||
             containsIdentifierToken(combined, "cerberus")
-        ) {
+        )
+        if (strictRatHit || ambiguousFamilyHit) {
             return SignatureMatch(
                 key = "malware:android_rat",
                 name = "بدافزار کنترل از راه دور اندروید",
@@ -545,6 +560,7 @@ object UmbrellaSecurityScanner {
         return false
     }
 
+    @Suppress("unused")
     private fun shannonEntropy(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): Double {
         if (length <= 0 || offset < 0 || offset + length > bytes.size) return 0.0
         val freq = IntArray(256)
@@ -561,54 +577,160 @@ object UmbrellaSecurityScanner {
         return ent
     }
 
+    private fun hasElfHeaderAt(buf: ByteArray, offset: Int): Boolean {
+        if (offset < 0 || offset + 52 > buf.size) return false
+        if (buf[offset] != 0x7F.toByte() ||
+            buf[offset + 1] != 'E'.code.toByte() ||
+            buf[offset + 2] != 'L'.code.toByte() ||
+            buf[offset + 3] != 'F'.code.toByte()
+        ) {
+            return false
+        }
+        val elfClass = buf[offset + 4].toInt() and 0xFF
+        val elfData = buf[offset + 5].toInt() and 0xFF
+        val elfVersion = buf[offset + 6].toInt() and 0xFF
+        if ((elfClass != 1 && elfClass != 2) || (elfData != 1 && elfData != 2) || elfVersion != 1) {
+            return false
+        }
+        if (elfClass == 2 && offset + 64 > buf.size) return false
+        val le = elfData == 1
+        val eType = if (le) {
+            (buf[offset + 16].toInt() and 0xFF) or ((buf[offset + 17].toInt() and 0xFF) shl 8)
+        } else {
+            ((buf[offset + 16].toInt() and 0xFF) shl 8) or (buf[offset + 17].toInt() and 0xFF)
+        }
+        if (eType !in 1..4) return false
+        val eVersion = if (le) {
+            (buf[offset + 20].toInt() and 0xFF) or
+                ((buf[offset + 21].toInt() and 0xFF) shl 8) or
+                ((buf[offset + 22].toInt() and 0xFF) shl 16) or
+                ((buf[offset + 23].toInt() and 0xFF) shl 24)
+        } else {
+            ((buf[offset + 20].toInt() and 0xFF) shl 24) or
+                ((buf[offset + 21].toInt() and 0xFF) shl 16) or
+                ((buf[offset + 22].toInt() and 0xFF) shl 8) or
+                (buf[offset + 23].toInt() and 0xFF)
+        }
+        if (eVersion != 1) return false
+        val ehOff = if (elfClass == 1) offset + 40 else offset + 52
+        val eEhSize = if (le) {
+            (buf[ehOff].toInt() and 0xFF) or ((buf[ehOff + 1].toInt() and 0xFF) shl 8)
+        } else {
+            ((buf[ehOff].toInt() and 0xFF) shl 8) or (buf[ehOff + 1].toInt() and 0xFF)
+        }
+        val expectedEh = if (elfClass == 1) 52 else 64
+        return eEhSize == expectedEh
+    }
+
+    private fun hasDexHeaderAt(buf: ByteArray, offset: Int): Boolean {
+        if (offset < 0 || offset + 112 > buf.size) return false
+        if (buf[offset] != 'd'.code.toByte() ||
+            buf[offset + 1] != 'e'.code.toByte() ||
+            buf[offset + 2] != 'x'.code.toByte() ||
+            buf[offset + 3] != '\n'.code.toByte() ||
+            buf[offset + 4] != '0'.code.toByte()
+        ) {
+            return false
+        }
+        val verHi = buf[offset + 5].toInt() and 0xFF
+        val verLo = buf[offset + 6].toInt() and 0xFF
+        if ((verHi != '3'.code && verHi != '4'.code) ||
+            verLo !in '0'.code..'9'.code ||
+            buf[offset + 7] != 0.toByte()
+        ) {
+            return false
+        }
+        val headerSize = (buf[offset + 0x24].toInt() and 0xFF) or
+            ((buf[offset + 0x25].toInt() and 0xFF) shl 8) or
+            ((buf[offset + 0x26].toInt() and 0xFF) shl 16) or
+            ((buf[offset + 0x27].toInt() and 0xFF) shl 24)
+        if (headerSize != 0x70) return false
+        val endianTag = (buf[offset + 0x28].toInt() and 0xFF) or
+            ((buf[offset + 0x29].toInt() and 0xFF) shl 8) or
+            ((buf[offset + 0x2A].toInt() and 0xFF) shl 16) or
+            ((buf[offset + 0x2B].toInt() and 0xFF) shl 24)
+        return endianTag == 0x12345678 || endianTag == 0x78563412
+    }
+
+    private fun hasConfirmedDropperScriptText(slice: ByteArray): Boolean {
+        if (containsAsciiCi(slice, "eicar-standard-antivirus-test-file")) return true
+        val hasPsB64 = containsAsciiCi(slice, "frombase64string") &&
+            (containsAsciiCi(slice, "invoke-expression") ||
+                containsAsciiCi(slice, "iex(") ||
+                containsAsciiCi(slice, "gzipstream") ||
+                containsAsciiCi(slice, "-bxor"))
+        val hasPsEnc = containsAsciiCi(slice, "powershell -enc") ||
+            containsAsciiCi(slice, "powershell.exe -enc") ||
+            containsAsciiCi(slice, "encodedcommand")
+        val hasWscriptDropper = containsAsciiCi(slice, "wscript.shell") &&
+            (containsAsciiCi(slice, "http://") ||
+                containsAsciiCi(slice, "https://") ||
+                containsAsciiCi(slice, "urldownloadtofile") ||
+                containsAsciiCi(slice, "powershell") ||
+                containsAsciiCi(slice, "cmd.exe"))
+        val hasUrlDown = containsAsciiCi(slice, "urldownloadtofile") &&
+            (containsAsciiCi(slice, "http://") ||
+                containsAsciiCi(slice, "https://") ||
+                containsAsciiCi(slice, ".exe") ||
+                containsAsciiCi(slice, ".dll"))
+        val hasEvalAtob = containsAsciiCi(slice, "eval(atob(")
+        val hasHtmlDropper = containsAsciiCi(slice, "<script") &&
+            (containsAsciiCi(slice, "wscript.shell") ||
+                containsAsciiCi(slice, "activexobject") ||
+                containsAsciiCi(slice, "urldownloadtofile") ||
+                containsAsciiCi(slice, "eval(atob(") ||
+                containsAsciiCi(slice, "frombase64string") ||
+                containsAsciiCi(slice, "powershell -enc"))
+        val hasApkLoader = containsAsciiCi(slice, "dexclassloader") &&
+            (containsAsciiCi(slice, "androidmanifest.xml") ||
+                containsAsciiCi(slice, "classes.dex") ||
+                containsAsciiCi(slice, "getassets"))
+        return hasPsB64 || hasPsEnc || hasWscriptDropper || hasUrlDown ||
+            hasEvalAtob || hasHtmlDropper || hasApkLoader
+    }
+
     private fun containsBinderOrPayloadBytes(buf: ByteArray, startOffset: Int = 0): Boolean {
         if (startOffset < 0 || startOffset >= buf.size) return false
-        val elfSig = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
-        val dexSig = "dex\n03".encodeToByteArray()
-        for (pos in startOffset until (buf.size - 4)) {
-            if (pos + 0x40 <= buf.size && buf[pos] == 0x4D.toByte() && buf[pos + 1] == 0x5A.toByte() &&
+        for (pos in startOffset until (buf.size - 0x40).coerceAtLeast(startOffset)) {
+            if (buf[pos] == 0x4D.toByte() && buf[pos + 1] == 0x5A.toByte() &&
                 hasPeHeaderAt(buf, pos)
             ) {
                 return true
             }
-            if (pos + 4 <= buf.size && buf[pos] == elfSig[0] && buf[pos + 1] == elfSig[1] &&
-                buf[pos + 2] == elfSig[2] && buf[pos + 3] == elfSig[3]
-            ) {
-                return true
-            }
-            if (buf[pos] == 'P'.code.toByte() && buf[pos + 1] == 'K'.code.toByte() &&
-                buf[pos + 2] == 0x03.toByte() && buf[pos + 3] == 0x04.toByte()
-            ) {
-                return true
-            }
-            if (pos + 7 <= buf.size && buf[pos] == 'R'.code.toByte() && buf[pos + 1] == 'a'.code.toByte() &&
-                buf[pos + 2] == 'r'.code.toByte() && buf[pos + 3] == '!'.code.toByte() &&
-                buf[pos + 4] == 0x1A.toByte() && buf[pos + 5] == 0x07.toByte()
-            ) {
-                return true
-            }
-            if (pos + 6 <= buf.size && buf[pos] == '7'.code.toByte() && buf[pos + 1] == 'z'.code.toByte() &&
-                buf[pos + 2] == 0xBC.toByte() && buf[pos + 3] == 0xAF.toByte() &&
-                buf[pos + 4] == 0x27.toByte() && buf[pos + 5] == 0x1C.toByte()
-            ) {
+            if (hasElfHeaderAt(buf, pos) || hasDexHeaderAt(buf, pos)) {
                 return true
             }
         }
         val slice = if (startOffset == 0) buf else buf.copyOfRange(startOffset, buf.size)
-        return containsBytes(slice, dexSig, 0) ||
-            (containsAsciiCi(slice, "androidmanifest.xml") && containsAsciiCi(slice, "classes.dex")) ||
-            containsAsciiCi(slice, "eicar-standard-antivirus-test-file") ||
-            containsAsciiCi(slice, "<script") ||
-            containsAsciiCi(slice, "wscript.shell") ||
-            containsAsciiCi(slice, "urldownloadtofile") ||
-            containsAsciiCi(slice, "frombase64string") ||
-            containsAsciiCi(slice, "invoke-expression") ||
-            containsAsciiCi(slice, "powershell -enc") ||
-            containsAsciiCi(slice, "basestart-") ||
-            containsAsciiCi(slice, "-baseend") ||
-            containsAsciiCi(slice, "tvqqaam") ||
-            containsAsciiCi(slice, "uesdb") ||
-            containsAsciiCi(slice, "dexclassloader")
+        val hasApkPolyglot = (containsAsciiCi(slice, "androidmanifest.xml") &&
+            containsAsciiCi(slice, "classes.dex")) &&
+            slice.indexOfFirst { it == 'P'.code.toByte() } >= 0 &&
+            inspectZipBufferForPayloads(slice, false) != null
+        if (hasApkPolyglot) return true
+        // Real ZIP polyglot embedded after startOffset only if structurally valid dangerous archive payload
+        var pkHits = 0
+        var pkPos = startOffset
+        while (pkPos + 30 <= buf.size) {
+            if (buf[pkPos] == 'P'.code.toByte() &&
+                buf[pkPos + 1] == 'K'.code.toByte() &&
+                buf[pkPos + 2] == 0x03.toByte() &&
+                buf[pkPos + 3] == 0x04.toByte()
+            ) {
+                pkHits++
+                if (pkHits > 8) break
+                val tailBuf = buf.copyOfRange(pkPos, buf.size)
+                if ((containsAsciiCi(tailBuf, "androidmanifest.xml") &&
+                        containsAsciiCi(tailBuf, "classes.dex")) ||
+                    inspectZipBufferForPayloads(tailBuf, false) != null
+                ) {
+                    return true
+                }
+                pkPos += 4
+            } else {
+                pkPos++
+            }
+        }
+        return hasConfirmedDropperScriptText(slice)
     }
 
     private fun isOfficialPngChunkType(t: String): Boolean {
@@ -626,7 +748,11 @@ object UmbrellaSecurityScanner {
         if (containsBinderOrPayloadBytes(tail, 0)) return false
         return containsAsciiCi(tail, "ftypmp4") ||
             containsAsciiCi(tail, "ftypisom") ||
-            containsAsciiCi(tail, "seft")
+            containsAsciiCi(tail, "ftypqt") ||
+            containsAsciiCi(tail, "seft") ||
+            containsAsciiCi(tail, "urn:iso:std:iso:ts:21496") ||
+            containsAsciiCi(tail, "adobe") ||
+            containsAsciiCi(tail, "xpacket")
     }
 
     private fun inspectImagePolyglotFile(file: File, fname: String, lower: String): SignatureMatch? {
@@ -666,10 +792,7 @@ object UmbrellaSecurityScanner {
                             val cRead = raf.read(cbuf)
                             if (cRead > 0) {
                                 val slice = if (cRead == cap) cbuf else cbuf.copyOf(cRead)
-                                if (containsBinderOrPayloadBytes(slice, 0) ||
-                                    (!isOfficialPngChunkType(ctype) && cRead >= 8192 &&
-                                        shannonEntropy(slice) >= 7.65)
-                                ) {
+                                if (containsBinderOrPayloadBytes(slice, 0)) {
                                     return@use SignatureMatch(
                                         key = "dl:png_chunk:${lower.hashCode()}",
                                         name = "تصویر پی ان جی حاوی کد مخفی ($fname)",
@@ -697,9 +820,7 @@ object UmbrellaSecurityScanner {
                             val meaningful = tRead - firstNz
                             if (meaningful >= 16) {
                                 val sub = trailer.copyOfRange(firstNz, tRead)
-                                if (containsBinderOrPayloadBytes(sub, 0) ||
-                                    (meaningful >= 512 && shannonEntropy(sub) >= 7.35)
-                                ) {
+                                if (containsBinderOrPayloadBytes(sub, 0)) {
                                     return@use SignatureMatch(
                                         key = "dl:png_eof:${lower.hashCode()}",
                                         name = "تصویر پی ان جی با فایل چسبیده شده ($fname)",
@@ -752,13 +873,7 @@ object UmbrellaSecurityScanner {
                                 val sRead = raf.read(seg)
                                 if (sRead > 0) {
                                     val sSlice = if (sRead == segCap) seg else seg.copyOf(sRead)
-                                    if (containsAsciiCi(sSlice, "<script") ||
-                                        containsAsciiCi(sSlice, "basestart-") ||
-                                        containsAsciiCi(sSlice, "tvqqaam") ||
-                                        containsAsciiCi(sSlice, "frombase64string") ||
-                                        containsAsciiCi(sSlice, "powershell -enc") ||
-                                        containsAsciiCi(sSlice, "dexclassloader")
-                                    ) {
+                                    if (containsBinderOrPayloadBytes(sSlice, 0)) {
                                         return@use SignatureMatch(
                                             key = "dl:jpg_meta:${lower.hashCode()}",
                                             name = "کد مخرب در متادیتای تصویر جپگ ($fname)",
@@ -793,8 +908,7 @@ object UmbrellaSecurityScanner {
                                 if (extra >= 64) {
                                     val appended = tail.copyOfRange(firstNz, tRead)
                                     if (!isSafeMotionPhotoTrailer(appended) &&
-                                        (containsBinderOrPayloadBytes(appended, 0) ||
-                                            (extra >= 1024 && shannonEntropy(appended) >= 7.45))
+                                        containsBinderOrPayloadBytes(appended, 0)
                                     ) {
                                         return@use SignatureMatch(
                                             key = "dl:jpg_eoi:${lower.hashCode()}",
@@ -826,7 +940,7 @@ object UmbrellaSecurityScanner {
                         val tRead = raf.read(extra)
                         if (tRead >= 64) {
                             val slice = if (tRead == cap) extra else extra.copyOf(tRead)
-                            if (containsBinderOrPayloadBytes(slice, 0) || shannonEntropy(slice) >= 7.35) {
+                            if (containsBinderOrPayloadBytes(slice, 0)) {
                                 return@use SignatureMatch(
                                     key = "dl:bmp_eof:${lower.hashCode()}",
                                     name = "تصویر بی ام پی با فایل چسبیده شده ($fname)",
@@ -859,9 +973,7 @@ object UmbrellaSecurityScanner {
                             while (firstNz < tRead && tail[firstNz] == 0.toByte()) firstNz++
                             if (tRead - firstNz >= 64) {
                                 val appended = tail.copyOfRange(firstNz, tRead)
-                                if (containsBinderOrPayloadBytes(appended, 0) ||
-                                    (appended.size >= 1024 && shannonEntropy(appended) >= 7.45)
-                                ) {
+                                if (containsBinderOrPayloadBytes(appended, 0)) {
                                     return@use SignatureMatch(
                                         key = "dl:gif_eof:${lower.hashCode()}",
                                         name = "تصویر گیف با فایل چسبیده شده ($fname)",
@@ -893,7 +1005,7 @@ object UmbrellaSecurityScanner {
                         val tRead = raf.read(extra)
                         if (tRead >= 64) {
                             val slice = if (tRead == cap) extra else extra.copyOf(tRead)
-                            if (containsBinderOrPayloadBytes(slice, 0) || shannonEntropy(slice) >= 7.35) {
+                            if (containsBinderOrPayloadBytes(slice, 0)) {
                                 return@use SignatureMatch(
                                     key = "dl:webp_eof:${lower.hashCode()}",
                                     name = "تصویر وب پی با فایل چسبیده شده ($fname)",
@@ -910,16 +1022,74 @@ object UmbrellaSecurityScanner {
         }.getOrNull()
     }
 
-    private fun inspectPdfPayload(sample: ByteArray, fname: String, lower: String): SignatureMatch? {
-        val hasJsOrLaunch = containsAsciiCi(sample, "/js") ||
-            containsAsciiCi(sample, "/javascript") ||
-            containsAsciiCi(sample, "/launch")
-        val hasAutoOrEmbed = containsAsciiCi(sample, "/openaction") ||
-            containsAsciiCi(sample, "/aa ") ||
-            containsAsciiCi(sample, "/aa<<") ||
-            containsAsciiCi(sample, "/embeddedfile") ||
-            containsAsciiCi(sample, "/richmedia")
-        if (hasJsOrLaunch && hasAutoOrEmbed) {
+    private fun hasPdfNameToken(buf: ByteArray, tokenLower: String): Boolean {
+        val target = tokenLower.lowercase().encodeToByteArray()
+        if (target.isEmpty() || buf.size < target.size) return false
+        outer@ for (i in 0..(buf.size - target.size)) {
+            if (i > 0) {
+                val prev = buf[i - 1].toInt() and 0xFF
+                val prevAlphaNum = prev in '0'.code..'9'.code ||
+                    prev in 'A'.code..'Z'.code ||
+                    prev in 'a'.code..'z'.code ||
+                    prev == '.'.code || prev == ':'.code || prev == '-'.code || prev == '_'.code
+                if (prevAlphaNum) continue
+            }
+            for (j in target.indices) {
+                var b = buf[i + j].toInt() and 0xFF
+                if (b in 65..90) b += 32
+                if (b != (target[j].toInt() and 0xFF)) continue@outer
+            }
+            val afterIdx = i + target.size
+            if (afterIdx < buf.size) {
+                val next = buf[afterIdx].toInt() and 0xFF
+                val nextDelim = next == ' '.code || next == '\t'.code || next == '\r'.code ||
+                    next == '\n'.code || next == '('.code || next == '<'.code ||
+                    next == '['.code || next == '>'.code || next == ']'.code ||
+                    next == '/'.code
+                if (!nextDelim) continue
+                // Skip URL paths such as https://cdn.example.com/js/app.js
+                if (next == '/'.code && tokenLower == "/js") continue
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun inspectPdfPayload(
+        sample: ByteArray,
+        fname: String,
+        lower: String,
+        tailSample: ByteArray = sample,
+    ): SignatureMatch? {
+        val hasJsToken = hasPdfNameToken(sample, "/js") || hasPdfNameToken(sample, "/javascript")
+        val hasLaunchToken = hasPdfNameToken(sample, "/launch")
+        val hasAutoTrigger = hasPdfNameToken(sample, "/openaction") || hasPdfNameToken(sample, "/aa")
+        val hasMaliciousLaunchCmd = hasLaunchToken && (
+            containsAsciiCi(sample, "cmd.exe") ||
+                containsAsciiCi(sample, "powershell") ||
+                containsAsciiCi(sample, "mshta") ||
+                containsAsciiCi(sample, "wscript") ||
+                containsAsciiCi(sample, "cscript") ||
+                containsAsciiCi(sample, ".exe") ||
+                containsAsciiCi(sample, ".bat") ||
+                containsAsciiCi(sample, ".ps1") ||
+                containsAsciiCi(sample, ".vbs") ||
+                containsAsciiCi(sample, ".hta")
+            )
+        val hasMaliciousJsSink = hasJsToken && hasAutoTrigger && (
+            containsAsciiCi(sample, "app.launchurl") ||
+                containsAsciiCi(sample, "exportdataobject") ||
+                containsAsciiCi(sample, "submitform") ||
+                containsAsciiCi(sample, "util.printf") ||
+                containsAsciiCi(sample, "eval(") ||
+                containsAsciiCi(sample, "unescape(") ||
+                containsAsciiCi(sample, "fromcharcode") ||
+                containsAsciiCi(sample, "activexobject") ||
+                containsAsciiCi(sample, "wscript.shell") ||
+                containsAsciiCi(sample, "powershell") ||
+                containsAsciiCi(sample, "cmd.exe")
+            )
+        if (hasMaliciousLaunchCmd || hasMaliciousJsSink) {
             return SignatureMatch(
                 key = "dl:pdf_act:${lower.hashCode()}",
                 name = "سند پی دی اف حاوی اسکریپت یا فرمان مخرب ($fname)",
@@ -928,10 +1098,10 @@ object UmbrellaSecurityScanner {
                 detail = "فایل پی دی اف حاوی اسکریپت یا فایل اجرایی با اجرای خودکار است.",
             )
         }
-        val text = String(sample, Charsets.ISO_8859_1).lowercase()
-        val lastEof = text.lastIndexOf("%%eof")
-        if (lastEof >= 0 && lastEof + 64 < sample.size &&
-            containsBinderOrPayloadBytes(sample, lastEof + 5)
+        val tailText = String(tailSample, Charsets.ISO_8859_1).lowercase()
+        val lastEof = tailText.lastIndexOf("%%eof")
+        if (lastEof >= 0 && lastEof + 64 < tailSample.size &&
+            containsBinderOrPayloadBytes(tailSample, lastEof + 5)
         ) {
             return SignatureMatch(
                 key = "dl:pdf_eof:${lower.hashCode()}",
@@ -960,7 +1130,11 @@ object UmbrellaSecurityScanner {
                             eLower.startsWith("assets/dexopt/") ||
                             eLower.startsWith("assets/flutter_assets/") ||
                             eLower.startsWith("assets/webkit/") ||
-                            eLower.startsWith("assets/prof/")
+                            eLower.startsWith("assets/prof/") ||
+                            eLower.startsWith("assets/bin/") ||
+                            eLower.startsWith("assets/tbs/") ||
+                            eLower.startsWith("assets/hms/") ||
+                            eLower.startsWith("assets/dynamic/")
                         val inHiddenAssetDir = eLower.startsWith("assets/") || eLower.startsWith("res/raw/")
                         if (inHiddenAssetDir && (eLower.endsWith(".apk") || eLower.endsWith(".exe"))) {
                             return@use true
@@ -1014,6 +1188,7 @@ object UmbrellaSecurityScanner {
             }
         }.getOrNull()
 
+        var checkHiddenDropper = false
         if (pkgInfo != null) {
             val pkgName = pkgInfo.packageName ?: ""
             if (pkgName == selfPkg ||
@@ -1041,15 +1216,6 @@ object UmbrellaSecurityScanner {
             } else {
                 pkgName
             }
-            val knownHit = matchKnownPackageOrLabel(pkgName, "$label $lower", selfPkg)
-            if (knownHit != null) {
-                return knownHit.copy(
-                    key = "${knownHit.key}:apk:${lower.hashCode()}",
-                    name = "${knownHit.name} (فایل نصبی)",
-                    detail = "فایل نصبی مخرب یا ناسازگار روی حافظه دستگاه یافت شد.",
-                )
-            }
-
             val perms = pkgInfo.requestedPermissions?.toSet() ?: emptySet()
             val hasA11yService = pkgInfo.services?.any {
                 it.permission == Manifest.permission.BIND_ACCESSIBILITY_SERVICE
@@ -1065,7 +1231,25 @@ object UmbrellaSecurityScanner {
                 perms.contains(Manifest.permission.CAMERA)
             val hasInstallPerm = perms.contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)
 
-            if (hasA11yService && (hasDeviceAdmin || (hasOverlay && (hasSms || hasMicOrCam || hasInstallPerm)))) {
+            val knownHit = matchKnownPackageOrLabel(
+                pkgName,
+                "$label $lower",
+                selfPkg,
+                includeAmbiguousFamilies = !isTrustedOfficialAppPackage(pkgName.lowercase()) &&
+                    (hasA11yService || hasDeviceAdmin || hasSms || hasInstallPerm),
+            )
+            if (knownHit != null) {
+                return knownHit.copy(
+                    key = "${knownHit.key}:apk:${lower.hashCode()}",
+                    name = "${knownHit.name} (فایل نصبی)",
+                    detail = "فایل نصبی مخرب یا ناسازگار روی حافظه دستگاه یافت شد.",
+                )
+            }
+
+            if (hasA11yService &&
+                ((hasDeviceAdmin && (hasSms || hasOverlay || hasMicOrCam)) ||
+                    (hasOverlay && hasSms && (hasMicOrCam || hasInstallPerm)))
+            ) {
                 return SignatureMatch(
                     key = "dl:apk_rat:${lower.hashCode()}",
                     name = "فایل نصبی تروجانی با دسترسی کنترل کامل ($fname)",
@@ -1074,8 +1258,15 @@ object UmbrellaSecurityScanner {
                     detail = "این فایل نصبی ترکیبی بسیار پرخطر از سرویس دسترسی پذیری، مدیر دستگاه، پیامک یا روکش صفحه را درخواست می کند.",
                 )
             }
+            checkHiddenDropper = !isTrustedOfficialAppPackage(pkgName.lowercase()) &&
+                (hasA11yService || hasDeviceAdmin || (hasInstallPerm && (hasSms || hasOverlay)))
         } else {
-            val nameHit = matchKnownPackageOrLabel(lower, lower, selfPkg)
+            val nameHit = matchKnownPackageOrLabel(
+                lower,
+                lower,
+                selfPkg,
+                includeAmbiguousFamilies = false,
+            )
             if (nameHit != null) {
                 return nameHit.copy(
                     key = "${nameHit.key}:apk:${lower.hashCode()}",
@@ -1086,7 +1277,9 @@ object UmbrellaSecurityScanner {
         }
 
         val trustedOfficialApk = isTrustedOfficialAppPackage((pkgInfo?.packageName ?: "").lowercase())
-        if (hasHiddenPayloadEntriesInApk(file, allowBenignAssetJarDex = trustedOfficialApk)) {
+        if (checkHiddenDropper &&
+            hasHiddenPayloadEntriesInApk(file, allowBenignAssetJarDex = trustedOfficialApk)
+        ) {
             return SignatureMatch(
                 key = "dl:apk_dropper:${lower.hashCode()}",
                 name = "فایل نصبی حاوی برنامه یا کد مخفی ($fname)",
@@ -1166,6 +1359,18 @@ object UmbrellaSecurityScanner {
             return null
         }
 
+        if (!trustedStore) {
+            val ambigHit = matchKnownPackageOrLabel(
+                pkg,
+                label,
+                context.packageName,
+                includeAmbiguousFamilies = true,
+            )
+            if (ambigHit != null && ambigHit.category == "malware") {
+                return ambigHit
+            }
+        }
+
         if (!trustedStore && hasA11y && hasDeviceAdmin && (hasSms || hasOverlay || hasMicOrCam)) {
             return SignatureMatch(
                 key = "malware:rat_behav:${pkgLower.hashCode()}",
@@ -1210,7 +1415,7 @@ object UmbrellaSecurityScanner {
     }
 
     private fun hasPeHeaderAt(buf: ByteArray, offset: Int): Boolean {
-        if (offset + 0x40 > buf.size) return false
+        if (offset < 0 || offset + 0x40 > buf.size) return false
         if (buf[offset] != 0x4D.toByte() || buf[offset + 1] != 0x5A.toByte()) return false
         val peRel = (buf[offset + 0x3C].toInt() and 0xFF) or
             ((buf[offset + 0x3D].toInt() and 0xFF) shl 8) or
@@ -1218,11 +1423,22 @@ object UmbrellaSecurityScanner {
             ((buf[offset + 0x3F].toInt() and 0xFF) shl 24)
         if (peRel < 0x20 || peRel > 0x2000) return false
         val pe = offset + peRel
-        if (pe + 6 > buf.size) return false
-        return buf[pe] == 'P'.code.toByte() &&
-            buf[pe + 1] == 'E'.code.toByte() &&
-            buf[pe + 2] == 0.toByte() &&
-            buf[pe + 3] == 0.toByte()
+        if (pe + 26 > buf.size) return false
+        if (buf[pe] != 'P'.code.toByte() ||
+            buf[pe + 1] != 'E'.code.toByte() ||
+            buf[pe + 2] != 0.toByte() ||
+            buf[pe + 3] != 0.toByte()
+        ) {
+            return false
+        }
+        val machine = (buf[pe + 4].toInt() and 0xFF) or ((buf[pe + 5].toInt() and 0xFF) shl 8)
+        if (machine !in intArrayOf(0x014C, 0x8664, 0xAA64, 0x01C0, 0x01C4)) return false
+        val numSections = (buf[pe + 6].toInt() and 0xFF) or ((buf[pe + 7].toInt() and 0xFF) shl 8)
+        if (numSections !in 1..96) return false
+        val optHdrSize = (buf[pe + 20].toInt() and 0xFF) or ((buf[pe + 21].toInt() and 0xFF) shl 8)
+        if (optHdrSize < 96) return false
+        val optMagic = (buf[pe + 24].toInt() and 0xFF) or ((buf[pe + 25].toInt() and 0xFF) shl 8)
+        return optMagic == 0x010B || optMagic == 0x020B
     }
 
     private fun hasRloOrDoubleExtension(fname: String): Boolean {
@@ -1235,50 +1451,264 @@ object UmbrellaSecurityScanner {
         return dangerExts.any { lower.endsWith(it) } && decoyExts.any { lower.contains(it) }
     }
 
-    private fun isDangerousArchiveEntry(lowerEntry: String, isOfficeOpenXml: Boolean): Boolean {
-        if (lowerEntry.isBlank()) return false
+    private fun isValidZipEntryName(name: String): Boolean {
+        if (name.isEmpty() || name.length > 512) return false
+        for (ch in name) {
+            val code = ch.code
+            if (code < 0x20 || code == 0x7F || ch == '\uFFFD') {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun hasUnambiguousRatTokenInName(lowerEntry: String): Boolean {
+        val strictNames = listOf(
+            "spynote", "spymax", "craxsrat", "ahmyth", "cypherrat",
+            "droidjack", "androrat", "eaglespy", "xworm", "asyncrat",
+            "njrat", "remcos", "nanocore", "darkcomet", "dcrat",
+            "lummastealer", "vidarstealer", "redlinestealer", "agenttesla",
+            "cobaltstrike", "meterpreter",
+        )
+        return strictNames.any { tok -> containsIdentifierToken(lowerEntry, tok) || lowerEntry.contains(tok) }
+    }
+
+    private fun isArchiveEntryPayloadMalicious(lowerEntry: String, bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        if (containsAsciiCi(bytes, "eicar-standard-antivirus-test-file")) return true
+        if (lowerEntry.endsWith("vbaproject.bin")) {
+            if (hasPeHeaderAt(bytes, 0)) return true
+            val hasAutoExec = containsAsciiCi(bytes, "autoopen") ||
+                containsAsciiCi(bytes, "auto_open") ||
+                containsAsciiCi(bytes, "document_open") ||
+                containsAsciiCi(bytes, "workbook_open") ||
+                containsAsciiCi(bytes, "autoexec") ||
+                containsAsciiCi(bytes, "shell(")
+            val hasDropperApi = containsAsciiCi(bytes, "wscript.shell") ||
+                containsAsciiCi(bytes, "urldownloadtofile") ||
+                containsAsciiCi(bytes, "powershell") ||
+                containsAsciiCi(bytes, "cmd.exe") ||
+                containsAsciiCi(bytes, "mshta") ||
+                containsAsciiCi(bytes, "adodb.stream") ||
+                containsAsciiCi(bytes, "xmlhttp") ||
+                containsAsciiCi(bytes, "frombase64string")
+            return hasAutoExec && hasDropperApi
+        }
+        if (hasConfirmedDropperScriptText(bytes)) return true
+        val isScriptOrWebEntry = lowerEntry.endsWith(".bat") || lowerEntry.endsWith(".cmd") ||
+            lowerEntry.endsWith(".ps1") || lowerEntry.endsWith(".vbs") || lowerEntry.endsWith(".vbe") ||
+            lowerEntry.endsWith(".js") || lowerEntry.endsWith(".jse") || lowerEntry.endsWith(".wsf") ||
+            lowerEntry.endsWith(".wsh") || lowerEntry.endsWith(".hta") || lowerEntry.endsWith(".sh") ||
+            lowerEntry.endsWith(".html") || lowerEntry.endsWith(".htm") ||
+            lowerEntry.endsWith(".url") || lowerEntry.endsWith(".lnk") || lowerEntry.endsWith(".svg")
+        if (isScriptOrWebEntry) {
+            return (containsAsciiCi(bytes, "frombase64string") &&
+                (containsAsciiCi(bytes, "invoke-expression") || containsAsciiCi(bytes, "iex("))) ||
+                containsAsciiCi(bytes, "eval(atob(") ||
+                containsAsciiCi(bytes, "ms-msdt:") ||
+                containsAsciiCi(bytes, "search-ms:") ||
+                containsAsciiCi(bytes, "grabify.link") ||
+                containsAsciiCi(bytes, "iplogger.org") ||
+                containsAsciiCi(bytes, "iplogger.com") ||
+                (containsAsciiCi(bytes, "powershell") &&
+                    (containsAsciiCi(bytes, "-enc") || containsAsciiCi(bytes, "downloadstring") ||
+                        containsAsciiCi(bytes, "invoke-webrequest")))
+        }
+        val isExecEntry = lowerEntry.endsWith(".exe") || lowerEntry.endsWith(".scr") ||
+            lowerEntry.endsWith(".pif") || lowerEntry.endsWith(".com") ||
+            lowerEntry.endsWith(".dll") || lowerEntry.endsWith(".msi") || lowerEntry.endsWith(".apk")
+        if (isExecEntry) {
+            val ratMarkers = listOf(
+                "xworm", "asyncrat", "remcos", "njrat", "lummastealer",
+                "agenttesla", "nanocore", "darkcomet", "cobaltstrike",
+                "meterpreter", "spynote", "craxsrat", "ahmyth",
+            )
+            return ratMarkers.any { containsAsciiCi(bytes, it) }
+        }
+        // Disguised executable pretending to be doc/image/text inside archive
+        val isDocOrMediaEntry = lowerEntry.endsWith(".jpg") || lowerEntry.endsWith(".jpeg") ||
+            lowerEntry.endsWith(".png") || lowerEntry.endsWith(".gif") ||
+            lowerEntry.endsWith(".webp") || lowerEntry.endsWith(".pdf") ||
+            lowerEntry.endsWith(".txt") || lowerEntry.endsWith(".csv") ||
+            lowerEntry.endsWith(".doc") || lowerEntry.endsWith(".docx")
+        if (isDocOrMediaEntry) {
+            return hasPeHeaderAt(bytes, 0) || hasElfHeaderAt(bytes, 0) || hasDexHeaderAt(bytes, 0)
+        }
+        return false
+    }
+
+    private fun isDangerousArchiveEntry(
+        lowerEntry: String,
+        isOfficeOpenXml: Boolean,
+        entryBytes: ByteArray? = null,
+        strictMacro: Boolean = false,
+    ): Boolean {
+        if (lowerEntry.isBlank() || lowerEntry.endsWith("/")) return false
         if (hasRloOrDoubleExtension(lowerEntry)) return true
-        if (matchKnownPackageOrLabel(lowerEntry, lowerEntry, "") != null) return true
+        if (hasUnambiguousRatTokenInName(lowerEntry)) return true
         if (isOfficeOpenXml) {
-            if (lowerEntry.contains("vbaproject.bin")) return true
             val officeBadExts = listOf(
                 ".apk", ".exe", ".scr", ".pif", ".com", ".bat", ".cmd",
-                ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk", ".dll", ".sh",
+                ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk", ".dll", ".sh", ".jar",
             )
-            return officeBadExts.any { lowerEntry.endsWith(it) }
+            if (officeBadExts.any { lowerEntry.endsWith(it) }) return true
+            if (lowerEntry.endsWith("vbaproject.bin")) {
+                return strictMacro ||
+                    (entryBytes != null && isArchiveEntryPayloadMalicious(lowerEntry, entryBytes))
+            }
+            return false
         }
-        val lureArchiveExts = listOf(
-            ".scr", ".pif", ".bat", ".cmd",
-            ".vbs", ".vbe", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".lnk",
-        )
-        if (lureArchiveExts.any { lowerEntry.endsWith(it) }) return true
-        if (lowerEntry.endsWith(".js") &&
-            !lowerEntry.contains('/') &&
-            !lowerEntry.contains('\\')
-        ) {
+        if (entryBytes != null && isArchiveEntryPayloadMalicious(lowerEntry, entryBytes)) {
             return true
         }
         return false
     }
 
-    private fun inspectZipBufferForPayloads(buf: ByteArray, isOfficeOpenXml: Boolean): String? {
-        var i = 0
-        while (i + 46 < buf.size) {
-            if (buf[i] == 'P'.code.toByte() && buf[i + 1] == 'K'.code.toByte()) {
-                if (buf[i + 2] == 0x03.toByte() && buf[i + 3] == 0x04.toByte() && i + 30 < buf.size) {
-                    val nameLen = (buf[i + 26].toInt() and 0xFF) or ((buf[i + 27].toInt() and 0xFF) shl 8)
-                    if (nameLen in 1..512 && i + 30 + nameLen <= buf.size) {
-                        val entryName = String(buf, i + 30, nameLen, Charsets.UTF_8)
-                        if (isDangerousArchiveEntry(entryName.lowercase(), isOfficeOpenXml)) {
+    private fun inspectZipStreamForPayloads(
+        stream: InputStream,
+        isOfficeOpenXml: Boolean,
+        strictMacro: Boolean = false,
+    ): String? {
+        return runCatching {
+            ZipInputStream(stream).use { zis ->
+                var count = 0
+                val chunk = ByteArray(16384)
+                while (count < 2500) {
+                    val entry = zis.nextEntry ?: break
+                    count++
+                    val entryName = entry.name ?: ""
+                    val lowerEntry = entryName.lowercase()
+                    if (!entry.isDirectory && isValidZipEntryName(entryName)) {
+                        if (isDangerousArchiveEntry(lowerEntry, isOfficeOpenXml, null, strictMacro)) {
+                            return@use entryName
+                        }
+                        val shouldReadContent = lowerEntry.endsWith("vbaproject.bin") ||
+                            lowerEntry.endsWith(".bat") || lowerEntry.endsWith(".cmd") ||
+                            lowerEntry.endsWith(".ps1") || lowerEntry.endsWith(".vbs") ||
+                            lowerEntry.endsWith(".vbe") || lowerEntry.endsWith(".js") ||
+                            lowerEntry.endsWith(".jse") || lowerEntry.endsWith(".wsf") ||
+                            lowerEntry.endsWith(".wsh") || lowerEntry.endsWith(".hta") ||
+                            lowerEntry.endsWith(".sh") || lowerEntry.endsWith(".html") ||
+                            lowerEntry.endsWith(".htm") || lowerEntry.endsWith(".url") ||
+                            lowerEntry.endsWith(".lnk") || lowerEntry.endsWith(".svg") ||
+                            lowerEntry.endsWith(".exe") || lowerEntry.endsWith(".scr") ||
+                            lowerEntry.endsWith(".pif") || lowerEntry.endsWith(".com") ||
+                            lowerEntry.endsWith(".dll") || lowerEntry.endsWith(".msi") ||
+                            lowerEntry.endsWith(".apk") || lowerEntry.endsWith(".txt") ||
+                            lowerEntry.endsWith(".jpg") || lowerEntry.endsWith(".jpeg") ||
+                            lowerEntry.endsWith(".png") || lowerEntry.endsWith(".pdf")
+                        if (shouldReadContent) {
+                            val out = ByteArrayOutputStream()
+                            var totalRead = 0
+                            while (totalRead < 256 * 1024) {
+                                val r = zis.read(chunk, 0, minOf(chunk.size, 256 * 1024 - totalRead))
+                                if (r <= 0) break
+                                out.write(chunk, 0, r)
+                                totalRead += r
+                            }
+                            val entryBytes = out.toByteArray()
+                            if (isDangerousArchiveEntry(lowerEntry, isOfficeOpenXml, entryBytes, strictMacro)) {
+                                return@use entryName
+                            }
+                        }
+                    }
+                    zis.closeEntry()
+                }
+                ""
+            }
+        }.getOrNull()
+    }
+
+    private fun inspectZipBufferForPayloads(
+        buf: ByteArray,
+        isOfficeOpenXml: Boolean,
+        strictMacro: Boolean = false,
+    ): String? {
+        if (buf.size < 22) return null
+        val validMethods = setOf(0, 8, 9, 12, 14, 93, 98, 99)
+
+        // 1. Prefer Central Directory (uncompressed metadata via EOCD PK\x05\x06) when tail is in buffer
+        val minEocd = (buf.size - 65558).coerceAtLeast(0)
+        var eocdPos = -1
+        for (p in (buf.size - 22) downTo minEocd) {
+            if (buf[p] == 'P'.code.toByte() && buf[p + 1] == 'K'.code.toByte() &&
+                buf[p + 2] == 0x05.toByte() && buf[p + 3] == 0x06.toByte()
+            ) {
+                eocdPos = p
+                break
+            }
+        }
+        if (eocdPos >= 0) {
+            val cdSize = ((buf[eocdPos + 12].toInt() and 0xFF) or
+                ((buf[eocdPos + 13].toInt() and 0xFF) shl 8) or
+                ((buf[eocdPos + 14].toInt() and 0xFF) shl 16) or
+                ((buf[eocdPos + 15].toInt() and 0xFF) shl 24)).toLong() and 0xFFFFFFFFL
+            val cdStart = if (cdSize in 46L..eocdPos.toLong()) (eocdPos - cdSize.toInt()) else -1
+            if (cdStart >= 0) {
+                var cur = cdStart
+                var count = 0
+                while (cur + 46 <= eocdPos && count < 4000) {
+                    if (buf[cur] != 'P'.code.toByte() || buf[cur + 1] != 'K'.code.toByte() ||
+                        buf[cur + 2] != 0x01.toByte() || buf[cur + 3] != 0x02.toByte()
+                    ) {
+                        break
+                    }
+                    count++
+                    val nameLen = (buf[cur + 28].toInt() and 0xFF) or ((buf[cur + 29].toInt() and 0xFF) shl 8)
+                    val extraLen = (buf[cur + 30].toInt() and 0xFF) or ((buf[cur + 31].toInt() and 0xFF) shl 8)
+                    val commentLen = (buf[cur + 32].toInt() and 0xFF) or ((buf[cur + 33].toInt() and 0xFF) shl 8)
+                    val nextOff = cur + 46 + nameLen + extraLen + commentLen
+                    if (nextOff > eocdPos) break
+                    if (nameLen in 1..512) {
+                        val entryName = String(buf, cur + 46, nameLen, Charsets.UTF_8)
+                        if (isValidZipEntryName(entryName) &&
+                            isDangerousArchiveEntry(entryName.lowercase(), isOfficeOpenXml, null, strictMacro)
+                        ) {
                             return entryName
                         }
                     }
-                } else if (buf[i + 2] == 0x01.toByte() && buf[i + 3] == 0x02.toByte() && i + 46 < buf.size) {
-                    val nameLen = (buf[i + 28].toInt() and 0xFF) or ((buf[i + 29].toInt() and 0xFF) shl 8)
-                    if (nameLen in 1..512 && i + 46 + nameLen <= buf.size) {
-                        val entryName = String(buf, i + 46, nameLen, Charsets.UTF_8)
-                        if (isDangerousArchiveEntry(entryName.lowercase(), isOfficeOpenXml)) {
+                    cur = nextOff
+                }
+                if (count > 0) return null
+            }
+        }
+
+        // 2. Fallback: validated sequential/header Local File Headers (PK\x03\x04)
+        var i = 0
+        while (i + 30 < buf.size) {
+            if (buf[i] == 'P'.code.toByte() && buf[i + 1] == 'K'.code.toByte() &&
+                buf[i + 2] == 0x03.toByte() && buf[i + 3] == 0x04.toByte()
+            ) {
+                val verNeeded = (buf[i + 4].toInt() and 0xFF) or ((buf[i + 5].toInt() and 0xFF) shl 8)
+                val flags = (buf[i + 6].toInt() and 0xFF) or ((buf[i + 7].toInt() and 0xFF) shl 8)
+                val method = (buf[i + 8].toInt() and 0xFF) or ((buf[i + 9].toInt() and 0xFF) shl 8)
+                val compSize = ((buf[i + 18].toInt() and 0xFF) or
+                    ((buf[i + 19].toInt() and 0xFF) shl 8) or
+                    ((buf[i + 20].toInt() and 0xFF) shl 16) or
+                    ((buf[i + 21].toInt() and 0xFF) shl 24)).toLong() and 0xFFFFFFFFL
+                val nameLen = (buf[i + 26].toInt() and 0xFF) or ((buf[i + 27].toInt() and 0xFF) shl 8)
+                val extraLen = (buf[i + 28].toInt() and 0xFF) or ((buf[i + 29].toInt() and 0xFF) shl 8)
+                if (verNeeded in 10..63 && method in validMethods &&
+                    nameLen in 1..512 && extraLen <= 4096 && i + 30 + nameLen <= buf.size
+                ) {
+                    val entryName = String(buf, i + 30, nameLen, Charsets.UTF_8)
+                    if (isValidZipEntryName(entryName)) {
+                        val dataStart = i + 30 + nameLen + extraLen
+                        val storedBytes = if (method == 0 && compSize in 1L..(512L * 1024L) &&
+                            dataStart.toLong() + compSize <= buf.size.toLong()
+                        ) {
+                            buf.copyOfRange(dataStart, dataStart + compSize.toInt())
+                        } else {
+                            null
+                        }
+                        if (isDangerousArchiveEntry(entryName.lowercase(), isOfficeOpenXml, storedBytes, strictMacro)) {
                             return entryName
+                        }
+                        if ((flags and 0x08) == 0 && compSize > 0L &&
+                            dataStart.toLong() + compSize <= buf.size.toLong()
+                        ) {
+                            i = dataStart + compSize.toInt()
+                            continue
                         }
                     }
                 }
@@ -1605,9 +2035,7 @@ object UmbrellaSecurityScanner {
                         while (firstNz < sample.size && sample[firstNz] == 0.toByte()) firstNz++
                         if (sample.size - firstNz >= 16) {
                             val sub = sample.copyOfRange(firstNz, sample.size)
-                            if (containsBinderOrPayloadBytes(sub, 0) ||
-                                (sub.size >= 512 && shannonEntropy(sub) >= 7.35)
-                            ) {
+                            if (containsBinderOrPayloadBytes(sub, 0)) {
                                 return SignatureMatch(
                                     key = "dl:png_eof:${lower.hashCode()}",
                                     name = "تصویر پی ان جی با فایل چسبیده شده ($fname)",
@@ -1629,8 +2057,7 @@ object UmbrellaSecurityScanner {
                     if (sample.size - firstNz >= 64) {
                         val sub = sample.copyOfRange(firstNz, sample.size)
                         if (!isSafeMotionPhotoTrailer(sub) &&
-                            (containsBinderOrPayloadBytes(sub, 0) ||
-                                (sub.size >= 1024 && shannonEntropy(sub) >= 7.45))
+                            containsBinderOrPayloadBytes(sub, 0)
                         ) {
                             return SignatureMatch(
                                 key = "dl:jpg_eoi:${lower.hashCode()}",
@@ -1646,6 +2073,22 @@ object UmbrellaSecurityScanner {
             }
         }
         return null
+    }
+
+    private fun readTailBytes(file: File, tailBytes: Int = 1024 * 1024): ByteArray {
+        return runCatching {
+            val totalSize = file.length()
+            if (totalSize <= 0L) return@runCatching ByteArray(0)
+            if (totalSize <= tailBytes.toLong()) {
+                return@runCatching readSampleBytes(file, totalSize.toInt())
+            }
+            val tail = ByteArray(tailBytes)
+            RandomAccessFile(file, "r").use { raf ->
+                raf.seek(totalSize - tailBytes.toLong())
+                raf.readFully(tail)
+            }
+            tail
+        }.getOrDefault(ByteArray(0))
     }
 
     private fun inspectDownloadedFile(context: Context, file: File, selfPkg: String): SignatureMatch? {
@@ -1678,6 +2121,8 @@ object UmbrellaSecurityScanner {
             readHead = { readSampleBytes(file, 64 * 1024) },
             readSample = { limit -> readSampleBytes(file, limit) },
             readHeadAndTail = { head, tail -> readHeadAndTailBytes(file, head, tail) },
+            readTail = { tail -> readTailBytes(file, tail) },
+            openZipStream = { runCatching { FileInputStream(file) }.getOrNull() },
         )
     }
 
@@ -1692,6 +2137,8 @@ object UmbrellaSecurityScanner {
             readHead = { readSafSampleBytes(context, doc.docUri, 64 * 1024) },
             readSample = { limit -> readSafSampleBytes(context, doc.docUri, limit) },
             readHeadAndTail = { head, tail -> readSafHeadAndTailBytes(context, doc.docUri, doc.size, head, tail) },
+            readTail = { tail -> readSafHeadAndTailBytes(context, doc.docUri, doc.size, 0, tail) },
+            openZipStream = { runCatching { context.contentResolver.openInputStream(doc.docUri) }.getOrNull() },
         )
     }
 
@@ -1702,6 +2149,8 @@ object UmbrellaSecurityScanner {
         readHead: () -> ByteArray,
         readSample: (Int) -> ByteArray,
         readHeadAndTail: (Int, Int) -> ByteArray,
+        readTail: ((Int) -> ByteArray)? = null,
+        openZipStream: (() -> InputStream?)? = null,
     ): SignatureMatch? {
         val lower = fname.lowercase()
 
@@ -1716,7 +2165,7 @@ object UmbrellaSecurityScanner {
         }
 
         if (lower.endsWith(".apk")) {
-            val hit = matchKnownPackageOrLabel(lower, lower, selfPkg)
+            val hit = matchKnownPackageOrLabel(lower, lower, selfPkg, includeAmbiguousFamilies = false)
             if (hit != null) {
                 return hit.copy(
                     key = "${hit.key}:apk:${lower.hashCode()}",
@@ -1737,13 +2186,15 @@ object UmbrellaSecurityScanner {
             lower.endsWith(".wav") || lower.endsWith(".flac") ||
             lower.endsWith(".ogg") || lower.endsWith(".m4a") ||
             lower.endsWith(".aac") || lower.endsWith(".opus")
-        val isArchive = lower.endsWith(".zip") || lower.endsWith(".rar") ||
+        val isZipArchive = lower.endsWith(".zip")
+        val isArchive = isZipArchive || lower.endsWith(".rar") ||
             lower.endsWith(".7z") || lower.endsWith(".tar") ||
             lower.endsWith(".gz") || lower.endsWith(".iso")
-        val isOffice = lower.endsWith(".doc") || lower.endsWith(".docx") ||
-            lower.endsWith(".xls") || lower.endsWith(".xlsx") ||
-            lower.endsWith(".ppt") || lower.endsWith(".pptx") ||
-            lower.endsWith(".rtf")
+        val isOfficeOpenXml = lower.endsWith(".docx") || lower.endsWith(".xlsx") ||
+            lower.endsWith(".pptx") || lower.endsWith(".docm") ||
+            lower.endsWith(".xlsm") || lower.endsWith(".pptm")
+        val isOffice = isOfficeOpenXml || lower.endsWith(".doc") ||
+            lower.endsWith(".xls") || lower.endsWith(".ppt") || lower.endsWith(".rtf")
         val isScriptOrWeb = lower.endsWith(".html") || lower.endsWith(".htm") ||
             lower.endsWith(".url") || lower.endsWith(".js") ||
             lower.endsWith(".sh") || lower.endsWith(".hta")
@@ -1751,16 +2202,43 @@ object UmbrellaSecurityScanner {
         val header = readHead()
         if (header.isEmpty()) return null
 
-        val elfSig = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
-        val dexSig = "dex\n03".encodeToByteArray()
-
         if (lower.endsWith(".svg")) {
             val sample = if (totalLength in 1L..header.size.toLong()) header else readSample(2 * 1024 * 1024)
-            if (containsAsciiCi(sample, "<script") ||
-                containsAsciiCi(sample, "onload=") ||
-                containsAsciiCi(sample, "onerror=") ||
-                containsAsciiCi(sample, "javascript:") ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
+            val hasMaliciousSvgScript = containsAsciiCi(sample, "<script") && (
+                containsAsciiCi(sample, "eval(") ||
+                    containsAsciiCi(sample, "atob(") ||
+                    containsAsciiCi(sample, "frombase64string") ||
+                    containsAsciiCi(sample, "activexobject") ||
+                    containsAsciiCi(sample, "wscript.shell") ||
+                    containsAsciiCi(sample, "window.location") ||
+                    containsAsciiCi(sample, "document.location") ||
+                    containsAsciiCi(sample, "document.write") ||
+                    containsAsciiCi(sample, "createobjecturl") ||
+                    containsAsciiCi(sample, "new blob(") ||
+                    containsAsciiCi(sample, "xmlhttprequest") ||
+                    containsAsciiCi(sample, "fetch(") ||
+                    containsAsciiCi(sample, "<form")
+                )
+            val hasMaliciousSvgHandler = (containsAsciiCi(sample, "onload=") || containsAsciiCi(sample, "onerror=")) && (
+                containsAsciiCi(sample, "eval(") ||
+                    containsAsciiCi(sample, "atob(") ||
+                    containsAsciiCi(sample, "window.location") ||
+                    containsAsciiCi(sample, "document.location") ||
+                    containsAsciiCi(sample, "fetch(") ||
+                    containsAsciiCi(sample, "xmlhttprequest") ||
+                    containsAsciiCi(sample, "activexobject")
+                )
+            val hasMaliciousJsUri = containsAsciiCi(sample, "javascript:") && (
+                containsAsciiCi(sample, "eval(") ||
+                    containsAsciiCi(sample, "atob(") ||
+                    containsAsciiCi(sample, "document.") ||
+                    containsAsciiCi(sample, "window.") ||
+                    containsAsciiCi(sample, "alert(")
+                )
+            if (containsAsciiCi(sample, "eicar-standard-antivirus-test-file") ||
+                hasMaliciousSvgScript ||
+                hasMaliciousSvgHandler ||
+                hasMaliciousJsUri
             ) {
                 return SignatureMatch(
                     key = "dl:svg:${lower.hashCode()}",
@@ -1803,15 +2281,10 @@ object UmbrellaSecurityScanner {
 
             if (!validMagic &&
                 (hasPeHeaderAt(sample, 0) ||
-                    containsBytes(sample, elfSig, 0) ||
-                    containsBytes(sample, dexSig, 0) ||
-                    containsAsciiCi(sample, "androidmanifest.xml") ||
+                    hasElfHeaderAt(sample, 0) ||
+                    hasDexHeaderAt(sample, 0) ||
                     containsAsciiCi(sample, "<script") ||
-                    containsAsciiCi(sample, "frombase64string") ||
-                    containsAsciiCi(sample, "basestart-") ||
-                    containsAsciiCi(sample, "tvqqaam") ||
-                    containsAsciiCi(sample, "dexclassloader") ||
-                    containsAsciiCi(sample, "eicar-standard-antivirus-test-file"))
+                    hasConfirmedDropperScriptText(sample))
             ) {
                 return SignatureMatch(
                     key = "dl:fake_img:${lower.hashCode()}",
@@ -1822,30 +2295,7 @@ object UmbrellaSecurityScanner {
                 )
             }
 
-            var hasEmbeddedPe = false
-            for (pos in 16 until (sample.size - 0x40).coerceAtLeast(16)) {
-                if ((sample[pos] == 0x4D.toByte() && sample[pos + 1] == 0x5A.toByte() &&
-                        hasPeHeaderAt(sample, pos)) ||
-                    (pos + 4 <= sample.size && sample[pos] == 0x7F.toByte() &&
-                        sample[pos + 1] == 'E'.code.toByte() && sample[pos + 2] == 'L'.code.toByte() &&
-                        sample[pos + 3] == 'F'.code.toByte())
-                ) {
-                    hasEmbeddedPe = true
-                    break
-                }
-            }
-            if (hasEmbeddedPe ||
-                containsBytes(sample, dexSig, 16) ||
-                (containsAsciiCi(sample, "androidmanifest.xml") && containsAsciiCi(sample, "classes.dex")) ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file") ||
-                containsAsciiCi(sample, "<script") ||
-                containsAsciiCi(sample, "wscript.shell") ||
-                containsAsciiCi(sample, "frombase64string") ||
-                containsAsciiCi(sample, "basestart-") ||
-                containsAsciiCi(sample, "tvqqaam") ||
-                containsAsciiCi(sample, "powershell -enc") ||
-                containsAsciiCi(sample, "dexclassloader")
-            ) {
+            if (containsBinderOrPayloadBytes(sample, if (validMagic) 16 else 0)) {
                 return SignatureMatch(
                     key = "dl:poly_img:${lower.hashCode()}",
                     name = "تصویر آلوده به برنامه تروجانی ($fname)",
@@ -1862,8 +2312,8 @@ object UmbrellaSecurityScanner {
 
         if (isMedia) {
             val binaryHeader = hasPeHeaderAt(header, 0) ||
-                containsBytes(header, elfSig, 0) ||
-                containsBytes(header, dexSig, 0)
+                hasElfHeaderAt(header, 0) ||
+                hasDexHeaderAt(header, 0)
             val sample = if (!binaryHeader && totalLength > 768L * 1024L) {
                 readHeadAndTail(256 * 1024, 512 * 1024)
             } else if (totalLength in 1L..header.size.toLong()) {
@@ -1871,35 +2321,7 @@ object UmbrellaSecurityScanner {
             } else {
                 readSample(768 * 1024)
             }
-            var hasEmbeddedBinary = binaryHeader
-            if (!hasEmbeddedBinary) {
-                for (pos in 16 until (sample.size - 0x40).coerceAtLeast(16)) {
-                    if ((sample[pos] == 0x4D.toByte() && sample[pos + 1] == 0x5A.toByte() &&
-                            hasPeHeaderAt(sample, pos)) ||
-                        (pos + 4 <= sample.size && sample[pos] == 0x7F.toByte() &&
-                            sample[pos + 1] == 'E'.code.toByte() && sample[pos + 2] == 'L'.code.toByte() &&
-                            sample[pos + 3] == 'F'.code.toByte()) ||
-                        (pos + 7 <= sample.size && sample[pos] == 'R'.code.toByte() &&
-                            sample[pos + 1] == 'a'.code.toByte() && sample[pos + 2] == 'r'.code.toByte() &&
-                            sample[pos + 3] == '!'.code.toByte() && sample[pos + 4] == 0x1A.toByte() &&
-                            sample[pos + 5] == 0x07.toByte())
-                    ) {
-                        hasEmbeddedBinary = true
-                        break
-                    }
-                }
-            }
-            if (hasEmbeddedBinary ||
-                containsBytes(sample, dexSig, 16) ||
-                (containsAsciiCi(sample, "androidmanifest.xml") && containsAsciiCi(sample, "classes.dex")) ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file") ||
-                containsAsciiCi(sample, "<script") ||
-                containsAsciiCi(sample, "frombase64string") ||
-                containsAsciiCi(sample, "basestart-") ||
-                containsAsciiCi(sample, "tvqqaam") ||
-                containsAsciiCi(sample, "dexclassloader") ||
-                containsAsciiCi(sample, "powershell -enc")
-            ) {
+            if (binaryHeader || containsBinderOrPayloadBytes(sample, 16)) {
                 return SignatureMatch(
                     key = "dl:media:${lower.hashCode()}",
                     name = "فایل رسانه ای حاوی بدافزار ($fname)",
@@ -1920,8 +2342,20 @@ object UmbrellaSecurityScanner {
         }
 
         if (isArchive || isOffice || lower.endsWith(".pdf")) {
-            val badEntry = if (isArchive || isOffice) {
-                inspectZipBufferForPayloads(sample, isOffice)
+            val looksLikeZip = sample.size >= 4 &&
+                sample[0] == 'P'.code.toByte() && sample[1] == 'K'.code.toByte() &&
+                (sample[2] == 0x03.toByte() || sample[2] == 0x05.toByte())
+            val strictMacro = lower.endsWith(".docx") ||
+                lower.endsWith(".xlsx") || lower.endsWith(".pptx")
+            val badEntry = if ((isZipArchive || isOfficeOpenXml) && looksLikeZip) {
+                val streamResult = openZipStream?.invoke()?.let { zipStream ->
+                    inspectZipStreamForPayloads(zipStream, isOfficeOpenXml, strictMacro)
+                }
+                when {
+                    streamResult == null -> inspectZipBufferForPayloads(sample, isOfficeOpenXml, strictMacro)
+                    streamResult.isNotEmpty() -> streamResult
+                    else -> null
+                }
             } else {
                 null
             }
@@ -1935,14 +2369,17 @@ object UmbrellaSecurityScanner {
                 )
             }
             if (lower.endsWith(".pdf")) {
-                inspectPdfPayload(sample, fname, lower)?.let { return it }
+                val tailSample = if (totalLength > sample.size.toLong() && readTail != null) {
+                    readTail(1024 * 1024)
+                } else {
+                    sample
+                }
+                inspectPdfPayload(sample, fname, lower, tailSample)?.let { return it }
             }
             if (hasPeHeaderAt(sample, 0) ||
-                containsBytes(sample, elfSig, 0) ||
-                containsBytes(sample, dexSig, 0) ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file") ||
-                containsAsciiCi(sample, "frombase64string") ||
-                containsAsciiCi(sample, "basestart-")
+                hasElfHeaderAt(sample, 0) ||
+                hasDexHeaderAt(sample, 0) ||
+                containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
             ) {
                 return SignatureMatch(
                     key = "dl:doc:${lower.hashCode()}",
@@ -1958,19 +2395,15 @@ object UmbrellaSecurityScanner {
         // Web/script downloads & phishing link payloads
         if (isScriptOrWeb) {
             if (hasPeHeaderAt(sample, 0) ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file") ||
+                hasElfHeaderAt(sample, 0) ||
+                hasConfirmedDropperScriptText(sample) ||
                 containsAsciiCi(sample, "grabify.link") ||
                 containsAsciiCi(sample, "iplogger.org") ||
                 containsAsciiCi(sample, "iplogger.com") ||
                 containsAsciiCi(sample, "2no.co") ||
                 containsAsciiCi(sample, "blasze.com") ||
-                (containsAsciiCi(sample, "frombase64string") &&
-                    (containsAsciiCi(sample, "invoke-expression") || containsAsciiCi(sample, "iex("))) ||
-                containsAsciiCi(sample, "eval(atob(") ||
-                containsAsciiCi(sample, "wscript.shell") ||
-                containsAsciiCi(sample, "urldownloadtofile") ||
-                containsAsciiCi(sample, "basestart-") ||
-                containsAsciiCi(sample, "tvqqaam")
+                containsAsciiCi(sample, "ms-msdt:") ||
+                containsAsciiCi(sample, "search-ms:")
             ) {
                 return SignatureMatch(
                     key = "dl:web:${lower.hashCode()}",
@@ -1990,12 +2423,22 @@ object UmbrellaSecurityScanner {
             lower.endsWith(".jse") || lower.endsWith(".wsf") || lower.endsWith(".wsh") ||
             lower.endsWith(".ps1")
         val isBatchScript = lower.endsWith(".bat") || lower.endsWith(".cmd")
+        val isDisguisedDataExt = lower.endsWith(".txt") || lower.endsWith(".csv") ||
+            lower.endsWith(".json") || lower.endsWith(".xml") || lower.endsWith(".log") ||
+            lower.endsWith(".md") || lower.endsWith(".ini") || lower.endsWith(".cfg") ||
+            lower.endsWith(".srt") || lower.endsWith(".vcf") || lower.endsWith(".ics") ||
+            lower.endsWith(".yaml") || lower.endsWith(".yml")
         val hasPe = hasPeHeaderAt(sample, 0)
-        val hasElf = containsBytes(sample, elfSig, 0)
-        val hasDex = containsBytes(sample, dexSig, 0)
+        val hasElf = hasElfHeaderAt(sample, 0)
+        val hasDex = hasDexHeaderAt(sample, 0)
         val hasEicar = containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
 
-        val hit = matchKnownPackageOrLabel(lower, lower, selfPkg)
+        val isExecFile = isWindowsInstaller || isLureExec || isBatchScript || lower.endsWith(".dll")
+        val hit = if (isExecFile) {
+            matchKnownPackageOrLabel(lower, lower, selfPkg, includeAmbiguousFamilies = false)
+        } else {
+            null
+        }
         if (hit != null) {
             return hit.copy(
                 key = "${hit.key}:bin:${lower.hashCode()}",
@@ -2004,15 +2447,9 @@ object UmbrellaSecurityScanner {
         }
 
         val hasDropperScript = (isBatchScript || isLureExec) && (
-            containsAsciiCi(sample, "powershell -enc") ||
-                containsAsciiCi(sample, "encodedcommand") ||
-                containsAsciiCi(sample, "frombase64string") ||
-                containsAsciiCi(sample, "invoke-expression") ||
-                containsAsciiCi(sample, "urldownloadtofile") ||
-                containsAsciiCi(sample, "wscript.shell") ||
-                containsAsciiCi(sample, "mshta ") ||
-                containsAsciiCi(sample, "basestart-") ||
-                containsAsciiCi(sample, "tvqqaam")
+            hasConfirmedDropperScriptText(sample) ||
+                (containsAsciiCi(sample, "mshta ") &&
+                    (containsAsciiCi(sample, "http://") || containsAsciiCi(sample, "https://")))
             )
 
         val hasRatMarkerInBin = isWindowsInstaller && (
@@ -2031,19 +2468,16 @@ object UmbrellaSecurityScanner {
             )
 
         if (hasEicar ||
-            hasElf ||
-            hasDex ||
-            lower.endsWith(".scr") ||
             hasDropperScript ||
             hasRatMarkerInBin ||
-            (!isWindowsInstaller && hasPe)
+            (isDisguisedDataExt && (hasPe || hasElf || hasDex))
         ) {
             return SignatureMatch(
                 key = "dl:bin:${lower.hashCode()}",
                 name = "فایل اجرایی یا برنامه مشکوک ($fname)",
                 category = "malicious_download",
                 severity = "critical",
-                detail = "فایل اجرایی ناشناس یا برنامه مشکوک در پوشه دانلودها شناسایی شد.",
+                detail = "فایل اجرایی مخرب یا برنامه تروجانی در پوشه دانلودها شناسایی شد.",
             )
         }
         return null
@@ -2209,7 +2643,12 @@ object UmbrellaSecurityScanner {
                 appLabelCache[app.packageName] = sourceKey to loaded
                 loaded
             }
-            val hit = matchKnownPackageOrLabel(app.packageName, label, selfPkg)
+            val hit = matchKnownPackageOrLabel(
+                app.packageName,
+                label,
+                selfPkg,
+                includeAmbiguousFamilies = false,
+            )
                 ?: (if (!quick) inspectInstalledAppBehavioralRisk(context, pm, app, label, enabledA11y) else null)
                 ?: continue
             val sha = packageSigningSha256(pm, app.packageName)
