@@ -2211,9 +2211,66 @@ void main() {
             'id': 'andr-1',
             'download': 4096,
             'upload': 512,
+            'chains': <String>['proxy'],
             'metadata': <String, dynamic>{
               'host': 'instagram.com',
+              'destinationPort': '443',
               'processPath': 'com.instagram.android',
+            },
+          },
+          <String, dynamic>{
+            'id': 'andr-browser-1',
+            'download': 8192,
+            'upload': 1024,
+            'chains': <String>['proxy'],
+            'metadata': <String, dynamic>{
+              'host': 'm.youtube.com',
+              'destinationPort': '443',
+              'processPath': 'com.android.chrome',
+            },
+          },
+          <String, dynamic>{
+            'id': 'andr-noise-ads',
+            'download': 4096,
+            'upload': 512,
+            'chains': <String>['proxy'],
+            'metadata': <String, dynamic>{
+              'host': 'cdn.yektanet.com',
+              'destinationPort': '443',
+              'processPath': 'com.android.chrome',
+            },
+          },
+          <String, dynamic>{
+            'id': 'andr-noise-doh',
+            'download': 4096,
+            'upload': 512,
+            'chains': <String>['dns-out'],
+            'metadata': <String, dynamic>{
+              'host': 'dns.google',
+              'destinationPort': '853',
+              'processPath': 'com.android.chrome',
+            },
+          },
+          <String, dynamic>{
+            'id': 'andr-noise-sys',
+            'download': 4096,
+            'upload': 512,
+            'chains': <String>['proxy'],
+            'metadata': <String, dynamic>{
+              'host': 'android.clients.google.com',
+              'destinationPort': '443',
+              'processPath': 'com.google.android.gms',
+            },
+          },
+          <String, dynamic>{
+            'id': 'andr-noise-oem',
+            'download': 4096,
+            'upload': 512,
+            'chains': <String>['proxy'],
+            'metadata': <String, dynamic>{
+              'host': 'update.miui.com',
+              'destinationPort': '443',
+              'processPath': 'com.miui.daemon',
             },
           },
           <String, dynamic>{
@@ -2227,15 +2284,46 @@ void main() {
           },
         ],
       });
-      expect(samples.length, 1);
-      expect(samples.first.host, 'instagram.com');
-      expect(samples.first.process, 'com.instagram.android');
+      expect(samples.length, 3);
+      expect(samples[0].host, 'instagram.com');
+      expect(samples[0].process, 'com.instagram.android');
+      expect(samples[1].host, 'youtube.com');
+      expect(samples[1].process, 'com.android.chrome');
+      expect(samples[2].host, '');
+      expect(samples[2].process, 'com.android.chrome');
 
       final ActivityMonitorBuffer buf = ActivityMonitorBuffer();
-      buf.recordConnections(samples);
+      buf.recordConnections(
+        samples,
+        resolvedLabels: const <String, String>{
+          'com.samsung.android.rubin.app': ClashApi.ignoredProcessSentinel,
+        },
+      );
+      buf.recordConnections(<CoreActivitySample>[
+        const CoreActivitySample(
+          id: 'andr-hidden-sys',
+          host: 'hidden-telemetry.samsung.com',
+          process: 'com.samsung.android.rubin.app',
+          downBytes: 4096,
+          upBytes: 512,
+        ),
+        const CoreActivitySample(
+          id: 'andr-tiny-prefetch',
+          host: 'prefetch.example.com',
+          process: 'com.android.chrome',
+          downBytes: 512,
+          upBytes: 128,
+        ),
+      ]);
       final List<Map<String, dynamic>> snapshot = buf.snapshotPayload();
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Instagram'), isTrue);
-      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'instagram.com'), isTrue);
+      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Google Chrome'), isTrue);
+      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'youtube.com'), isTrue);
+      // Only browser-opened sites are recorded; mobile app API domains and background telemetry are excluded.
+      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'instagram.com'), isFalse);
+      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'yektanet.com'), isFalse);
+      expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'prefetch.example.com'), isFalse);
+      expect(snapshot.any((Map<String, dynamic> e) => e['target'].toString().contains('rubin')), isFalse);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'screen'), isFalse);
       buf.confirmSent(snapshot);
       expect(buf.snapshotPayload(), isEmpty);

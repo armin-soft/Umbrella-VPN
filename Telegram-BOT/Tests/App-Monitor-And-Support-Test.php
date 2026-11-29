@@ -316,6 +316,12 @@ check($Norm->invoke(null, 'app', 'C:\\Program Files\\Google\\Chrome\\Application
 check($Norm->invoke(null, 'app', 'com.instagram.android') === 'Instagram', 'Android package name resolves exact app name');
 check($Norm->invoke(null, 'app', '10284') === '' && $Norm->invoke(null, 'app', 'svchost.exe') === '', 'numeric UIDs and Windows background noise excluded');
 check($Norm->invoke(null, 'app', 'sing-box.exe') === '' && $Norm->invoke(null, 'app', 'ir.umbrella.vpn') === '', 'VPN core processes excluded from app monitoring');
+check($Norm->invoke(null, 'app', 'msedgewebview2.exe') === '' && $Norm->invoke(null, 'app', 'Microsoft Edge WebView2') === '', 'WebView2 background helper excluded both raw and friendly');
+check($Norm->invoke(null, 'app', 'com.google.android.gms') === '' && $Norm->invoke(null, 'app', 'com.qualcomm.qti.telephonyservice') === '' && $Norm->invoke(null, 'app', 'com.miui.daemon') === '', 'Android system and OEM telemetry daemons excluded');
+check($Norm->invoke(null, 'app', 'ir.eitaa.messenger:push') === 'ایتا', 'Android process suffix strips cleanly to real app name');
+check($Norm->invoke(null, 'site', 'ntp.msn.com') === '' && $Norm->invoke(null, 'site', 'safebrowsing.googleapis.com') === '' && $Norm->invoke(null, 'site', 'api.ipify.org') === '', 'OS telemetry and IP-check background domains excluded');
+check($Norm->invoke(null, 'site', 'cdn.yektanet.com') === '' && $Norm->invoke(null, 'site', 'tapsell.ir') === '' && $Norm->invoke(null, 'site', 'doubleclick.net') === '', 'Ad and tracker subresource domains excluded');
+check($Norm->invoke(null, 'site', 'm.youtube.com') === 'youtube.com' && $Norm->invoke(null, 'site', 'mail.google.com') === 'mail.google.com', 'Mobile/subdomains normalize to main site while preserving web apps');
 check($Norm->invoke(null, 'screen', 'اتصال') === '', 'in-app screens are no longer recorded');
 
 $StoreAct = new ReflectionMethod(AppGateway::class, 'storeActivity');
@@ -468,6 +474,17 @@ check(Menu::problems(TelegramClient::$LastMarkup['inline_keyboard'] ?? []) === [
 $AdminCtx->CallbackData = 'admin_monitor_refresh:t:101:0:site:1';
 $Route->invoke(null, $AdminCtx);
 check(Menu::problems(TelegramClient::$LastMarkup['inline_keyboard'] ?? []) === [], 'refresh callback renders clean keyboard');
+Database::$Activities = [
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'm.youtube.com', 'Hits' => 2, 'Bytes_Down' => 2048, 'Bytes_Up' => 256, 'Last_Seen_At' => time() - 20],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'youtube.com', 'Hits' => 3, 'Bytes_Down' => 4096, 'Bytes_Up' => 512, 'Last_Seen_At' => time() - 5],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'ntp.msn.com', 'Hits' => 9, 'Bytes_Down' => 2048, 'Bytes_Up' => 256, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'app', 'Target' => 'Microsoft Edge WebView2', 'Hits' => 6, 'Bytes_Down' => 4096, 'Bytes_Up' => 512, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'app', 'Target' => 'Telegram', 'Hits' => 1, 'Bytes_Down' => 2048, 'Bytes_Up' => 256, 'Last_Seen_At' => time()],
+];
+$AdminCtx->CallbackData = 'admin_monitor_view:t:101:0:all:0';
+$Route->invoke(null, $AdminCtx);
+check(str_contains(TelegramClient::$LastText, 'youtube.com') && !str_contains(TelegramClient::$LastText, 'ntp.msn.com') && !str_contains(TelegramClient::$LastText, 'WebView2'), 'userMonitorView retroactively strips stored telemetry sites and helper processes');
+check(substr_count(TelegramClient::$LastText, 'youtube.com') === 1 && str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 1 نرم افزار'), 'userMonitorView merges duplicate normalized subdomains per device');
 Database::$Activities = [];
 
 // 7. 24-hour automatic activity reset check

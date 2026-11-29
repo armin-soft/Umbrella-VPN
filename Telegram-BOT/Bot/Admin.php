@@ -161,17 +161,25 @@ if ($RowPlatKind !== '') return $RowPlatKind;
 $Target = trim((string)($Row['_raw_target'] ?? ($Row['Target'] ?? '')));
 $LowTarget = strtolower($Target);
 if (str_ends_with($LowTarget, '.exe') || in_array($LowTarget, [
-'visual studio code', 'windows terminal', 'powershell', 'windows explorer',
-'internet download manager', 'winrar', '7-zip', 'obs studio', 'anydesk',
-'rustdesk', 'putty', 'winscp', 'filezilla', 'steam', 'epic games',
+'visual studio code', 'vscodium', 'windows terminal', 'powershell', 'windows explorer',
+'internet download manager', 'free download manager', 'jdownloader 2', 'winrar', '7-zip',
+'obs studio', 'anydesk', 'teamviewer', 'rustdesk', 'putty', 'winscp', 'filezilla',
+'steam', 'epic games', 'battle.net', 'ubisoft connect', 'ea app', 'riot client',
 'qbittorrent', 'utorrent', 'adobe photoshop', 'adobe illustrator',
-'adobe after effects', 'adobe premiere pro', 'cursor', 'notepad++',
+'adobe after effects', 'adobe premiere pro', 'adobe acrobat', 'cursor', 'windsurf',
+'notepad++', 'microsoft store', 'microsoft word', 'microsoft excel', 'microsoft powerpoint',
+'microsoft outlook', 'microsoft onenote', 'microsoft onedrive', 'microsoft teams',
+'docker desktop', 'intellij idea', 'pycharm', 'webstorm', 'android studio', 'visual studio',
 ], true)) {
 return 'software';
 }
-if (preg_match('/^(?:com|org|net|ir|io|app|me)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$/', $LowTarget) === 1 || in_array($Target, [
-'ایتا', 'بله', 'روبیکا', 'اسنپ', 'دیوار', 'دیجی کالا', 'تلوبیون', 'سروش پلاس',
-'Google Play', 'YouTube Music', 'Instagram Lite', 'Telegram X', 'WhatsApp Business',
+if (preg_match('/^(?:com|org|net|ir|io|app|me|cab|tv|us|co|dev|chat|ai|xyz|pro)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$/', $LowTarget) === 1 || in_array($Target, [
+'ایتا', 'بله', 'روبیکا', 'شاد', 'اسنپ', 'اسنپ رانندگان', 'اسنپ فود', 'تپسی', 'نشان',
+'بلد', 'علی بابا', 'مستر بلیط', 'دیوار', 'شیپور', 'دیجی کالا', 'باسلام', 'ترب', 'بلوبانک',
+'آپ', 'آسان پرداخت', 'نوبیتکس', 'والکس', 'بیت پین', 'همراه من', 'ایرانسل من', 'طاقچه',
+'فیدیبو', 'ورزش سه', 'تلوبیون', 'آپارات', 'فیلیمو', 'نماوا', 'سروش پلاس', 'آی گپ', 'گپ',
+'کافه بازار', 'مایکت', 'Google Play', 'Galaxy Store', 'Samsung Internet',
+'YouTube Music', 'Instagram Lite', 'Telegram X', 'WhatsApp Business',
 ], true)) {
 return 'mobile';
 }
@@ -663,6 +671,12 @@ if (!in_array($Cat, ['site', 'app', 'software', 'mobile'], true)) return null;
 $RawTarget = trim((string)($Row['Target'] ?? ''));
 if ($RawTarget === '') return null;
 if ($Cat === 'site') {
+if (class_exists('AppGateway') && method_exists('AppGateway', 'normalizeSiteTarget')) {
+$Host = AppGateway::normalizeSiteTarget($RawTarget);
+if ($Host === '') return null;
+$Row['Target'] = $Host;
+return $Row;
+}
 $Host = strtolower($RawTarget);
 if (str_contains($Host, '://')) {
 $Parsed = parse_url($Host, PHP_URL_HOST);
@@ -744,14 +758,26 @@ elseif ($Kind === 'mobile') $HasMobile = true;
 }
 $FallbackKind = ($HasMobile && !$HasDesktop) ? 'mobile' : (($HasDesktop && !$HasMobile) ? 'software' : '');
 
-$AllActivities = [];
-$Counts = ['site' => 0, 'software' => 0, 'mobile' => 0];
+$AllActivitiesByKey = [];
 foreach ($RawActivities as $RawAct) {
 $Cleaned = self::cleanMonitorActivityRow($RawAct);
 if ($Cleaned === null) continue;
 $Classified = self::classifyMonitorActivity($Cleaned, $DeviceKindMap, $FallbackKind);
 $Cleaned['_classified'] = $Classified;
-$AllActivities[] = $Cleaned;
+$MergeKey = ((string)($Cleaned['Device_ID'] ?? '')) . '|' . $Classified . '|' . strtolower((string)($Cleaned['Target'] ?? ''));
+if (!isset($AllActivitiesByKey[$MergeKey])) {
+$AllActivitiesByKey[$MergeKey] = $Cleaned;
+} else {
+$AllActivitiesByKey[$MergeKey]['Hits'] = (int)($AllActivitiesByKey[$MergeKey]['Hits'] ?? 0) + (int)($Cleaned['Hits'] ?? 0);
+$AllActivitiesByKey[$MergeKey]['Bytes_Down'] = (int)($AllActivitiesByKey[$MergeKey]['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Down'] ?? 0);
+$AllActivitiesByKey[$MergeKey]['Bytes_Up'] = (int)($AllActivitiesByKey[$MergeKey]['Bytes_Up'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
+$AllActivitiesByKey[$MergeKey]['Last_Seen_At'] = max((int)($AllActivitiesByKey[$MergeKey]['Last_Seen_At'] ?? 0), (int)($Cleaned['Last_Seen_At'] ?? 0));
+}
+}
+$AllActivities = array_values($AllActivitiesByKey);
+$Counts = ['site' => 0, 'software' => 0, 'mobile' => 0];
+foreach ($AllActivities as $ActRow) {
+$Classified = (string)($ActRow['_classified'] ?? '');
 if (isset($Counts[$Classified])) $Counts[$Classified]++;
 }
 
@@ -1371,7 +1397,7 @@ $LastSeenTs = max($LastSeenTs, $Ts);
 }
 $FallbackKind = ($HasMobile && !$HasDesktop) ? 'mobile' : (($HasDesktop && !$HasMobile) ? 'software' : '');
 
-$Buckets = ['site' => [], 'software' => [], 'mobile' => []];
+$MergedBuckets = ['site' => [], 'software' => [], 'mobile' => []];
 $UserBytes = 0;
 $UserHits = 0;
 foreach ((array)($Entry['activities'] ?? []) as $RawAct) {
@@ -1384,8 +1410,21 @@ $Bytes = (int)($Cleaned['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
 $UserBytes += $Bytes;
 $UserHits += $HitsVal;
 $LastSeenTs = max($LastSeenTs, (int)($Cleaned['Last_Seen_At'] ?? 0));
-$Buckets[$Kind][] = $Cleaned;
+$MergeKey = ((string)($Cleaned['Device_ID'] ?? '')) . '|' . strtolower((string)($Cleaned['Target'] ?? ''));
+if (!isset($MergedBuckets[$Kind][$MergeKey])) {
+$MergedBuckets[$Kind][$MergeKey] = $Cleaned;
+} else {
+$MergedBuckets[$Kind][$MergeKey]['Hits'] = (int)($MergedBuckets[$Kind][$MergeKey]['Hits'] ?? 0) + $HitsVal;
+$MergedBuckets[$Kind][$MergeKey]['Bytes_Down'] = (int)($MergedBuckets[$Kind][$MergeKey]['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Down'] ?? 0);
+$MergedBuckets[$Kind][$MergeKey]['Bytes_Up'] = (int)($MergedBuckets[$Kind][$MergeKey]['Bytes_Up'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
+$MergedBuckets[$Kind][$MergeKey]['Last_Seen_At'] = max((int)($MergedBuckets[$Kind][$MergeKey]['Last_Seen_At'] ?? 0), (int)($Cleaned['Last_Seen_At'] ?? 0));
 }
+}
+$Buckets = [
+'site' => array_values($MergedBuckets['site']),
+'software' => array_values($MergedBuckets['software']),
+'mobile' => array_values($MergedBuckets['mobile']),
+];
 
 $Summary['users']++;
 $Summary['devices'] += count($DeviceRows);

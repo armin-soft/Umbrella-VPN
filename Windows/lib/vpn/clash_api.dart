@@ -174,6 +174,7 @@ class ActivityMonitorBuffer {
   void recordConnections(
     List<CoreActivitySample> samples, {
     Map<String, String> resolvedLabels = const <String, String>{},
+    bool browserSitesOnly = true,
   }) {
     for (final CoreActivitySample sample in samples) {
       final String connId = sample.id.trim();
@@ -199,20 +200,34 @@ class ActivityMonitorBuffer {
         }
       }
 
-      if (sample.host.isNotEmpty) {
-        final _BufferedActivity site = _pending.putIfAbsent(
-          'site\x00${sample.host}',
-          () => _BufferedActivity(),
-        );
-        if (isNew) site.hits += 1;
-        site.down += deltaDown;
-        site.up += deltaUp;
+      final String appLabel = sample.process.isNotEmpty
+          ? ClashApi.friendlyProcessName(
+              sample.process,
+              resolvedLabels: resolvedLabels,
+            )
+          : '';
+      if (sample.process.isNotEmpty && appLabel.isEmpty) {
+        continue;
       }
 
-      final String appLabel = ClashApi.friendlyProcessName(
-        sample.process,
-        resolvedLabels: resolvedLabels,
-      );
+      final int sampleTotalBytes = sample.downBytes + sample.upBytes;
+      final bool allowSite = !browserSitesOnly ||
+          (ClashApi.isBrowserProcess(sample.process) && appLabel.isNotEmpty);
+      if (allowSite &&
+          sample.host.isNotEmpty &&
+          (sampleTotalBytes == 0 || sampleTotalBytes >= 1024)) {
+        final String siteHost = ClashApi.normalizeObservedSite(sample.host);
+        if (siteHost.isNotEmpty) {
+          final _BufferedActivity site = _pending.putIfAbsent(
+            'site\x00$siteHost',
+            () => _BufferedActivity(),
+          );
+          if (isNew) site.hits += 1;
+          site.down += deltaDown;
+          site.up += deltaUp;
+        }
+      }
+
       if (appLabel.isNotEmpty) {
         final _BufferedActivity app = _pending.putIfAbsent(
           'app\x00$appLabel',
@@ -646,6 +661,35 @@ class ClashApi {
       final Object? metaRaw = entry['metadata'];
       if (metaRaw is! Map) continue;
 
+      final Object? rawChains = entry['chains'];
+      if (rawChains is List &&
+          rawChains.any((Object? c) {
+            final String tag = '${c ?? ''}'.trim().toLowerCase();
+            return tag == 'block' ||
+                tag == 'reject' ||
+                tag == 'block-page' ||
+                tag == 'block-page-out' ||
+                tag == 'dns' ||
+                tag == 'dns-out';
+          })) {
+        continue;
+      }
+
+      final String rawPort = '${metaRaw['destinationPort'] ?? ''}'.trim();
+      final int destPort = int.tryParse(rawPort) ?? 0;
+      if (destPort == 53 ||
+          destPort == 853 ||
+          destPort == 123 ||
+          destPort == 137 ||
+          destPort == 138 ||
+          destPort == 139 ||
+          destPort == 445 ||
+          destPort == 5353 ||
+          destPort == 5355 ||
+          destPort == 1900) {
+        continue;
+      }
+
       final String id = '${entry['id'] ?? ''}'.trim();
       final String rawHost = _firstNonEmptyMeta(metaRaw, const <String>[
         'host',
@@ -657,18 +701,37 @@ class ClashApi {
         'packageName',
         'user',
       ]);
-      final String host = _cleanObservedHost(rawHost);
       final String process = _cleanObservedProcess(rawProcess);
+      // اگر نام پردازش در داده های هسته موجود بوده ولی جزو هسته آمبرلا یا
+      // سرویس های پس زمینه سیستم عامل فیلتر شده است، دامنه مرتبط با آن را نیز
+      // به عنوان سایت بازشده کاربر ثبت نکن.
+      if (rawProcess.isNotEmpty && process.isEmpty) {
+        continue;
+      }
+
+      final bool isWebPort = destPort == 0 ||
+          destPort == 80 ||
+          destPort == 443 ||
+          destPort == 8080 ||
+          destPort == 8443;
+      final String host = isWebPort ? _cleanObservedHost(rawHost) : '';
       if (host.isEmpty && process.isEmpty) continue;
 
       final Object? downRaw = entry['download'];
       final Object? upRaw = entry['upload'];
+      final int downBytes =
+          downRaw is num ? downRaw.toInt().clamp(0, 1 << 60) : 0;
+      final int upBytes = upRaw is num ? upRaw.toInt().clamp(0, 1 << 60) : 0;
+      if ((downRaw is num || upRaw is num) && (downBytes + upBytes) < 512) {
+        continue;
+      }
+
       out.add(CoreActivitySample(
         id: id,
         host: host,
         process: process,
-        downBytes: downRaw is num ? downRaw.toInt().clamp(0, 1 << 60) : 0,
-        upBytes: upRaw is num ? upRaw.toInt().clamp(0, 1 << 60) : 0,
+        downBytes: downBytes,
+        upBytes: upBytes,
       ));
     }
     return out;
@@ -702,17 +765,425 @@ class ClashApi {
   static const Set<String> _ignoredObservedHosts = <String>{
     'localhost',
     'connectivitycheck.gstatic.com',
+    'connectivitycheck.android.com',
     'captive.apple.com',
     'msftconnecttest.com',
     'msftncsi.com',
     'detectportal.firefox.com',
     'dns.google',
     'one.one.one.one',
+    'cloudflare-dns.com',
+    'cp.cloudflare.com',
+    'dns.quad9.net',
+    'dns.adguard.com',
+    'dns.adguard-dns.com',
+    'dns.nextdns.io',
+    'doh.opendns.com',
+    'dns.sb',
+    'doh.cleanbrowsing.org',
+    'api.ipify.org',
+    'ipify.org',
+    'ipwho.is',
+    'ipinfo.io',
+    'ipapi.co',
+    'icanhazip.com',
+    'ifconfig.me',
+    'checkip.amazonaws.com',
+    'pool.ntp.org',
+    'time.windows.com',
+    'time.google.com',
+    'time.apple.com',
+    'time.cloudflare.com',
+    'ntp.msn.com',
+    'assets.msn.com',
+    'arc.msn.com',
+    'api.msn.com',
+    'browser.events.data.msn.com',
+    'config.edge.skype.com',
+    'c.bing.com',
+    'th.bing.com',
+    'api.bing.com',
+    'bat.bing.com',
+    'rewards.bing.com',
+    'edge.microsoft.com',
+    'smartscreen.microsoft.com',
+    'nav.smartscreen.microsoft.com',
+    'self.events.data.microsoft.com',
+    'v10.events.data.microsoft.com',
+    'settings-win.data.microsoft.com',
+    'wdcp.microsoft.com',
+    'ogs.google.com',
+    'mtalk.google.com',
+    'safebrowsing.google.com',
+    'adservice.google.com',
+    'dl.google.com',
+    'tools.google.com',
+    'android.clients.google.com',
+    'play.googleapis.com',
+    'accounts.youtube.com',
+    'consent.youtube.com',
+    'consent.google.com',
+    'suggestqueries.google.com',
+    'apis.google.com',
+    'fundingchoicesmessages.google.com',
+    'connect.facebook.net',
+    'staticxx.facebook.com',
+    'graph.facebook.com',
+    'pixel.facebook.com',
+    'an.facebook.com',
+    'platform.twitter.com',
+    'platform.linkedin.com',
+    'sitecheck2.opera.com',
+    'autoupdate.geo.opera.com',
+    'weather.opera.com',
+    'r.bing.com',
+    'srtb.msn.com',
+    'nmcheck.gnome.org',
+    'networkcheck.kde.org',
+    'trustseal.enamad.ir',
+    'logo.samandehi.ir',
+    'push.apple.com',
+    'mesu.apple.com',
+    'gdmf.apple.com',
+    'ocsp.apple.com',
+    'crl.apple.com',
+    'metrics.icloud.com',
+    'setup.icloud.com',
+    'dns.alidns.com',
+    'doh.pub',
+    'dns.switch.ch',
+    'dns.mullvad.net',
+    'doh.mullvad.net',
+    'dns.umbrella.com',
+    'doh.umbrella.com',
+  };
+
+  static const Set<String> _ignoredObservedHostSuffixes = <String>{
+    'googleapis.com',
+    'gstatic.com',
+    'googleusercontent.com',
+    'gvt1.com',
+    'gvt2.com',
+    'gvt3.com',
+    'ggpht.com',
+    'ytimg.com',
+    'googlevideo.com',
+    'pki.goog',
+    'doubleclick.net',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'google-analytics.com',
+    'googletagmanager.com',
+    'googletagservices.com',
+    'ampproject.org',
+    'ampproject.net',
+    'data.microsoft.com',
+    'telemetry.microsoft.com',
+    'windowsupdate.com',
+    'update.microsoft.com',
+    'delivery.mp.microsoft.com',
+    'crl.microsoft.com',
+    'msocsp.com',
+    'msecnd.net',
+    'azureedge.net',
+    'trafficmanager.net',
+    'data.msn.com',
+    'services.mozilla.com',
+    'telemetry.mozilla.org',
+    'cdn.mozilla.net',
+    'getpocket.com',
+    'bravesoftware.com',
+    'opera-api.com',
+    'opr.as',
+    'lencr.org',
+    'digicert.com',
+    'sectigo.com',
+    'comodoca.com',
+    'usertrust.com',
+    'globalsign.com',
+    'entrust.net',
+    'verisign.com',
+    'symcb.com',
+    'symcd.com',
+    'identrust.com',
+    'thawte.com',
+    'geotrust.com',
+    'rapidssl.com',
+    'amazontrust.com',
+    'clarity.ms',
+    'hotjar.com',
+    'hotjar.io',
+    'sentry.io',
+    'sentry-cdn.com',
+    'bugsnag.com',
+    'datadoghq.com',
+    'newrelic.com',
+    'nr-data.net',
+    'segment.io',
+    'segment.com',
+    'mixpanel.com',
+    'amplitude.com',
+    'heap.io',
+    'heapanalytics.com',
+    'fullstory.com',
+    'logrocket.com',
+    'mouseflow.com',
+    'crazyegg.com',
+    'optimizely.com',
+    'launchdarkly.com',
+    'split.io',
+    'statsig.com',
+    'scorecardresearch.com',
+    'quantserve.com',
+    'chartbeat.com',
+    'taboola.com',
+    'outbrain.com',
+    'criteo.com',
+    'criteo.net',
+    'adnxs.com',
+    'pubmatic.com',
+    'rubiconproject.com',
+    'openx.net',
+    'casalemedia.com',
+    'omtrdc.net',
+    'demdex.net',
+    '2mdn.net',
+    'adsrvr.org',
+    'adform.net',
+    'adsafeprotected.com',
+    'moatads.com',
+    'doubleverify.com',
+    'fbcdn.net',
+    'cdninstagram.com',
+    'twimg.com',
+    'licdn.com',
+    'vimeocdn.com',
+    'ads-twitter.com',
+    'analytics.twitter.com',
+    'analytics.tiktok.com',
+    'byteoversea.com',
+    'ibytedtos.com',
+    'tiktokv.com',
+    'tiktokcdn.com',
+    'branch.io',
+    'adjust.com',
+    'appsflyer.com',
+    'app-measurement.com',
+    'crashlytics.com',
+    'firebaseio.com',
+    'onesignal.com',
+    'pusher.com',
+    'pusherapp.com',
+    'pubnub.com',
+    'intercom.io',
+    'intercomcdn.com',
+    'crisp.chat',
+    'tawk.to',
+    'freshchat.com',
+    'zdassets.com',
+    'recaptcha.net',
+    'hcaptcha.com',
+    'challenges.cloudflare.com',
+    'cloudflareinsights.com',
+    'cdnjs.cloudflare.com',
+    'ajax.cloudflare.com',
+    'jsdelivr.net',
+    'unpkg.com',
+    'bootstrapcdn.com',
+    'fontawesome.com',
+    'typekit.net',
+    'gravatar.com',
+    'akamaized.net',
+    'akamaihd.net',
+    'akamai.net',
+    'cloudfront.net',
+    'fastly.net',
+    'fastlylb.net',
+    'edgekey.net',
+    'edgesuite.net',
+    'edgecastcdn.net',
+    'hwcdn.net',
+    'stackpathdns.com',
+    'bunnycdn.com',
+    'b-cdn.net',
+    'kxcdn.com',
+    'steamstatic.com',
+    'discordapp.net',
+    'rbxcdn.com',
+    'robloxcdn.com',
+    'telegram-cdn.org',
+    'telesco.pe',
+    'githubassets.com',
+    'scdn.co',
+    'spotifycdn.com',
+    'ttvnw.net',
+    'jtvnw.net',
+    'nflxvideo.net',
+    'nflximg.net',
+    'nflxext.com',
+    'yektanet.com',
+    'tapsell.ir',
+    'najva.com',
+    'mediaad.org',
+    'sabavision.com',
+    'adivery.ir',
+    'kaprila.com',
+    'sanjagh.com',
+    'pushe.co',
+    'chabok.io',
+    'magnetadservices.com',
+    'anetwork.ir',
+    'adnegah.net',
+    'clickyab.com',
+    'metrix.ir',
+    'raychat.io',
+    'goftino.com',
+    'imber.live',
+  };
+
+  static const Set<String> _ignoredSubdomainPrefixes = <String>{
+    'ad',
+    'ads',
+    'adserver',
+    'adservice',
+    'analytics',
+    'telemetry',
+    'metrics',
+    'metric',
+    'stat',
+    'stats',
+    'tracking',
+    'tracker',
+    'track',
+    'pixel',
+    'pixels',
+    'beacon',
+    'beacons',
+    'log',
+    'logs',
+    'logging',
+    'crash',
+    'crashlytics',
+    'events',
+    'event',
+    'ocsp',
+    'ocsp2',
+    'crl',
+    'aia',
+    'pki',
+    'safebrowsing',
+    'safebrowsing-cache',
+    'stun',
+    'stun1',
+    'stun2',
+    'stun3',
+    'stun4',
+    'turn',
+    'favicon',
+    'favicons',
+    'clients',
+    'clients1',
+    'clients2',
+    'clients3',
+    'clients4',
+    'clients5',
+    'clients6',
+    'update',
+    'updates',
+    'updater',
+    'autoupdate',
+    'push',
+    'fcm',
+    'mtalk',
+    'ntp',
+    'tiles',
+    'contile',
+    'spocs',
+    'detectportal',
+    'captive',
+    'connectivitycheck',
+    'fonts',
+    'font',
+    'img',
+    'imgs',
+    'image',
+    'images',
+    'thumb',
+    'thumbs',
+    'avatar',
+    'avatars',
+    'static',
+    'static1',
+    'static2',
+    'static3',
+    'assets',
+    'asset',
+    'cdn',
+    'cdn1',
+    'cdn2',
+    'cdn3',
+    'cdn4',
+    'api',
+    'collector',
+    'ingest',
+    'reporting',
+    'diag',
+    'diagnostics',
+  };
+
+  static const Set<String> _preservedWebAppSubdomains = <String>{
+    'mail.google.com',
+    'docs.google.com',
+    'drive.google.com',
+    'translate.google.com',
+    'maps.google.com',
+    'gemini.google.com',
+    'music.youtube.com',
+    'studio.youtube.com',
+    'web.telegram.org',
+    'web.whatsapp.com',
+    'web.eitaa.com',
+    'web.shad.ir',
+    'web.rubika.ir',
+    'web.bale.ai',
+    'gist.github.com',
+  };
+
+  static const Set<String> _multiPartSiteSuffixes = <String>{
+    'co.uk',
+    'org.uk',
+    'ac.uk',
+    'gov.uk',
+    'co.ir',
+    'ac.ir',
+    'org.ir',
+    'net.ir',
+    'gov.ir',
+    'sch.ir',
+    'com.tr',
+    'com.au',
+    'com.br',
+    'co.jp',
+    'co.kr',
+    'com.cn',
+    'github.io',
+    'pages.dev',
+    'vercel.app',
+    'netlify.app',
+    'herokuapp.com',
+    'workers.dev',
   };
 
   static final RegExp _domainLabelPattern = RegExp(
     r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$',
   );
+
+  static bool _matchesHostSuffix(String host, String suffix) {
+    return host == suffix || host.endsWith('.$suffix');
+  }
+
+  /// پاکسازی، فیلتر نویز/تبلیغات/تله متری و نرمال سازی دامنه وب سایت بازشده.
+  static String normalizeObservedSite(String raw) => _cleanObservedHost(raw);
 
   static String _cleanObservedHost(String raw) {
     String h = raw.trim().toLowerCase();
@@ -743,7 +1214,110 @@ class ClashApi {
       return '';
     }
     if (!_domainLabelPattern.hasMatch(h)) return '';
-    return h.length > 180 ? h.substring(0, 180) : h;
+    for (final String suffix in _ignoredObservedHostSuffixes) {
+      if (_matchesHostSuffix(h, suffix)) return '';
+    }
+
+    final List<String> parts = h.split('.');
+    if (parts.length >= 3 && _ignoredSubdomainPrefixes.contains(parts.first)) {
+      return '';
+    }
+
+    String normalized = h;
+    if (!_preservedWebAppSubdomains.contains(h) && parts.length >= 3) {
+      final String tail2 = '${parts[parts.length - 2]}.${parts.last}';
+      if (_multiPartSiteSuffixes.contains(tail2)) {
+        normalized = parts.length >= 4
+            ? '${parts[parts.length - 3]}.$tail2'
+            : h;
+      } else {
+        normalized = tail2;
+      }
+    }
+    return normalized.length > 180 ? normalized.substring(0, 180) : normalized;
+  }
+
+  static const Set<String> _browserProcesses = <String>{
+    'chrome.exe',
+    'msedge.exe',
+    'firefox.exe',
+    'brave.exe',
+    'opera.exe',
+    'opera_gx.exe',
+    'vivaldi.exe',
+    'arc.exe',
+    'yandex.exe',
+    'browser.exe',
+    'tor.exe',
+    'waterfox.exe',
+    'librewolf.exe',
+    'floorp.exe',
+    'zen.exe',
+    'thorium.exe',
+    'chromium.exe',
+    'maxthon.exe',
+    'whale.exe',
+    'centbrowser.exe',
+    'iron.exe',
+    'palemoon.exe',
+    'basilisk.exe',
+    'seamonkey.exe',
+    'iexplore.exe',
+    'safari.exe',
+    'duckduckgo.exe',
+    'com.android.chrome',
+    'com.chrome.beta',
+    'com.chrome.dev',
+    'com.chrome.canary',
+    'org.mozilla.firefox',
+    'org.mozilla.firefox_beta',
+    'org.mozilla.fenix',
+    'org.mozilla.focus',
+    'org.mozilla.klar',
+    'com.sec.android.app.sbrowser',
+    'com.sec.android.app.sbrowser.beta',
+    'com.microsoft.emmx',
+    'com.microsoft.emmx.beta',
+    'com.microsoft.emmx.canary',
+    'com.brave.browser',
+    'com.brave.browser_beta',
+    'com.brave.browser_nightly',
+    'com.opera.browser',
+    'com.opera.browser.beta',
+    'com.opera.mini.native',
+    'com.opera.gx',
+    'com.opera.touch',
+    'com.vivaldi.browser',
+    'com.duckduckgo.mobile.android',
+    'com.kiwibrowser.browser',
+    'com.yandex.browser',
+    'org.torproject.torbrowser',
+    'com.ucmobile.intl',
+    'com.mi.globalbrowser',
+    'com.android.browser',
+    'com.huawei.browser',
+    'com.heytap.browser',
+    'com.vivo.browser',
+    'com.coloros.browser',
+    'mark.via.gp',
+    'org.cromite.cromite',
+    'app.vanadium.browser',
+    'acr.browser.barebones',
+    'com.ecosia.android',
+    'com.qwant.liberty',
+    'com.naver.whale',
+    'com.mx.browser',
+    'com.cloudmosa.puffinfree',
+    'org.ungoogled.chromium.stable',
+    'org.lineageos.jelly',
+  };
+
+  /// بررسی می کند پردازش/اپلیکیشن مبدا، یک مرورگر واقعی وب است یا خیر تا فقط
+  /// سایت های بازشده در مرورگر به عنوان سایت ثبت شوند.
+  static bool isBrowserProcess(String raw) {
+    final String cleaned = _cleanObservedProcess(raw);
+    if (cleaned.isEmpty) return false;
+    return _browserProcesses.contains(cleaned.toLowerCase());
   }
 
   static const Set<String> _ignoredSystemProcesses = <String>{
@@ -758,6 +1332,7 @@ class ClashApi {
     'nfc',
     'wifi',
     'dns',
+    'android',
     'svchost.exe',
     'svchost',
     'lsass.exe',
@@ -771,12 +1346,14 @@ class ClashApi {
     'audiodg.exe',
     'runtimebroker.exe',
     'searchhost.exe',
+    'searchapp.exe',
     'searchindexer.exe',
     'searchprotocolhost.exe',
     'taskhostw.exe',
     'backgroundtaskhost.exe',
     'backgroundtransferhost.exe',
     'conhost.exe',
+    'openconsole.exe',
     'compattelrunner.exe',
     'sihost.exe',
     'ctfmon.exe',
@@ -800,6 +1377,8 @@ class ClashApi {
     'widgets.exe',
     'crossdeviceresume.exe',
     'phoneexperiencehost.exe',
+    'yourphone.exe',
+    'cortana.exe',
     'systemsettings.exe',
     'securityhealthsystray.exe',
     'securityhealthservice.exe',
@@ -819,24 +1398,131 @@ class ClashApi {
     'aggregatorhost.exe',
     'gamebar.exe',
     'gamebarftserver.exe',
+    'gamingservices.exe',
+    'gamingservicesnet.exe',
+    'xboxpcappft.exe',
     'mdnsresponder.exe',
+    'msedgewebview2.exe',
+    'msedgeupdate.exe',
+    'microsoftedgeupdate.exe',
+    'googleupdate.exe',
+    'googlecrashhandler.exe',
+    'googlecrashhandler64.exe',
+    'chrome_proxy.exe',
+    'elevation_service.exe',
+    'software_reporter_tool.exe',
+    'crashpad_handler.exe',
+    'crashhandler.exe',
+    'officeclicktorun.exe',
+    'officesvcmgr.exe',
+    'sdxhelper.exe',
+    'onedrive.sync.service.exe',
+    'onedrivestandaloneupdater.exe',
+    'filecoauth.exe',
+    'dropboxupdate.exe',
+    'adobearm.exe',
+    'adobeipcbroker.exe',
+    'acrotray.exe',
+    'ccxprocess.exe',
+    'coresync.exe',
+    'cclibrary.exe',
+    'nvtelemetrycontainer.exe',
+    'nvdisplay.container.exe',
+    'nvcontainer.exe',
+    'rtkauduservice64.exe',
+    'discordupdate.exe',
+    'update.exe',
+    'squirrel.exe',
+    'steamservice.exe',
+    'steamerrorreporter.exe',
+    'epicwebhelper.exe',
+    'unrealcefsubprocess.exe',
+    'cefsharp.browsersubprocess.exe',
+    'qtwebengineprocess.exe',
+    'wscript.exe',
+    'cscript.exe',
+    'rundll32.exe',
+    'regsvr32.exe',
+    'bitsadmin.exe',
     'com.android.systemui',
+    'com.android.settings',
+    'com.android.keychain',
+    'com.android.dynsystem',
+    'com.android.inputdevices',
+    'com.android.location.fused',
+    'com.android.localtransport',
+    'com.android.se',
+    'com.android.server.telecom',
+    'com.android.wallpaperbackup',
+    'com.android.webview',
+    'com.android.packageinstaller',
+    'com.android.permissioncontroller',
     'com.google.android.gms',
     'com.google.android.gsf',
+    'com.google.android.gsf.login',
+    'com.google.android.webview',
+    'com.google.android.trichromelibrary',
+    'com.google.android.ext.services',
+    'com.google.android.adservices.api',
+    'com.google.android.ims',
+    'com.google.android.configupdater',
+    'com.google.android.partnersetup',
+    'com.google.android.as',
+    'com.google.android.as.oss',
+    'com.google.android.apps.wellbeing',
+    'com.google.android.tts',
+    'com.google.android.setupwizard',
+    'com.google.android.onetimeinitializer',
+    'com.google.android.feedback',
+    'com.google.android.projection.gearhead',
+    'com.google.android.packageinstaller',
+    'com.google.android.permissioncontroller',
     'com.android.providers.downloads',
+    'com.android.providers.media',
+    'com.android.providers.calendar',
+    'com.android.providers.contacts',
     'com.android.networkstack',
+    'com.android.networkstack.tethering',
     'com.android.captiveportallogin',
+    'com.android.updater',
     'com.android.shell',
     'com.android.phone',
     'com.qualcomm.qti.telephonyservice',
     'com.miui.daemon',
     'com.samsung.android.mdx',
+    'com.sec.spp.push',
+    'com.wssyncmldm',
+    'com.facebook.system',
+    'com.facebook.appmanager',
+    'com.facebook.services',
   };
+
+  static const String ignoredProcessSentinel = '__UMBRELLA_IGNORE_PROCESS__';
+
+  static const List<String> _ignoredSystemProcessPrefixes = <String>[
+    'com.qualcomm.',
+    'com.qti.',
+    'com.mediatek.',
+    'com.sprd.',
+    'com.unisoc.',
+    'com.android.internal.',
+    'com.miui.',
+    'com.xiaomi.joyose',
+    'com.xiaomi.finddevice',
+    'com.xiaomi.xmsf',
+    'com.sec.android.',
+    'com.samsung.android.',
+    'com.huawei.android.',
+    'com.heytap.mcs',
+    'com.oplus.',
+    'com.coloros.',
+    'com.vivo.pushservice',
+    'com.vivo.daemonservice',
+  ];
 
   static const Map<String, String> _knownProcessNames = <String, String>{
     'chrome.exe': 'Google Chrome',
     'msedge.exe': 'Microsoft Edge',
-    'msedgewebview2.exe': 'Microsoft Edge WebView2',
     'firefox.exe': 'Mozilla Firefox',
     'brave.exe': 'Brave',
     'opera.exe': 'Opera',
@@ -1063,6 +1749,11 @@ class ClashApi {
         _ignoredSystemProcesses.contains(lower)) {
       return '';
     }
+    if (!_knownProcessNames.containsKey(lower) &&
+        !_browserProcesses.contains(lower) &&
+        _ignoredSystemProcessPrefixes.any(lower.startsWith)) {
+      return '';
+    }
     return p.length > 120 ? p.substring(0, 120) : p;
   }
 
@@ -1079,7 +1770,15 @@ class ClashApi {
         resolvedLabels[cleaned] ?? resolvedLabels[lower];
     if (directResolved != null && directResolved.trim().isNotEmpty) {
       final String candidate = directResolved.trim();
-      if (candidate.toLowerCase() != lower) {
+      final String candLow = candidate.toLowerCase();
+      if (candidate == ignoredProcessSentinel ||
+          candLow.contains('webview2') ||
+          candLow.contains('telemetry') ||
+          candLow.contains('crashpad') ||
+          candLow.contains('software reporter')) {
+        return '';
+      }
+      if (candLow != lower) {
         return candidate.length > 120 ? candidate.substring(0, 120) : candidate;
       }
     }

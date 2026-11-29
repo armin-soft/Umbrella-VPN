@@ -1723,20 +1723,89 @@ std::map<std::string, std::string> SystemOps::ResolveProcessLabels(
     CloseHandle(snap);
   }
 
+  auto is_ignored_windows_process = [](const std::string& exe_key,
+                                       const std::wstring& exe_path,
+                                       const std::string& label_utf8) -> bool {
+    static const char* const kAllowedSystemUtils[] = {
+        "explorer.exe", "notepad.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+        "wt.exe", "windowsterminal.exe", "mstsc.exe", "winstore.app.exe",
+        "calc.exe", "mspaint.exe", "snippingtool.exe",
+    };
+    for (const char* allowed : kAllowedSystemUtils) {
+      if (exe_key == allowed) return false;
+    }
+
+    const std::string path_low = ToLowerAscii(ToUtf8(exe_path));
+    if (!path_low.empty()) {
+      const std::string normalized_path = [&]() {
+        std::string s = path_low;
+        for (char& ch : s) {
+          if (ch == '/') ch = '\\';
+        }
+        return s;
+      }();
+      static const char* const kIgnoredPathSegments[] = {
+          "\\windows\\system32\\",
+          "\\windows\\syswow64\\",
+          "\\windows\\systemapps\\",
+          "\\windows\\servicing\\",
+          "\\windows\\winsxs\\",
+          "\\windows defender\\",
+          "\\microsoft\\edgewebview\\",
+          "\\webview2\\",
+          "\\microsoft\\edgeupdate\\",
+          "\\google\\update\\",
+          "\\sing-box\\",
+      };
+      for (const char* seg : kIgnoredPathSegments) {
+        if (normalized_path.find(seg) != std::string::npos) {
+          return true;
+        }
+      }
+    }
+
+    const std::string lbl_low = ToLowerAscii(label_utf8);
+    if (!lbl_low.empty()) {
+      static const char* const kIgnoredLabels[] = {
+          "webview2",
+          "telemetry",
+          "crashpad",
+          "crash handler",
+          "software reporter",
+          "host process for windows",
+          "windows service host",
+          "background task host",
+          "microsoft edge update",
+          "google update",
+          "umbrella vpn",
+      };
+      for (const char* pat : kIgnoredLabels) {
+        if (lbl_low.find(pat) != std::string::npos) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   for (const std::string& raw : names) {
     if (raw.empty()) continue;
+    const std::string exe_key = ToLowerAscii(ExtractFileName(raw));
     std::wstring path;
     if (raw.find('\\') != std::string::npos || raw.find('/') != std::string::npos) {
       path = ToWide(raw);
     }
     if (path.empty()) {
-      const std::string key = ToLowerAscii(ExtractFileName(raw));
-      auto it = running_paths.find(key);
+      auto it = running_paths.find(exe_key);
       if (it != running_paths.end()) {
         path = it->second;
       }
     }
     std::string label = read_pe_label(path);
+    if (is_ignored_windows_process(exe_key, path, label)) {
+      result[raw] = "__UMBRELLA_IGNORE_PROCESS__";
+      continue;
+    }
     if (!label.empty()) {
       result[raw] = label;
     }

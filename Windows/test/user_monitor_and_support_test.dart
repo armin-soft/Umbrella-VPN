@@ -140,6 +140,116 @@ void main() {
     expect(buf.snapshotPayload(), isEmpty);
   });
 
+  test('رصد فعالیت ویندوز فقط سایت های بازشده در مرورگر و نرم افزارهای واقعی را ثبت می کند', () {
+    final List<CoreActivitySample> samples = ClashApi.parseConnections(<String, dynamic>{
+      'connections': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'win-real-site',
+          'download': 16384,
+          'upload': 2048,
+          'chains': <String>['https-ad-filter', 'proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'www.varzesh3.com',
+            'destinationPort': '443',
+            'processPath': r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-edge-ntp',
+          'download': 8192,
+          'upload': 1024,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'ntp.msn.com',
+            'destinationPort': '443',
+            'processPath': 'msedge.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-ad-net',
+          'download': 4096,
+          'upload': 512,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'cdn.yektanet.com',
+            'destinationPort': '443',
+            'processPath': 'chrome.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-webview',
+          'download': 8192,
+          'upload': 1024,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'widgets.msn.com',
+            'destinationPort': '443',
+            'processPath': r'C:\Program Files (x86)\Microsoft\EdgeWebView\Application\msedgewebview2.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-ip-check',
+          'download': 2048,
+          'upload': 512,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'api.ipify.org',
+            'destinationPort': '443',
+            'processPath': 'umbrella_vpn.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-blocked-tracker',
+          'download': 4096,
+          'upload': 512,
+          'chains': <String>['block'],
+          'metadata': <String, dynamic>{
+            'host': 'doubleclick.net',
+            'destinationPort': '443',
+            'processPath': 'chrome.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-tiny-probe',
+          'download': 128,
+          'upload': 64,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'example.org',
+            'destinationPort': '443',
+            'processPath': 'chrome.exe',
+          },
+        },
+        <String, dynamic>{
+          'id': 'win-spotify',
+          'download': 32768,
+          'upload': 1024,
+          'chains': <String>['proxy'],
+          'metadata': <String, dynamic>{
+            'host': 'apresolve.spotify.com',
+            'destinationPort': '443',
+            'processPath': 'Spotify.exe',
+          },
+        },
+      ],
+    });
+
+    final ActivityMonitorBuffer buf = ActivityMonitorBuffer();
+    buf.recordConnections(samples);
+    final List<Map<String, dynamic>> payload = buf.snapshotPayload();
+
+    expect(payload.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'varzesh3.com'), isTrue);
+    expect(payload.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Microsoft Edge'), isTrue);
+    expect(payload.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Spotify'), isTrue);
+    expect(payload.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'spotify.com'), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().contains('msn.com')), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().contains('yektanet')), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().contains('ipify')), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().contains('doubleclick')), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().contains('example.org')), isFalse);
+    expect(payload.any((Map<String, dynamic> e) => e['target'].toString().toLowerCase().contains('webview')), isFalse);
+  });
+
   test('VpnController.buildAutoCandidates آبشار خودکار و پشتیبان اضطراری را دقیق می سازد', () {
     VpnNode makeNode(String id, NodeProtocol proto, String sourceId, {bool favorite = false}) {
       return VpnNode(

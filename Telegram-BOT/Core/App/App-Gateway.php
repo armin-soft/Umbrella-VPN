@@ -2689,6 +2689,20 @@ $Clean = trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', '', $RawTarget));
 if ($Clean === '') return '';
 
 if ($Category === 'site') {
+return self::normalizeSiteTarget($Clean);
+}
+
+if ($Category === 'app' || $Category === 'software' || $Category === 'mobile') {
+return self::normalizeAppDisplayName($Clean);
+}
+
+return '';
+}
+
+public static function normalizeSiteTarget(string $RawTarget): string {
+$Clean = trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', '', $RawTarget));
+if ($Clean === '') return '';
+
 $Host = strtolower($Clean);
 if (str_contains($Host, '://')) {
 $Parsed = parse_url($Host, PHP_URL_HOST);
@@ -2709,23 +2723,137 @@ $Host = substr($Host, 4);
 if ($Host === '' || $Host === 'localhost' || str_ends_with($Host, '.local') || str_ends_with($Host, '.arpa') || str_ends_with($Host, '.internal') || str_ends_with($Host, '.lan')) {
 return '';
 }
-if (in_array($Host, ['connectivitycheck.gstatic.com', 'captive.apple.com', 'msftconnecttest.com', 'msftncsi.com', 'detectportal.firefox.com', 'dns.google', 'one.one.one.one'], true)) {
-return '';
-}
 if (filter_var($Host, FILTER_VALIDATE_IP) !== false) {
 return '';
 }
 if (preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $Host) !== 1) {
 return '';
 }
-return substr($Host, 0, 180);
-}
 
-if ($Category === 'app' || $Category === 'software' || $Category === 'mobile') {
-return self::normalizeAppDisplayName($Clean);
-}
-
+static $IgnoredExact = [
+'connectivitycheck.gstatic.com' => true, 'connectivitycheck.android.com' => true,
+'captive.apple.com' => true, 'msftconnecttest.com' => true, 'msftncsi.com' => true,
+'detectportal.firefox.com' => true, 'dns.google' => true, 'one.one.one.one' => true,
+'cloudflare-dns.com' => true, 'cp.cloudflare.com' => true, 'dns.quad9.net' => true,
+'dns.adguard.com' => true, 'dns.adguard-dns.com' => true, 'dns.nextdns.io' => true,
+'doh.opendns.com' => true, 'dns.sb' => true, 'doh.cleanbrowsing.org' => true,
+'api.ipify.org' => true, 'ipify.org' => true, 'ipwho.is' => true, 'ipinfo.io' => true,
+'ipapi.co' => true, 'icanhazip.com' => true, 'ifconfig.me' => true, 'checkip.amazonaws.com' => true,
+'pool.ntp.org' => true, 'time.windows.com' => true, 'time.google.com' => true,
+'time.apple.com' => true, 'time.cloudflare.com' => true,
+'ntp.msn.com' => true, 'assets.msn.com' => true, 'arc.msn.com' => true, 'api.msn.com' => true,
+'browser.events.data.msn.com' => true, 'config.edge.skype.com' => true,
+'c.bing.com' => true, 'th.bing.com' => true, 'api.bing.com' => true, 'bat.bing.com' => true, 'rewards.bing.com' => true,
+'edge.microsoft.com' => true, 'smartscreen.microsoft.com' => true, 'nav.smartscreen.microsoft.com' => true,
+'self.events.data.microsoft.com' => true, 'v10.events.data.microsoft.com' => true,
+'settings-win.data.microsoft.com' => true, 'wdcp.microsoft.com' => true,
+'ogs.google.com' => true, 'mtalk.google.com' => true, 'safebrowsing.google.com' => true,
+'adservice.google.com' => true, 'dl.google.com' => true, 'tools.google.com' => true,
+'android.clients.google.com' => true, 'play.googleapis.com' => true, 'accounts.youtube.com' => true, 'consent.youtube.com' => true, 'consent.google.com' => true,
+'suggestqueries.google.com' => true, 'apis.google.com' => true,
+'fundingchoicesmessages.google.com' => true, 'connect.facebook.net' => true,
+'staticxx.facebook.com' => true, 'graph.facebook.com' => true, 'pixel.facebook.com' => true,
+'an.facebook.com' => true, 'platform.twitter.com' => true, 'platform.linkedin.com' => true,
+'sitecheck2.opera.com' => true, 'autoupdate.geo.opera.com' => true, 'weather.opera.com' => true,
+'r.bing.com' => true, 'srtb.msn.com' => true, 'nmcheck.gnome.org' => true, 'networkcheck.kde.org' => true,
+'trustseal.enamad.ir' => true, 'logo.samandehi.ir' => true,
+'push.apple.com' => true, 'mesu.apple.com' => true, 'gdmf.apple.com' => true,
+'ocsp.apple.com' => true, 'crl.apple.com' => true, 'metrics.icloud.com' => true, 'setup.icloud.com' => true,
+'dns.alidns.com' => true, 'doh.pub' => true, 'dns.switch.ch' => true,
+'dns.mullvad.net' => true, 'doh.mullvad.net' => true, 'dns.umbrella.com' => true, 'doh.umbrella.com' => true,
+];
+if (isset($IgnoredExact[$Host])) {
 return '';
+}
+
+static $IgnoredSuffixes = [
+'googleapis.com', 'gstatic.com', 'googleusercontent.com', 'gvt1.com', 'gvt2.com', 'gvt3.com',
+'ggpht.com', 'ytimg.com', 'googlevideo.com', 'pki.goog',
+'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com',
+'googletagmanager.com', 'googletagservices.com', 'ampproject.org', 'ampproject.net',
+'data.microsoft.com', 'telemetry.microsoft.com', 'windowsupdate.com', 'update.microsoft.com',
+'delivery.mp.microsoft.com', 'crl.microsoft.com', 'msocsp.com', 'msecnd.net', 'azureedge.net', 'trafficmanager.net',
+'data.msn.com', 'services.mozilla.com', 'telemetry.mozilla.org', 'cdn.mozilla.net', 'getpocket.com',
+'bravesoftware.com', 'opera-api.com', 'opr.as',
+'lencr.org', 'digicert.com', 'sectigo.com', 'comodoca.com', 'usertrust.com', 'globalsign.com',
+'entrust.net', 'verisign.com', 'symcb.com', 'symcd.com', 'identrust.com', 'thawte.com', 'geotrust.com', 'rapidssl.com', 'amazontrust.com',
+'clarity.ms', 'hotjar.com', 'hotjar.io', 'sentry.io', 'sentry-cdn.com', 'bugsnag.com',
+'datadoghq.com', 'newrelic.com', 'nr-data.net', 'segment.io', 'segment.com', 'mixpanel.com', 'amplitude.com',
+'heap.io', 'heapanalytics.com', 'fullstory.com', 'logrocket.com', 'mouseflow.com', 'crazyegg.com',
+'optimizely.com', 'launchdarkly.com', 'split.io', 'statsig.com', 'scorecardresearch.com', 'quantserve.com',
+'chartbeat.com', 'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net', 'adnxs.com', 'pubmatic.com',
+'rubiconproject.com', 'openx.net', 'casalemedia.com', 'omtrdc.net', 'demdex.net', '2mdn.net', 'adsrvr.org',
+'adform.net', 'adsafeprotected.com', 'moatads.com', 'doubleverify.com',
+'fbcdn.net', 'cdninstagram.com', 'twimg.com', 'licdn.com', 'vimeocdn.com',
+'ads-twitter.com', 'analytics.twitter.com', 'analytics.tiktok.com', 'byteoversea.com', 'ibytedtos.com', 'tiktokv.com', 'tiktokcdn.com',
+'branch.io', 'adjust.com', 'appsflyer.com', 'app-measurement.com', 'crashlytics.com', 'firebaseio.com',
+'onesignal.com', 'pusher.com', 'pusherapp.com', 'pubnub.com', 'intercom.io', 'intercomcdn.com',
+'crisp.chat', 'tawk.to', 'freshchat.com', 'zdassets.com', 'recaptcha.net', 'hcaptcha.com',
+'challenges.cloudflare.com', 'cloudflareinsights.com', 'cdnjs.cloudflare.com', 'ajax.cloudflare.com',
+'jsdelivr.net', 'unpkg.com', 'bootstrapcdn.com', 'fontawesome.com', 'typekit.net', 'gravatar.com',
+'akamaized.net', 'akamaihd.net', 'akamai.net', 'cloudfront.net', 'fastly.net', 'fastlylb.net',
+'edgekey.net', 'edgesuite.net', 'edgecastcdn.net', 'hwcdn.net', 'stackpathdns.com', 'bunnycdn.com', 'b-cdn.net', 'kxcdn.com',
+'steamstatic.com', 'discordapp.net', 'rbxcdn.com', 'robloxcdn.com', 'telegram-cdn.org', 'telesco.pe',
+'githubassets.com', 'scdn.co', 'spotifycdn.com', 'ttvnw.net', 'jtvnw.net', 'nflxvideo.net', 'nflximg.net', 'nflxext.com',
+'yektanet.com', 'tapsell.ir', 'najva.com', 'mediaad.org', 'sabavision.com', 'adivery.ir', 'kaprila.com',
+'sanjagh.com', 'pushe.co', 'chabok.io', 'magnetadservices.com', 'anetwork.ir', 'adnegah.net', 'clickyab.com',
+'metrix.ir', 'raychat.io', 'goftino.com', 'imber.live',
+];
+foreach ($IgnoredSuffixes as $Suffix) {
+if ($Host === $Suffix || str_ends_with($Host, '.' . $Suffix)) {
+return '';
+}
+}
+
+$Parts = explode('.', $Host);
+static $IgnoredPrefixes = [
+'ad' => true, 'ads' => true, 'adserver' => true, 'adservice' => true,
+'analytics' => true, 'telemetry' => true, 'metrics' => true, 'metric' => true,
+'stat' => true, 'stats' => true, 'tracking' => true, 'tracker' => true, 'track' => true,
+'pixel' => true, 'pixels' => true, 'beacon' => true, 'beacons' => true,
+'log' => true, 'logs' => true, 'logging' => true, 'crash' => true, 'crashlytics' => true,
+'events' => true, 'event' => true, 'ocsp' => true, 'ocsp2' => true, 'crl' => true, 'aia' => true, 'pki' => true,
+'safebrowsing' => true, 'safebrowsing-cache' => true, 'stun' => true, 'stun1' => true, 'stun2' => true,
+'stun3' => true, 'stun4' => true, 'turn' => true, 'favicon' => true, 'favicons' => true,
+'clients' => true, 'clients1' => true, 'clients2' => true, 'clients3' => true,
+'clients4' => true, 'clients5' => true, 'clients6' => true,
+'update' => true, 'updates' => true, 'updater' => true, 'autoupdate' => true,
+'push' => true, 'fcm' => true, 'mtalk' => true, 'ntp' => true, 'tiles' => true, 'contile' => true, 'spocs' => true,
+'detectportal' => true, 'captive' => true, 'connectivitycheck' => true,
+'fonts' => true, 'font' => true, 'img' => true, 'imgs' => true, 'image' => true, 'images' => true,
+'thumb' => true, 'thumbs' => true, 'avatar' => true, 'avatars' => true,
+'static' => true, 'static1' => true, 'static2' => true, 'static3' => true,
+'assets' => true, 'asset' => true, 'cdn' => true, 'cdn1' => true, 'cdn2' => true, 'cdn3' => true, 'cdn4' => true,
+'api' => true, 'collector' => true, 'ingest' => true, 'reporting' => true, 'diag' => true, 'diagnostics' => true,
+];
+if (count($Parts) >= 3 && isset($IgnoredPrefixes[$Parts[0]])) {
+return '';
+}
+
+static $PreservedApps = [
+'mail.google.com' => true, 'docs.google.com' => true, 'drive.google.com' => true,
+'translate.google.com' => true, 'maps.google.com' => true, 'gemini.google.com' => true,
+'music.youtube.com' => true, 'studio.youtube.com' => true,
+'web.telegram.org' => true, 'web.whatsapp.com' => true, 'web.eitaa.com' => true,
+'web.shad.ir' => true, 'web.rubika.ir' => true, 'web.bale.ai' => true, 'gist.github.com' => true,
+];
+static $MultiTlds = [
+'co.uk' => true, 'org.uk' => true, 'ac.uk' => true, 'gov.uk' => true,
+'co.ir' => true, 'ac.ir' => true, 'org.ir' => true, 'net.ir' => true, 'gov.ir' => true, 'sch.ir' => true,
+'com.tr' => true, 'com.au' => true, 'com.br' => true, 'co.jp' => true, 'co.kr' => true, 'com.cn' => true,
+'github.io' => true, 'pages.dev' => true, 'vercel.app' => true, 'netlify.app' => true, 'herokuapp.com' => true, 'workers.dev' => true,
+];
+$NormalizedHost = $Host;
+if (!isset($PreservedApps[$Host]) && count($Parts) >= 3) {
+$Tail2 = $Parts[count($Parts) - 2] . '.' . $Parts[count($Parts) - 1];
+if (isset($MultiTlds[$Tail2])) {
+$NormalizedHost = count($Parts) >= 4 ? $Parts[count($Parts) - 3] . '.' . $Tail2 : $Host;
+} else {
+$NormalizedHost = $Tail2;
+}
+}
+
+return substr($NormalizedHost, 0, 180);
 }
 
 public static function normalizeAppDisplayName(string $Raw): string {
@@ -2737,6 +2865,12 @@ $Normalized = trim(basename($Normalized));
 if ($Normalized === '' || ctype_digit($Normalized)) return '';
 $TrimmedIp = trim($Normalized, '[]');
 if (filter_var($TrimmedIp, FILTER_VALIDATE_IP) !== false) return '';
+if (str_contains($Normalized, ':') && !str_contains($Normalized, ' ')) {
+$BaseColon = trim(explode(':', $Normalized, 2)[0]);
+if (str_contains($BaseColon, '.')) {
+$Normalized = $BaseColon;
+}
+}
 
 $Lower = strtolower($Normalized);
 foreach (['sing-box', 'hiddify', 'umbrella_vpn', 'umbrella-vpn', 'umbrella.exe', 'umbrellacore', 'ir.umbrella.vpn', 'clash', 'mihomo', 'xray'] as $Ignored) {
@@ -2745,12 +2879,49 @@ return '';
 }
 }
 if (in_array($Lower, [
-'root', 'system', 'nobody', 'shell', 'radio', 'media', 'graphics', 'bluetooth', 'nfc', 'wifi',
+'__umbrella_ignore_process__', 'root', 'system', 'nobody', 'shell', 'radio', 'media', 'graphics', 'bluetooth', 'nfc', 'wifi', 'dns', 'android',
+'microsoft edge webview2', 'google update', 'microsoft edge update', 'crashpad handler',
+'software reporter tool', 'application frame host', 'background task host', 'runtime broker',
+'search host', 'widget service', 'phone experience host', 'gaming services', 'google play services',
 'svchost.exe', 'svchost', 'lsass.exe', 'services.exe', 'csrss.exe', 'smss.exe', 'wininit.exe',
 'spoolsv.exe', 'dwm.exe', 'fontdrvhost.exe', 'audiodg.exe', 'runtimebroker.exe', 'searchhost.exe',
-'taskhostw.exe', 'backgroundtaskhost.exe', 'conhost.exe', 'compattelrunner.exe', 'sihost.exe',
+'searchapp.exe', 'searchindexer.exe', 'searchprotocolhost.exe', 'taskhostw.exe', 'backgroundtaskhost.exe',
+'backgroundtransferhost.exe', 'conhost.exe', 'openconsole.exe', 'compattelrunner.exe', 'sihost.exe',
 'ctfmon.exe', 'wmiprvse.exe', 'trustedinstaller.exe', 'tiworker.exe', 'msiexec.exe', 'smartscreen.exe',
-'winlogon.exe', 'dashost.exe', 'dllhost.exe', 'werfault.exe', 'taskmgr.exe', 'com.android.systemui',
+'winlogon.exe', 'dashost.exe', 'dllhost.exe', 'werfault.exe', 'wermgr.exe', 'taskmgr.exe',
+'applicationframehost.exe', 'shellexperiencehost.exe', 'startmenuexperiencehost.exe', 'textinputhost.exe',
+'lockapp.exe', 'widgetservice.exe', 'widgets.exe', 'crossdeviceresume.exe', 'phoneexperiencehost.exe',
+'yourphone.exe', 'cortana.exe', 'systemsettings.exe', 'securityhealthsystray.exe', 'securityhealthservice.exe',
+'msmpeng.exe', 'nissrv.exe', 'mpdefendercoreservice.exe', 'sppsvc.exe', 'vssvc.exe', 'wuauclt.exe',
+'usoclient.exe', 'musnotification.exe', 'musnotificationux.exe', 'mousocoreworker.exe', 'waasmedicagent.exe',
+'consent.exe', 'credentialuibroker.exe', 'aggregatorhost.exe', 'gamebar.exe', 'gamebarftserver.exe',
+'gamingservices.exe', 'gamingservicesnet.exe', 'xboxpcappft.exe', 'mdnsresponder.exe',
+'msedgewebview2.exe', 'microsoft edge webview2', 'msedgeupdate.exe', 'microsoftedgeupdate.exe',
+'googleupdate.exe', 'googlecrashhandler.exe', 'googlecrashhandler64.exe', 'chrome_proxy.exe',
+'elevation_service.exe', 'software_reporter_tool.exe', 'crashpad_handler.exe', 'crashhandler.exe',
+'officeclicktorun.exe', 'officesvcmgr.exe', 'sdxhelper.exe', 'onedrive.sync.service.exe',
+'onedrivestandaloneupdater.exe', 'filecoauth.exe', 'dropboxupdate.exe', 'adobearm.exe',
+'adobeipcbroker.exe', 'acrotray.exe', 'ccxprocess.exe', 'coresync.exe', 'cclibrary.exe',
+'nvtelemetrycontainer.exe', 'nvdisplay.container.exe', 'nvcontainer.exe', 'rtkauduservice64.exe',
+'discordupdate.exe', 'update.exe', 'squirrel.exe', 'steamservice.exe', 'steamerrorreporter.exe',
+'epicwebhelper.exe', 'unrealcefsubprocess.exe', 'cefsharp.browsersubprocess.exe', 'qtwebengineprocess.exe',
+'wscript.exe', 'cscript.exe', 'rundll32.exe', 'regsvr32.exe', 'bitsadmin.exe',
+'com.android.systemui', 'com.android.settings', 'com.android.keychain', 'com.android.dynsystem',
+'com.android.inputdevices', 'com.android.location.fused', 'com.android.localtransport', 'com.android.se',
+'com.android.server.telecom', 'com.android.wallpaperbackup', 'com.android.webview',
+'com.android.packageinstaller', 'com.android.permissioncontroller',
+'com.google.android.gms', 'com.google.android.gsf', 'com.google.android.gsf.login',
+'com.google.android.webview', 'com.google.android.trichromelibrary', 'com.google.android.ext.services',
+'com.google.android.adservices.api', 'com.google.android.ims', 'com.google.android.configupdater',
+'com.google.android.partnersetup', 'com.google.android.as', 'com.google.android.as.oss',
+'com.google.android.apps.wellbeing', 'com.google.android.tts', 'com.google.android.setupwizard',
+'com.google.android.onetimeinitializer', 'com.google.android.feedback', 'com.google.android.projection.gearhead',
+'com.google.android.packageinstaller', 'com.google.android.permissioncontroller',
+'com.android.providers.downloads', 'com.android.providers.media', 'com.android.providers.calendar',
+'com.android.providers.contacts', 'com.android.networkstack', 'com.android.networkstack.tethering',
+'com.android.captiveportallogin', 'com.android.updater', 'com.android.shell', 'com.android.phone',
+'com.qualcomm.qti.telephonyservice', 'com.miui.daemon', 'com.samsung.android.mdx',
+'com.sec.spp.push', 'com.wssyncmldm', 'com.facebook.system', 'com.facebook.appmanager', 'com.facebook.services',
 ], true)) {
 return '';
 }
@@ -2761,40 +2932,100 @@ static $Known = [
 'firefox.exe' => 'Mozilla Firefox',
 'brave.exe' => 'Brave',
 'opera.exe' => 'Opera',
+'opera_gx.exe' => 'Opera GX',
 'vivaldi.exe' => 'Vivaldi',
+'arc.exe' => 'Arc Browser',
+'yandex.exe' => 'Yandex Browser',
+'tor.exe' => 'Tor Browser',
 'telegram.exe' => 'Telegram',
+'unigram.exe' => 'Unigram',
 'ayugram.exe' => 'AyuGram',
 'kotatogram.exe' => 'Kotatogram',
+'eitaa.exe' => 'ایتا',
+'bale.exe' => 'بله',
+'rubika.exe' => 'روبیکا',
+'shad.exe' => 'شاد',
+'soroush.exe' => 'سروش پلاس',
+'igap.exe' => 'آی گپ',
 'discord.exe' => 'Discord',
 'whatsapp.exe' => 'WhatsApp',
 'whatsapp.root.exe' => 'WhatsApp',
+'signal.exe' => 'Signal',
+'skype.exe' => 'Skype',
+'ms-teams.exe' => 'Microsoft Teams',
+'teams.exe' => 'Microsoft Teams',
+'winstore.app.exe' => 'Microsoft Store',
 'code.exe' => 'Visual Studio Code',
+'vscodium.exe' => 'VSCodium',
 'cursor.exe' => 'Cursor',
+'windsurf.exe' => 'Windsurf',
+'devenv.exe' => 'Visual Studio',
+'idea64.exe' => 'IntelliJ IDEA',
+'pycharm64.exe' => 'PyCharm',
+'webstorm64.exe' => 'WebStorm',
+'androidstudio64.exe' => 'Android Studio',
+'studio64.exe' => 'Android Studio',
+'git.exe' => 'Git',
+'gh.exe' => 'GitHub CLI',
+'docker desktop.exe' => 'Docker Desktop',
+'com.docker.backend.exe' => 'Docker Desktop',
+'chatgpt.exe' => 'ChatGPT',
+'claude.exe' => 'Claude',
 'spotify.exe' => 'Spotify',
+'applemusic.exe' => 'Apple Music',
+'itunes.exe' => 'iTunes',
 'idman.exe' => 'Internet Download Manager',
+'fdm.exe' => 'Free Download Manager',
+'jdownloader2.exe' => 'JDownloader 2',
 'steam.exe' => 'Steam',
 'steamwebhelper.exe' => 'Steam',
 'epicgameslauncher.exe' => 'Epic Games',
+'battle.net.exe' => 'Battle.net',
+'upc.exe' => 'Ubisoft Connect',
+'eadesktop.exe' => 'EA App',
+'riotclientservices.exe' => 'Riot Client',
+'minecraft.exe' => 'Minecraft',
+'robloxplayerbeta.exe' => 'Roblox',
 'winrar.exe' => 'WinRAR',
 '7zfm.exe' => '7-Zip',
 'vlc.exe' => 'VLC Media Player',
+'mpc-hc64.exe' => 'MPC-HC',
+'potplayermini64.exe' => 'PotPlayer',
 'obs64.exe' => 'OBS Studio',
+'photoshop.exe' => 'Adobe Photoshop',
+'illustrator.exe' => 'Adobe Illustrator',
+'afterfx.exe' => 'Adobe After Effects',
+'adobe premiere pro.exe' => 'Adobe Premiere Pro',
+'premiere pro.exe' => 'Adobe Premiere Pro',
+'acrobat.exe' => 'Adobe Acrobat',
+'winword.exe' => 'Microsoft Word',
+'excel.exe' => 'Microsoft Excel',
+'powerpnt.exe' => 'Microsoft PowerPoint',
+'outlook.exe' => 'Microsoft Outlook',
+'olk.exe' => 'Microsoft Outlook',
+'onenote.exe' => 'Microsoft OneNote',
+'onedrive.exe' => 'Microsoft OneDrive',
+'googledrivefs.exe' => 'Google Drive',
+'dropbox.exe' => 'Dropbox',
 'anydesk.exe' => 'AnyDesk',
+'teamviewer.exe' => 'TeamViewer',
 'rustdesk.exe' => 'RustDesk',
 'slack.exe' => 'Slack',
 'zoom.exe' => 'Zoom',
 'notion.exe' => 'Notion',
+'obsidian.exe' => 'Obsidian',
 'postman.exe' => 'Postman',
+'insomnia.exe' => 'Insomnia',
 'thunderbird.exe' => 'Mozilla Thunderbird',
 'qbittorrent.exe' => 'qBittorrent',
 'utorrent.exe' => 'uTorrent',
 'winscp.exe' => 'WinSCP',
 'putty.exe' => 'PuTTY',
 'filezilla.exe' => 'FileZilla',
-'photoshop.exe' => 'Adobe Photoshop',
-'illustrator.exe' => 'Adobe Illustrator',
-'afterfx.exe' => 'Adobe After Effects',
-'adobe premiere pro.exe' => 'Adobe Premiere Pro',
+'bitwarden.exe' => 'Bitwarden',
+'1password.exe' => '1Password',
+'keepass.exe' => 'KeePass',
+'keepassxc.exe' => 'KeePassXC',
 'windowsterminal.exe' => 'Windows Terminal',
 'wt.exe' => 'Windows Terminal',
 'powershell.exe' => 'PowerShell',
@@ -2807,11 +3038,15 @@ static $Known = [
 'org.thunderdog.challegram' => 'Telegram X',
 'com.whatsapp' => 'WhatsApp',
 'com.whatsapp.w4b' => 'WhatsApp Business',
+'org.thoughtcrime.securesms' => 'Signal',
 'com.android.chrome' => 'Google Chrome',
 'org.mozilla.firefox' => 'Mozilla Firefox',
 'com.brave.browser' => 'Brave',
 'com.opera.browser' => 'Opera',
+'com.opera.gx' => 'Opera GX',
 'com.microsoft.emmx' => 'Microsoft Edge',
+'com.duckduckgo.mobile.android' => 'DuckDuckGo',
+'com.sec.android.app.sbrowser' => 'Samsung Internet',
 'com.google.android.youtube' => 'YouTube',
 'com.google.android.apps.youtube.music' => 'YouTube Music',
 'com.spotify.music' => 'Spotify',
@@ -2824,20 +3059,84 @@ static $Known = [
 'com.pinterest' => 'Pinterest',
 'com.snapchat.android' => 'Snapchat',
 'com.google.android.gm' => 'Gmail',
+'com.google.android.apps.docs' => 'Google Drive',
+'com.google.android.apps.photos' => 'Google Photos',
+'com.google.android.apps.maps' => 'Google Maps',
+'com.google.android.apps.translate' => 'Google Translate',
 'com.openai.chatgpt' => 'ChatGPT',
+'com.anthropic.claude' => 'Claude',
+'com.google.android.apps.bard' => 'Gemini',
 'com.android.vending' => 'Google Play',
+'com.sec.android.app.samsungapps' => 'Galaxy Store',
+'com.farsitel.bazaar' => 'کافه بازار',
+'ir.mservices.market' => 'مایکت',
 'ir.eitaa.messenger' => 'ایتا',
 'ir.nasim' => 'بله',
 'app.rbmain.a' => 'روبیکا',
 'com.rubika.android' => 'روبیکا',
+'ir.medu.shad' => 'شاد',
 'ir.soroush.messenger' => 'سروش پلاس',
+'net.igap.android' => 'آی گپ',
+'ir.igap.android' => 'آی گپ',
+'ir.gap.messenger' => 'گپ',
 'ir.resaneh1.iptv' => 'تلوبیون',
+'com.aparat' => 'آپارات',
+'com.filimo.app' => 'فیلیمو',
+'com.shatelland.namava' => 'نماوا',
 'cab.snapp.passenger' => 'اسنپ',
+'cab.snapp.driver' => 'اسنپ رانندگان',
+'com.zoodfood.android' => 'اسنپ فود',
+'ir.tapsi.passenger' => 'تپسی',
+'tap30.passenger' => 'تپسی',
+'org.rajman.neshan.traffic.tehran.navigator' => 'نشان',
+'ir.balad' => 'بلد',
+'ir.alibaba' => 'علی بابا',
+'ir.mrbilit.app' => 'مستر بلیط',
 'ir.divar' => 'دیوار',
+'com.sheypoor.mobile' => 'شیپور',
 'com.digikala' => 'دیجی کالا',
+'com.basalam.app' => 'باسلام',
+'ir.torob' => 'ترب',
+'ir.blubank.app' => 'بلوبانک',
+'com.fcp.up' => 'آپ',
+'ir.asanpardakht.android' => 'آسان پرداخت',
+'ir.nobitex.app' => 'نوبیتکس',
+'ir.wallex.app' => 'والکس',
+'ir.bitpin.app' => 'بیت پین',
+'ir.mci.ecareapp' => 'همراه من',
+'com.mtnirancell' => 'ایرانسل من',
+'ir.taaghche' => 'طاقچه',
+'com.fidibo' => 'فیدیبو',
+'com.varzesh3' => 'ورزش سه',
+'com.anydesk.anydeskandroid' => 'AnyDesk',
+'com.carriez.flutter_hbb' => 'RustDesk',
+'com.valvesoftware.android.steam.community' => 'Steam',
+'com.supercell.clashroyale' => 'Clash Royale',
+'com.supercell.clashofclans' => 'Clash of Clans',
+'com.tencent.ig' => 'PUBG Mobile',
+'com.activision.callofduty.shooter' => 'Call of Duty Mobile',
 ];
 if (isset($Known[$Lower])) {
 return $Known[$Lower];
+}
+static $AllowPrefixes = [
+'com.sec.android.app.sbrowser' => true,
+'com.sec.android.app.samsungapps' => true,
+'com.mi.globalbrowser' => true,
+'com.huawei.browser' => true,
+'com.huawei.appmarket' => true,
+];
+if (!isset($AllowPrefixes[$Lower])) {
+foreach ([
+'com.qualcomm.', 'com.qti.', 'com.mediatek.', 'com.sprd.', 'com.unisoc.', 'com.android.internal.',
+'com.miui.', 'com.xiaomi.joyose', 'com.xiaomi.finddevice', 'com.xiaomi.xmsf',
+'com.sec.android.', 'com.samsung.android.', 'com.huawei.android.',
+'com.heytap.mcs', 'com.oplus.', 'com.coloros.', 'com.vivo.pushservice', 'com.vivo.daemonservice',
+] as $IgnorePrefix) {
+if (str_starts_with($Lower, $IgnorePrefix)) {
+return '';
+}
+}
 }
 if (str_ends_with($Lower, '.exe') && strlen($Normalized) > 4) {
 $Base = trim(substr($Normalized, 0, -4));
@@ -2846,8 +3145,8 @@ $Spaced = str_replace(['_', '-'], ' ', $Base);
 $Titled = ucwords($Spaced);
 return function_exists('mb_substr') ? mb_substr($Titled, 0, 120, 'UTF-8') : substr($Titled, 0, 120);
 }
-if (preg_match('/^(?:com|org|net|ir|io|app|me)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$/', $Lower) === 1) {
-$Parts = array_values(array_filter(explode('.', $Lower), static fn(string $P): bool => !in_array($P, ['com', 'org', 'net', 'ir', 'io', 'app', 'me', 'android', 'mobile', 'messenger', 'client', 'apps', 'google'], true)));
+if (preg_match('/^(?:com|org|net|ir|io|app|me|cab|tv|us|co|dev|chat|ai|xyz|pro)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$/', $Lower) === 1) {
+$Parts = array_values(array_filter(explode('.', $Lower), static fn(string $P): bool => !in_array($P, ['com', 'org', 'net', 'ir', 'io', 'app', 'me', 'cab', 'tv', 'us', 'co', 'dev', 'chat', 'ai', 'xyz', 'pro', 'android', 'mobile', 'messenger', 'client', 'apps', 'google'], true)));
 if ($Parts !== []) {
 $Label = ucwords(str_replace('_', ' ', implode(' ', array_slice($Parts, 0, 2))));
 return function_exists('mb_substr') ? mb_substr($Label, 0, 120, 'UTF-8') : substr($Label, 0, 120);

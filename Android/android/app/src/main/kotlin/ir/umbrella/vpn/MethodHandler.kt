@@ -872,6 +872,7 @@ class MethodHandler(
             val pkg = raw.trim()
             val basePkg = pkg.substringBefore(':').trim()
             if (basePkg.isEmpty() || basePkg == selfPkg || basePkg.all { it.isDigit() }) continue
+            var ignoredSystem = false
             val label = runCatching {
                 val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getApplicationInfo(basePkg, PackageManager.ApplicationInfoFlags.of(0L))
@@ -879,9 +880,24 @@ class MethodHandler(
                     @Suppress("DEPRECATION")
                     pm.getApplicationInfo(basePkg, 0)
                 }
-                pm.getApplicationLabel(info)?.toString()?.trim().orEmpty()
+                val isSystemApp = (info.flags and (
+                    ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                )) != 0
+                val hasLauncher = pm.getLaunchIntentForPackage(basePkg) != null ||
+                    pm.getLeanbackLaunchIntentForPackage(basePkg) != null
+                if (isSystemApp && !hasLauncher) {
+                    ignoredSystem = true
+                    "__UMBRELLA_IGNORE_PROCESS__"
+                } else {
+                    pm.getApplicationLabel(info)?.toString()?.trim().orEmpty()
+                }
             }.getOrNull()
-            if (!label.isNullOrEmpty() && !label.equals(basePkg, ignoreCase = false)) {
+            if (ignoredSystem) {
+                out[pkg] = "__UMBRELLA_IGNORE_PROCESS__"
+                if (basePkg != pkg) {
+                    out[basePkg] = "__UMBRELLA_IGNORE_PROCESS__"
+                }
+            } else if (!label.isNullOrEmpty() && !label.equals(basePkg, ignoreCase = false)) {
                 out[pkg] = label
                 if (basePkg != pkg) {
                     out[basePkg] = label
