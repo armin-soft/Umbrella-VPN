@@ -3054,5 +3054,31 @@ void main() {
       expect(auth.deviceId, savedId);
       expect(LocalStore.instance.read(StoreKeys.deviceId), savedId);
     });
+
+    test('ClashApi و اسکنر بومی اندروید اپ های رسمی ایرانی و جهانی را دقیق نامگذاری و محافظت می کنند', () {
+      expect(ClashApi.friendlyProcessName('ir.eitaa.messenger:push'), 'ایتا');
+      expect(ClashApi.friendlyProcessName('cab.snapp.passenger'), 'اسنپ');
+      expect(ClashApi.friendlyProcessName('ir.blubank.app'), 'بلوبانک');
+      expect(ClashApi.friendlyProcessName('com.farsitel.bazaar'), 'کافه بازار');
+      expect(ClashApi.friendlyProcessName('ir.mservices.market'), 'مایکت');
+      expect(ClashApi.friendlyProcessName('WinStore.App.exe'), 'Microsoft Store');
+      expect(ClashApi.friendlyProcessName('ir.umbrella.vpn:bg'), '');
+      expect(ClashApi.friendlyProcessName('com.google.android.gms:persistent'), '');
+      expect(ClashApi.friendlyProcessName('ai.perplexity.app.android'), 'Perplexity');
+
+      final String scannerKt = File('android/app/src/main/kotlin/ir/umbrella/vpn/UmbrellaSecurityScanner.kt').readAsStringSync();
+      final String handlerKt = File('android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt').readAsStringSync();
+      final String secCtrl = File('lib/state/security_controller.dart').readAsStringSync();
+      final String vpnCtrl = File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      expect(scannerKt.contains('isTrustedOfficialAppPackage'), isTrue);
+      expect(scannerKt.contains('isTrustedAppInstaller'), isTrue);
+      expect(scannerKt.contains('assets/flutter_assets/'), isTrue);
+      expect(scannerKt.contains('vpnExactTokens'), isTrue);
+      expect(scannerKt.contains('isWindowsInstaller'), isTrue);
+      expect(scannerKt.contains('if (isOfficeOpenXml)'), isTrue);
+      expect(handlerKt.contains("substringBefore(':')"), isTrue);
+      expect(secCtrl.contains('ClashApi.friendlyProcessName('), isTrue);
+      expect(vpnCtrl.contains("p.contains(':')"), isTrue);
+    });
   });
 }

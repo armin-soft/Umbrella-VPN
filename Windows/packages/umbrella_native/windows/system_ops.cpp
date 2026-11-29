@@ -1677,19 +1677,26 @@ std::map<std::string, std::string> SystemOps::ResolveProcessLabels(
     std::string desc = query_field(L"FileDescription");
     std::string prod = query_field(L"ProductName");
     const std::string desc_low = ToLowerAscii(desc);
-    if (!desc.empty() && desc_low != "application" &&
-        desc_low != "launcher" && desc_low != "setup" &&
-        desc_low.find(".exe") == std::string::npos) {
+    const bool generic_desc =
+        desc_low.empty() || desc_low == "application" ||
+        desc_low == "launcher" || desc_low == "setup" ||
+        desc_low == "electron" || desc_low == "nwjs" ||
+        desc_low == "flutter" || desc_low == "winstore.app" ||
+        desc_low == "microsoft.windowsstore" ||
+        desc_low.find(".exe") != std::string::npos;
+    if (!generic_desc) {
       return desc;
     }
     const std::string prod_low = ToLowerAscii(prod);
     if (!prod.empty() &&
+        prod_low != "electron" &&
+        prod_low != "winstore.app" &&
         !(prod_low.find("windows") != std::string::npos &&
           prod_low.find("operating system") != std::string::npos) &&
         prod_low.find(".exe") == std::string::npos) {
       return prod;
     }
-    return !desc.empty() ? desc : prod;
+    return (!generic_desc ? desc : std::string());
   };
 
   std::unordered_map<std::string, std::wstring> running_paths;

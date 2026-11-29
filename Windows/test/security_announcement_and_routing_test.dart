@@ -3062,6 +3062,28 @@ void main() {
       expect(auth.deviceId, savedId);
       expect(LocalStore.instance.read(StoreKeys.deviceId), savedId);
     });
+
+    test('ClashApi و اسکنر بومی ویندوز نرم افزارهای رسمی را دقیق نامگذاری و از تشخیص کاذب معاف می کنند', () {
+      expect(ClashApi.friendlyProcessName('WinStore.App.exe'), 'Microsoft Store');
+      expect(ClashApi.friendlyProcessName('vscodium.exe'), 'VSCodium');
+      expect(ClashApi.friendlyProcessName('eitaa.exe'), 'ایتا');
+      expect(ClashApi.friendlyProcessName('cab.snapp.passenger'), 'اسنپ');
+      expect(ClashApi.friendlyProcessName('ir.eitaa.messenger:push'), 'ایتا');
+      expect(ClashApi.friendlyProcessName('ir.umbrella.vpn:bg'), '');
+      expect(ClashApi.friendlyProcessName('com.google.android.gms:persistent'), '');
+      expect(ClashApi.friendlyProcessName('applicationframehost.exe'), '');
+      expect(ClashApi.friendlyProcessName('ai.perplexity.app.android'), 'Perplexity');
+
+      final String scannerCpp = File('packages/umbrella_native/windows/security_scanner.cpp').readAsStringSync();
+      final String systemOpsCpp = File('packages/umbrella_native/windows/system_ops.cpp').readAsStringSync();
+      final String secCtrl = File('lib/state/security_controller.dart').readAsStringSync();
+      expect(scannerCpp.contains(r'\\appdata\\local\\programs\\'), isTrue);
+      expect(scannerCpp.contains('has_clean_app_meta'), isTrue);
+      expect(scannerCpp.contains('has_hook_api && has_key_poll_api && has_stealth_capture_api'), isTrue);
+      expect(scannerCpp.contains('if (is_office_openxml)'), isTrue);
+      expect(systemOpsCpp.contains('winstore.app'), isTrue);
+      expect(secCtrl.contains('ClashApi.friendlyProcessName('), isTrue);
+    });
   });
 }
 

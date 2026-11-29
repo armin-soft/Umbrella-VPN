@@ -870,18 +870,22 @@ class MethodHandler(
         val out = linkedMapOf<String, String>()
         for (raw in packages) {
             val pkg = raw.trim()
-            if (pkg.isEmpty() || pkg == selfPkg || pkg.all { it.isDigit() }) continue
+            val basePkg = pkg.substringBefore(':').trim()
+            if (basePkg.isEmpty() || basePkg == selfPkg || basePkg.all { it.isDigit() }) continue
             val label = runCatching {
                 val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    pm.getApplicationInfo(basePkg, PackageManager.ApplicationInfoFlags.of(0L))
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.getApplicationInfo(pkg, 0)
+                    pm.getApplicationInfo(basePkg, 0)
                 }
                 pm.getApplicationLabel(info)?.toString()?.trim().orEmpty()
             }.getOrNull()
-            if (!label.isNullOrEmpty() && !label.equals(pkg, ignoreCase = false)) {
+            if (!label.isNullOrEmpty() && !label.equals(basePkg, ignoreCase = false)) {
                 out[pkg] = label
+                if (basePkg != pkg) {
+                    out[basePkg] = label
+                }
             }
         }
         return out

@@ -915,27 +915,43 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
   }
   const std::string combined_view = ascii_view + " " + utf16_view;
 
+  const bool hollowing_apis =
+      (combined_view.find("ntunmapviewofsection") != std::string::npos ||
+       combined_view.find("zwunmapviewofsection") != std::string::npos) &&
+      (combined_view.find("setthreadcontext") != std::string::npos ||
+       combined_view.find("wow64setthreadcontext") != std::string::npos) &&
+      combined_view.find("resumethread") != std::string::npos;
+
   const bool injection_apis =
-      (combined_view.find("virtualallocex") != std::string::npos &&
-       combined_view.find("writeprocessmemory") != std::string::npos &&
-       (combined_view.find("createremotethread") != std::string::npos ||
-        combined_view.find("ntunmapviewofsection") != std::string::npos ||
-        combined_view.find("zwunmapviewofsection") != std::string::npos ||
-        combined_view.find("queueuserapc") != std::string::npos)) ||
-      ((combined_view.find("ntunmapviewofsection") != std::string::npos ||
-        combined_view.find("zwunmapviewofsection") != std::string::npos) &&
-       (combined_view.find("setthreadcontext") != std::string::npos ||
-        combined_view.find("wow64setthreadcontext") != std::string::npos) &&
-       combined_view.find("resumethread") != std::string::npos);
+      combined_view.find("virtualallocex") != std::string::npos &&
+      combined_view.find("writeprocessmemory") != std::string::npos &&
+      (combined_view.find("createremotethread") != std::string::npos ||
+       combined_view.find("ntunmapviewofsection") != std::string::npos ||
+       combined_view.find("zwunmapviewofsection") != std::string::npos ||
+       combined_view.find("queueuserapc") != std::string::npos);
 
   const bool amsi_etw_bypass =
       combined_view.find("amsiscanbuffer") != std::string::npos &&
       combined_view.find("virtualprotect") != std::string::npos &&
-      (combined_view.find("etweventwrite") != std::string::npos || ent >= 6.8);
+      (combined_view.find("etweventwrite") != std::string::npos ||
+       high_entropy_code_section || ent >= 7.35);
 
-  const bool keylogger_apis =
+  const bool has_hook_api =
       combined_view.find("setwindowshookexa") != std::string::npos ||
       combined_view.find("setwindowshookexw") != std::string::npos;
+  const bool has_key_poll_api =
+      combined_view.find("getasynckeystate") != std::string::npos ||
+      combined_view.find("getkeystate") != std::string::npos ||
+      combined_view.find("getkeyboardstate") != std::string::npos;
+  const bool has_stealth_capture_api =
+      combined_view.find("getforegroundwindow") != std::string::npos ||
+      combined_view.find("getwindowtext") != std::string::npos ||
+      combined_view.find("urldownloadtofile") != std::string::npos ||
+      combined_view.find("internetopen") != std::string::npos ||
+      combined_view.find("winhttp") != std::string::npos ||
+      combined_view.find("wsasend") != std::string::npos;
+  const bool keylogger_apis =
+      has_hook_api && has_key_poll_api && has_stealth_capture_api;
 
   const bool rat_family_marker =
       ContainsIdentifierToken(combined_view, "xworm") ||
@@ -981,13 +997,14 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
     res.reason = "الگوی دور زدن موتور امنیتی ویندوز در فایل بدون امضا شناسایی شد.";
     return res;
   }
-  if (injection_apis && (ent >= 6.6 || high_entropy_code_section)) {
+  if ((hollowing_apis && (ent >= 6.8 || high_entropy_code_section)) ||
+      (injection_apis && (ent >= 7.35 || high_entropy_code_section))) {
     res.suspicious = true;
     res.deterministic = true;
     res.reason = "الگوی تزریق کد یا پنهان سازی کد اجرایی در باینری فشرده شده شناسایی شد.";
     return res;
   }
-  if (keylogger_apis && (ent >= 6.9 || high_entropy_code_section)) {
+  if (keylogger_apis && (ent >= 7.35 || high_entropy_code_section)) {
     res.suspicious = true;
     res.deterministic = true;
     res.reason = "الگوی شنود کلیدها (کی لاگر) درون باینری رمزگذاری شده شناسایی شد.";
@@ -2245,16 +2262,29 @@ bool IsDangerousArchiveEntryName(const std::string& lower_name,
   if (lower_name.empty()) return false;
   if (HasDoubleMasqueradeExtension(lower_name)) return true;
   if (MatchKnownThreatText(lower_name).matched) return true;
-  if (is_office_openxml && lower_name.find("vbaproject.bin") != std::string::npos) {
-    return true;
+  if (is_office_openxml) {
+    if (lower_name.find("vbaproject.bin") != std::string::npos) return true;
+    static const char* kOfficeDangerExts[] = {
+        ".exe", ".scr", ".pif", ".com", ".bat", ".cmd", ".vbs", ".vbe",
+        ".js",  ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk",
+        ".dll", ".apk",
+    };
+    for (const char* ext : kOfficeDangerExts) {
+      if (EndsWithCi(lower_name, ext)) return true;
+    }
+    return false;
   }
-  static const char* kDangerArchiveExts[] = {
-      ".exe", ".scr", ".pif", ".com", ".bat", ".cmd", ".vbs", ".vbe",
-      ".js",  ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk",
-      ".dll", ".apk",
+  static const char* kLureArchiveExts[] = {
+      ".scr", ".pif", ".bat", ".cmd", ".vbs", ".vbe",
+      ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".lnk",
   };
-  for (const char* ext : kDangerArchiveExts) {
+  for (const char* ext : kLureArchiveExts) {
     if (EndsWithCi(lower_name, ext)) return true;
+  }
+  if (EndsWithCi(lower_name, ".js") &&
+      lower_name.find('/') == std::string::npos &&
+      lower_name.find('\\') == std::string::npos) {
+    return true;
   }
   return false;
 }
@@ -2786,6 +2816,18 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       const bool in_program_files =
           proc_plower.find(":\\program files\\") != std::string::npos ||
           proc_plower.find(":\\program files (x86)\\") != std::string::npos;
+      const bool in_user_apps_dir =
+          proc_plower.find("\\appdata\\local\\programs\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\telegram desktop\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\eitaa\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\bale\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\rubika\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\shad\\") != std::string::npos ||
+          proc_plower.find("\\appdata\\roaming\\soroush\\") != std::string::npos;
+      const bool has_clean_app_meta =
+          in_user_apps_dir &&
+          (!proc.product_name.empty() || !proc.company_name.empty()) &&
+          !MatchKnownThreatText(proc.product_name + " " + proc.company_name).matched;
       if (!in_windows && !in_program_files) {
         uint64_t psize = 0;
         uint64_t pmtime = 0;
@@ -2812,27 +2854,29 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
             add_finding(std::move(item));
             continue;
           }
-          const PeHeuristicResult pe = AnalyzeFileHeuristics(proc_wpath);
-          if (pe.suspicious) {
-            const std::string sha = ComputeFileSha256(proc_wpath);
-            SecurityThreatEntry item;
-            item.key = !sha.empty() ? ("proc:heur:" + sha.substr(0, 16))
-                                    : ("proc:heur:" + proc.lower_name);
-            item.name = pe.deterministic
-                            ? ("بدافزار یا تروجان فعال در حافظه (" + proc.name + ")")
-                            : ("فرایند پرخطر در حال اجرا (" + proc.name + ")");
-            item.category = "malware";
-            item.severity = pe.deterministic ? "critical" : "high";
-            item.target = proc.path;
-            item.detail = pe.reason;
-            item.remediation_kind = "composite";
-            item.path = proc.path;
-            item.process_name = proc.name;
-            item.sha256 = sha;
-            item.active = true;
-            item.signed_valid = false;
-            add_finding(std::move(item));
-            continue;
+          if (!has_clean_app_meta) {
+            const PeHeuristicResult pe = AnalyzeFileHeuristics(proc_wpath);
+            if (pe.suspicious) {
+              const std::string sha = ComputeFileSha256(proc_wpath);
+              SecurityThreatEntry item;
+              item.key = !sha.empty() ? ("proc:heur:" + sha.substr(0, 16))
+                                      : ("proc:heur:" + proc.lower_name);
+              item.name = pe.deterministic
+                              ? ("بدافزار یا تروجان فعال در حافظه (" + proc.name + ")")
+                              : ("فرایند پرخطر در حال اجرا (" + proc.name + ")");
+              item.category = "malware";
+              item.severity = pe.deterministic ? "critical" : "high";
+              item.target = proc.path;
+              item.detail = pe.reason;
+              item.remediation_kind = "composite";
+              item.path = proc.path;
+              item.process_name = proc.name;
+              item.sha256 = sha;
+              item.active = true;
+              item.signed_valid = false;
+              add_finding(std::move(item));
+              continue;
+            }
           }
           RecordCleanFileCache(proc_plower, psize, pmtime);
         }
@@ -3525,11 +3569,12 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
               }
               if (has_bad_zip_entry || bad_pdf || embedded_pe ||
                   ContainsAsciiBytesCi(doc_bytes, "eicar-standard-antivirus-test-file") ||
-                  ContainsAsciiBytesCi(doc_bytes, "wscript.shell") ||
-                  ContainsAsciiBytesCi(doc_bytes, "urldownloadtofile") ||
-                  ContainsAsciiBytesCi(doc_bytes, "frombase64string") ||
                   ContainsAsciiBytesCi(doc_bytes, "basestart-") ||
-                  ContainsAsciiBytesCi(doc_bytes, "powershell -enc")) {
+                  (!is_archive &&
+                   (ContainsAsciiBytesCi(doc_bytes, "wscript.shell") ||
+                    ContainsAsciiBytesCi(doc_bytes, "urldownloadtofile") ||
+                    ContainsAsciiBytesCi(doc_bytes, "frombase64string") ||
+                    ContainsAsciiBytesCi(doc_bytes, "powershell -enc")))) {
                 const std::string sha = ComputeFileSha256(wfull);
                 SecurityThreatEntry item;
                 item.key = !sha.empty() ? ("dl:doc:" + sha.substr(0, 16))

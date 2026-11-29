@@ -103,6 +103,89 @@ object UmbrellaSecurityScanner {
             norm == "/oem"
     }
 
+    private fun isTrustedOfficialAppPackage(pkgLower: String): Boolean {
+        if (pkgLower.isBlank()) return false
+        val trustedPrefixes = arrayOf(
+            // System & OEM vendors
+            "com.google.android.", "com.google.ar.", "com.samsung.", "com.sec.",
+            "com.miui.", "com.xiaomi.", "com.huawei.", "com.hihonor.",
+            "com.oppo.", "com.coloros.", "com.heytap.", "com.realme.",
+            "com.vivo.", "com.bbk.", "com.oneplus.", "com.motorola.",
+            "com.sony.", "com.asus.", "com.lenovo.", "com.lge.", "com.microsoft.",
+            // Trusted global apps, browsers, password managers & security
+            "org.telegram.", "org.thunderdog.challegram",
+            "com.whatsapp", "com.instagram.", "com.facebook.", "com.zhiliaoapp.",
+            "com.ss.android.", "com.twitter.", "com.discord", "com.snapchat.",
+            "com.reddit.", "com.pinterest", "com.spotify.", "com.netflix.",
+            "org.mozilla.", "com.opera.", "com.brave.", "com.vivaldi.",
+            "com.duckduckgo.", "com.openai.", "com.anthropic.", "com.adobe.",
+            "com.bitwarden.", "com.x8bit.bitwarden", "com.agilebits.",
+            "com.kunzisoft.keepass.", "com.kaspersky.", "com.eset.",
+            "com.bitdefender.", "com.avast.", "com.teamviewer.",
+            "com.anydesk.", "com.carriez.flutter_hbb", "org.videolan.",
+            "com.mxtech.", "com.valvesoftware.", "us.zoom.",
+            // Trusted Iranian stores, messengers, superapps, banks & fintech
+            "com.farsitel.bazaar", "ir.cafebazaar.", "ir.mservices.market",
+            "ir.tgbs.android.iranapp", "ir.sibapp.",
+            "ir.eitaa.", "ir.nasim", "app.rbmain.", "com.rubika.", "ir.rubika.",
+            "ir.soroush.", "ir.igap.", "net.igap.", "ir.gap.", "com.gapafzar.",
+            "ir.medu.shad", "ir.shad.",
+            "cab.snapp.", "com.snapp.", "ir.snapp.", "com.snappfood.", "com.zoodfood.",
+            "ir.tapsi.", "tap30.", "com.taxsee.taxsee",
+            "org.rajman.neshan", "ir.balad", "ir.alibaba", "ir.mrbilit.",
+            "ir.snapptrip.", "com.jabama.",
+            "com.digikala", "ir.digikala.", "ir.divar", "com.sheypoor.",
+            "com.basalam.", "ir.torob", "ir.emalls.", "com.technolife.",
+            "ir.technolife.", "com.banimode.", "ir.okala.",
+            "ir.resaneh1.iptv", "com.aparat", "ir.aparat.", "com.sabaidea.",
+            "com.filimo.", "ir.filimo.", "com.shatelland.namava", "ir.namava.",
+            "ir.filmnet.", "com.fidibo.", "ir.taaghche", "com.farsroid.",
+            "ir.tarafdari.", "com.varzesh3.",
+            "ir.blubank.", "com.blubank.", "ir.bpms.wepod",
+            "com.fcp.up", "ir.asanpardakht.", "ir.bpm.", "ir.shaparak.", "ir.tosan.",
+            "ir.pasargad.", "ir.bpi.", "com.pmb.", "ir.bankmellat.", "ir.mellat.",
+            "com.bmi.", "ir.bmi.", "ir.bsi.", "com.bsi.",
+            "ir.tejaratbank.", "ir.tejarat.", "com.parsian.", "ir.pec.",
+            "ir.sb24.", "ir.saman.", "ir.refah.", "ir.bki.", "ir.maskan.",
+            "ir.ansarbank.", "ir.banksepah.", "ir.sepah.", "ir.shahrbank.",
+            "ir.citybank.", "ir.ba24.", "ir.daybank.", "ir.eghtesadnovin.",
+            "ir.enbank.", "ir.karafarin.", "ir.sina.", "ir.postbank.",
+            "ir.tourismbank.", "ir.gharzolhasaneh.", "ir.qmb.", "ir.izbank.",
+            "ir.resalat.",
+            "ir.nobitex.", "ir.wallex.", "ir.bitpin.", "ir.ramzinex.",
+            "ir.abantether.", "ir.tetherland.",
+            "ir.mci.", "com.mtnirancell.", "ir.irancell.", "ir.rightel.",
+        )
+        return trustedPrefixes.any { prefix ->
+            if (prefix.endsWith(".")) {
+                pkgLower.startsWith(prefix)
+            } else {
+                pkgLower == prefix || pkgLower.startsWith("$prefix.")
+            }
+        }
+    }
+
+    private fun isTrustedAppInstaller(installerLower: String): Boolean {
+        if (installerLower.isBlank()) return false
+        return installerLower == "com.android.vending" ||
+            installerLower == "com.sec.android.app.samsungapps" ||
+            installerLower == "com.farsitel.bazaar" ||
+            installerLower == "ir.mservices.market" ||
+            installerLower == "ir.tgbs.android.iranapp" ||
+            installerLower == "com.xiaomi.market" ||
+            installerLower == "com.xiaomi.mipicks" ||
+            installerLower == "com.huawei.appmarket" ||
+            installerLower == "com.hihonor.appmarket" ||
+            installerLower == "com.heytap.market" ||
+            installerLower == "com.oppo.market" ||
+            installerLower == "com.coloros.appmarket" ||
+            installerLower == "com.realme.appmarket" ||
+            installerLower == "com.vivo.appstore" ||
+            installerLower == "com.bbk.appstore" ||
+            installerLower == "com.amazon.venezia" ||
+            installerLower == "org.fdroid.fdroid"
+    }
+
     private fun isProtectedSystemApp(
         context: Context,
         pm: PackageManager,
@@ -308,14 +391,15 @@ object UmbrellaSecurityScanner {
             "hiddify", "psiphon", "v2ray", "nekobox", "nekoray", "clash",
             "mihomo", "flclash", "openvpn", "wireguard", "amnezia",
             "onedotonedotonedotone", "protonvpn", "nordvpn", "expressvpn",
-            "surfshark", "windscribe", "mullvad", "outline", "shadowsocks",
-            "v2box", "karing", "happ", "mahsa", "lantern", "hotspotshield",
-            "tunnelbear", "cyberghost", "adguard.android.vpn", "orbot",
+            "surfshark", "windscribe", "mullvad", "shadowsocks",
+            "v2box", "lantern", "hotspotshield",
+            "tunnelbear", "cyberghost", "adguard.android.vpn",
             "singbox", "sing_box", "sing.box", "shadowrocket", "streisand",
             "napsternet", "httpcustom", "matsuri", "anonytun", "starkvpn",
             "thundervpn", "supervpn", "privado", "bitvpn", "betternet",
             "urbanvpn", "jumpjump",
         )
+        val vpnExactTokens = listOf("happ", "mahsa", "outline", "orbot", "karing")
 
         val packagesWithServices = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -344,7 +428,8 @@ object UmbrellaSecurityScanner {
             val declaresVpnService = pkgInfo.services?.any { svc ->
                 svc.permission == Manifest.permission.BIND_VPN_SERVICE
             } == true
-            val matchesKeyword = vpnKeywords.any { kw -> pkgLower.contains(kw) }
+            val matchesKeyword = vpnKeywords.any { kw -> pkgLower.contains(kw) } ||
+                vpnExactTokens.any { tok -> containsIdentifierToken(pkgLower, tok) }
             if (declaresVpnService || matchesKeyword) {
                 results.add(pkg)
             }
@@ -859,7 +944,10 @@ object UmbrellaSecurityScanner {
         return null
     }
 
-    private fun hasHiddenPayloadEntriesInApk(apkFile: File): Boolean {
+    private fun hasHiddenPayloadEntriesInApk(
+        apkFile: File,
+        allowBenignAssetJarDex: Boolean = false,
+    ): Boolean {
         return runCatching {
             var count = 0
             ZipInputStream(FileInputStream(apkFile)).use { zis ->
@@ -868,11 +956,17 @@ object UmbrellaSecurityScanner {
                     count++
                     val eLower = entry.name.lowercase()
                     if (!entry.isDirectory) {
+                        val safeSdkAsset = allowBenignAssetJarDex ||
+                            eLower.startsWith("assets/dexopt/") ||
+                            eLower.startsWith("assets/flutter_assets/") ||
+                            eLower.startsWith("assets/webkit/") ||
+                            eLower.startsWith("assets/prof/")
                         val inHiddenAssetDir = eLower.startsWith("assets/") || eLower.startsWith("res/raw/")
-                        if (inHiddenAssetDir && (eLower.endsWith(".apk") ||
-                                eLower.endsWith(".dex") ||
-                                eLower.endsWith(".jar") ||
-                                eLower.endsWith(".exe"))
+                        if (inHiddenAssetDir && (eLower.endsWith(".apk") || eLower.endsWith(".exe"))) {
+                            return@use true
+                        }
+                        if (inHiddenAssetDir && !safeSdkAsset &&
+                            (eLower.endsWith(".dex") || eLower.endsWith(".jar"))
                         ) {
                             return@use true
                         }
@@ -991,7 +1085,8 @@ object UmbrellaSecurityScanner {
             }
         }
 
-        if (hasHiddenPayloadEntriesInApk(file)) {
+        val trustedOfficialApk = isTrustedOfficialAppPackage((pkgInfo?.packageName ?: "").lowercase())
+        if (hasHiddenPayloadEntriesInApk(file, allowBenignAssetJarDex = trustedOfficialApk)) {
             return SignatureMatch(
                 key = "dl:apk_dropper:${lower.hashCode()}",
                 name = "فایل نصبی حاوی برنامه یا کد مخفی ($fname)",
@@ -1065,11 +1160,11 @@ object UmbrellaSecurityScanner {
                 pm.getInstallerPackageName(pkg) ?: ""
             }
         }.getOrDefault("").lowercase()
-        val trustedStore = installer == "com.android.vending" ||
-            installer == "com.sec.android.app.samsungapps" ||
-            installer == "com.farsitel.bazaar" ||
-            installer == "ir.mservices.market" ||
-            installer == "com.xiaomi.market"
+        val trustedStore = isTrustedAppInstaller(installer)
+
+        if (isTrustedOfficialAppPackage(pkgLower) && !(hasA11y && hasDeviceAdmin)) {
+            return null
+        }
 
         if (!trustedStore && hasA11y && hasDeviceAdmin && (hasSms || hasOverlay || hasMicOrCam)) {
             return SignatureMatch(
@@ -1144,12 +1239,26 @@ object UmbrellaSecurityScanner {
         if (lowerEntry.isBlank()) return false
         if (hasRloOrDoubleExtension(lowerEntry)) return true
         if (matchKnownPackageOrLabel(lowerEntry, lowerEntry, "") != null) return true
-        if (isOfficeOpenXml && lowerEntry.contains("vbaproject.bin")) return true
-        val badExts = listOf(
-            ".apk", ".exe", ".scr", ".pif", ".com", ".bat", ".cmd",
-            ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk", ".dll", ".sh",
+        if (isOfficeOpenXml) {
+            if (lowerEntry.contains("vbaproject.bin")) return true
+            val officeBadExts = listOf(
+                ".apk", ".exe", ".scr", ".pif", ".com", ".bat", ".cmd",
+                ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".msi", ".lnk", ".dll", ".sh",
+            )
+            return officeBadExts.any { lowerEntry.endsWith(it) }
+        }
+        val lureArchiveExts = listOf(
+            ".scr", ".pif", ".bat", ".cmd",
+            ".vbs", ".vbe", ".jse", ".wsf", ".wsh", ".ps1", ".hta", ".lnk",
         )
-        return badExts.any { lowerEntry.endsWith(it) }
+        if (lureArchiveExts.any { lowerEntry.endsWith(it) }) return true
+        if (lowerEntry.endsWith(".js") &&
+            !lowerEntry.contains('/') &&
+            !lowerEntry.contains('\\')
+        ) {
+            return true
+        }
+        return false
     }
 
     private fun inspectZipBufferForPayloads(buf: ByteArray, isOfficeOpenXml: Boolean): String? {
@@ -1875,33 +1984,67 @@ object UmbrellaSecurityScanner {
         }
 
         // Remaining / unknown / extensionless files & standalone executables
-        val execByExt = lower.endsWith(".exe") || lower.endsWith(".scr") ||
-            lower.endsWith(".msi") || lower.endsWith(".bat")
-        if (execByExt ||
-            hasPeHeaderAt(sample, 0) ||
-            containsBytes(sample, elfSig, 0) ||
-            containsBytes(sample, dexSig, 0) ||
-            containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
+        val isWindowsInstaller = lower.endsWith(".exe") || lower.endsWith(".msi")
+        val isLureExec = lower.endsWith(".scr") || lower.endsWith(".pif") ||
+            lower.endsWith(".com") || lower.endsWith(".vbs") || lower.endsWith(".vbe") ||
+            lower.endsWith(".jse") || lower.endsWith(".wsf") || lower.endsWith(".wsh") ||
+            lower.endsWith(".ps1")
+        val isBatchScript = lower.endsWith(".bat") || lower.endsWith(".cmd")
+        val hasPe = hasPeHeaderAt(sample, 0)
+        val hasElf = containsBytes(sample, elfSig, 0)
+        val hasDex = containsBytes(sample, dexSig, 0)
+        val hasEicar = containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
+
+        val hit = matchKnownPackageOrLabel(lower, lower, selfPkg)
+        if (hit != null) {
+            return hit.copy(
+                key = "${hit.key}:bin:${lower.hashCode()}",
+                category = if (hit.category == "conflicting_vpn") "conflicting_vpn" else "malicious_download",
+            )
+        }
+
+        val hasDropperScript = (isBatchScript || isLureExec) && (
+            containsAsciiCi(sample, "powershell -enc") ||
+                containsAsciiCi(sample, "encodedcommand") ||
+                containsAsciiCi(sample, "frombase64string") ||
+                containsAsciiCi(sample, "invoke-expression") ||
+                containsAsciiCi(sample, "urldownloadtofile") ||
+                containsAsciiCi(sample, "wscript.shell") ||
+                containsAsciiCi(sample, "mshta ") ||
+                containsAsciiCi(sample, "basestart-") ||
+                containsAsciiCi(sample, "tvqqaam")
+            )
+
+        val hasRatMarkerInBin = isWindowsInstaller && (
+            containsAsciiCi(sample, "xworm") ||
+                containsAsciiCi(sample, "asyncrat") ||
+                containsAsciiCi(sample, "remcos") ||
+                containsAsciiCi(sample, "njrat") ||
+                containsAsciiCi(sample, "lummastealer") ||
+                containsAsciiCi(sample, "agenttesla") ||
+                containsAsciiCi(sample, "nanocore") ||
+                containsAsciiCi(sample, "darkcomet") ||
+                containsAsciiCi(sample, "cobaltstrike") ||
+                containsAsciiCi(sample, "meterpreter") ||
+                containsAsciiCi(sample, "spynote") ||
+                containsAsciiCi(sample, "craxsrat")
+            )
+
+        if (hasEicar ||
+            hasElf ||
+            hasDex ||
+            lower.endsWith(".scr") ||
+            hasDropperScript ||
+            hasRatMarkerInBin ||
+            (!isWindowsInstaller && hasPe)
         ) {
-            val hit = matchKnownPackageOrLabel(lower, lower, selfPkg)
-            if (hit != null) {
-                return hit.copy(
-                    key = "${hit.key}:bin:${lower.hashCode()}",
-                    category = if (hit.category == "conflicting_vpn") "conflicting_vpn" else "malicious_download",
-                )
-            }
-            if (execByExt ||
-                hasPeHeaderAt(sample, 0) ||
-                containsAsciiCi(sample, "eicar-standard-antivirus-test-file")
-            ) {
-                return SignatureMatch(
-                    key = "dl:bin:${lower.hashCode()}",
-                    name = "فایل اجرایی یا برنامه مشکوک ($fname)",
-                    category = "malicious_download",
-                    severity = "critical",
-                    detail = "فایل اجرایی ناشناس یا برنامه مشکوک در پوشه دانلودها شناسایی شد.",
-                )
-            }
+            return SignatureMatch(
+                key = "dl:bin:${lower.hashCode()}",
+                name = "فایل اجرایی یا برنامه مشکوک ($fname)",
+                category = "malicious_download",
+                severity = "critical",
+                detail = "فایل اجرایی ناشناس یا برنامه مشکوک در پوشه دانلودها شناسایی شد.",
+            )
         }
         return null
     }

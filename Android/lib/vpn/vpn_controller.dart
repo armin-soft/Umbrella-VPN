@@ -4233,7 +4233,6 @@ class VpnController extends ChangeNotifier {
           final List<String> missing = samples
               .map((CoreActivitySample s) => s.process)
               .where((String p) =>
-                  p.contains('.') &&
                   p.isNotEmpty &&
                   !_resolvedProcessLabels.containsKey(p))
               .toSet()
@@ -4250,10 +4249,20 @@ class VpnController extends ChangeNotifier {
               _resolvedProcessLabels.clear();
             }
             for (final String p in missing) {
-              final String? label = resolved[p] ?? resolved[p.toLowerCase()];
+              final String basePkg =
+                  p.contains(':') && !p.contains(' ') ? p.split(':').first.trim() : p;
+              final String? label = resolved[p] ??
+                  resolved[p.toLowerCase()] ??
+                  resolved[basePkg] ??
+                  resolved[basePkg.toLowerCase()];
               if (label != null && label.trim().isNotEmpty) {
-                _resolvedProcessLabels[p] = label.trim();
-                _resolvedProcessLabels[p.toLowerCase()] = label.trim();
+                final String trimmed = label.trim();
+                _resolvedProcessLabels[p] = trimmed;
+                _resolvedProcessLabels[p.toLowerCase()] = trimmed;
+                if (basePkg.isNotEmpty && basePkg != p) {
+                  _resolvedProcessLabels[basePkg] = trimmed;
+                  _resolvedProcessLabels[basePkg.toLowerCase()] = trimmed;
+                }
               } else {
                 _resolvedProcessLabels[p] = '';
               }

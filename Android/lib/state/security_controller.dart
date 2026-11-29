@@ -441,9 +441,11 @@ class SecurityScannerController extends ChangeNotifier {
         continue;
       }
       _recentBlockedLinks[hit.key] = now;
-      final String procNote = sample.process.isNotEmpty
-          ? ' (برنامه: ${sample.process})'
+      final String friendlyProc = sample.process.isNotEmpty
+          ? ClashApi.friendlyProcessName(sample.process)
           : '';
+      final String procNote =
+          friendlyProc.isNotEmpty ? ' (برنامه: $friendlyProc)' : '';
       final NeutralizedSecurityEvent event = NeutralizedSecurityEvent(
         key: hit.key,
         name: hit.title,
@@ -487,7 +489,10 @@ class SecurityScannerController extends ChangeNotifier {
       return hit;
     }
     _recentBlockedLinks[hit.key] = now;
-    final String procNote = process.isNotEmpty ? ' (برنامه: $process)' : '';
+    final String friendlyProc =
+        process.isNotEmpty ? ClashApi.friendlyProcessName(process) : '';
+    final String procNote =
+        friendlyProc.isNotEmpty ? ' (برنامه: $friendlyProc)' : '';
     final NeutralizedSecurityEvent event = NeutralizedSecurityEvent(
       key: hit.key,
       name: hit.title,
