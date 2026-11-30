@@ -3630,7 +3630,7 @@ void main() {
         peers.add(socket);
         socket.listen((List<int> chunk) async {
           seq++;
-          final String req = utf8.decode(chunk, allowInvalid: true);
+          final String req = utf8.decode(chunk, allowMalformed: true);
           await Future<void>.delayed(const Duration(milliseconds: 10));
           if (seq == 1) {
             socket.add(ascii.encode('HTTP/1.1 502 Bad Gateway\r\n\r\n'));

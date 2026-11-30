@@ -96,7 +96,7 @@ void main() {
     server.listen((socket) {
       peers.add(socket);
       socket.listen((chunk) async {
-        final req = utf8.decode(chunk, allowInvalid: true);
+        final req = utf8.decode(chunk, allowMalformed: true);
         capturedHeads.add(req);
         await Future<void>.delayed(const Duration(milliseconds: 10));
         if (!req.contains(expectedAuth)) {

@@ -512,10 +512,20 @@ Database::$Activities = [
 ];
 $AdminCtx->CallbackData = 'admin_monitor_clr:t:101:0:all';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'تأیید پاک کردن تاریخچه کاربر'), 'user clear prompt counts software-only activities');
+$UserClearButtons = array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? []));
+check(
+    str_contains(TelegramClient::$LastText, '1 مورد ثبت شده')
+    && in_array('admin_monitor_clrok:t:101:0:all', array_column($UserClearButtons, 'callback_data'), true),
+    'user clear prompt counts software-only activities'
+);
 $AdminCtx->CallbackData = 'admin_monitor_clrall:0';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'تأیید پاک کردن کل تاریخچه'), 'clear-all prompt counts software and mobile activities');
+$AllClearButtons = array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? []));
+check(
+    str_contains(TelegramClient::$LastText, '2 مورد ثبت شده')
+    && in_array('admin_monitor_clrall_ok:0', array_column($AllClearButtons, 'callback_data'), true),
+    'clear-all prompt counts software and mobile activities'
+);
 Database::$Activities = [];
 
 echo "OK monitor and support tests ({$Checks} assertions)\n";
