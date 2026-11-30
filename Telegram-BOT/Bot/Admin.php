@@ -1367,7 +1367,7 @@ if (class_exists('ServerClient') && method_exists('ServerClient', 'listUsers')) 
 try {
 $ListRes = ServerClient::listUsers();
 $ListStatus = (int)($ListRes['StatusCode'] ?? 0);
-$ListRows = $ListRes['Json'] ?? null;
+$ListRows = self::unwrapServerUserRows($ListRes['Json'] ?? null);
 if ($ListStatus >= 200 && $ListStatus < 300 && is_array($ListRows) && $ListRows !== []) {
 foreach ($ListRows as $SrvRow) {
 if (!is_array($SrvRow)) continue;
@@ -4727,7 +4727,7 @@ catch (Throwable) {
 return null;
 }
 
-$Rows = $Response['Json'] ?? null;
+$Rows = self::unwrapServerUserRows($Response['Json'] ?? null);
 
 if (!is_array($Rows) || ($Response['StatusCode'] ?? 0) >= 300) {
 return null;
@@ -7088,8 +7088,11 @@ $Local_Full_Name = trim((string)($Local_User['Full_Name'] ?? ''));
 $Display_Name = (!$Server_Name_Is_Placeholder) ? $Clean_Server_Name : ($Local_Full_Name !== '' ? $Local_Full_Name : 'کاربر');
 $Phone = (string)($Local_User['Phone'] ?? '');
 
-if ($Phone === '' && $Server_Comment !== '') {
-$Phone = $Server_Comment;
+if ($Phone === '' && $Server_Comment !== '' && method_exists('Helper', 'normalizePhone') && method_exists('Helper', 'validatePhone')) {
+$Normalized_Comment = Helper::normalizePhone($Server_Comment);
+if (Helper::validatePhone($Normalized_Comment)) {
+$Phone = $Normalized_Comment;
+}
 }
 
 $Operator = Helper::detectOperator($Phone);

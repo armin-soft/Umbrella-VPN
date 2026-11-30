@@ -1180,15 +1180,15 @@ class UpdateService {
       final File ready = await partFile.rename(target.path);
       await _pruneOldInstallers(dir, keepName: name);
       return ready;
-    } on Exception {
+    } on Object {
       try {
         await sink?.close();
-      } catch (_) {}
+      } on Object catch (_) {}
       try {
         if (partFile != null && await partFile.exists()) {
           await partFile.delete();
         }
-      } catch (_) {}
+      } on Object catch (_) {}
       return null;
     }
   }

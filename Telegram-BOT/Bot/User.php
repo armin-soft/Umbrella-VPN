@@ -1685,9 +1685,10 @@ if ($Last_Online !== '' && $Last_Online !== '0001-01-01 00:00:00') {
 try {
 $Last_Stamp = \Helper::parseServerTimeSafe($Last_Online);
 
-if ($Last_Stamp === false) throw new RuntimeException('Invalid last_online');
+if ($Last_Stamp <= 0) throw new RuntimeException('Invalid last_online');
 $Is_Online = (time() - $Last_Stamp) >= 0 && (time() - $Last_Stamp) <= 300;
-$Last_Online_Label = Helper::gregorianToJalali(date('Y-m-d', $Last_Stamp)) . ' - ' . Helper::formatTime(date('H:i:s', $Last_Stamp)) . ' (' . Helper::humanAgo($Last_Stamp) . ')';
+$Last_Tehran = (new DateTimeImmutable('@' . $Last_Stamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
+$Last_Online_Label = Helper::gregorianToJalali($Last_Tehran->format('Y-m-d')) . ' - ' . Helper::formatTime($Last_Tehran->format('H:i:s')) . ' (' . Helper::humanAgo($Last_Stamp) . ')';
 }
 
 catch (Throwable) {

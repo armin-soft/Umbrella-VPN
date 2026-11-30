@@ -127,6 +127,15 @@ public static function liveUsers(): array {
 $Response = self::listUsers();
 $Rows = $Response['Json'] ?? null;
 
+if (is_array($Rows) && !array_is_list($Rows)) {
+foreach (['items', 'users', 'data', 'results', 'records'] as $Key) {
+if (isset($Rows[$Key]) && is_array($Rows[$Key])) {
+$Rows = $Rows[$Key];
+break;
+}
+}
+}
+
 if (!is_array($Rows) || (int)($Response['StatusCode'] ?? 0) >= 300) {
 return [];
 }

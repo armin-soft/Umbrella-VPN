@@ -183,6 +183,9 @@ class CorePinger {
     );
     Process? process;
     IOSink? sink;
+    StreamSubscription<List<int>>? stdoutSub;
+    StreamSubscription<List<int>>? stderrSub;
+    bool sinkClosed = false;
     try {
       await slotDir.create(recursive: true);
       final PreparedLinks prepared = await LinkPreparation.prepare(
@@ -233,8 +236,23 @@ class CorePinger {
       sink = File(
         '${runDir.path}${Platform.pathSeparator}ping-$slot.log',
       ).openWrite(mode: FileMode.write);
-      process.stdout.listen(sink.add);
-      process.stderr.listen(sink.add);
+      final IOSink activeSink = sink!;
+      void writePingBytes(List<int> data) {
+        if (!sinkClosed) {
+          try {
+            activeSink.add(data);
+          } catch (_) {}
+        }
+      }
+
+      stdoutSub = process.stdout.listen(
+        writePingBytes,
+        onError: (Object _) {},
+      );
+      stderrSub = process.stderr.listen(
+        writePingBytes,
+        onError: (Object _) {},
+      );
 
       if (!await _waitForPort(port, const Duration(milliseconds: 5000))) {
         return -1;
@@ -261,9 +279,20 @@ class CorePinger {
         );
         _running.remove(process);
       }
+      sinkClosed = true;
+      try {
+        await stdoutSub?.cancel();
+      } catch (_) {}
+      try {
+        await stderrSub?.cancel();
+      } catch (_) {}
       if (sink != null) {
-        await sink.flush();
-        await sink.close();
+        try {
+          await sink.flush();
+        } catch (_) {}
+        try {
+          await sink.close();
+        } catch (_) {}
       }
     }
   }

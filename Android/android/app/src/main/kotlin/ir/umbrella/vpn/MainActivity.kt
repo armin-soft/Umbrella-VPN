@@ -132,7 +132,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         val appCtx = applicationContext
         runCatching {
             UmbrellaSecurityScanner.startFileObservers {
-                ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedQuickScan(appCtx)
+                ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedFileScan(appCtx)
             }
         }
         unregisterSmsReceiver()
@@ -144,7 +144,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         val appCtx = applicationContext
         return UmbrellaSecurityScanner.startFileObservers { path ->
             eventHandler.onSecurityFileEvent(path)
-            ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedQuickScan(appCtx)
+            ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedFileScan(appCtx)
         }
     }
 

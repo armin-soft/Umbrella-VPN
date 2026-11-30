@@ -54,6 +54,9 @@ object UmbrellaBackgroundMonitor {
     private var debouncedFuture: ScheduledFuture<*>? = null
 
     @Volatile
+    private var pendingFullFileScan = false
+
+    @Volatile
     private var mediaObserverRegistered = false
 
     fun initialize(context: Context) {
@@ -65,7 +68,7 @@ object UmbrellaBackgroundMonitor {
         registerMediaObservers(appCtx)
         runCatching {
             UmbrellaSecurityScanner.startFileObservers { _ ->
-                triggerDebouncedQuickScan(appCtx)
+                triggerDebouncedFileScan(appCtx)
             }
         }
         triggerDebouncedQuickScan(appCtx, delayMs = 2_000L)
@@ -108,7 +111,7 @@ object UmbrellaBackgroundMonitor {
         val handler = Handler(Looper.getMainLooper())
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
-                triggerDebouncedQuickScan(context, delayMs = 600L)
+                triggerDebouncedFileScan(context, delayMs = 600L)
             }
         }
         val uris = buildList<Uri> {
@@ -132,11 +135,33 @@ object UmbrellaBackgroundMonitor {
     }
 
     fun triggerDebouncedQuickScan(context: Context, delayMs: Long = 500L) {
+        scheduleDebouncedScan(context, delayMs, fullFileScan = false)
+    }
+
+    fun triggerDebouncedFileScan(context: Context, delayMs: Long = 500L) {
+        scheduleDebouncedScan(context, delayMs, fullFileScan = true)
+    }
+
+    private fun scheduleDebouncedScan(
+        context: Context,
+        delayMs: Long,
+        fullFileScan: Boolean,
+    ) {
         val appCtx = context.applicationContext
         synchronized(this) {
+            if (fullFileScan) {
+                pendingFullFileScan = true
+            }
             debouncedFuture?.cancel(false)
             debouncedFuture = scheduler.schedule(
-                { runCatching { runBackgroundPass(appCtx, quick = true) } },
+                {
+                    val runQuick = synchronized(this@UmbrellaBackgroundMonitor) {
+                        val quickOnly = !pendingFullFileScan
+                        pendingFullFileScan = false
+                        quickOnly
+                    }
+                    runCatching { runBackgroundPass(appCtx, quick = runQuick) }
+                },
                 delayMs.coerceAtLeast(100L),
                 TimeUnit.MILLISECONDS,
             )
@@ -144,7 +169,15 @@ object UmbrellaBackgroundMonitor {
     }
 
     fun runBackgroundPass(context: Context, quick: Boolean = true) {
-        if (!scanningNow.compareAndSet(false, true)) return
+        if (!scanningNow.compareAndSet(false, true)) {
+            if (!quick) {
+                synchronized(this) {
+                    pendingFullFileScan = true
+                }
+            }
+            return
+        }
+        var followUpFullScan = false
         try {
             val result = UmbrellaSecurityScanner.scan(context, quick = quick)
             @Suppress("UNCHECKED_CAST")
@@ -226,7 +259,16 @@ object UmbrellaBackgroundMonitor {
         } catch (err: Exception) {
             Log.w(TAG, "runBackgroundPass failed: ${err.message}")
         } finally {
+            synchronized(this) {
+                if (pendingFullFileScan) {
+                    pendingFullFileScan = false
+                    followUpFullScan = true
+                }
+            }
             scanningNow.set(false)
+        }
+        if (followUpFullScan) {
+            triggerDebouncedFileScan(context, delayMs = 300L)
         }
     }
 
@@ -248,7 +290,7 @@ object UmbrellaBackgroundMonitor {
                 put("token", token)
                 put("device_id", Settings.bgDeviceId)
                 put("platform", "Android")
-                put("app_version", Settings.bgAppVersion.ifBlank { "1.0.0" })
+                put("app_version", Settings.bgAppVersion.ifBlank { "1.0.4" })
                 put("sync_all", true)
                 put("security_status", securityStatus)
                 put("scanned_at_ms", scannedAtMs)

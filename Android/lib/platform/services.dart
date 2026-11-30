@@ -877,17 +877,17 @@ class UpdateService {
       await partFile.rename(target.path);
       await _pruneOldInstallers(dir, keepName: name);
       return target;
-    } on Exception {
+    } on Object {
       try {
         await sink?.close();
-      } on Exception {
+      } on Object {
         // نادیده گرفته می شود.
       }
       try {
         if (partFile != null && await partFile.exists()) {
           await partFile.delete();
         }
-      } on Exception {
+      } on Object {
         // نادیده گرفته می شود.
       }
       return null;

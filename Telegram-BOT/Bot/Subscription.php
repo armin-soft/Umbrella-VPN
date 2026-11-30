@@ -413,7 +413,7 @@ Menu::userHome(),
 return;
 }
 
-self::activateCustom($Context, $Name, $Days, $GB);
+self::activateCustom($Context, $Name, $Days, $GB, (float)$Amount);
 return;
 }
 
@@ -495,7 +495,8 @@ try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Te
 TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-private static function activateCustom(Context $Context, string $Name, int $Days, float $GB = 0.0): void {
+private static function activateCustom(Context $Context, string $Name, int $Days, float $GB = 0.0, float $Refund_Amount = 0.0, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $User_ID = $Context->UserId;
 $User = Repository::getUser($User_ID);
 $Client_ID = (string)($User['Client_ID'] ?? '');
@@ -505,7 +506,7 @@ $Server_Name = $Full_Name_User !== '' ? $Full_Name_User : ('user-' . $User_ID);
 $Usage_Limit = $GB > 0 ? max(1, (int)round($GB)) : self::UNLIMITED_GB;
 
 if ($Client_ID !== '' && $Client_ID !== '_') {
-self::renewSubscription($Context, $Name, $Usage_Limit, $Days, $Client_ID);
+self::renewSubscription($Context, $Name, $Usage_Limit, $Days, $Client_ID, 'paid', $Refund_Amount, $Succeeded);
 return;
 }
 
@@ -515,7 +516,15 @@ $Data = $Response['Json'] ?? null;
 if (is_array($Data) && ($Response['StatusCode'] ?? 0) < 300 && isset($Data['uuid'])) {
 $Actual_Gb = max($Usage_Limit, (int)round((float)($Data['usage_limit_GB'] ?? 0)));
 self::activateSubscription($Context, $Data, $Name, $Actual_Gb, $Days);
+$Succeeded = true;
 return;
+}
+
+if ($Refund_Amount > 0) {
+Repository::addMoney($User_ID, $Refund_Amount, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'bot');
+}
+if ($User_ID > 0 && method_exists(Repository::class, 'updateUserSession')) {
+Repository::updateUserSession($User_ID, ['Custom_Days' => $Days, 'Custom_GB' => $GB]);
 }
 
 $Api_Error = '';
@@ -665,9 +674,10 @@ $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
 if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک دلخواه - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+$Activated = false;
 try {
 $Name = 'اشتراک ' . Helper::toPersian((string)$Days) . ' روزه - ' . Helper::formatGB($GB);
-self::activateCustom($Context, $Name, $Days, $GB);
+self::activateCustom($Context, $Name, $Days, $GB, 0.0, $Activated);
 } catch (Throwable $Error) {
 if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'app');
 throw $Error;
@@ -675,7 +685,7 @@ throw $Error;
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
-if ($After_Expiry <= $Before_Expiry) {
+if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
 if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('activation_failed');
 }
@@ -779,8 +789,9 @@ $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
 if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+$Activated = false;
 try {
-self::purchaseUnlocked($Context, 'paid', $Month_Key, true);
+self::purchaseUnlocked($Context, 'paid', $Month_Key, true, 0.0, $Activated);
 } catch (Throwable $Error) {
 if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'app');
 throw $Error;
@@ -788,7 +799,7 @@ throw $Error;
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
-if ($After_Expiry <= $Before_Expiry) {
+if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
 if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('Subscription activation was not confirmed');
 }
@@ -846,7 +857,8 @@ return true;
 return false;
 }
 
-private static function purchase(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false): void {
+private static function purchase(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false, ?float $Charged_Amount = null, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Lock = 'subscription_purchase_' . $Context->UserId;
 if (!Repository::tryCronLock($Lock, 180)) {
 if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'درخواست خرید دیگری در حال پردازش است؛ کمی بعد دوباره تلاش کنید.', true);
@@ -858,13 +870,14 @@ if ($Type === 'paid' && !$Direct_Charge
 if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'یک پرداخت قبلی در حال بررسی است؛ ابتدا همان سفارش را تکمیل کنید.', true);
 return;
 }
-self::purchaseUnlocked($Context, $Type, $Month_Key, $Direct_Charge);
+self::purchaseUnlocked($Context, $Type, $Month_Key, $Direct_Charge, $Charged_Amount, $Succeeded);
 } finally {
 Repository::releaseCronLock($Lock);
 }
 }
 
-private static function purchaseUnlocked(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false): void {
+private static function purchaseUnlocked(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false, ?float $Charged_Amount = null, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Greeting = Common::greet($Context, 'خرید اشتراک');
 $Full_Name = $Context->profileName();
 $User = Repository::getUser($Context->UserId);
@@ -1037,8 +1050,10 @@ $Phone_For_Comment = (string)($User['Phone'] ?? '');
 $Full_Name_User = trim((string)($User['Full_Name'] ?? ''));
 $Server_Name = $Full_Name_User !== '' ? $Full_Name_User : ('user-' . $Context->UserId);
 
+$Refund_Amount = $Charged_Amount !== null ? max(0.0, $Charged_Amount) : ($Type === 'paid' ? (float)$Amount : 0.0);
+
 if ($Client_ID !== '' && $Client_ID !== '_') {
-self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type, (float)$Amount);
+self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type, $Refund_Amount, $Succeeded);
 return;
 }
 
@@ -1056,6 +1071,7 @@ Repository::setSetting('App_Free_Claimed_' . (string)$Data['uuid'], '1');
 BotConfig::markNowruzClaimed($Context->UserId, (string)$Data['uuid']);
 }
 self::activateSubscription($Context, $Data, $Name, $Gb, $Days);
+$Succeeded = true;
 return;
 }
 
@@ -1063,7 +1079,7 @@ if ($Type === 'free') {
 Repository::updateUser($Context->UserId, ['Free_Plan_Claimed' => 0]);
 }
 
-if ($Type === 'paid') Repository::addMoney($Context->UserId, $Amount, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'bot');
+if ($Type === 'paid' && $Refund_Amount > 0) Repository::addMoney($Context->UserId, $Refund_Amount, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'bot');
 $Api_Error = '';
 
 if (is_array($Data) && isset($Data['detail'])) {
@@ -1498,14 +1514,18 @@ error_log('[Umbrella-Bot][Payment-Notify] خطا در ارسال گزارش پر
 }
 }
 
+$Paid_Refund = $Wallet_Charged > 0
+? $Wallet_Charged
+: (($Topup_Amount <= 0 && !$Is_Pure_Topup) ? (float)$Amount : 0.0);
+
 if ($Is_Custom) {
-self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0));
+self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0), $Paid_Refund);
 return true;
 }
 
 if ($Pending_Plan !== '' && str_starts_with($Pending_Plan, 'paid|')) {
 [, $Plan_Month] = explode('|', $Pending_Plan, 3);
-self::purchase($Context, 'paid', $Plan_Month, true);
+self::purchase($Context, 'paid', $Plan_Month, true, $Paid_Refund);
 return true;
 }
 
@@ -1521,7 +1541,7 @@ if ($Custom_GB_FB > 0) {
 $Name_FB .= " - " . Helper::formatGB($Custom_GB_FB);
 }
 
-self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB);
+self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB, $Paid_Refund);
 return true;
 }
 }
@@ -1863,7 +1883,8 @@ $Sms_Text = $Template !== null
 Repository::schedule('منقضی اشتراک', $User_ID, $Expire_Time_Stamp);
 }
 
-private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid', float $Refund_Amount = 0.0): void {
+private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid', float $Refund_Amount = 0.0, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Greeting = Common::greet($Context, 'تمدید اشتراک');
 $User_ID = $Context->UserId;
 $Full_Name = $Context->profileName();
@@ -1999,6 +2020,7 @@ IppanelClient::sendOnce($User_ID, $Phone, $Sms_Text, IppanelClient::subscription
 }
 
 Repository::schedule('منقضی اشتراک', $User_ID, $Expire_Time_Stamp);
+$Succeeded = true;
 }
 
 private static function durationLabel(int $Days): string {

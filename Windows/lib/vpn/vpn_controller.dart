@@ -3430,8 +3430,55 @@ class VpnController extends ChangeNotifier {
     // قبلی روی هم تلنبار می شد. در گزارش کاربر صدها خط از اجرای عصر روز قبل
     // آمده بود و خطای واقعی همان لحظه (که دو خط بود) بین آن ها گم شده بود.
     final IOSink sink = logFile.openWrite(mode: FileMode.write);
-    process.stdout.listen(sink.add);
-    process.stderr.listen(sink.add);
+    bool sinkClosed = false;
+    Future<void>? closingSink;
+    void writeLogBytes(List<int> data) {
+      if (!sinkClosed) {
+        try {
+          sink.add(data);
+        } catch (_) {}
+      }
+    }
+
+    final StreamSubscription<List<int>> stdoutSub = process.stdout.listen(
+      writeLogBytes,
+      onError: (Object _) {},
+    );
+    final StreamSubscription<List<int>> stderrSub = process.stderr.listen(
+      writeLogBytes,
+      onError: (Object _) {},
+    );
+
+    Future<void> closeSinkSafely() {
+      return closingSink ??= () async {
+        // پیش از بستن کامل فایل لاگ کمی فرصت می دهیم تا آخرین خط خطای هسته تخلیه شود.
+        try {
+          await Future.wait<void>(<Future<void>>[
+            stdoutSub.asFuture<void>().timeout(
+                  const Duration(milliseconds: 150),
+                  onTimeout: () {},
+                ),
+            stderrSub.asFuture<void>().timeout(
+                  const Duration(milliseconds: 150),
+                  onTimeout: () {},
+                ),
+          ]);
+        } catch (_) {}
+        sinkClosed = true;
+        try {
+          await stdoutSub.cancel();
+        } catch (_) {}
+        try {
+          await stderrSub.cancel();
+        } catch (_) {}
+        try {
+          await sink.flush();
+        } catch (_) {}
+        try {
+          await sink.close();
+        } catch (_) {}
+      }();
+    }
 
     // اگر هسته بلافاصله بسته شود (پورت یا پیکربندی نامعتبر)، در همان چند صد
     // میلی ثانیه اول خارج می شود؛ بقیه آمادگی در `_waitForTunnel` سنجیده می شود.
@@ -3442,17 +3489,14 @@ class VpnController extends ChangeNotifier {
     if (exited != null) {
       if (identical(_coreProcesses[core.name], process)) _coreProcesses.remove(core.name);
       _runningPids.remove(process.pid);
+      await closeSinkSafely();
       await _reportCoreExit(core, coreLog, exited, pid: process.pid);
-      // جریان خروجی هم بسته می شود تا فایل گزارش نیمه باز نماند.
-      await sink.flush();
-      await sink.close();
       return false;
     }
 
     unawaited(
       process.exitCode.then((int code) async {
-        await sink.flush();
-        await sink.close();
+        await closeSinkSafely();
         if (identical(_coreProcesses[core.name], process)) {
           _coreProcesses.remove(core.name);
         }
