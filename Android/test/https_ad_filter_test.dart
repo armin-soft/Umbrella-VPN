@@ -38,6 +38,7 @@ class _MockSocks5Relay {
   }
 
   Future<void> _handle(Socket client) async {
+    unawaited(client.done.catchError((Object _) {}));
     final StreamIterator<Uint8List> it = StreamIterator<Uint8List>(client);
     final List<int> buf = <int>[];
 
@@ -102,6 +103,7 @@ class _MockSocks5Relay {
       }
 
       upstream = await Socket.connect(InternetAddress.loopbackIPv4, targetPort);
+      unawaited(upstream.done.catchError((Object _) {}));
       client.add(const <int>[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]);
       if (buf.isNotEmpty) {
         upstream.add(Uint8List.fromList(buf));
@@ -643,14 +645,17 @@ void main() {
       addTearDown(() => upstream.close(force: true));
 
       upstream.listen((HttpRequest req) async {
-        req.response
-          ..statusCode = HttpStatus.ok
-          ..headers.set(HttpHeaders.contentTypeHeader, 'text/html; charset=utf-8');
-        final List<int> chunk = List<int>.filled(65536, 0x41); // 64 KiB
-        for (int i = 0; i < 260; i++) {
-          req.response.add(chunk);
-        }
-        await req.response.close();
+        unawaited(req.response.done.catchError((Object _) {}));
+        try {
+          req.response
+            ..statusCode = HttpStatus.ok
+            ..headers.set(HttpHeaders.contentTypeHeader, 'text/html; charset=utf-8');
+          final List<int> chunk = List<int>.filled(65536, 0x41); // 64 KiB
+          for (int i = 0; i < 260; i++) {
+            req.response.add(chunk);
+          }
+          await req.response.close();
+        } catch (_) {}
       });
 
       final _MockSocks5Relay socksRelay = _MockSocks5Relay(

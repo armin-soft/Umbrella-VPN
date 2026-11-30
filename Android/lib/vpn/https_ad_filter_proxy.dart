@@ -907,7 +907,12 @@ class HttpsAdFilterProxy {
     }
   }
 
+  static void _ignoreSocketDone(Socket socket) {
+    unawaited(socket.done.catchError((Object _) {}));
+  }
+
   void _onBridgeSocketAccepted(Socket serverSide) {
+    _ignoreSocketDone(serverSide);
     final int rp = serverSide.remotePort;
     final Completer<Socket>? pending = _pendingBridgeAccepts.remove(rp);
     if (pending != null && !pending.isCompleted) {
@@ -928,9 +933,11 @@ class HttpsAdFilterProxy {
     }
     final Socket tunnelSide =
         await Socket.connect(InternetAddress.loopbackIPv4, bridge.port);
+    _ignoreSocketDone(tunnelSide);
     final int lp = tunnelSide.port;
     final Socket? early = _earlyBridgeAccepts.remove(lp);
     if (early != null) {
+      _ignoreSocketDone(early);
       return (tunnelSide: tunnelSide, tlsServerSide: early);
     }
     final Completer<Socket> c = Completer<Socket>();
@@ -938,6 +945,7 @@ class HttpsAdFilterProxy {
     try {
       final Socket serverSide =
           await c.future.timeout(const Duration(seconds: 5));
+      _ignoreSocketDone(serverSide);
       return (tunnelSide: tunnelSide, tlsServerSide: serverSide);
     } catch (_) {
       _pendingBridgeAccepts.remove(lp);
@@ -947,6 +955,7 @@ class HttpsAdFilterProxy {
   }
 
   Future<void> _handleClientConnection(Socket clientSocket) async {
+    _ignoreSocketDone(clientSocket);
     final _HttpStreamReader clientRawReader = _HttpStreamReader(clientSocket);
     try {
       final _ParsedHttpHead? connectHead = await clientRawReader
@@ -1039,17 +1048,24 @@ class HttpsAdFilterProxy {
         pair.tunnelSide.destroy();
       }
 
+      final Completer<void> tunnelOutDone = Completer<void>();
       final StreamSubscription<Uint8List> tlsOutToClient =
           pair.tunnelSide.listen(
         (Uint8List chunk) {
           try {
             clientSocket.add(chunk);
           } catch (_) {
+            if (!tunnelOutDone.isCompleted) tunnelOutDone.complete();
             closeBridge();
           }
         },
-        onError: (_) => closeBridge(),
-        onDone: closeBridge,
+        onError: (_) {
+          if (!tunnelOutDone.isCompleted) tunnelOutDone.complete();
+          closeBridge();
+        },
+        onDone: () {
+          if (!tunnelOutDone.isCompleted) tunnelOutDone.complete();
+        },
       );
 
       unawaited(() async {
@@ -1071,6 +1087,7 @@ class HttpsAdFilterProxy {
           leafCtx,
           supportedProtocols: const <String>['http/1.1'],
         ).timeout(const Duration(seconds: 10));
+        _ignoreSocketDone(tlsClient);
       } catch (_) {
         if (broadMode && _autoPinBypassHosts.add(host)) {
           onLog?.call(
@@ -1088,6 +1105,12 @@ class HttpsAdFilterProxy {
         host: host,
         port: port,
       );
+      try {
+        await tunnelOutDone.future.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+      try {
+        await clientSocket.close().timeout(const Duration(seconds: 1));
+      } catch (_) {}
       await tlsOutToClient.cancel();
       closeBridge();
     } catch (_) {
@@ -1204,12 +1227,14 @@ class HttpsAdFilterProxy {
           final bool reused = upstreamTls != null;
           if (upstreamTls == null) {
             final Socket rawUp = await _dialUpstreamTcp(host, port);
+            _ignoreSocketDone(rawUp);
             final SecureSocket secured = await SecureSocket.secure(
               rawUp,
               host: host,
               context: upstreamSecurityContext,
               supportedProtocols: const <String>['http/1.1'],
             ).timeout(const Duration(seconds: 12));
+            _ignoreSocketDone(secured);
             upstreamTls = secured;
             upstreamReader = _HttpStreamReader(secured);
           }
@@ -1404,6 +1429,9 @@ class HttpsAdFilterProxy {
     } finally {
       await closeUpstream();
       await clientReader.close();
+      try {
+        await tlsClient.close().timeout(const Duration(seconds: 2));
+      } catch (_) {}
       tlsClient.destroy();
     }
   }
@@ -1550,7 +1578,10 @@ class HttpsAdFilterProxy {
   /// به هیچ وجه وارد حلقه بازگشتی `umbrella-https-filter` نشود.
   Future<Socket> _dialUpstreamTcp(String host, int port) async {
     if (egressPort <= 0) {
-      return Socket.connect(host, port).timeout(const Duration(seconds: 12));
+      final Socket s =
+          await Socket.connect(host, port).timeout(const Duration(seconds: 12));
+      _ignoreSocketDone(s);
+      return s;
     }
     return _dialSocks5ViaBridge(host, port);
   }
@@ -1560,6 +1591,7 @@ class HttpsAdFilterProxy {
       InternetAddress.loopbackIPv4,
       egressPort,
     ).timeout(const Duration(seconds: 8));
+    _ignoreSocketDone(socks);
     final ({Socket tunnelSide, Socket tlsServerSide}) pair =
         await _createBridgePair();
 
@@ -1656,6 +1688,8 @@ class HttpsAdFilterProxy {
     required Socket aSink,
     required Socket bSocket,
   }) {
+    _ignoreSocketDone(aSink);
+    _ignoreSocketDone(bSocket);
     bool closed = false;
     void teardown() {
       if (closed) return;
@@ -1694,6 +1728,8 @@ class HttpsAdFilterProxy {
     required Socket clientSink,
     required Socket upstreamSocket,
   }) async {
+    _ignoreSocketDone(clientSink);
+    _ignoreSocketDone(upstreamSocket);
     final Completer<void> done = Completer<void>();
     bool closed = false;
     void finish() {
