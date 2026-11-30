@@ -1,8 +1,10 @@
 #include "system_ops.h"
 #include "winhttp_client.h"
 
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <ipifcons.h>
+#include <netioapi.h>
 #include <ras.h>
 #include <raserror.h>
 #include <shellapi.h>
@@ -11,7 +13,6 @@
 #include <wincrypt.h>
 #include <winsvc.h>
 #include <winver.h>
-#include <ws2tcpip.h>
 #include <icmpapi.h>
 
 #include <algorithm>
