@@ -249,21 +249,32 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   }
 
   std::wstring user_agent = kDefaultUserAgent;
-  std::wstring extra_headers;
+  std::vector<std::wstring> extra_headers;
   for (const auto& kv : spec.headers) {
-    const std::string clean_key = SanitizeHeaderToken(kv.first);
+    std::string clean_key = SanitizeHeaderToken(kv.first);
+    while (!clean_key.empty() &&
+           (clean_key.front() == ' ' || clean_key.front() == '\t')) {
+      clean_key.erase(clean_key.begin());
+    }
+    while (!clean_key.empty() &&
+           (clean_key.back() == ' ' || clean_key.back() == '\t')) {
+      clean_key.pop_back();
+    }
     const std::string clean_val = SanitizeHeaderToken(kv.second);
-    if (clean_key.empty()) continue;
+    if (clean_key.empty() || clean_key.find(':') != std::string::npos) continue;
     if (AsciiLower(clean_key) == "user-agent") {
       if (!clean_val.empty()) {
         user_agent = Utf8ToWide(clean_val);
       }
       continue;
     }
-    extra_headers.append(Utf8ToWide(clean_key));
-    extra_headers.append(L": ");
-    extra_headers.append(Utf8ToWide(clean_val));
-    extra_headers.append(L"\r\n");
+    if (clean_val.empty()) continue;
+    std::wstring header = Utf8ToWide(clean_key);
+    const std::wstring value = Utf8ToWide(clean_val);
+    if (header.empty() || value.empty()) continue;
+    header.append(L": ");
+    header.append(value);
+    extra_headers.push_back(std::move(header));
   }
 
   bool need_manual_ie_proxy = false;
@@ -348,10 +359,12 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
                                   need_manual_ie_proxy);
   }
 
-  if (!extra_headers.empty()) {
+  // Apply each header individually: WINHTTP_ADDREQ_FLAG_ADD | REPLACE rejects
+  // multi-line header strings with ERROR_INVALID_PARAMETER.
+  for (const std::wstring& header : extra_headers) {
     WinHttpAddRequestHeaders(
-        request, extra_headers.c_str(),
-        static_cast<DWORD>(extra_headers.size()),
+        request, header.c_str(),
+        static_cast<DWORD>(header.size()),
         WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   }
 

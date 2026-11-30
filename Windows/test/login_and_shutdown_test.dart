@@ -205,6 +205,8 @@ void main() {
       expect(winhttp, contains('WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3'));
       expect(winhttp, contains('WINHTTP_OPTION_IPV6_FAST_FALLBACK'));
       expect(winhttp, contains('WinHttpGetIEProxyConfigForCurrentUser'));
+      expect(winhttp, contains('std::vector<std::wstring> extra_headers;'));
+      expect(winhttp, contains('for (const std::wstring& header : extra_headers)'));
       expect(plugin, contains('"httpRequest"'));
       expect(plugin, contains('RunOffUiThread'));
       expect(iss, contains('ArchitecturesAllowed=x64compatible'));
