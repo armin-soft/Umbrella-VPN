@@ -560,5 +560,78 @@ void main() {
       expect(proxy.stats.prunedJsonResponses, 1);
       expect(proxy.stats.injectedHtmlPages, 1);
     });
+
+    test('oversized chunked HTML fallback strips Transfer-Encoding: chunked to avoid framing corruption', () async {
+      final Directory tmp =
+          await Directory.systemTemp.createTemp('umbrella_proxy_bigchunk_win_');
+      addTearDown(() async {
+        if (await tmp.exists()) {
+          await tmp.delete(recursive: true);
+        }
+      });
+
+      final LocalCaManager ca = LocalCaManager(storageDir: tmp.path);
+      await ca.ensureInitialized();
+      final ({String leafCertPem, String chainPem, String keyPem}) siteCert =
+          await ca.issueLeafPemForHost('varzesh3.com');
+      final SecurityContext siteCtx = SecurityContext(withTrustedRoots: false)
+        ..useCertificateChainBytes(utf8.encode(siteCert.chainPem))
+        ..usePrivateKeyBytes(utf8.encode(siteCert.keyPem));
+      final HttpServer upstream = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        siteCtx,
+      );
+      addTearDown(() => upstream.close(force: true));
+
+      upstream.listen((HttpRequest req) async {
+        req.response
+          ..statusCode = HttpStatus.ok
+          ..headers.set(HttpHeaders.contentTypeHeader, 'text/html; charset=utf-8');
+        final List<int> chunk = List<int>.filled(65536, 0x41); // 64 KiB
+        // Write > 16 MiB using chunked encoding (no explicit Content-Length)
+        for (int i = 0; i < 260; i++) {
+          req.response.add(chunk);
+        }
+        await req.response.close();
+      });
+
+      final _MockSocks5Relay socksRelay = _MockSocks5Relay(
+        expectedUser: 'umbrella',
+        expectedPass: 'bigSecret',
+        hostPorts: <String, int>{'varzesh3.com': upstream.port},
+      );
+      await socksRelay.start();
+      addTearDown(socksRelay.stop);
+
+      final SecurityContext trust = SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificatesBytes(utf8.encode(ca.caCertPem));
+      final HttpsAdFilterProxy proxy = HttpsAdFilterProxy(
+        caManager: ca,
+        broadMode: false,
+        egressPort: socksRelay.port,
+        egressUsername: 'umbrella',
+        egressSecret: 'bigSecret',
+        upstreamSecurityContext: trust,
+      );
+      await proxy.start();
+      addTearDown(proxy.stop);
+
+      final HttpClient client = HttpClient(context: trust)
+        ..findProxy = (_) => 'PROXY 127.0.0.1:${proxy.proxyPort}';
+      addTearDown(() => client.close(force: true));
+
+      final HttpClientRequest req =
+          await client.getUrl(Uri.parse('https://varzesh3.com/huge'));
+      final HttpClientResponse res = await req.close();
+      expect(res.statusCode, 200);
+      expect(res.headers.value(HttpHeaders.transferEncodingHeader), isNull);
+      expect(res.headers.value(HttpHeaders.connectionHeader)?.toLowerCase(), 'close');
+      int totalRead = 0;
+      await for (final List<int> c in res) {
+        totalRead += c.length;
+      }
+      expect(totalRead, greaterThanOrEqualTo(15 * 1024 * 1024));
+    });
   });
 }

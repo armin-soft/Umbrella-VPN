@@ -63,6 +63,9 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
 
     private val eventHandler = EventHandler()
     private val serviceConnection by lazy { ServiceConnection(this, this) }
+    private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
+    private var methodHandler: MethodHandler? = null
     private var vpnPermissionDeferred: CompletableDeferred<Boolean>? = null
     private var notificationPermissionDeferred: CompletableDeferred<Boolean>? = null
     private var smsReceiver: BroadcastReceiver? = null
@@ -94,13 +97,36 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
-            .setMethodCallHandler(MethodHandler(this))
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL)
-            .setStreamHandler(eventHandler)
+        methodHandler?.destroy()
+        methodChannel?.setMethodCallHandler(null)
+        eventChannel?.setStreamHandler(null)
+        val handler = MethodHandler(this)
+        methodHandler = handler
+        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL).also {
+            it.setMethodCallHandler(handler)
+        }
+        eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL).also {
+            it.setStreamHandler(eventHandler)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
+        methodHandler?.destroy()
+        methodHandler = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
+        methodHandler?.destroy()
+        methodHandler = null
         ir.umbrella.vpn.bg.DefaultNetworkMonitor.onNetworkStateChanged = null
         UmbrellaSecurityScanner.stopFileObservers()
         val appCtx = applicationContext

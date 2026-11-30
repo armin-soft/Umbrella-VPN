@@ -14,19 +14,6 @@ namespace {
 
 // Scaling helpers ---------------------------------------------------------
 
-UINT GetDpiForWindowSafe(HWND hwnd) {
-  typedef UINT(WINAPI * GetDpiForWindowFn)(HWND);
-  HMODULE user32 = GetModuleHandleW(L"user32.dll");
-  if (user32 != nullptr) {
-    auto fn = reinterpret_cast<GetDpiForWindowFn>(
-        GetProcAddress(user32, "GetDpiForWindow"));
-    if (fn != nullptr) {
-      return fn(hwnd);
-    }
-  }
-  return 96;
-}
-
 void ApplySystemTitleBarTheme(HWND hwnd) {
   // Match Windows AppsUseLightTheme on initial HWND creation; WindowService
   // then keeps DWMWA_USE_IMMERSIVE_DARK_MODE synced to Dark, Light, or System.

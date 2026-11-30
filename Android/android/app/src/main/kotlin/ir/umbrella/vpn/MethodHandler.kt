@@ -45,6 +45,7 @@ import ir.umbrella.vpn.utils.answerNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1121,5 +1122,11 @@ class MethodHandler(
             if (launched) return true
         }
         return false
+    }
+
+    fun destroy() {
+        runCatching { scope.cancel() }
+        runCatching { baseHttpClient.dispatcher.executorService.shutdown() }
+        runCatching { baseHttpClient.connectionPool.evictAll() }
     }
 }

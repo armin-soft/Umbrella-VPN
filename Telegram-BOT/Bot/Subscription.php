@@ -103,7 +103,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => 'custom_plan_days']);
 $Text = Common::greet($Context, 'اشتراک دلخواه') . ""
 . "📌در این بخش می توانید *تعداد روز* و *حجم* اشتراک را خودتان انتخاب کنید.\n\n"
 . "💰*نرخ هر روز: {$Day_Label}* تومان\n"
-. "🧮محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)Environment::get('PLAN_PRICE_1')) . "* تومان ÷ ۳۰\n"
+. "🧮محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)BotConfig::getPlanPrice('1')) . "* تومان ÷ ۳۰\n"
 . "📦*حجم:* بین {$Min_GB_Label} تا {$Max_GB_Label} — *هزینه ای جداگانه ندارد* و فقط سهمیه شماست.\n\n"
 . "📏*محدوده مجاز:* *{$Min_Label}* تا *{$Max_Label}* روز\n\n"
 . "👇مرحله ۱ از ۲ — *تعداد روز* اشتراک را به عدد وارد کنید:" . Helper::userFooter();
@@ -1038,7 +1038,7 @@ $Full_Name_User = trim((string)($User['Full_Name'] ?? ''));
 $Server_Name = $Full_Name_User !== '' ? $Full_Name_User : ('user-' . $Context->UserId);
 
 if ($Client_ID !== '' && $Client_ID !== '_') {
-self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type);
+self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type, (float)$Amount);
 return;
 }
 
@@ -1863,7 +1863,7 @@ $Sms_Text = $Template !== null
 Repository::schedule('منقضی اشتراک', $User_ID, $Expire_Time_Stamp);
 }
 
-private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid'): void {
+private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid', float $Refund_Amount = 0.0): void {
 $Greeting = Common::greet($Context, 'تمدید اشتراک');
 $User_ID = $Context->UserId;
 $Full_Name = $Context->profileName();
@@ -1893,6 +1893,12 @@ $Response = ServerClient::updateUser($Client_ID, $Payload);
 $Data = $Response['Json'] ?? null;
 
 if (!is_array($Data) || ($Response['StatusCode'] ?? 0) >= 300 || !isset($Data['uuid'])) {
+if ($Type === 'free') {
+Repository::updateUser($User_ID, ['Free_Plan_Claimed' => 0]);
+} elseif ($Type === 'paid' && $Refund_Amount > 0) {
+Repository::addMoney($User_ID, $Refund_Amount, 'بازگشت وجه اشتراک (خطا در تمدید)', 'bot');
+}
+
 $Api_Error = '';
 
 if (is_array($Data) && isset($Data['detail'])) {

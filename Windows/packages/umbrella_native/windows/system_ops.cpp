@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <cwctype>
 #include <sstream>
 #include <unordered_map>
@@ -84,7 +85,11 @@ bool ReadRegistryString(HKEY root, const std::wstring& path,
   if (status != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) {
     return false;
   }
-  *out = buffer;
+  const size_t max_chars =
+      std::min<size_t>(size / sizeof(wchar_t), sizeof(buffer) / sizeof(wchar_t));
+  const size_t actual_chars =
+      static_cast<size_t>(std::find(buffer, buffer + max_chars, L'\0') - buffer);
+  out->assign(buffer, actual_chars);
   return true;
 }
 
@@ -925,7 +930,10 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
   PROCESS_INFORMATION process = {0};
   std::wstring wdir = ToWide(work_dir);
   std::wstring buffer = command_line;
-  DWORD flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
+  DWORD flags = CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
+  if (hidden) {
+    flags |= CREATE_NO_WINDOW;
+  }
   BOOL started = CreateProcessW(
       wexe.empty() ? nullptr : wexe.c_str(), buffer.data(), nullptr, nullptr,
       log != INVALID_HANDLE_VALUE ? TRUE : FALSE, flags, nullptr,

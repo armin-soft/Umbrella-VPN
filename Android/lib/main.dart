@@ -331,6 +331,12 @@ Future<void> main(List<String> arguments) async {
       native,
       service: UpdateService(preferredAbi: deviceAbi),
     );
+    window.onVisibilityChanged = () {
+      final bool visible = window.isVisible;
+      motion.setAppVisible(visible);
+      vpn.setAppVisible(visible);
+      auth.setAppVisible(visible);
+    };
     await OccasionService.instance.load();
 
     runApp(

@@ -1534,6 +1534,23 @@ void main() {
       final String sysOps = read('packages/umbrella_native/windows/system_ops.cpp');
       expect(sysOps.contains('server_status != ERROR_SUCCESS'), isTrue);
       expect(sysOps.contains('disable_status != ERROR_SUCCESS'), isTrue);
+      expect(sysOps.contains('if (hidden) {\n    flags |= CREATE_NO_WINDOW;\n  }'), isTrue);
+      expect(sysOps.contains('std::find(buffer, buffer + max_chars'), isTrue);
+
+      final String winWindow = read('windows/runner/win32_window.cpp');
+      expect(winWindow.contains('GetDpiForWindowSafe'), isFalse);
+
+      final String scannerCpp = read('packages/umbrella_native/windows/security_scanner.cpp');
+      expect(scannerCpp.contains('std::find(buf, buf + max_chars'), isTrue);
+      expect(scannerCpp.contains('std::find(wptr, wptr + max_chars'), isTrue);
+
+      final String utilsDart = read('lib/core/utils.dart');
+      expect(utilsDart.contains("'0931'"), isFalse);
+      expect(utilsDart.contains("'0932'"), isFalse);
+      expect(utilsDart.contains("'0934'"), isFalse);
+
+      final String httpsProxy = read('lib/vpn/https_ad_filter_proxy.dart');
+      expect(httpsProxy.contains('if (buffered.wasChunked)'), isTrue);
     });
   });
 }

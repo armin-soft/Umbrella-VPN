@@ -476,8 +476,10 @@ class UpdateService {
   }) async {
     final bool includeBeta = channel == UpdateChannel.beta;
     if (AppConfig.updateManifestUrl.isNotEmpty) {
-      final UpdateInfo? direct =
-          await _fetchManifest(AppConfig.updateManifestUrl);
+      final UpdateInfo? direct = await _fetchManifest(
+        AppConfig.updateManifestUrl,
+        channel: channel,
+      );
       if (direct != null) {
         return (
           available: direct.isNewer && hasValidSha256(direct.sha256)
@@ -516,7 +518,10 @@ class UpdateService {
     return (available: best, releases: all);
   }
 
-  Future<UpdateInfo?> _fetchManifest(String url) async {
+  Future<UpdateInfo?> _fetchManifest(
+    String url, {
+    UpdateChannel channel = UpdateChannel.stable,
+  }) async {
     try {
       final http.Response res = await _client
           .get(Uri.parse(url), headers: _headers)
@@ -525,7 +530,12 @@ class UpdateService {
       final Map<String, dynamic> map = JsonX.asMap(
         jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true)),
       );
-      return _accept(map);
+      final UpdateInfo? candidate = _accept(map);
+      if (candidate == null) return null;
+      if (channel == UpdateChannel.stable && candidate.preRelease) {
+        return null;
+      }
+      return candidate;
     } on Exception {
       return null;
     }
@@ -553,6 +563,10 @@ class UpdateService {
             await _parseGithubRelease(map, includePreReleases: includePreReleases);
         if (parsed != null) items.add(parsed);
       }
+      items.sort(
+        (UpdateInfo a, UpdateInfo b) =>
+            UpdateInfo.compareVersions(b.version, a.version),
+      );
       return items;
     } on Exception {
       _releaseListFailed = true;

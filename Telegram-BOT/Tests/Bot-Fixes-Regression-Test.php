@@ -495,4 +495,40 @@ $Dart = (string)file_get_contents(dirname(__DIR__, 2) . '/' . $DartRel);
 check(str_contains($Dart, 'final String challenge = _challenge;') && str_contains($Dart, 'challenge: challenge'), $DartRel . ' captures challenge before clearing it during signOut');
 }
 
+// ---------------------------------------------------------------------------
+// 5. Dispatcher channel-guard exemption, Subscription refund & custom price,
+//    atomic AppGateway claim & Menu guard, App-Link Flow cleanup, Schema.SQL sync
+// ---------------------------------------------------------------------------
+$DispatcherSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Dispatcher.php');
+check(
+    str_contains($DispatcherSrc, "str_starts_with(\$Callback, 'app_approve:')") &&
+    str_contains($DispatcherSrc, "str_starts_with(\$Callback, 'app_deny:')"),
+    'Dispatcher allows app_approve:/app_deny: callbacks before channelGuard'
+);
+
+$SubSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Subscription.php');
+check(
+    str_contains($SubSrc, "BotConfig::getPlanPrice('1')") &&
+    !str_contains($SubSrc, "Environment::get('PLAN_PRICE_1')"),
+    'Subscription customPlansMenu reads live BotConfig::getPlanPrice(1)'
+);
+check(
+    str_contains($SubSrc, 'float $Refund_Amount = 0.0') &&
+    str_contains($SubSrc, "Repository::addMoney(\$User_ID, \$Refund_Amount, 'بازگشت وجه اشتراک (خطا در تمدید)', 'bot')"),
+    'Subscription::renewSubscription refunds wallet balance on panel update failure'
+);
+
+$AppLinkSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/App-Link.php');
+check(!str_contains($AppLinkSrc, "'Step'"), 'App-Link omits unsupported Step column from updateUserSession');
+
+$GatewaySrc = (string)file_get_contents(dirname(__DIR__) . '/Core/App/App-Gateway.php');
+check(str_contains($GatewaySrc, "method_exists('Repository', 'claimOnceNotice')"), 'AppGateway::claimAppSettingOnce delegates to atomic Repository::claimOnceNotice');
+$SecAlertPos = strpos($GatewaySrc, "['text' => '🛡گزارش کامل سپر امنیتی'");
+check($SecAlertPos !== false && str_contains(substr($GatewaySrc, $SecAlertPos, 260), "class_exists('Menu')"), 'AppGateway::processSecurityAlert guards Menu::userHome()');
+
+$SchemaSqlSrc = (string)file_get_contents(dirname(__DIR__) . '/Database/Schema.SQL');
+foreach (['App_Cancelled_Payments', 'App_Device_Limits', 'App_Bypass_Settings', 'Auto_Renew_Plan', 'Actor_ID', 'Custom_GB', 'Ticket_Category', 'Ticket_Priority'] as $ColOrTable) {
+    check(str_contains($SchemaSqlSrc, $ColOrTable), "Schema.SQL includes {$ColOrTable}");
+}
+
 echo "OK bot fixes regression suite ({$Passed} assertions)\n";

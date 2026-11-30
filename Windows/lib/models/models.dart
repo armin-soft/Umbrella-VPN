@@ -2292,7 +2292,7 @@ class SecurityScanResult {
   factory SecurityScanResult.fromJson(Map<String, dynamic> map) {
     final List<SecurityThreat> items = JsonX.asList(map['threats'])
         .map((Object? item) => SecurityThreat.fromJson(JsonX.asMap(item)))
-        .where((SecurityThreat t) => t.key.isNotEmpty)
+        .where((SecurityThreat t) => t.key.isNotEmpty || t.name.isNotEmpty)
         .toList();
     return SecurityScanResult(
       clean: items.isEmpty && JsonX.boolean(map['clean'], fallback: true),

@@ -172,10 +172,7 @@ class IranPhone {
     '0904': MobileOperator.irancell,
     '0905': MobileOperator.irancell,
     '0930': MobileOperator.irancell,
-    '0931': MobileOperator.irancell,
-    '0932': MobileOperator.irancell,
     '0933': MobileOperator.irancell,
-    '0934': MobileOperator.irancell,
     '0935': MobileOperator.irancell,
     '0936': MobileOperator.irancell,
     '0937': MobileOperator.irancell,
@@ -186,12 +183,6 @@ class IranPhone {
     '0921': MobileOperator.rightel,
     '0922': MobileOperator.rightel,
     '0923': MobileOperator.rightel,
-    '0924': MobileOperator.rightel,
-    '0925': MobileOperator.rightel,
-    '0926': MobileOperator.rightel,
-    '0927': MobileOperator.rightel,
-    '0928': MobileOperator.rightel,
-    '0929': MobileOperator.rightel,
   };
 
   /// همان قاعده سرور: ارقام لاتین، تبدیل +۹۸ و ۰۰۹۸ به ۰۹.

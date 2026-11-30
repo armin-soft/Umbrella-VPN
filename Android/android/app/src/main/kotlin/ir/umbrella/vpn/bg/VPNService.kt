@@ -5,7 +5,9 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import com.hiddify.core.libbox.Notification
 import com.hiddify.core.libbox.TunOptions
@@ -14,9 +16,6 @@ import ir.umbrella.vpn.UmbrellaApplication
 import ir.umbrella.vpn.constant.PerAppProxyMode
 import ir.umbrella.vpn.ktx.toIpPrefix
 import ir.umbrella.vpn.ktx.toList
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 
 class VPNService : VpnService(), PlatformInterfaceWrapper {
     companion object {
@@ -49,8 +48,10 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
     }
 
     override fun onRevoke() {
-        runBlocking {
-            withContext(Dispatchers.Main) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            service.onRevoke()
+        } else {
+            Handler(Looper.getMainLooper()).post {
                 service.onRevoke()
             }
         }

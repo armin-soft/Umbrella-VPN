@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:umbrella_vpn/core/app_config.dart';
 import 'package:umbrella_vpn/core/persian.dart';
 import 'package:umbrella_vpn/core/storage.dart';
+import 'package:umbrella_vpn/core/utils.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
 import 'package:umbrella_vpn/platform/services.dart';
@@ -360,6 +361,87 @@ void main() {
         contains('۱۶:۰۰'),
       );
       expect(Fa.packageTitleFa(1), contains('۲۴ ساعت'));
+    });
+  });
+
+  group('Android update sorting, manifest channel guard, & operator prefixes', () {
+    test('UpdateInfo normalizes -android suffix and sorts/filters releases accurately', () async {
+      expect(UpdateInfo.isPreReleaseTag('v1.0.5-android'), isFalse);
+      expect(UpdateInfo.isPreReleaseTag('v1.0.5-beta.1-android'), isTrue);
+      expect(UpdateInfo.normalizeVersion('v1.0.5-android'), '1.0.5');
+      expect(UpdateInfo.normalizeVersion('v1.0.5-rc.2-android'), '1.0.5-rc.2');
+
+      const String h1 =
+          '1111111111111111111111111111111111111111111111111111111111111111';
+      const String h2 =
+          '2222222222222222222222222222222222222222222222222222222222222222';
+      final MockClient client = MockClient((http.Request req) async {
+        if (req.url.toString() == AppConfig.releasesListApiUrl) {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'tag_name': 'v9.0.1-android',
+                  'prerelease': false,
+                  'draft': false,
+                  'assets': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'name': 'UmbrellaVPN-9.0.1-arm64-v8a.apk',
+                      'browser_download_url':
+                          'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/v9.0.1-android/UmbrellaVPN-9.0.1-arm64-v8a.apk',
+                      'digest': 'sha256:$h1',
+                    },
+                  ],
+                },
+                <String, dynamic>{
+                  'tag_name': 'v9.2.0-android',
+                  'prerelease': false,
+                  'draft': false,
+                  'assets': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'name': 'UmbrellaVPN-9.2.0-arm64-v8a.apk',
+                      'browser_download_url':
+                          'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/v9.2.0-android/UmbrellaVPN-9.2.0-arm64-v8a.apk',
+                      'digest': 'sha256:$h2',
+                    },
+                  ],
+                },
+              ]),
+            ),
+            200,
+          );
+        }
+        return http.Response('', 404);
+      });
+
+      final UpdateService svc = UpdateService(client: client, preferredAbi: 'arm64-v8a');
+      final ({UpdateInfo? available, List<UpdateInfo> releases}) cat =
+          await svc.fetchCatalog(channel: UpdateChannel.stable);
+      expect(cat.releases, hasLength(2));
+      expect(cat.releases.first.version, '9.2.0');
+      expect(cat.releases.last.version, '9.0.1');
+      expect(cat.available?.version, '9.2.0');
+      client.close();
+    });
+
+    test('SecurityScanResult.fromJson keeps threats with key or name and IranPhone avoids wrong operator guesses', () {
+      final SecurityScanResult res = SecurityScanResult.fromJson(<String, dynamic>{
+        'clean': false,
+        'threats': <Map<String, dynamic>>[
+          <String, dynamic>{'key': 'vpn:only_key', 'name': ''},
+          <String, dynamic>{'key': '', 'name': 'Only Name'},
+        ],
+      });
+      expect(res.threats, hasLength(2));
+      expect(res.clean, isFalse);
+
+      expect(IranPhone.operator('09121234567'), MobileOperator.mci);
+      expect(IranPhone.operator('09351234567'), MobileOperator.irancell);
+      expect(IranPhone.operator('09201234567'), MobileOperator.rightel);
+      expect(IranPhone.operator('09311234567'), MobileOperator.unknown);
+      expect(IranPhone.operator('09321234567'), MobileOperator.unknown);
+      expect(IranPhone.operator('09341234567'), MobileOperator.unknown);
+      expect(IranPhone.operator('09241234567'), MobileOperator.unknown);
     });
   });
 }

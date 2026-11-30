@@ -59,7 +59,10 @@ CREATE TABLE IF NOT EXISTS `User_Sessions` (
 `Ticket_Subject` VARCHAR(255) NULL,
 `Ticket_Description` TEXT NULL,
 `Ticket_Media_JSON` TEXT NULL,
+`Ticket_Category` VARCHAR(20) NULL DEFAULT 'other',
+`Ticket_Priority` VARCHAR(20) NULL DEFAULT 'medium',
 `Custom_Days` INT NULL,
+`Custom_GB` DECIMAL(12,2) NULL,
 `Template_Code` VARCHAR(50) NULL,
 `Pending_Plan` VARCHAR(100) NULL,
 `Pending_Payment` VARCHAR(255) NULL,
@@ -108,6 +111,7 @@ ALTER TABLE `Users` ADD COLUMN `Tags` VARCHAR(255) NULL;
 ALTER TABLE `Users` ADD COLUMN `Total_Recharge` DECIMAL(18,0) NOT NULL DEFAULT 0;
 ALTER TABLE `Users` ADD COLUMN `Total_Spent` DECIMAL(18,0) NOT NULL DEFAULT 0;
 ALTER TABLE `Users` ADD COLUMN `Last_Login_At` TIMESTAMP NULL;
+ALTER TABLE `Users` ADD COLUMN `Auto_Renew_Plan` VARCHAR(50) NULL;
 
 CREATE TABLE IF NOT EXISTS `Transactions` (
 `ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -117,6 +121,7 @@ CREATE TABLE IF NOT EXISTS `Transactions` (
 `Balance_Before` DECIMAL(18,0) NOT NULL DEFAULT 0,
 `Balance_After` DECIMAL(18,0) NOT NULL DEFAULT 0,
 `Description` TEXT NULL,
+`Source` VARCHAR(30) NOT NULL DEFAULT 'admin',
 `Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 PRIMARY KEY (`ID`),
 KEY `IDX_Transactions_User_ID` (`User_ID`),
@@ -131,6 +136,8 @@ CREATE TABLE IF NOT EXISTS `Subscription_Logs` (
 `Days` INT NULL,
 `Usage_GB` DECIMAL(10,2) NULL,
 `Server_Response` TEXT NULL,
+`Source` VARCHAR(30) NOT NULL DEFAULT 'admin',
+`Actor_ID` BIGINT NULL,
 `Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 PRIMARY KEY (`ID`),
 KEY `IDX_Subscription_Logs_User_ID` (`User_ID`),
@@ -166,7 +173,7 @@ CREATE TABLE IF NOT EXISTS `Tickets` (
 `ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 `User_ID` BIGINT NOT NULL,
 `Subject` VARCHAR(255) NOT NULL,
-`Category` ENUM('financial','technical','sales','other') NOT NULL DEFAULT 'other',
+`Category` ENUM('financial','technical','sales','account','other') NOT NULL DEFAULT 'other',
 `Priority` ENUM('low','medium','high','urgent') NOT NULL DEFAULT 'medium',
 `Status` ENUM('open','pending','answered','closed') NOT NULL DEFAULT 'open',
 `Assigned_Admin` BIGINT NULL,
@@ -419,4 +426,37 @@ CREATE TABLE IF NOT EXISTS `App_Promo_Media` (
 `Image_Blob` MEDIUMBLOB NOT NULL,
 `Updated_At` INT UNSIGNED NOT NULL,
 PRIMARY KEY (`Media_Key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `App_Cancelled_Payments` (
+`Authority` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+`Telegram_ID` BIGINT NOT NULL,
+`Pending_Payment` VARCHAR(255) NOT NULL,
+`Pending_Topup` VARCHAR(100) NOT NULL,
+`Pending_Plan` TEXT NULL,
+`Pending_Custom_Plan` TEXT NULL,
+`Amount` DECIMAL(18,2) NOT NULL,
+`Credit` DECIMAL(18,2) NOT NULL,
+`Status` VARCHAR(16) NOT NULL DEFAULT 'pending',
+`Created_At` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+`Checked_At` TIMESTAMP NULL,
+`Settled_At` TIMESTAMP NULL,
+PRIMARY KEY (`Authority`),
+KEY `IDX_Cancelled_Recovery` (`Status`, `Checked_At`),
+KEY `IDX_Cancelled_User` (`Telegram_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `App_Device_Limits` (
+`Telegram_ID` BIGINT NOT NULL,
+`Max_Devices` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+`Updated_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+PRIMARY KEY (`Telegram_ID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `App_Bypass_Settings` (
+`User_UUID` VARCHAR(64) NOT NULL,
+`Iran` TINYINT(1) NOT NULL DEFAULT 0,
+`Domains` TEXT NULL,
+`Updated_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+PRIMARY KEY (`User_UUID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -3513,13 +3513,13 @@ class UpdateInfo {
   }
 
   /// تشخیص برچسب پیش انتشار (مانند `v1.0.40-beta.1`، `v1.0.40-rc.1`، `1.0.40.dev`).
-  /// پسوند پلتفرمی `-windows` به تنهایی پیش انتشار محسوب نمی شود.
+  /// پسوند پلتفرمی `-android` یا `-windows` به تنهایی پیش انتشار محسوب نمی شود.
   static bool isPreReleaseTag(String raw) {
     final String clean = raw
         .trim()
         .toLowerCase()
         .replaceFirst(RegExp(r'^v'), '')
-        .replaceFirst(RegExp(r'-windows$'), '');
+        .replaceFirst(RegExp(r'-(?:android|windows)$'), '');
     return RegExp(r'(?:[-.](?:alpha|beta|rc|pre|preview|dev|nightly|canary))')
         .hasMatch(clean);
   }
@@ -3529,7 +3529,7 @@ class UpdateInfo {
     final String stripped = raw
         .trim()
         .replaceFirst(RegExp(r'^[vV]'), '')
-        .replaceFirst(RegExp(r'-windows$', caseSensitive: false), '');
+        .replaceFirst(RegExp(r'-(?:android|windows)$', caseSensitive: false), '');
     final RegExpMatch? match = RegExp(
       r'^(\d+\.\d+\.\d+(?:[-.](?:alpha|beta|rc|pre|preview|dev|nightly|canary)(?:[.-]?\d+)?)?)',
       caseSensitive: false,
@@ -4335,7 +4335,7 @@ class SecurityScanResult {
   factory SecurityScanResult.fromJson(Map<String, dynamic> json) {
     final List<SecurityThreat> items = JsonX.asList(json['threats'])
         .map((Object? item) => SecurityThreat.fromJson(JsonX.asMap(item)))
-        .where((SecurityThreat t) => t.name.isNotEmpty)
+        .where((SecurityThreat t) => t.key.isNotEmpty || t.name.isNotEmpty)
         .toList();
     return SecurityScanResult(
       clean: items.isEmpty && JsonX.boolean(json['clean'], fallback: true),

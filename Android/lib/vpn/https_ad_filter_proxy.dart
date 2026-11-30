@@ -1338,7 +1338,23 @@ class HttpsAdFilterProxy {
         );
         if (!buffered.complete) {
           // اگر پاسخ از سقف حافظه بزرگ تر یا ناقص بود، بدون تغییر ارسال یا بسته می شود.
-          tlsClient.add(resHead.rawHeaderBytes);
+          if (buffered.wasChunked) {
+            final StringBuffer sb = StringBuffer()
+              ..write('${resHead.startLine}\r\n');
+            for (final MapEntry<String, String> h in resHead.headers) {
+              final String lk = h.key.toLowerCase();
+              if (lk == 'transfer-encoding' ||
+                  lk == 'content-length' ||
+                  lk == 'connection') {
+                continue;
+              }
+              sb.write('${h.key}: ${h.value}\r\n');
+            }
+            sb.write('Connection: close\r\n\r\n');
+            tlsClient.add(utf8.encode(sb.toString()));
+          } else {
+            tlsClient.add(resHead.rawHeaderBytes);
+          }
           if (buffered.bytes.isNotEmpty) {
             tlsClient.add(buffered.bytes);
           }

@@ -1786,10 +1786,16 @@ return 'نامشخص';
 }
 
 private static function claimAppSettingOnce(string $Key, string $Value = '1'): bool {
-if (!class_exists('Repository') || !method_exists('Repository', 'getSetting') || !method_exists('Repository', 'setSetting')) {
+if (!class_exists('Repository')) {
 return false;
 }
 try {
+if (method_exists('Repository', 'claimOnceNotice')) {
+return Repository::claimOnceNotice($Key, $Value);
+}
+if (!method_exists('Repository', 'getSetting') || !method_exists('Repository', 'setSetting')) {
+return false;
+}
 if (trim((string)Repository::getSetting($Key, '')) !== '') {
 return false;
 }
@@ -3841,11 +3847,14 @@ $MsgLines[] = '🔒 برای محافظت از امنیت حساب و جلوگی
 }
 
 $Message = implode("\n", $MsgLines);
-try {
-if (TelegramClient::sendReadableMessage($ChatId, null, $Message, TelegramClient::inlineKeyboard([
+$Security_Rows = [
 [['text' => '🛡گزارش کامل سپر امنیتی', 'callback_data' => 'user_security_shield']],
-Menu::userHome(),
-]))) {
+];
+if (class_exists('Menu') && method_exists('Menu', 'userHome')) {
+$Security_Rows[] = Menu::userHome();
+}
+try {
+if (TelegramClient::sendReadableMessage($ChatId, null, $Message, TelegramClient::inlineKeyboard($Security_Rows))) {
 $Notified = true;
 }
 } catch (Throwable $Error) {

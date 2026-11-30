@@ -1522,7 +1522,11 @@ void EnumerateUninstallRoot(HKEY root, const wchar_t* subkey,
         if (RegQueryValueExW(item, val, nullptr, &type,
                              reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
             (type == REG_SZ || type == REG_EXPAND_SZ)) {
-          return ExpandEnvVars(buf);
+          const size_t max_chars = std::min<size_t>(
+              sz / sizeof(wchar_t), sizeof(buf) / sizeof(wchar_t));
+          const size_t actual_chars =
+              static_cast<size_t>(std::find(buf, buf + max_chars, L'\0') - buf);
+          return ExpandEnvVars(std::wstring(buf, actual_chars));
         }
         return std::string();
       };
@@ -1671,13 +1675,21 @@ std::vector<RunEntry> EnumerateRunKeys() {
     while (RegEnumValueW(key, idx++, vname, &vname_len, nullptr, &type, data,
                          &data_len) == ERROR_SUCCESS) {
       if (type == REG_SZ || type == REG_EXPAND_SZ) {
-        std::wstring cmd_w(reinterpret_cast<wchar_t*>(data));
+        const size_t max_chars =
+            std::min<size_t>(data_len / sizeof(wchar_t), sizeof(data) / sizeof(wchar_t));
+        const wchar_t* wptr = reinterpret_cast<const wchar_t*>(data);
+        const size_t actual_chars =
+            static_cast<size_t>(std::find(wptr, wptr + max_chars, L'\0') - wptr);
+        std::wstring cmd_w(wptr, actual_chars);
+        const size_t vchars = std::min<size_t>(vname_len, sizeof(vname) / sizeof(wchar_t));
+        const size_t actual_vchars =
+            static_cast<size_t>(std::find(vname, vname + vchars, L'\0') - vname);
         RunEntry e;
         e.root = t.root;
         e.root_label = t.root_label;
         e.reg_path = t.path;
         e.reg_path_utf8 = t.path_utf8;
-        e.value_name = ToUtf8(vname);
+        e.value_name = ToUtf8(std::wstring(vname, actual_vchars));
         e.command = ExpandEnvVars(cmd_w);
         e.exe_path = ExtractExePathFromCommand(e.command);
         out.push_back(std::move(e));
@@ -3486,7 +3498,12 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                            &dlen) == ERROR_SUCCESS) {
         if ((vtype == REG_SZ || vtype == REG_EXPAND_SZ) &&
             std::wcscmp(vname, L"MRUList") != 0) {
-          const std::string cmd_str = ToUtf8(reinterpret_cast<wchar_t*>(vdata));
+          const size_t max_chars = std::min<size_t>(
+              dlen / sizeof(wchar_t), sizeof(vdata) / sizeof(wchar_t));
+          const wchar_t* wptr = reinterpret_cast<const wchar_t*>(vdata);
+          const size_t actual_chars =
+              static_cast<size_t>(std::find(wptr, wptr + max_chars, L'\0') - wptr);
+          const std::string cmd_str = ToUtf8(std::wstring(wptr, actual_chars));
           const std::string cmd_l = ToLowerAscii(cmd_str);
           const bool clickfix_script_exec =
               cmd_l.find("powershell") != std::string::npos ||
@@ -3514,7 +3531,10 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
               !IsUmbrellaSafeBinary(cmd_l) &&
               ((clickfix_script_exec && clickfix_payload) || clickfix_mshta);
           if (clickfix_mru) {
-            const std::string vn = ToUtf8(vname);
+            const size_t vchars = std::min<size_t>(vlen, sizeof(vname) / sizeof(wchar_t));
+            const size_t actual_vchars =
+                static_cast<size_t>(std::find(vname, vname + vchars, L'\0') - vname);
+            const std::string vn = ToUtf8(std::wstring(vname, actual_vchars));
             SecurityThreatEntry item;
             item.key = "reg_runmru:" + ToLowerAscii(vn);
             item.name = "فرمان مشکوک در تاریخچه اجرای ویندوز";
@@ -3956,27 +3976,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
             item.sha256 = sha;
             add_finding(std::move(item));
             return false;
-          }
-          if (binary_header) {
-            int amsi_media = 0;
-            if (amsi.ScanFile(wfull, &amsi_media)) {
-              const std::string sha = ComputeFileSha256(wfull);
-              SecurityThreatEntry item;
-              item.key = !sha.empty() ? ("dl:amsi_media:" + sha.substr(0, 16))
-                                      : ("dl:amsi_media:" + lower_fn);
-              item.name = "فایل رسانه ای بدافزاری (" + fname + ")";
-              item.category = "malicious_download";
-              item.severity = "critical";
-              item.target = full;
-              item.detail =
-                  "موتور امنیتی ویندوز این فایل صوتی یا ویدیویی را به عنوان بدافزار شناسایی کرد.";
-              item.remediation_kind = "file";
-              item.path = full;
-              item.process_name = fname;
-              item.sha256 = sha;
-              add_finding(std::move(item));
-              return false;
-            }
           }
           return true;
         }

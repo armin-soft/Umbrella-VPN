@@ -103,7 +103,9 @@ $Is_Start = $Callback === 'start' || $Callback === '/start'
 || mb_strtolower($Callback) === 'start'
 || $Text === '/start' || mb_strtolower($Text) === 'start'
 || preg_match('/^\/start(?:@\w+)? app_[a-f0-9]{32}$/D', $Text) === 1
-|| $Callback === 'بررسی عضویت کانال';
+|| $Callback === 'بررسی عضویت کانال'
+|| str_starts_with($Callback, 'app_approve:')
+|| str_starts_with($Callback, 'app_deny:');
 
 if (!$Is_Start && !UserFlow::checkChannelMembershipCached($Context->UserId)) {
 self::channelGuard($Context);

@@ -67,7 +67,7 @@ public static function bypassMenu(Context $Context): void {
 $Account = self::accountOrPrompt($Context);
 if ($Account === null) return;
 $Session = Repository::getUserSession($Context->UserId);
-if (($Session['Flow'] ?? '') === 'app:bypass_domains') Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Step' => 0]);
+if (($Session['Flow'] ?? '') === 'app:bypass_domains') Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Settings = AppBypass::load((string)$Account['uuid']);
 $Text = \Helper::userGreeting($Context, 'عبور مستقیم سایت ها')
 . '⚠️ سایت های این فهرست از اینترنت عادی و خارج از فیلترشکن باز می شوند؛ نشانی واقعی شما برای آن ها قابل مشاهده است.' . "\n"
@@ -96,7 +96,7 @@ self::bypassMenu($Context);
 
 public static function bypassDomainsStart(Context $Context): void {
 if (self::accountOrPrompt($Context) === null) return;
-Repository::updateUserSession($Context->UserId, ['Flow' => 'app:bypass_domains', 'Step' => 1]);
+Repository::updateUserSession($Context->UserId, ['Flow' => 'app:bypass_domains']);
 self::reply($Context, \Helper::userGreeting($Context, 'وارد کردن لینک')
 . "دامنه، لینک، IP یا CIDR را بفرستید. برای حذف، پیش از آن - بگذارید؛ نشانی های ثبت شده خارج از فیلترشکن باز می شوند.\nمثال: example.com یا 185.10.20.0/24 یا -example.com"
 . \Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('انصراف', 'app_bypass'), Menu::userHome()]));
@@ -305,7 +305,7 @@ self::filterDomainsMenu($Context);
 return;
 }
 
-Repository::updateUserSession($Context->UserId, ['Flow' => 'app:filter_domains', 'Step' => 1]);
+Repository::updateUserSession($Context->UserId, ['Flow' => 'app:filter_domains']);
 
 if ($Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, 'دامنه مورد نظر را ارسال کنید');
@@ -471,7 +471,7 @@ self::filterDomainsMenu($Context, 0, '🧹 تمام دامنه های سفارش
 private static function clearFilterDomainFlow(Context $Context): void {
 $Session = Repository::getUserSession($Context->UserId);
 if (is_array($Session) && (string)($Session['Flow'] ?? '') === 'app:filter_domains') {
-Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Step' => 0]);
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 }
 }
 

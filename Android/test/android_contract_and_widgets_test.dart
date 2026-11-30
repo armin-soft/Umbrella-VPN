@@ -1687,6 +1687,19 @@ void main() {
       expect(vpnService, contains('var hasInet6 = false'));
       expect(vpnService, contains('else if (hasInet4)'));
       expect(vpnService, contains('else if (hasInet6)'));
+      expect(vpnService, isNot(contains('runBlocking')));
+
+      final String mainActivity = File(
+        '${Directory.current.path}/android/app/src/main/kotlin/ir/umbrella/vpn/MainActivity.kt',
+      ).readAsStringSync();
+      expect(mainActivity, contains('methodHandler?.destroy()'));
+      expect(methodHandler, contains('fun destroy()'));
+
+      final String mainDart = File(
+        '${Directory.current.path}/lib/main.dart',
+      ).readAsStringSync();
+      expect(mainDart, contains('vpn.setAppVisible(visible)'));
+      expect(mainDart, contains('auth.setAppVisible(visible)'));
 
       final String grpcClientProvider = File(
         '${Directory.current.path}/android/app/src/main/kotlin/ir/umbrella/vpn/utils/GrpcClientProvider.kt',
