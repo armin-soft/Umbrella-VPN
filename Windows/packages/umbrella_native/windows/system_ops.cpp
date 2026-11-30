@@ -1755,7 +1755,7 @@ std::map<std::string, std::string> SystemOps::ResolveProcessLabels(
         prod_low.find(".exe") == std::string::npos) {
       return prod;
     }
-    return (!generic_desc ? desc : std::string());
+    return std::string();
   };
 
   std::unordered_map<std::string, std::wstring> running_paths;

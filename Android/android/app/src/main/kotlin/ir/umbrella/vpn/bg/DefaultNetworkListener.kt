@@ -61,6 +61,9 @@ object DefaultNetworkListener {
                         ) {
                             network = null
                             unregister()
+                            val stopErr = IllegalStateException("Network listener stopped")
+                            pendingRequests.forEach { it.response.completeExceptionally(stopErr) }
+                            pendingRequests.clear()
                         }
                     }
                     is NetworkMessage.Put -> {

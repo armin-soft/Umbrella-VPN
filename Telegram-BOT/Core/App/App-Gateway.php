@@ -4229,7 +4229,7 @@ $Lines[] = Helper::adminFooter();
 
 $Markup = class_exists('Menu') && method_exists('Menu', 'adminHome')
 ? TelegramClient::inlineKeyboard([Menu::adminHome()])
-: null;
+: [];
 TelegramClient::sendReadableMessage((int)$Admin_Id, null, implode("\n", $Lines), $Markup);
 }
 } catch (Throwable $Error) {

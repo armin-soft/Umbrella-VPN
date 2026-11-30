@@ -562,7 +562,7 @@ return self::cleanUsername((string)$Row['Username']);
 return '';
 }
 
-private static function isMonitorHtmlUserActive(array $Entry, array $LiveByUuid = []): bool {
+private static function isMonitorHtmlUserActive(array $Entry, array $LiveByUuid = [], bool $HasFullPanelList = false): bool {
 $DeviceRows = (array)($Entry['devices'] ?? []);
 $TrustedDevices = array_values(array_filter(
 $DeviceRows,
@@ -634,14 +634,19 @@ if ($Du !== '' && $Du !== '_') $Uuids[] = $Du;
 }
 $Uuids = array_values(array_unique($Uuids));
 if ($Uuids !== []) {
+$MatchedAnyPanelRow = false;
 $MatchedAnyActive = false;
 foreach ($Uuids as $Uid) {
 if (!isset($LiveByUuid[$Uid])) continue;
+$MatchedAnyPanelRow = true;
 $Srv = $LiveByUuid[$Uid];
-$SrvActive = !empty($Srv['is_active']) && (!array_key_exists('enable', $Srv) || !empty($Srv['enable']));
+$HasRawActive = array_key_exists('is_active', $Srv) || array_key_exists('enable', $Srv);
+$SrvActive = $HasRawActive
+? (!empty($Srv['is_active']) && (!array_key_exists('enable', $Srv) || !empty($Srv['enable'])))
+: (!empty($Srv['Server_Is_Active']) && (!array_key_exists('Server_Enable', $Srv) || !empty($Srv['Server_Enable'])));
 if (!$SrvActive) continue;
-$SrvLimit = (float)($Srv['usage_limit_GB'] ?? 0);
-$SrvUsed = (float)($Srv['current_usage_GB'] ?? 0);
+$SrvLimit = (float)($Srv['usage_limit_GB'] ?? ($Srv['Total_Usage_GB'] ?? 0));
+$SrvUsed = (float)($Srv['current_usage_GB'] ?? ($Srv['Used_Usage_GB'] ?? 0));
 if ($SrvLimit > 0.0 && $SrvUsed >= $SrvLimit) continue;
 $SrvExpired = false;
 if (class_exists('Common') && method_exists('Common', 'resolveServerSubscriptionTiming')) {
@@ -656,7 +661,9 @@ $MatchedAnyActive = true;
 break;
 }
 }
-if (!$MatchedAnyActive) {
+// ServerClient::liveUsers() omits accounts without telegram_id; only reject an
+// unmatched UUID when we have the full panel list or the user has a Telegram ID.
+if (!$MatchedAnyActive && ($HasFullPanelList || $MatchedAnyPanelRow || $TgId > 0)) {
 return false;
 }
 }
@@ -1355,13 +1362,35 @@ $UsersData = array_values($Grouped);
 }
 
 $LiveByUuid = [];
-if (class_exists('ServerClient') && method_exists('ServerClient', 'liveUsers')) {
+$HasFullPanelList = false;
+if (class_exists('ServerClient') && method_exists('ServerClient', 'listUsers')) {
+try {
+$ListRes = ServerClient::listUsers();
+$ListStatus = (int)($ListRes['StatusCode'] ?? 0);
+$ListRows = $ListRes['Json'] ?? null;
+if ($ListStatus >= 200 && $ListStatus < 300 && is_array($ListRows) && $ListRows !== []) {
+foreach ($ListRows as $SrvRow) {
+if (!is_array($SrvRow)) continue;
+$SrvUuid = trim((string)($SrvRow['uuid'] ?? ($SrvRow['Client_ID'] ?? '')));
+if ($SrvUuid !== '') {
+$LiveByUuid[$SrvUuid] = $SrvRow;
+}
+}
+if ($LiveByUuid !== []) {
+$HasFullPanelList = true;
+}
+}
+} catch (Throwable) {}
+}
+if ($LiveByUuid === [] && class_exists('ServerClient') && method_exists('ServerClient', 'liveUsers')) {
 try {
 $LiveRows = ServerClient::liveUsers();
 if (is_array($LiveRows)) {
 foreach ($LiveRows as $SrvRow) {
-if (is_array($SrvRow) && !empty($SrvRow['uuid'])) {
-$LiveByUuid[trim((string)$SrvRow['uuid'])] = $SrvRow;
+if (!is_array($SrvRow)) continue;
+$SrvUuid = trim((string)($SrvRow['uuid'] ?? ($SrvRow['Client_ID'] ?? '')));
+if ($SrvUuid !== '') {
+$LiveByUuid[$SrvUuid] = $SrvRow;
 }
 }
 }
@@ -1370,7 +1399,7 @@ $LiveByUuid[trim((string)$SrvRow['uuid'])] = $SrvRow;
 
 $PreparedUsers = [];
 foreach ($UsersData as $Entry) {
-if (!self::isMonitorHtmlUserActive($Entry, $LiveByUuid)) {
+if (!self::isMonitorHtmlUserActive($Entry, $LiveByUuid, $HasFullPanelList)) {
 continue;
 }
 $DeviceRows = (array)($Entry['devices'] ?? []);
@@ -2284,8 +2313,8 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::appDevicesMenu($Context, (int)$Result['page']);
 }
 
-private static function listText(string $Text): string {
-$Text = mb_substr(trim((string)preg_replace('/[\s\p{C}]+/u', ' ', $Text)), 0, 100);
+private static function listText(string $Text, int $MaxLen = 100): string {
+$Text = mb_substr(trim((string)preg_replace('/[\s\p{C}]+/u', ' ', $Text)), 0, max(1, $MaxLen));
 return htmlspecialchars(str_replace(['*', '`', '[', ']'], ['＊', '｀', '［', '］'], $Text !== '' ? $Text : 'ثبت نشده'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 

@@ -1031,9 +1031,23 @@ class MethodHandler(
                 }
                 val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                     ?: return@runCatching false
-                resolver.openOutputStream(uri)?.use { out ->
-                    out.write(derBytes)
-                    out.flush()
+                val stream = resolver.openOutputStream(uri)
+                if (stream == null) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    return@runCatching false
+                }
+                val wrote = runCatching {
+                    stream.use { out ->
+                        out.write(derBytes)
+                        out.flush()
+                    }
+                    true
+                }.getOrElse {
+                    runCatching { resolver.delete(uri, null, null) }
+                    false
+                }
+                if (!wrote) {
+                    return@runCatching false
                 }
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)

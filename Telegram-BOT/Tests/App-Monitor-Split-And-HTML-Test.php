@@ -229,8 +229,10 @@ final class BotIdentity { public static function link(): string { return 'https:
 final class IppanelClient {}
 final class ServerClient {
 public static array $Live = [];
+public static ?array $List = null;
 public static function getUser(string $U): array { return ['StatusCode' => 200, 'Json' => []]; }
 public static function liveUsers(): array { return self::$Live; }
+public static function listUsers(): array { return self::$List ?? ['StatusCode' => 200, 'Json' => []]; }
 }
 final class SubscriptionFlow {}
 final class UserFlow {}
@@ -350,6 +352,7 @@ check(str_contains($HtmlAll, '>1001<') && str_contains($HtmlAll, '>1005<') && !s
 check(str_contains($HtmlAll, '@active_one') && substr_count($HtmlAll, 'نام کاربری:') === 1, 'global HTML export displays @username when present and omits it completely when missing');
 
 // Live panel map filters out users disabled on the panel even if DB row still says active
+ServerClient::$List = null;
 ServerClient::$Live = [
 ['uuid' => 'uuid-act-1', 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 10],
 ['uuid' => 'uuid-act-5', 'is_active' => false, 'enable' => false, 'usage_limit_GB' => 50, 'current_usage_GB' => 5],
@@ -357,6 +360,45 @@ ServerClient::$Live = [
 $ReportLive = AdminFlow::renderMonitorHtmlReport('all');
 $HtmlLive = (string)$ReportLive['html'];
 check((int)($ReportLive['summary']['users'] ?? -1) === 1 && str_contains($HtmlLive, 'کاربر فعال اول') && !str_contains($HtmlLive, 'کاربر فعال بدون یوزرنیم'), 'live panel status excludes panel-disabled user from HTML report');
+
+// Normalized ServerClient::liveUsers() schema (Client_ID, Server_Is_Active, Total_Usage_GB, Used_Usage_GB)
+ServerClient::$Live = [
+['Client_ID' => 'uuid-act-1', 'Server_Is_Active' => 1, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 50],
+['Client_ID' => 'uuid-act-5', 'Server_Is_Active' => 1, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5],
+];
+$ReportNorm = AdminFlow::renderMonitorHtmlReport('all');
+$HtmlNorm = (string)$ReportNorm['html'];
+check((int)($ReportNorm['summary']['users'] ?? -1) === 1 && !str_contains($HtmlNorm, 'کاربر فعال اول') && str_contains($HtmlNorm, 'کاربر فعال بدون یوزرنیم'), 'normalized liveUsers schema excludes quota-exhausted user from HTML report');
+
+// App-only (no Telegram ID) users checked accurately via ServerClient::listUsers(), while liveUsers() fallback does not drop unlinked app users
+Database::$Devices[] = [
+'ID' => 15, 'Device_ID' => 'dev-app-only-1', 'Device_Name' => 'App Only PC', 'Full_Name' => 'کاربر اپ بدون تلگرام',
+'Platform' => 'Windows', 'App_Version' => '1.0.4', 'Phone' => '09126666666', 'Telegram_ID' => 0,
+'User_UUID' => 'uuid-app-only-1', 'Is_Trusted' => 1, 'First_Seen_At' => '2026-11-28 10:00:00',
+'Last_Seen_At' => '2026-11-28 12:00:00', 'Last_IP' => '6.6.6.6', 'Owner_Name' => '', 'Owner_Username' => '',
+'Matched_Tg_ID' => null, 'Owner_Row_ID' => null,
+];
+ServerClient::$Live = [
+['Client_ID' => 'uuid-act-1', 'Server_Is_Active' => 1, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 10],
+['Client_ID' => 'uuid-act-5', 'Server_Is_Active' => 0, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5],
+];
+$ReportFallbackAppOnly = AdminFlow::renderMonitorHtmlReport('all');
+$HtmlFallbackAppOnly = (string)$ReportFallbackAppOnly['html'];
+check((int)($ReportFallbackAppOnly['summary']['users'] ?? -1) === 2 && str_contains($HtmlFallbackAppOnly, 'کاربر فعال اول') && str_contains($HtmlFallbackAppOnly, 'کاربر اپ بدون تلگرام') && !str_contains($HtmlFallbackAppOnly, 'کاربر فعال بدون یوزرنیم'), 'liveUsers fallback keeps unlinked app-only active users while filtering normalized server-disabled Telegram users');
+
+ServerClient::$List = [
+'StatusCode' => 200,
+'Json' => [
+['uuid' => 'uuid-act-1', 'telegram_id' => 1001, 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 10],
+['uuid' => 'uuid-act-5', 'telegram_id' => 1005, 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 5],
+['uuid' => 'uuid-app-only-1', 'telegram_id' => 0, 'is_active' => false, 'enable' => false, 'usage_limit_GB' => 50, 'current_usage_GB' => 5],
+],
+];
+$ReportFullList = AdminFlow::renderMonitorHtmlReport('all');
+$HtmlFullList = (string)$ReportFullList['html'];
+check((int)($ReportFullList['summary']['users'] ?? -1) === 2 && str_contains($HtmlFullList, 'کاربر فعال اول') && str_contains($HtmlFullList, 'کاربر فعال بدون یوزرنیم') && !str_contains($HtmlFullList, 'کاربر اپ بدون تلگرام'), 'ServerClient::listUsers excludes panel-disabled app-only user without Telegram ID');
+
+ServerClient::$List = null;
 ServerClient::$Live = [];
 
 echo "OK app_monitor_split_and_html_test ({$Checks} assertions)\n";
