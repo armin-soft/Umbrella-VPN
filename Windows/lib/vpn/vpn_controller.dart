@@ -1256,6 +1256,7 @@ class VpnController extends ChangeNotifier {
     _log.add('درخواست لغو اتصال از طرف کاربر.', level: 'warning');
     _setStatus(VpnStatus.disconnecting, 'لغو اتصال...');
     await _stopCores();
+    await _stopHttpsFilterProxy();
     await _disableProxy();
     _finishCancel();
   }
@@ -1336,6 +1337,7 @@ class VpnController extends ChangeNotifier {
       final bool wasCancelled = _cancelRequested;
       if (wasCancelled) {
         await _stopCores();
+        await _stopHttpsFilterProxy();
         await _disableProxy();
         _finishCancel();
       }
@@ -3575,7 +3577,8 @@ class VpnController extends ChangeNotifier {
       if (await _freeCorePorts()) {
         // پس از بستن فرایند مزاحم، یک مکث کوتاه برای آزاد شدن TIME_WAIT.
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        if ((await UmbrellaCore.heldReservedPorts()).isEmpty) {
+        if ((await UmbrellaCore.heldReservedPorts()).isEmpty &&
+            (await _heldPorts(UmbrellaCore.appPorts)).isEmpty) {
           return true;
         }
       }
@@ -3796,14 +3799,17 @@ class VpnController extends ChangeNotifier {
     List<int> ports, {
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    if (ports.isEmpty) {
+      return true;
+    }
     final DateTime deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
-      if ((await UmbrellaCore.heldReservedPorts()).isEmpty) {
+      if ((await _heldPorts(ports)).isEmpty) {
         return true;
       }
       await Future<void>.delayed(const Duration(milliseconds: 150));
     }
-    return (await UmbrellaCore.heldReservedPorts()).isEmpty;
+    return (await _heldPorts(ports)).isEmpty;
   }
 
   /// متن خوانا از صاحب های پورت، برای گزارش.
@@ -6033,6 +6039,7 @@ class VpnController extends ChangeNotifier {
     _autoSession = false;
     await _stopCoreBlockLogMonitor();
     await _stopCores();
+    await _stopHttpsFilterProxy();
     await _disableProxy();
     _statsTimer?.cancel();
     _healthTimer?.cancel();

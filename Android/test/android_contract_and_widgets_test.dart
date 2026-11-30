@@ -3684,6 +3684,10 @@ void main() {
       expect(vpnSrc.contains("adapter: !_activePlanTun ? 'Proxy' : 'AndroidVPN',"), isTrue);
       expect(vpnSrc.contains('proxyPort: 0, timeout: timeout'), isFalse);
 
+      final int failAt = vpnSrc.indexOf('Future<void> _failAndCleanup(');
+      final String failBody = vpnSrc.substring(failAt, failAt + 450);
+      expect(failBody.contains('await _stopHttpsFilterProxy();'), isTrue);
+
       final String subsSrc = File('$root/lib/state/subscription_controller.dart').readAsStringSync();
       expect(subsSrc.contains('_vpn.localProxyPort'), isTrue);
       expect(subsSrc.contains('_vpn.localProxyUser'), isTrue);

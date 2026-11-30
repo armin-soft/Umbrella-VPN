@@ -153,6 +153,7 @@ self::$Users[$Id]['Balance'] = $Bal - $Amount;
 return true;
 }
 public static function addSubscriptionLog(...$Args): void {}
+public static function schedule(string $Kind, int $Uid, int $Ts): void {}
 public static function getSmsTemplate(string $Name): ?string { return null; }
 public static function getBalance(int $Id): float { return (float)(self::$Users[$Id]['Balance'] ?? 0); }
 public static function userTickets(int $Id): array { return []; }
@@ -195,7 +196,7 @@ $Rows++;
 return new class($Rows) { public function __construct(private int $N) {} public function rowCount(): int { return $this->N; } };
 }
 public function fetch(string $Sql, array $Args = []): ?array {
-if (str_contains($Sql, 'FROM `App_Sessions` WHERE `Token_Hash` = ?')) {
+if (str_contains($Sql, 'FROM `App_Sessions`') && str_contains($Sql, '`Token_Hash` = ?')) {
 foreach (self::$Sessions as $S) {
 if ($S['Token_Hash'] === ($Args[0] ?? '')) return $S;
 }
@@ -203,6 +204,8 @@ if ($S['Token_Hash'] === ($Args[0] ?? '')) return $S;
 foreach (self::$SignInRequests as $R) {
 if ($R['Challenge'] === ($Args[0] ?? '')) return $R;
 }
+} elseif (str_contains($Sql, 'FROM `Users` WHERE `Telegram_ID` = ?')) {
+return Repository::getUser((int)($Args[0] ?? 0));
 }
 return null;
 }
@@ -276,6 +279,8 @@ public static function updateUser(...$Args): array { return ['StatusCode' => 200
 }
 
 final class PanelClient {
+public static function get(string $Uuid): ?array { return ['uuid' => $Uuid]; }
+public static function update(string $Uuid, array $D): ?array { return ['uuid' => $Uuid] + $D; }
 public static function findByPhone(string $Phone): ?array { return ['uuid' => 'uuid-1', 'name' => 'Ali']; }
 public static function findByTelegramId(int $Id): ?array { return ['uuid' => 'uuid-1', 'name' => 'Ali']; }
 }
@@ -296,6 +301,7 @@ public static function isNowruzMenuEnabled(): bool { return false; }
 public static function isNowruzSeasonActive(): bool { return false; }
 public static function isNowruzMenuConfigured(): bool { return false; }
 public static function hasClaimedNowruz(int $U = 0, string $Uid = '', ?string $S = null): bool { return false; }
+public static function markNowruzClaimed(int $U = 0, string $Uid = '', ?string $S = null): void {}
 public static function source(string $K): string { return 'env'; }
 public static function emergencyUrl(): string { return ''; }
 }
@@ -561,5 +567,65 @@ check((float)Repository::$Users[77]['Balance'] === 62600.5, 'creditStep accepts 
 
 $AutoRenewSrc = (string)file_get_contents(dirname(__DIR__) . '/Core/Subscription/Auto-Renew.php');
 check(str_contains($AutoRenewSrc, "Repository::addSubscriptionLog(\$User_ID, 'renew', \$Plan_Name, \$Days, (float)self::PLAN_GB, \$Resolved_Uuid, 'auto_renew')"), 'Auto-Renew logs successful auto-renewals in Subscription_Logs');
+check(str_contains($AutoRenewSrc, "'current_usage_GB' => 0"), 'Auto-Renew resets current_usage_GB on panel renewal');
+check(str_contains($SubSrc, "'current_usage_GB' => 0"), 'SubscriptionFlow::renewSubscription resets current_usage_GB on panel renewal');
+
+// ---------------------------------------------------------------------------
+// 7. claimSubscription releases cron lock on every exit path (try/finally outside exit)
+// ---------------------------------------------------------------------------
+$ClaimStart = strpos($GatewaySrc, 'private static function claimSubscription(');
+$ClaimEnd = $ClaimStart === false ? false : strpos($GatewaySrc, 'private static function claimSubscriptionLocked(', $ClaimStart);
+$ClaimBody = ($ClaimStart !== false && $ClaimEnd !== false)
+    ? substr($GatewaySrc, $ClaimStart, $ClaimEnd - $ClaimStart)
+    : '';
+check(
+    $ClaimBody !== ''
+    && str_contains($ClaimBody, 'finally {')
+    && str_contains($ClaimBody, 'Repository::releaseCronLock($LockKey);')
+    && !str_contains(substr($ClaimBody, strpos($ClaimBody, 'try {') ?: 0, (strpos($ClaimBody, 'finally {') ?: 0) - (strpos($ClaimBody, 'try {') ?: 0)), 'self::fail(')
+    && !str_contains(substr($ClaimBody, strpos($ClaimBody, 'try {') ?: 0, (strpos($ClaimBody, 'finally {') ?: 0) - (strpos($ClaimBody, 'try {') ?: 0)), 'self::ok('),
+    'claimSubscription never invokes exit-terminating self::ok/self::fail inside try/finally lock guard'
+);
+
+$ClaimToken = 'claim-lock-test-token';
+Database::$Sessions = [
+    [
+        'Token_Hash' => hash('sha256', $ClaimToken),
+        'User_UUID' => 'uuid-claim-1',
+        'Device_ID' => 'dev-claim-1',
+        'Telegram_ID' => 78,
+        'Device_Trusted' => 1,
+        'Revoked_At' => null,
+    ],
+];
+Repository::$Users[78] = ['Telegram_ID' => 78, 'Is_Blocked' => 1];
+Repository::$Locks = [];
+$ClaimMethod = new ReflectionMethod(AppGateway::class, 'claimSubscription');
+ob_start();
+try {
+    $ClaimMethod->invoke(null, ['token' => $ClaimToken, 'type' => 'free']);
+    check(false, 'blocked user claim should fail via AppGateway::fail');
+} catch (RuntimeException $Stop) {
+    check($Stop->getMessage() === '__GATEWAY_STOP__', 'claimSubscription aborted cleanly through AppGateway::fail');
+} finally {
+    $ClaimOut = (string)ob_get_clean();
+}
+check(str_contains($ClaimOut, '"account_blocked"'), 'blocked user claim returned account_blocked JSON error');
+check(Repository::$Locks === [], 'claimSubscription releases app_claim lock even when failing early');
+
+// ---------------------------------------------------------------------------
+// 8. Admin processUpdatePair online detection & User::hasActiveMenuSubscription spaced status
+// ---------------------------------------------------------------------------
+$AdminSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
+check(
+    str_contains($AdminSrc, "method_exists('Helper', 'parseServerTimeSafe')")
+    && str_contains($AdminSrc, '$Lo_Diff >= -300 && $Lo_Diff <= 300'),
+    'Admin::processUpdatePair parses server last_online via parseServerTimeSafe with bounded +/-300s window'
+);
+$UserSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/User.php');
+check(
+    str_contains($UserSrc, "'🚫غیر فعال'") && str_contains($UserSrc, "'غیر فعال'"),
+    'UserFlow::hasActiveMenuSubscription rejects spaced inactive statuses'
+);
 
 echo "OK bot fixes regression suite ({$Passed} assertions)\n";

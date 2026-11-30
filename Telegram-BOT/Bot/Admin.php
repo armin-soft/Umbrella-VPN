@@ -7076,8 +7076,11 @@ try {
 $Lo_Date = substr($Server_Last_Online, 0, 10);
 $Lo_Time = substr($Server_Last_Online, 11, 8);
 $Last_Online_Label = Helper::gregorianToJalali($Lo_Date) . ' - ' . Helper::formatTime($Lo_Time);
-$Lo_Stamp = strtotime($Server_Last_Online);
-if ($Lo_Stamp !== false && (time() - $Lo_Stamp) <= 300) { $Last_Online_Label = '🟢آنلاین'; }
+$Lo_Stamp = method_exists('Helper', 'parseServerTimeSafe')
+? Helper::parseServerTimeSafe($Server_Last_Online)
+: (int)strtotime($Server_Last_Online);
+$Lo_Diff = time() - $Lo_Stamp;
+if ($Lo_Stamp > 0 && $Lo_Diff >= -300 && $Lo_Diff <= 300) { $Last_Online_Label = '🟢آنلاین'; }
 }
 
 catch (Throwable) { $Last_Online_Label = $Server_Last_Online; }

@@ -1359,6 +1359,7 @@ class VpnController extends ChangeNotifier {
     _log.add('درخواست لغو اتصال از طرف کاربر.', level: 'warning');
     _setStatus(VpnStatus.disconnecting, 'لغو اتصال...');
     await _stopCores();
+    await _stopHttpsFilterProxy();
     await _disableProxy();
     _finishCancel();
   }
@@ -1440,6 +1441,7 @@ class VpnController extends ChangeNotifier {
       final bool wasCancelled = _cancelRequested;
       if (wasCancelled) {
         await _stopCores();
+        await _stopHttpsFilterProxy();
         await _disableProxy();
         _finishCancel();
       }
@@ -5347,6 +5349,7 @@ class VpnController extends ChangeNotifier {
     _autoSession = false;
     await _stopCoreBlockLogMonitor();
     await _stopCores();
+    await _stopHttpsFilterProxy();
     await _disableProxy();
     _statsTimer?.cancel();
     _healthTimer?.cancel();

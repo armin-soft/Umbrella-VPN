@@ -110,6 +110,7 @@ $Payload = [
 'start_date' => $Today,
 'package_days' => $Days,
 'usage_limit_GB' => self::PLAN_GB,
+'current_usage_GB' => 0,
 'is_active' => true,
 'enable' => true,
 'last_reset_time' => $Today,

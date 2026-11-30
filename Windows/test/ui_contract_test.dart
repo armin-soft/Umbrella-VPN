@@ -1551,6 +1551,15 @@ void main() {
 
       final String httpsProxy = read('lib/vpn/https_ad_filter_proxy.dart');
       expect(httpsProxy.contains('if (buffered.wasChunked)'), isTrue);
+
+      // _waitForPorts checks the actual requested port list, and HTTPS filter
+      // proxy stops cleanly on cancel and _failAndCleanup as well as disconnect.
+      final int waitPortsAt = vpn.indexOf('Future<bool> _waitForPorts(');
+      final String waitPortsBody = vpn.substring(waitPortsAt, waitPortsAt + 420);
+      expect(waitPortsBody.contains('await _heldPorts(ports)'), isTrue);
+      final int failAt = vpn.indexOf('Future<void> _failAndCleanup(');
+      final String failBody = vpn.substring(failAt, failAt + 450);
+      expect(failBody.contains('await _stopHttpsFilterProxy();'), isTrue);
     });
   });
 }

@@ -46,6 +46,7 @@ final class BotConfig {
     public static function robotVersion(): string { return '1.0.4'; }
     public static function getCustomMinDays(): int { return 1; }
     public static function getCustomMaxDays(): int { return 365; }
+    public static function markNowruzClaimed(int $Uid = 0, string $Uuid = '', ?string $Season = null): void {}
 }
 
 final class Repository {
@@ -188,6 +189,7 @@ final class TelegramClient {
     }
     public static function sendMessage(int $ChatId, string $Text, array $Markup = []): array { return self::record($ChatId, $Text); }
     public static function sendSystemMessage(int $ChatId, string $Text, array $Markup = []): array { return self::record($ChatId, $Text); }
+    public static function editMessageText(int $ChatId, int $MsgId, string $Text, array $Markup = []): array { return self::record($ChatId, $Text); }
     public static function editOrSendMessage(int $ChatId, ?int $MsgId, string $Text, array $Markup = []): void { self::record($ChatId, $Text); }
     public static function sendReadableMessage(int $ChatId, ?int $MsgId, string $Text, array $Markup = []): bool { self::record($ChatId, $Text); return true; }
     public static function sendDocument(int $ChatId, string $Path, string $Caption = '', array $Markup = []): array {
@@ -203,15 +205,21 @@ final class Common {
     public static function mainButton(): array { return Menu::userHome(); }
     public static function liveUser(array $U): array { return $U; }
     public static function syncSubscriptionFromServer(array $U, ?array $P = null): array { return $U; }
+    public static function subscriptionFieldsFromServer(array $Row, array $Local = []): array { return []; }
     public static function recordSubscriptionTiming(string $Uuid, int $Start, int $Days, string $Day): void {}
     public static function resolveServerSubscriptionTiming(array $Srv, ?array $User = null): array { return ['expires_at' => (int)($Srv['expires_at'] ?? 0)]; }
 }
 
 final class ServerClient {
     public static array $Live = [];
+    public static array $UpdatePayloads = [];
+    public static ?array $GetOverride = null;
     public static function liveUsers(): array { return self::$Live; }
-    public static function getUser(string $Uuid): array { return ['StatusCode' => 200, 'Json' => ['uuid' => $Uuid, 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 5]]; }
-    public static function updateUser(string $Uuid, array $Data): array { return ['StatusCode' => 200, 'Json' => $Data]; }
+    public static function getUser(string $Uuid): array { return self::$GetOverride ?? ['StatusCode' => 200, 'Json' => ['uuid' => $Uuid, 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 5]]; }
+    public static function updateUser(string $Uuid, array $Data): array {
+        self::$UpdatePayloads[] = [$Uuid, $Data];
+        return ['StatusCode' => 200, 'Json' => ['uuid' => $Uuid] + $Data];
+    }
     public static function addUser(array $Data): array { return ['StatusCode' => 200, 'Json' => array_merge($Data, ['uuid' => 'srv-uuid-1'])]; }
 }
 
@@ -379,15 +387,72 @@ $PreservedMsg = Helper::digitsToPersian("🆔آیدی: `777001`\n🆔شناسه 
 check(str_contains($PreservedMsg, '`777001`') && str_contains($PreservedMsg, '<code>777002</code>') && str_contains($PreservedMsg, '@ali_123'), 'Helper::digitsToPersian keeps numeric Telegram IDs and numeric usernames in English');
 check(str_contains($PreservedMsg, '`-1001234567890`') === false && str_contains($PreservedMsg, '۵ نفر'), 'Helper::digitsToPersian still localizes negative channel IDs and Persian counters');
 
-// 5. AutoRenew admin notice
+// 5. AutoRenew admin notice + current_usage_GB=0 reset on panel renewal
 Database::$DueRenewRows = [['Telegram_ID' => 777001, 'Auto_Renew_Plan' => '1', 'Balance' => 500000]];
 Repository::$Users[777001]['Expiration_Time_Stamp'] = time() + 3600;
 TelegramClient::$Sent = [];
 Repository::$SubLogs = [];
+ServerClient::$UpdatePayloads = [];
 AutoRenew::processDue(3);
 $AutoAdminMsg = end(TelegramClient::$Sent)['rendered'];
 check(str_contains($AutoAdminMsg, '@ali_tester') && str_contains($AutoAdminMsg, '`777001`') && !str_contains($AutoAdminMsg, '۷۷۷۰۰۱'), 'AutoRenew admin notice displays @username and English ID');
 check(count(Repository::$SubLogs) === 1 && Repository::$SubLogs[0][0] === 777001 && Repository::$SubLogs[0][1] === 'renew' && Repository::$SubLogs[0][6] === 'auto_renew', 'AutoRenew::processDue records renew subscription log with auto_renew source');
+check(count(ServerClient::$UpdatePayloads) >= 1 && (ServerClient::$UpdatePayloads[0][1]['current_usage_GB'] ?? -1) === 0, 'AutoRenew::processDue sends current_usage_GB=0 to reset prior panel usage');
+
+// 5b. SubscriptionFlow::renewSubscription resets current_usage_GB=0 & UserFlow::hasActiveMenuSubscription rejects spaced inactive states
+ServerClient::$UpdatePayloads = [];
+$RenewMethod = new ReflectionMethod(SubscriptionFlow::class, 'renewSubscription');
+$RenewSucceeded = false;
+$RenewMethod->invokeArgs(null, [$UserCtx1, '۱ ماهه', 100, 30, 'uuid-777001', 'paid', 0.0, &$RenewSucceeded]);
+check($RenewSucceeded === true && count(ServerClient::$UpdatePayloads) === 1 && (ServerClient::$UpdatePayloads[0][1]['current_usage_GB'] ?? -1) === 0, 'SubscriptionFlow::renewSubscription sends current_usage_GB=0 to reset panel usage');
+
+foreach (['🚫غیر فعال', 'غیر فعال', '🚫غیرفعال', 'غیرفعال'] as $InactiveStatus) {
+    check(UserFlow::hasActiveMenuSubscription([
+        'Client_ID' => 'uuid-inact',
+        'Subscription' => '۱ ماهه',
+        'Expiration_Time_Stamp' => time() + 86400,
+        'Client_Status' => $InactiveStatus,
+    ]) === false, "hasActiveMenuSubscription returns false for status: {$InactiveStatus}");
+}
+
+// 5c. AdminFlow::processUpdatePair parses server last_online in Asia/Tehran with bounded [-300, 300]s online check
+$AdminPairCtx = new Context([], 99, 99, 'Admin', true);
+$PairMethod = new ReflectionMethod(AdminFlow::class, 'processUpdatePair');
+$TehranTz = new DateTimeZone('Asia/Tehran');
+$MakePairPayload = static fn(int $Stamp): array => [
+    'StatusCode' => 200,
+    'Json' => [
+        'uuid' => 'uuid-777001',
+        'telegram_id' => 777001,
+        'name' => 'علی تست',
+        'usage_limit_GB' => 50,
+        'current_usage_GB' => 5,
+        'package_days' => 30,
+        'start_date' => date('Y-m-d'),
+        'is_active' => true,
+        'enable' => true,
+        'last_online' => (new DateTimeImmutable('@' . $Stamp))->setTimezone($TehranTz)->format('Y-m-d H:i:s'),
+    ],
+];
+
+ServerClient::$GetOverride = $MakePairPayload(time() + 7200);
+TelegramClient::$Sent = [];
+$PairMethod->invoke(null, $AdminPairCtx, '777001', 'uuid-777001');
+$FutureOut = implode("\n", array_column(TelegramClient::$Sent, 'rendered'));
+check(!str_contains($FutureOut, '🟢آنلاین'), 'processUpdatePair rejects future/UTC-skewed last_online timestamp');
+
+ServerClient::$GetOverride = $MakePairPayload(time() - 7200);
+TelegramClient::$Sent = [];
+$PairMethod->invoke(null, $AdminPairCtx, '777001', 'uuid-777001');
+$StaleOut = implode("\n", array_column(TelegramClient::$Sent, 'rendered'));
+check(!str_contains($StaleOut, '🟢آنلاین'), 'processUpdatePair rejects 2-hour-old last_online timestamp');
+
+ServerClient::$GetOverride = $MakePairPayload(time() - 60);
+TelegramClient::$Sent = [];
+$PairMethod->invoke(null, $AdminPairCtx, '777001', 'uuid-777001');
+$LiveOut = implode("\n", array_column(TelegramClient::$Sent, 'rendered'));
+check(str_contains($LiveOut, '🟢آنلاین'), 'processUpdatePair detects recent Asia/Tehran last_online within 5 minutes');
+ServerClient::$GetOverride = null;
 
 // 6. AdminFlow views: userMonitorList, userMonitorView, blockedList, deviceLimitUserView, financialReport, ticketAdminView
 $AdminCtx = new Context([], 99, 99, 'Admin', true, null, 'cb-adm', 20, null);

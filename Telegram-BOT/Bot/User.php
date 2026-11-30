@@ -677,7 +677,7 @@ if (!self::hasMenuSubscription($User) || !self::ownsCurrentSubscription($User)) 
 return false;
 }
 $Status = trim((string)($User['Client_Status'] ?? ''));
-if (in_array($Status, ['غیرفعال', '❌غیرفعال', '🚫غیرفعال', 'منقضی', 'پایان یافته', 'تمام شده'], true)) {
+if (in_array($Status, ['غیرفعال', '❌غیرفعال', '🚫غیرفعال', '🚫غیر فعال', 'غیر فعال', 'منقضی', 'پایان یافته', 'تمام شده'], true)) {
 return false;
 }
 if (isset($User['Server_Enable']) && (int)$User['Server_Enable'] === 0) {

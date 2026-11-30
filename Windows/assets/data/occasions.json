@@ -7,6 +7,7 @@
       "subtitle": "بلندترین شب سال، گرم و امن در کنار هم",
       "start": "12-15",
       "end": "12-22",
+      "calendar": "gregorian",
       "icon": "nightlight",
       "tint": "#C2185B"
     },
@@ -37,6 +38,7 @@
       "subtitle": "آتش و شادی؛ امن و بی خطر",
       "start": "03-11",
       "end": "03-20",
+      "calendar": "gregorian",
       "icon": "local_fire_department",
       "tint": "#EF6C00"
     },
@@ -46,6 +48,7 @@
       "subtitle": "روز طبیعت مبارک",
       "start": "04-01",
       "end": "04-02",
+      "calendar": "gregorian",
       "icon": "forest",
       "tint": "#558B2F"
     },
@@ -55,6 +58,7 @@
       "subtitle": "جشن مهر و دوستی",
       "start": "10-08",
       "end": "10-16",
+      "calendar": "gregorian",
       "icon": "favorite",
       "tint": "#AD1457"
     },

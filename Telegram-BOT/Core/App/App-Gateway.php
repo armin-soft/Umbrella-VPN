@@ -2400,34 +2400,49 @@ if (!Repository::tryCronLock($LockKey, 30)) {
 self::fail(409, 'busy', 'درخواست قبلی در حال پردازش است؛ چند ثانیه صبر کنید.');
 }
 
+$Outcome = ['fail' => [500, 'internal_error', 'فعال سازی در سرور ناموفق بود؛ کمی بعد دوباره تلاش کنید.']];
 try {
+$Outcome = self::claimSubscriptionLocked($UUID, $Type, $Session);
+} finally {
+Repository::releaseCronLock($LockKey);
+}
+
+if (isset($Outcome['fail'])) {
+[$FailStatus, $FailCode, $FailMsg] = $Outcome['fail'];
+self::fail((int)$FailStatus, (string)$FailCode, (string)$FailMsg);
+}
+
+self::ok(is_array($Outcome['ok'] ?? null) ? $Outcome['ok'] : []);
+}
+
+private static function claimSubscriptionLocked(string $UUID, string $Type, array $Session): array {
 $CurrentAccount = PanelClient::get($UUID);
 $User = self::resolveBotUser($UUID, (int)($Session['Telegram_ID'] ?? 0));
 $Uid = (int)($User['Telegram_ID'] ?? ($Session['Telegram_ID'] ?? 0));
 
 if ((int)($User['Is_Blocked'] ?? 0) === 1) {
-self::fail(403, 'account_blocked', 'حساب کاربری شما غیرفعال است.');
+return ['fail' => [403, 'account_blocked', 'حساب کاربری شما غیرفعال است.']];
 }
 
 if (self::userHasActivePlan($User, $CurrentAccount)) {
-self::fail(409, 'active_subscription', 'شما در حال حاضر اشتراک فعال دارید.');
+return ['fail' => [409, 'active_subscription', 'شما در حال حاضر اشتراک فعال دارید.']];
 }
 
 if ($Type === 'free') {
 $FreeKey = 'App_Free_Claimed_' . $UUID;
 if ((int)($User['Free_Plan_Claimed'] ?? 0) === 1
 || trim((string)Repository::getSetting($FreeKey, '')) === '1') {
-self::fail(409, 'already_claimed', 'اشتراک رایگان قبلاً برای این حساب فعال شده است.');
+return ['fail' => [409, 'already_claimed', 'اشتراک رایگان قبلاً برای این حساب فعال شده است.']];
 }
 $Name = '۱ روزه';
 $Gb = self::FREE_PLAN_GB;
 $Days = self::FREE_PLAN_DAYS;
 } else {
 if (!BotConfig::isNowruzMenuEnabled()) {
-self::fail(403, 'nowruz_disabled', 'اشتراک نوروزی در حال حاضر فعال نیست.');
+return ['fail' => [403, 'nowruz_disabled', 'اشتراک نوروزی در حال حاضر فعال نیست.']];
 }
 if (BotConfig::hasClaimedNowruz($Uid, $UUID)) {
-self::fail(409, 'already_claimed', 'اشتراک نوروزی قبلاً برای این حساب فعال شده است.');
+return ['fail' => [409, 'already_claimed', 'اشتراک نوروزی قبلاً برای این حساب فعال شده است.']];
 }
 $Name = 'نوروزی';
 $Gb = 5;
@@ -2450,7 +2465,7 @@ $Updated = PanelClient::update($UUID, [
 ]);
 
 if ($Updated === null || $Updated === []) {
-self::fail(502, 'panel_unavailable', 'فعال سازی در سرور ناموفق بود؛ کمی بعد دوباره تلاش کنید.');
+return ['fail' => [502, 'panel_unavailable', 'فعال سازی در سرور ناموفق بود؛ کمی بعد دوباره تلاش کنید.']];
 }
 
 if ($Type === 'free') {
@@ -2514,17 +2529,16 @@ self::notifyTelegramAppClaim($Uid, $UUID, $Type, $Name, $Gb, $Days, $UsageLimit,
 
 $Profile = self::accountPayloadWithExtras($Fresh, $UUID, $Uid);
 
-self::ok([
+return [
+'ok' => [
 'message' => $Type === 'free'
 ? 'اشتراک رایگان (۳ گیگابایت، ۲۴ ساعت تا ' . $ExpDisplay . ') فعال شد.'
 : 'اشتراک نوروزی (۵ گیگابایت، ۱۳ روز تا ' . $ExpDisplay . ') فعال شد.',
 'account' => $Profile,
 'filter' => self::filterPayload($UUID),
 'offers' => self::offersPayload($UUID, $Uid, $Fresh),
-]);
-} finally {
-Repository::releaseCronLock($LockKey);
-}
+],
+];
 }
 
 private static function fetchSubscription(array $Body): void {
