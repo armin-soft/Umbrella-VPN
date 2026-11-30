@@ -156,7 +156,7 @@ final class Database {
         if (str_contains($Q, 'Auto_Renew_Plan')) return self::$DueRenewRows;
         if (str_contains($Q, 'Total_Recharge')) return self::$TopRecharge;
         if (str_contains($Q, 'FROM `App_Devices`')) {
-            if (str_contains($Q, 'Telegram_ID = ?') && isset($P[0])) {
+            if ((str_contains($Q, '`Telegram_ID` = ?') || str_contains($Q, 'Telegram_ID = ?')) && isset($P[0])) {
                 return array_values(array_filter(self::$Devices, static fn(array $D): bool => (int)($D['Telegram_ID'] ?? 0) === (int)$P[0]));
             }
             return self::$Devices;
@@ -416,7 +416,7 @@ foreach (['🚫غیر فعال', 'غیر فعال', '🚫غیرفعال', 'غی�
 }
 
 // 5c. AdminFlow::processUpdatePair parses server last_online in Asia/Tehran with bounded [-300, 300]s online check
-$AdminPairCtx = new Context([], 99, 99, 'Admin', true);
+$AdminPairCtx = new Context([], 99, 99, 'Admin', true, null, 'cb-pair', 19, null);
 $PairMethod = new ReflectionMethod(AdminFlow::class, 'processUpdatePair');
 $TehranTz = new DateTimeZone('Asia/Tehran');
 $MakePairPayload = static fn(int $Stamp): array => [
