@@ -815,7 +815,9 @@ class SubscriptionController extends ChangeNotifier {
             problem: null,
           );
         }
-        fallbackError ??= resp;
+        if (!useProxy || resp.statusCode != 407) {
+          fallbackError ??= resp;
+        }
         if (resp.statusCode == 401 || resp.statusCode == 404) {
           return (
             response: resp,
@@ -851,7 +853,9 @@ class SubscriptionController extends ChangeNotifier {
             problem: null,
           );
         }
-        fallbackError ??= resp;
+        if (!identical(client, proxyClient) || resp.statusCode != 407) {
+          fallbackError ??= resp;
+        }
         if (resp.statusCode == 401 || resp.statusCode == 404) {
           return (
             response: resp,

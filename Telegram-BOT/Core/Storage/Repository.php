@@ -249,7 +249,7 @@ array_combine(['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'], ['0'
 }
 
 private static function localPhoneDigits(string $Text): string {
-$Digits = (string)preg_replace('/[^0-9]/', '', $Text);
+$Digits = (string)preg_replace('/[^0-9]/', '', self::latinDigits($Text));
 
 if ($Digits === '') {
 return '';

@@ -2378,7 +2378,7 @@ $Matches = $Database->fetchAll(
 'SELECT `Device_ID`, `User_UUID`, `Telegram_ID`, `Phone`, `Is_Trusted` FROM `App_Devices` WHERE `Device_ID` LIKE ? LIMIT 2',
 [$Prefix . '%']
 );
-if ($Prefix === '' || count($Matches) !== 1) {
+if ($Prefix === '' || count($Matches) !== 1 || !str_starts_with((string)($Matches[0]['Device_ID'] ?? ''), $Prefix)) {
 if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'دستگاه پیدا نشد؛ فهرست را تازه سازی کنید.', true);
 self::appDevicesMenu($Context, $Page);
 return;
@@ -4932,6 +4932,10 @@ return;
 }
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
+if ($Target <= 0) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+return;
+}
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target]);
 Repository::updateUserSession($Context->UserId, ['Flow' => $Add ? 'admin:credit_add_amount' : 'admin:credit_sub_amount']);
 $Name = self::targetDisplayName($Target, $User);

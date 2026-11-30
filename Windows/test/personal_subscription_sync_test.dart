@@ -504,5 +504,15 @@ void main() {
         isTrue,
       );
     });
+
+    test('SubscriptionController در خطای ۴۰۷ پروکسی مانع اجرای مسیر پشتیبان هسته نمی شود', () {
+      final String subs =
+          File('lib/state/subscription_controller.dart').readAsStringSync();
+      expect(subs.contains('if (!useProxy || resp.statusCode != 407)'), isTrue);
+      expect(
+        subs.contains('if (!identical(client, proxyClient) || resp.statusCode != 407)'),
+        isTrue,
+      );
+    });
   });
 }

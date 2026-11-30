@@ -628,4 +628,19 @@ check(
     'UserFlow::hasActiveMenuSubscription rejects spaced inactive statuses'
 );
 
+$RepoSrc = (string)file_get_contents(dirname(__DIR__) . '/Core/Storage/Repository.php');
+$LocalDigitsPos = strpos($RepoSrc, 'private static function localPhoneDigits(');
+check(
+    $LocalDigitsPos !== false && str_contains(substr($RepoSrc, $LocalDigitsPos, 200), 'self::latinDigits($Text)'),
+    'Repository::localPhoneDigits normalizes Persian/Arabic digits before stripping non-digits'
+);
+check(
+    str_contains($AdminSrc, "!str_starts_with((string)(\$Matches[0]['Device_ID'] ?? ''), \$Prefix)"),
+    'AdminFlow::toggleAppDevice verifies exact device prefix beyond SQL LIKE wildcards'
+);
+check(
+    str_contains($AdminSrc, "if (\$Target <= 0) {\nTelegramClient::sendMessage(\$Context->ChatId, self::header(\$Context) . \"ℹ️این کاربر هنوز حساب ربات تلگرام را متصل نکرده است"),
+    'AdminFlow::creditStep rejects unlinked app/panel targets before prompting for credit amount'
+);
+
 echo "OK bot fixes regression suite ({$Passed} assertions)\n";

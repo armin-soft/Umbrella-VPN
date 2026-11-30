@@ -179,4 +179,12 @@ $WinNightly = SystemNotifications::formatForWindowsApp($StoredRow[2], $StoredRow
 check($WinNightly['title'] === 'گزارش شبانه' && !str_contains($WinNightly['body'], "\n") && str_contains($WinNightly['body'], 'مصرف ۱۲٫۵ گیگابایت از ۵۰ گیگابایت (۲۵٪)') && str_contains($WinNightly['body'], 'مانده ۳۷٫۵ گیگابایت') && str_contains($WinNightly['body'], 'اعتبار ۱۸ روز'), 'Windows API receives concise single-line nightly summary');
 $WinSys = SystemNotifications::formatForWindowsApp('اعلان سیستمی آمبرلا', "👋سلام کاربر عزیز\n🎁*اشتراک یک ماهه شما با موفقیت تمدید گردید.*\n➖➖➖➖➖\n🌐سرور آمبرلا", 'info');
 check($WinSys['title'] === 'اشتراک تمدید شد' && $WinSys['level'] === 'success' && !str_contains($WinSys['body'], "\n") && !str_contains($WinSys['body'], 'سرور آمبرلا'), 'Windows API summarizes multi-line system notices cleanly');
+resetState();
+SystemNotifications::mirrorChat(7, '❌ خطا: پرداخت انجام نشد');
+$MirroredWarn = array_values(Database::$Notices)[0] ?? [];
+check(($MirroredWarn[4] ?? '') === 'warning', 'mirrorChat preserves emoji-inferred warning severity before stripEmojis');
+resetState();
+SystemNotifications::mirrorChat(7, '✅ عملیات با موفقیت انجام شد');
+$MirroredSuccess = array_values(Database::$Notices)[0] ?? [];
+check(($MirroredSuccess[4] ?? '') === 'success', 'mirrorChat preserves emoji-inferred success severity before stripEmojis');
 echo "OK system notices/channel restoration ($Count assertions)\n";

@@ -3692,6 +3692,7 @@ void main() {
       expect(subsSrc.contains('_vpn.localProxyPort'), isTrue);
       expect(subsSrc.contains('_vpn.localProxyUser'), isTrue);
       expect(subsSrc.contains('_vpn.localProxyPassword'), isTrue);
+      expect(subsSrc.contains('if (!identical(client, proxyClient) || resp.statusCode != 407)'), isTrue);
 
       final String methodKt = File('$root/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt').readAsStringSync();
       expect(methodKt.contains('proxyAuthenticator'), isTrue);

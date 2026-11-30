@@ -40,6 +40,9 @@ if (method_exists('Helper', 'digitsToPersian')) $RawTitle = Helper::digitsToPers
 $Title = $RawTitle;
 if (method_exists('Helper', 'stripZwnj')) $Body = Helper::stripZwnj($Body);
 if (method_exists('Helper', 'digitsToPersian')) $Body = Helper::digitsToPersian($Body);
+if ($Level === 'info' && $Title === 'اعلان سیستمی آمبرلا') {
+$Level = self::inferLevel($Body);
+}
 $Body = mb_substr(self::stripEmojis($Body), 0, 12000);
 if (trim($Body) === '') return 0;
 if ($Event === '') {
