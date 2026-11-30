@@ -1610,7 +1610,7 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   }
   if (chosen == nullptr) return stats;
 
-#ifdef IF_MAX_STRING_SIZE
+#if defined(_WIN32_WINNT) && (_WIN32_WINNT >= 0x0600) && defined(IF_MAX_STRING_SIZE)
   MIB_IF_ROW2 row2 = {};
   row2.InterfaceLuid = chosen->Luid;
   row2.InterfaceIndex = chosen->IfIndex;
