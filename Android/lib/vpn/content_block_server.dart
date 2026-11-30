@@ -1116,7 +1116,7 @@ ${fontFaceCss.toString()}    :root {
       <div class="card card-full">
         <div class="card-label">نشانی یا دامنه مسدودشده</div>
         <div class="domain-row">
-          <span class="domain-chip" id="blocked-domain">$safeDomain</span>
+          <span class="domain-chip" id="blocked-domain" data-domain="$safeDomainAttr">$safeDomain</span>
           <button type="button" class="btn btn-secondary" style="padding:7px 12px;font-size:12px;" onclick="copyDomain()">کپی دامنه</button>
         </div>
       </div>
@@ -1153,7 +1153,8 @@ ${fontFaceCss.toString()}    :root {
       }
     }
     function copyDomain() {
-      var text = "$safeDomainAttr";
+      var el = document.getElementById("blocked-domain");
+      var text = el ? el.getAttribute("data-domain") : "";
       if (!text) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text);

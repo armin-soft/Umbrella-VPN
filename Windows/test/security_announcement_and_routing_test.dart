@@ -15,6 +15,7 @@ import 'package:umbrella_vpn/core/persian.dart';
 import 'package:umbrella_vpn/core/safe_url_launcher.dart';
 import 'package:umbrella_vpn/core/storage.dart';
 import 'package:umbrella_vpn/core/theme.dart';
+import 'package:umbrella_vpn/core/ui_formatters.dart';
 import 'package:umbrella_vpn/data/gateway_client.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
@@ -29,6 +30,7 @@ import 'package:umbrella_vpn/ui/widgets/quick_connection_panel.dart';
 import 'package:umbrella_vpn/ui/widgets/security_shield_dialog.dart';
 import 'package:umbrella_vpn/ui/widgets/telegram_channel_dialog.dart';
 import 'package:umbrella_vpn/vpn/clash_api.dart';
+import 'package:umbrella_vpn/vpn/clash_config.dart';
 import 'package:umbrella_vpn/vpn/content_block_server.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
 import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
@@ -3111,6 +3113,39 @@ void main() {
       expect(scannerCpp.contains('\u200C'), isFalse);
       expect(systemOpsCpp.contains('winstore.app'), isTrue);
       expect(secCtrl.contains('ClashApi.friendlyProcessName('), isTrue);
+    });
+
+    test('پارس امن YAML خراب، فرمت دهی بدون پرش مکان نما، همگام سازی برچسب منبع و امنیت HTML صفحه مسدودی', () {
+      expect(ClashConfig.nodeNames('{{invalid: [yaml'), isEmpty);
+
+      const PersianDigitsFormatter fmt = PersianDigitsFormatter();
+      final TextEditingValue edited = fmt.formatEditUpdate(
+        const TextEditingValue(
+          text: '۰۹۱۲۳۴۵',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+        const TextEditingValue(
+          text: '۰۹۱۲9۳۴۵',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+      expect(edited.text, '۰۹۱۲۹۳۴۵');
+      expect(edited.selection.baseOffset, 5);
+
+      expect(const FilterSettings(updatedBy: 'android').sourceLabel, 'برنامه اندروید');
+      expect(const FilterSettings(updatedBy: 'windows').sourceLabel, 'برنامه ویندوز');
+
+      final String blockedHtml = ContentBlockServer.renderBlockedPageHtml(
+        details: const BlockedHostDetails(
+          domain: 'bad".example.test',
+          category: 'malicious_link',
+          categoryLabel: 'لینک مخرب',
+          reason: 'مسدود شد',
+          isSecurityThreat: true,
+        ),
+      );
+      expect(blockedHtml, contains('data-domain="bad&quot;.example.test"'));
+      expect(blockedHtml, isNot(contains('var text = "bad')));
     });
   });
 }

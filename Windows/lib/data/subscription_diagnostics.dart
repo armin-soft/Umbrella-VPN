@@ -120,7 +120,7 @@ class SubscriptionDiagnostics {
           url: source.url,
           status: status,
           nodes: 0,
-          bytes: body.length,
+          bytes: response.bodyBytes.length,
           problem: 'پاسخ ناموفق',
         );
       }
@@ -130,7 +130,7 @@ class SubscriptionDiagnostics {
         url: source.url,
         status: status,
         nodes: report.count,
-        bytes: body.length,
+        bytes: response.bodyBytes.length,
         problem: report.problems.take(1).join(' '),
       );
     } on Exception {

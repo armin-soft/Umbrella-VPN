@@ -552,11 +552,14 @@ class SecurityScannerController extends ChangeNotifier {
       if (quick == null) {
         return _lastResult;
       }
+      final int prevNeutralizedCount = _neutralizedEvents.length;
       final SecurityScanResult evaluated =
           await _evaluateScanResult(quick, updateLastResult: false);
       if (evaluated.hasThreats) {
         _lastMessage =
             'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
+        notifyListeners();
+      } else if (_neutralizedEvents.length != prevNeutralizedCount) {
         notifyListeners();
       }
       return evaluated;

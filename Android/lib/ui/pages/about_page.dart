@@ -208,10 +208,13 @@ class _PingTestButtonState extends State<_PingTestButton> {
     });
     final Stopwatch watch = Stopwatch()..start();
     bool ok = false;
+    final GatewayClient client = GatewayClient();
     try {
-      ok = await GatewayClient().ping();
+      ok = await client.ping();
     } on Exception {
       ok = false;
+    } finally {
+      client.close();
     }
     watch.stop();
     if (!mounted) {

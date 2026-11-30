@@ -596,7 +596,6 @@ class VpnController extends ChangeNotifier {
       return;
     }
     if (_status == VpnStatus.connected) {
-      _startCoreBlockLogMonitor();
       _scheduleFilterHotReload(next);
     } else if (!_status.active && !_status.busy) {
       _scheduleRuntimePrewarm();
@@ -4632,6 +4631,15 @@ class VpnController extends ChangeNotifier {
     }
     final int generation = _cancelGeneration;
     _setStatus(VpnStatus.switching, 'در حال جابه جایی مسیر اتصال...');
+    _statsTimer?.cancel();
+    _healthTimer?.cancel();
+    _ipTimer?.cancel();
+    _stopLiveMeasurement();
+    _connectedAt = null;
+    _activeCoreLogPath = '';
+    _stats = TunnelStats.empty;
+    _tunnelVerified = false;
+    await _stopCoreBlockLogMonitor();
     await _stopCores();
     await _disableProxy();
     await Future<void>.delayed(const Duration(milliseconds: 600));

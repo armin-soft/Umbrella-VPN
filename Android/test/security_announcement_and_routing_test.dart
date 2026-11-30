@@ -30,6 +30,7 @@ import 'package:umbrella_vpn/ui/widgets/quick_connection_panel.dart';
 import 'package:umbrella_vpn/ui/widgets/security_shield_dialog.dart';
 import 'package:umbrella_vpn/ui/widgets/telegram_channel_dialog.dart';
 import 'package:umbrella_vpn/vpn/clash_api.dart';
+import 'package:umbrella_vpn/vpn/clash_config.dart';
 import 'package:umbrella_vpn/vpn/content_block_server.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
 import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
@@ -3107,6 +3108,23 @@ void main() {
       expect(handlerKt.contains("substringBefore(':')"), isTrue);
       expect(secCtrl.contains('ClashApi.friendlyProcessName('), isTrue);
       expect(vpnCtrl.contains("p.contains(':')"), isTrue);
+      expect(scannerKt.contains('file.exists() && runCatching { file.delete() }'), isTrue);
+    });
+
+    test('پارس امن YAML خراب و امنیت HTML صفحه مسدودی در اندروید', () {
+      expect(ClashConfig.nodeNames('{{invalid: [yaml'), isEmpty);
+
+      final String blockedHtml = ContentBlockServer.renderBlockedPageHtml(
+        details: const BlockedHostDetails(
+          domain: 'bad".example.test',
+          category: 'malicious_link',
+          categoryLabel: 'لینک مخرب',
+          reason: 'مسدود شد',
+          isSecurityThreat: true,
+        ),
+      );
+      expect(blockedHtml, contains('data-domain="bad&quot;.example.test"'));
+      expect(blockedHtml, isNot(contains('var text = "bad')));
     });
   });
 }

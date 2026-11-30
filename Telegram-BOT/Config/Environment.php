@@ -33,6 +33,9 @@ $Value = trim($Value);
 if ($Value !== '' && str_starts_with($Value, "\xEF\xBB\xBF")) {
 $Value = trim(substr($Value, 3));
 }
+if (strlen($Value) >= 2 && (($Value[0] === '"' && $Value[-1] === '"') || ($Value[0] === "'" && $Value[-1] === "'"))) {
+$Value = substr($Value, 1, -1);
+}
 
 if ($Name !== '' && !array_key_exists($Name, $_SERVER)) {
 $_SERVER[$Name] = $Value;

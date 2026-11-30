@@ -823,7 +823,7 @@ if ($Approved) {
 try {
 if (class_exists('AppSchema') && method_exists('AppSchema', 'deduplicateTrustedDevices')) {
 AppSchema::deduplicateTrustedDevices(
-$Database,
+Database::getInstance(),
 (string)$Row['Device_ID'],
 (string)($Row['User_UUID'] ?? ''),
 $Telegram_Id,
@@ -1000,7 +1000,7 @@ Database::getInstance()->execute(
 `App_Version` = COALESCE(NULLIF(?, \'\'), `App_Version`),
 `Last_IP` = COALESCE(NULLIF(?, \'\'), `Last_IP`)
 WHERE `Device_ID` = ?',
-[$NowStr, substr($DeviceName, 0, 120), $PanelFullName, $PanelFullName, substr($Platform, 0, 60), substr($AppVersion, 0, 32), substr($ClientIp, 0, 64), $DeviceId]
+[$NowStr, mb_substr($DeviceName, 0, 120), $PanelFullName, $PanelFullName, mb_substr($Platform, 0, 60), mb_substr($AppVersion, 0, 32), substr($ClientIp, 0, 64), $DeviceId]
 );
 try {
 $TokenHash = trim((string)($Session['Token_Hash'] ?? ''));
@@ -4295,7 +4295,7 @@ error_log('[Umbrella-Bot][App-Auth] Client_ID stored in the bot DB no longer exi
 // Check previously linked app devices and verified sign-in requests as well,
 // covering app-registered users who have not yet opened the Telegram bot.
 $Prior_Device = Database::getInstance()->fetch(
-"SELECT `User_UUID`, `Telegram_ID` FROM `App_Devices`
+"SELECT `User_UUID`, `Telegram_ID`, `Full_Name` FROM `App_Devices`
 WHERE `Phone` = ? AND `User_UUID` IS NOT NULL AND `User_UUID` != ''
 ORDER BY `ID` DESC LIMIT 1",
 [$Phone]

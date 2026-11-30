@@ -601,18 +601,44 @@ std::string SystemOps::DefaultAdapterMac() {
   }
   if (addresses == nullptr) return std::string();
 
+  std::string fallback_mac;
   for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
     if (adapter->OperStatus != IfOperStatusUp) continue;
-    if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
+    if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK ||
+        adapter->IfType == IF_TYPE_TUNNEL) continue;
     if (adapter->PhysicalAddressLength < 6) continue;
     char text[32] = {0};
     snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
              adapter->PhysicalAddress[0], adapter->PhysicalAddress[1],
              adapter->PhysicalAddress[2], adapter->PhysicalAddress[3],
              adapter->PhysicalAddress[4], adapter->PhysicalAddress[5]);
-    return std::string(text);
+    bool has_physical_ipv4 = false;
+    for (auto* unicast = adapter->FirstUnicastAddress; unicast != nullptr;
+         unicast = unicast->Next) {
+      if (unicast->Address.lpSockaddr == nullptr) continue;
+      if (unicast->Address.lpSockaddr->sa_family != AF_INET) continue;
+      auto* ipv4 =
+          reinterpret_cast<sockaddr_in*>(unicast->Address.lpSockaddr);
+      if ((ntohl(ipv4->sin_addr.s_addr) & 0xFFFFFFF0u) == 0xAC130000u) {
+        continue;
+      }
+      char ip_text[INET_ADDRSTRLEN] = {0};
+      if (inet_ntop(AF_INET, &ipv4->sin_addr, ip_text, sizeof(ip_text)) ==
+          nullptr) {
+        continue;
+      }
+      if (strncmp(ip_text, "169.254.", 8) == 0) continue;
+      has_physical_ipv4 = true;
+      break;
+    }
+    if (has_physical_ipv4) {
+      return std::string(text);
+    }
+    if (fallback_mac.empty()) {
+      fallback_mac = std::string(text);
+    }
   }
-  return std::string();
+  return fallback_mac;
 }
 
 DeviceInfo SystemOps::CollectDeviceInfo() {
@@ -1584,8 +1610,19 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   }
   if (chosen == nullptr) return stats;
 
-  // GetIfEntry is available on every supported Windows version, unlike the
-  // netioapi helpers whose declarations depend on the SDK version.
+#ifdef IF_MAX_STRING_SIZE
+  MIB_IF_ROW2 row2 = {};
+  row2.InterfaceLuid = chosen->Luid;
+  row2.InterfaceIndex = chosen->IfIndex;
+  if (GetIfEntry2(&row2) == NO_ERROR) {
+    stats.rx_bytes = row2.InOctets;
+    stats.tx_bytes = row2.OutOctets;
+    stats.available = true;
+    stats.adapter = ToUtf8(chosen->FriendlyName);
+    return stats;
+  }
+#endif
+  // Fallback for environments where GetIfEntry2 is unavailable.
   MIB_IFROW row = {};
   row.dwIndex = chosen->IfIndex;
   if (GetIfEntry(&row) != NO_ERROR) return stats;

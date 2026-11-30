@@ -2030,11 +2030,13 @@ class ClashApi {
       final Map<String, dynamic> headers = <String, dynamic>{
         if (secret.isNotEmpty) 'Authorization': 'Bearer $secret',
       };
-      return await WebSocket.connect(
+      final WebSocket socket = await WebSocket.connect(
         uri.toString(),
         headers: headers.isEmpty ? null : headers,
         customClient: client,
       ).timeout(timeout);
+      client.close(force: false);
+      return socket;
     } on Exception {
       client.close(force: true);
       return null;

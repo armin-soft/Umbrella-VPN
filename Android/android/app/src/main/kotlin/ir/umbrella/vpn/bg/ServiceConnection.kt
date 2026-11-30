@@ -47,12 +47,18 @@ class ServiceConnection(
             service?.unregisterCallback(serviceCallback)
         } catch (_: RemoteException) {
         }
+        service = null
         runCatching {
             context.unbindService(this)
         }
     }
 
     fun reconnect() {
+        try {
+            service?.unregisterCallback(serviceCallback)
+        } catch (_: RemoteException) {
+        }
+        service = null
         runCatching { context.unbindService(this) }
         val intent = Intent(context, Settings.serviceClass()).setAction(Action.SERVICE)
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)

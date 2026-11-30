@@ -148,6 +148,9 @@ void Win32Window::OnDestroy() {
   if (window_handle_ != nullptr) {
     WindowRegistry().erase(window_handle_);
   }
+  if (quit_on_close_) {
+    ::PostQuitMessage(0);
+  }
 }
 
 RECT Win32Window::GetClientArea() {

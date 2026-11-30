@@ -2834,7 +2834,7 @@ object UmbrellaSecurityScanner {
             }.getOrDefault(false)
         } else {
             val file = File(path)
-            !file.exists() || runCatching { file.delete() }.getOrDefault(false)
+            file.exists() && runCatching { file.delete() }.getOrDefault(false)
         }
         invalidateCleanFileCache(path)
         return deleted

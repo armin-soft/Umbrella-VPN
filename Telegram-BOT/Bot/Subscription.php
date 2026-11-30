@@ -262,33 +262,6 @@ return;
 
 $Need = $Total - $Balance;
 $Need_Label = Helper::formatCurrency($Need);
-$Direct_Url = '';
-
-if (Zarinpal::isConfigured() && $Phone !== '') {
-$Call_Back_Base = Environment::getPaymentCallbackUrl();
-$Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
-$Pre = self::preflightGateway($Context, $Need, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
-
-if (is_array($Pre) && isset($Pre['Authority'], $Pre['RedirectUrl'])) {
-$Direct_Url = Zarinpal::payLink($Pre);
-$Final_Amount = (float)($Pre['Amount'] ?? $Need);
-Repository::updateUserSession($Context->UserId, [
-'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
-'Pending_Topup' => (string)$Need,
-'Pending_Plan' => null,
-'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
-]);
-}
-}
-
-if ($Direct_Url === '') {
-Repository::updateUserSession($Context->UserId, [
-'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
-'Pending_Topup' => (string)$Need,
-'Pending_Plan' => null,
-]);
-}
-
 $Min_Payment = Environment::getMinimumPaymentAmount();
 
 if ($Need < $Min_Payment) {
@@ -313,12 +286,14 @@ TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeybo
 return;
 }
 
+$Direct_Url = '';
 $Final_Amount = 0.0;
 $Fee_Label = '';
 $Pre = null;
 
 if (Zarinpal::isConfigured() && $Phone !== '') {
 $Call_Back_Base = Environment::getPaymentCallbackUrl();
+if ($Call_Back_Base !== '') {
 $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
 $Pre = self::preflightGateway($Context, $Need, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
 
@@ -333,6 +308,15 @@ Repository::updateUserSession($Context->UserId, [
 'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
 ]);
 }
+}
+}
+
+if ($Direct_Url === '') {
+Repository::updateUserSession($Context->UserId, [
+'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
+'Pending_Topup' => (string)$Need,
+'Pending_Plan' => null,
+]);
 }
 
 $Final_Amount_Label = $Final_Amount > 0 ? self::paymentAmount($Final_Amount) : $Need_Label;
@@ -382,6 +366,7 @@ self::confirmCustomPlanCallbackUnlocked($Context);
 private static function confirmCustomPlanCallbackUnlocked(Context $Context): void {
 $Session = Repository::getUserSession($Context->UserId);
 $Days = (int)($Session['Custom_Days'] ?? 0);
+$GB = max(0.0, (float)($Session['Custom_GB'] ?? 0.0));
 
 if ($Days <= 0) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️جلسه منقضی شده.', true);
@@ -392,8 +377,10 @@ return;
 $Day_Rate = BotConfig::getCustomDayRate();
 $Total = (int)round($Days * $Day_Rate);
 $Days_Label = Helper::toPersian((string)$Days);
-$Name = "💎اشتراک {$Days_Label} روزه";
-self::purchaseCustom($Context, $Name, $Days, $Total);
+$Name = $GB > 0
+? "💎اشتراک {$Days_Label} روزه - " . Helper::formatGB($GB)
+: "💎اشتراک {$Days_Label} روزه";
+self::purchaseCustom($Context, $Name, $Days, $Total, $GB);
 }
 
 private static function purchaseCustom(Context $Context, string $Name, int $Days, int $Amount, float $GB = 0.0): void {
@@ -449,11 +436,13 @@ Menu::userHome()
 return;
 }
 
+$Direct_Url = '';
 $Final_Amount = 0.0;
 $Fee_Label = '';
 
 if (Zarinpal::isConfigured()) {
 $Call_Back_Base = Environment::getPaymentCallbackUrl();
+if ($Call_Back_Base !== '') {
 $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
 $Pre = self::preflightGateway($Context, $Need_Gateway_Amount, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
 
@@ -467,6 +456,7 @@ Repository::updateUserSession($Context->UserId, [
 'Pending_Plan' => null,
 'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
 ]);
+}
 }
 }
 
@@ -986,6 +976,7 @@ Repository::updateUserSession($Context->UserId, [
 
 $Direct_Url = '';
 $Pre_Payment = null;
+$Final_Amount = 0.0;
 $Fee_Label = '';
 
 if (Zarinpal::isConfigured()) {

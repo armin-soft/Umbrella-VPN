@@ -502,11 +502,11 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _applyAnnouncement(
+  Future<bool> _applyAnnouncement(
     AppAnnouncement? incoming, {
     bool notify = true,
   }) async {
-    if (incoming == null) return;
+    if (incoming == null) return false;
     final bool changed = !_announcement.sameContentAs(incoming);
     _announcement = incoming;
     final Map<String, dynamic> state =
@@ -519,6 +519,7 @@ class AuthController extends ChangeNotifier {
         notifyListeners();
       }
     }
+    return changed;
   }
 
   Future<void> syncAnnouncement() async {
@@ -538,12 +539,12 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<void> _applyPromoAnnouncement(
+  Future<bool> _applyPromoAnnouncement(
     PromoAnnouncement? incoming, {
     bool notify = true,
     bool triggerSystemBar = true,
   }) async {
-    if (incoming == null) return;
+    if (incoming == null) return false;
     final bool changed = !_promoAnnouncement.sameContentAs(incoming);
     if (incoming.imageUrl.trim() != _promoImageUrlLoaded) {
       _promoImageBytes = null;
@@ -568,6 +569,7 @@ class AuthController extends ChangeNotifier {
     if (triggerSystemBar && incoming.isActive) {
       unawaited(_notifyPromoSystemBarIfDue());
     }
+    return changed;
   }
 
   Future<Uint8List?> loadPromoImageBytes({bool force = false}) async {
@@ -911,12 +913,14 @@ class AuthController extends ChangeNotifier {
             ? result.message
             : 'جزئیات دستگاه به تلگرام شما ارسال شد؛ تایید کنید.';
         _startPolling();
+        return true;
       } else if (result.stage == SignInStage.approved) {
         await _finishSignIn();
+        return _session != null;
       } else {
         _error = 'وضعیت ورود نامشخص است؛ دوباره تلاش کنید.';
+        return false;
       }
-      return true;
     } on ApiError catch (error) {
       _error = error.message;
       _logError(error.message);
@@ -1374,8 +1378,9 @@ class AuthController extends ChangeNotifier {
     if (current == null) {
       return;
     }
-    await _applyAnnouncement(announcement, notify: false);
-    await _applyPromoAnnouncement(promoAnnouncement, notify: false);
+    final bool annChanged = await _applyAnnouncement(announcement, notify: false);
+    final bool promoChanged =
+        await _applyPromoAnnouncement(promoAnnouncement, notify: false);
 
     Account nextAccount = current.account;
     if (account != null) {
@@ -1424,6 +1429,9 @@ class AuthController extends ChangeNotifier {
         !filterChanged &&
         !offersChanged &&
         !botLinkedChanged) {
+      if (annChanged || promoChanged) {
+        notifyListeners();
+      }
       return;
     }
 

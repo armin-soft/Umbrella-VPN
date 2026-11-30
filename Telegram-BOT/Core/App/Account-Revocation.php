@@ -54,6 +54,10 @@ final class AppAccountRevocation {
                     'DELETE FROM `App_Filter_Settings` WHERE `User_UUID` = ?',
                     [$UUID]
                 );
+                $Db->execute(
+                    'DELETE FROM `App_Bypass_Settings` WHERE `User_UUID` = ?',
+                    [$UUID]
+                );
             });
             return true;
         } catch (Throwable $Error) {

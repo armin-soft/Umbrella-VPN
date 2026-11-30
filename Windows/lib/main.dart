@@ -354,7 +354,10 @@ Future<void> main(List<String> arguments) async {
       ..onExitForInstall = window.quit;
     bool wasHiddenToTray = startHidden;
     window.onVisibilityChanged = () {
+      final bool notHidden = !window.isHiddenToTray;
       motion.setAppVisible(window.isVisible);
+      vpn.setAppVisible(notHidden);
+      auth.setAppVisible(notHidden);
       if (window.isHiddenToTray) {
         wasHiddenToTray = true;
       } else if (wasHiddenToTray) {

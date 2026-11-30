@@ -786,6 +786,7 @@ class AuthController extends ChangeNotifier {
       await _store.remove(AppConfig.gatewayStoreKey);
       _gateway.close();
       _gateway = GatewayClient();
+      unawaited(_syncNativeBackgroundSecurityAuth());
       notifyListeners();
       return;
     }
@@ -799,6 +800,7 @@ class AuthController extends ChangeNotifier {
     _gateway.close();
     _gateway = GatewayClient(baseUrl: cleaned);
     _error = '';
+    unawaited(_syncNativeBackgroundSecurityAuth());
     notifyListeners();
   }
 
@@ -935,12 +937,14 @@ class AuthController extends ChangeNotifier {
             ? result.message
             : 'جزئیات دستگاه به تلگرام شما ارسال شد؛ تایید کنید.';
         _startPolling();
+        return true;
       } else if (result.stage == SignInStage.approved) {
         await _finishSignIn();
+        return _session != null;
       } else {
         _error = 'وضعیت ورود نامشخص است؛ دوباره تلاش کنید.';
+        return false;
       }
-      return true;
     } on ApiError catch (error) {
       _error = error.message;
       _logError(error.message);

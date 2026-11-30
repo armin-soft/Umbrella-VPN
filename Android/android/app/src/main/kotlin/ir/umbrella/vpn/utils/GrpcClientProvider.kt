@@ -7,13 +7,18 @@ import okhttp3.Protocol
 import java.util.concurrent.TimeUnit
 
 object GrpcClientProvider {
+    private val baseHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .protocols(listOf(Protocol.H2_PRIOR_KNOWLEDGE))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
     fun coreGrpcClient(
         port: Int = Settings.grpcServicePort,
         callTimeoutSeconds: Long = 30L,
     ): GrpcClient {
-        val httpClient = OkHttpClient.Builder()
-            .protocols(listOf(Protocol.H2_PRIOR_KNOWLEDGE))
-            .connectTimeout(10, TimeUnit.SECONDS)
+        val httpClient = baseHttpClient.newBuilder()
             .readTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
             .writeTimeout(callTimeoutSeconds.coerceAtLeast(15L), TimeUnit.SECONDS)
             .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)

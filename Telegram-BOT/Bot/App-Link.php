@@ -469,8 +469,8 @@ self::filterDomainsMenu($Context, 0, '🧹 تمام دامنه های سفارش
 }
 
 private static function clearFilterDomainFlow(Context $Context): void {
-$User = Repository::getUser($Context->UserId);
-if (is_array($User) && (string)($User['Flow'] ?? '') === 'app:filter_domains') {
+$Session = Repository::getUserSession($Context->UserId);
+if (is_array($Session) && (string)($Session['Flow'] ?? '') === 'app:filter_domains') {
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Step' => 0]);
 }
 }

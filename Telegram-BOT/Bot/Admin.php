@@ -901,7 +901,7 @@ $ListPage = max(0, $ListPage);
 $Db = Database::getInstance();
 $Count = 0;
 try {
-$Count = (int)$Db->scalar('SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\')', [], 0);
+$Count = (int)$Db->scalar('SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\')', [], 0);
 } catch (Throwable) {}
 
 if ($Count <= 0) {
@@ -933,7 +933,7 @@ $ListPage = max(0, $ListPage);
 $Db = Database::getInstance();
 $Count = 0;
 try {
-$Count = (int)$Db->scalar('SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\')', [], 0);
+$Count = (int)$Db->scalar('SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\')', [], 0);
 $Db->execute('DELETE FROM `App_User_Activity`', []);
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][MonitorClearAll] ' . $Error->getMessage());
@@ -967,7 +967,7 @@ $Db = Database::getInstance();
 $Count = 0;
 try {
 $Count = (int)$Db->scalar(
-'SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\') AND (' . implode(' OR ', $ActConds) . ')',
+'SELECT COUNT(*) FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND (' . implode(' OR ', $ActConds) . ')',
 $ActParams,
 0
 );
@@ -4960,6 +4960,10 @@ return;
 }
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
+if ($Target <= 0) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
+return;
+}
 $Balance = Helper::formatCurrency(Repository::getBalance($Target));
 $Name = self::targetDisplayName($Target, $User);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💳اعتبار حساب کاربر {$Name} بدین شرح است.\n\n🌏ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:{$Balance}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
@@ -4975,6 +4979,10 @@ return;
 }
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
+if ($Target <= 0) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز ربات تلگرام را متصل نکرده است؛ برای قطع دسترسی او از بخش «غیرفعالسازی کلاینت» یا «دستگاه های برنامه» اقدام کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربر', $Start_Call)));
+return;
+}
 $Is_Blocked = (bool)($User['Is_Blocked'] ?? false);
 
 if ($Block && $Is_Blocked) {
@@ -5185,6 +5193,7 @@ return;
 }
 
 $Name = self::targetDisplayName($Target, $User);
+if ($Target > 0) {
 Repository::updateUser($Target, [
 'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => '_',
 'Client_Status' => null, 'Server_Is_Active' => 0, 'Server_Enable' => 0,
@@ -5196,13 +5205,16 @@ Repository::updateUser($Target, [
 'ED_25519_Private_Key' => null, 'ED_25519_Public_Key' => null,
 'WireGuard_Private_Key' => null, 'WireGuard_Public_Key' => null, 'WireGuard_PSK' => null,
 ]);
+}
 
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅اطلاعات ربات برای کاربر {$Name} پاک شد.\n➖➖➖➖➖➖➖➖➖\n⚠️توجه: کاربر می تواند دوباره اشتراک جدید خریداری کند" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
 
+if ($Target > 0) {
 $User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'حذف اطلاعات کاربری', $Target) . "✅اطلاعات حساب کاربری شما توسط مدیریت پاک شد.\n➖➖➖➖➖➖➖➖➖\n⚠️در صورت تمایل می توانید دوباره اشتراک خریداری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][ClearNotify] User {$Target} notification failed: " . json_encode($User_Notify));
+}
 }
 
 return;
@@ -5230,6 +5242,7 @@ if (!AppAccountRevocation::revoke($Client_ID)) {
 error_log('[Umbrella-Bot][App-Account-Revocation] failed after deleting panel user ' . $Target);
 }
 
+if ($Target > 0) {
 Repository::updateUser($Target, [
 'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => null,
 'Client_Status' => '🚫حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
@@ -5241,6 +5254,7 @@ Repository::updateUser($Target, [
 'ED_25519_Private_Key' => null, 'ED_25519_Public_Key' => null,
 'WireGuard_Private_Key' => null, 'WireGuard_Public_Key' => null, 'WireGuard_PSK' => null,
 ]);
+}
 
 $Name = self::targetDisplayName($Target, $User);
 $Target_Chat_ID = (int)($User['Chat_ID'] ?? $User['Telegram_ID'] ?? 0);

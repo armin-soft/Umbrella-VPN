@@ -453,6 +453,8 @@ class UpdateService {
   final bool _injectedClient;
   final String _preferredAbi;
   final http.Client _client;
+  bool _releaseListFailed = false;
+  bool _latestReleaseFailed = false;
 
   static http.Client _createClient() {
     final HttpClient inner = HttpClient()
@@ -478,16 +480,34 @@ class UpdateService {
           await _fetchManifest(AppConfig.updateManifestUrl);
       if (direct != null) {
         return (
-          available: direct.isNewer ? direct : null,
+          available: direct.isNewer && hasValidSha256(direct.sha256)
+              ? direct
+              : null,
           releases: <UpdateInfo>[direct],
         );
       }
     }
 
     final List<UpdateInfo> all = await _fetchReleases(includePreReleases: includeBeta);
+    if (all.isEmpty && channel == UpdateChannel.stable) {
+      final UpdateInfo? single = await _checkLatestRelease();
+      if (single != null) {
+        return (
+          available: single.isNewer && hasValidSha256(single.sha256)
+              ? single
+              : null,
+          releases: <UpdateInfo>[single],
+        );
+      }
+    }
+    if (all.isEmpty &&
+        _releaseListFailed &&
+        (channel != UpdateChannel.stable || _latestReleaseFailed)) {
+      throw const SocketException('Release catalog unavailable');
+    }
     UpdateInfo? best;
     for (final UpdateInfo item in all) {
-      if (!item.isNewer) continue;
+      if (!item.isNewer || !hasValidSha256(item.sha256)) continue;
       if (best == null ||
           UpdateInfo.compareVersions(item.version, best.version) > 0) {
         best = item;
@@ -514,11 +534,13 @@ class UpdateService {
   Future<List<UpdateInfo>> _fetchReleases({
     required bool includePreReleases,
   }) async {
+    _releaseListFailed = false;
     try {
       final http.Response res = await _client
           .get(Uri.parse(AppConfig.releasesListApiUrl), headers: _headers)
           .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 300) {
+        _releaseListFailed = true;
         return const <UpdateInfo>[];
       }
       final List<dynamic> list = JsonX.asList(
@@ -533,7 +555,28 @@ class UpdateService {
       }
       return items;
     } on Exception {
+      _releaseListFailed = true;
       return const <UpdateInfo>[];
+    }
+  }
+
+  Future<UpdateInfo?> _checkLatestRelease() async {
+    _latestReleaseFailed = false;
+    try {
+      final http.Response res = await _client
+          .get(Uri.parse(AppConfig.releaseApiUrl), headers: _headers)
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode >= 300) {
+        _latestReleaseFailed = true;
+        return null;
+      }
+      final Map<String, dynamic> map = JsonX.asMap(
+        jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true)),
+      );
+      return await _parseGithubRelease(map, includePreReleases: false);
+    } on Exception {
+      _latestReleaseFailed = true;
+      return null;
     }
   }
 
@@ -570,7 +613,7 @@ class UpdateService {
     if (sha.isEmpty && releaseBody.isNotEmpty) {
       sha = _extractBodySha256(releaseBody, assetName: assetName);
     }
-    if (sha.isEmpty) {
+    if (sha.isEmpty && UpdateInfo.compareVersions(version, AppConfig.version) > 0) {
       sha = await _shaForRelease(tag: tag, assetName: assetName);
     }
     return UpdateInfo(

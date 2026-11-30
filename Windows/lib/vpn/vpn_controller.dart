@@ -1627,7 +1627,11 @@ class VpnController extends ChangeNotifier {
     );
     _setStatus(VpnStatus.connecting, 'آماده سازی هسته و بررسی شبکه...');
     try {
-      if (_native.available && !_device.elevated) {
+      final bool needsTun =
+          _settings.serviceMode == InboundServiceMode.vpn &&
+              _settings.corePreference != CorePreference.systemProxy &&
+              _settings.tunMode;
+      if (_native.available && !_device.elevated && needsTun) {
         final bool ok = await _native.relaunchElevated();
         _setStatus(VpnStatus.disconnected, 'نیاز به دسترسی مدیر');
         onRequireElevation?.call();
@@ -5097,6 +5101,15 @@ class VpnController extends ChangeNotifier {
     }
     final int generation = _cancelGeneration;
     _setStatus(VpnStatus.switching, 'در حال جابه جایی مسیر اتصال...');
+    _statsTimer?.cancel();
+    _healthTimer?.cancel();
+    _ipTimer?.cancel();
+    _stopLiveMeasurement();
+    _connectedAt = null;
+    _activeCoreLogPath = '';
+    _stats = TunnelStats.empty;
+    _tunnelVerified = false;
+    await _stopCoreBlockLogMonitor();
     await _stopCores();
     await _disableProxy();
     await Future<void>.delayed(const Duration(milliseconds: 600));

@@ -439,9 +439,11 @@ class _ConnectPageState extends State<ConnectPage> {
                           padding:
                               const EdgeInsets.only(top: AppMetrics.space3),
                           child: _AccessBanner(
-                            title: account.enable
-                                ? 'اشتراک شما اجازه اتصال ندارد'
-                                : 'حساب شما مسدود شده است',
+                            title: account.channelDisabled
+                                ? 'عضویت در کانال رسمی تلگرام ضروری است'
+                                : (account.enable
+                                    ? 'اشتراک شما اجازه اتصال ندارد'
+                                    : 'حساب شما مسدود شده است'),
                             message: account.accessReason,
                           ),
                         ),

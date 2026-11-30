@@ -156,12 +156,28 @@ class _LiveLineState extends State<_LiveLine> {
   void initState() {
     super.initState();
     _now = DateTime.now();
+    _start();
+  }
+
+  void _start() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer _) {
       if (!mounted) {
         return;
       }
       setState(() => _now = DateTime.now());
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TickerMode.of(context)) {
+      _start();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override

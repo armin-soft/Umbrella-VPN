@@ -80,9 +80,11 @@ return false;
 }
 public function scalar(string $Q, array $P = [], mixed $Default = 0): mixed {
 if (str_contains($Q, 'COUNT(*)') && str_contains($Q, 'App_User_Activity')) {
-$Pool = str_contains($Q, "`Category` IN ('site', 'app')")
+$Pool = str_contains($Q, "`Category` IN ('site', 'app', 'software', 'mobile')")
+? array_filter(self::$Activities, static fn(array $A): bool => in_array($A['Category'] ?? '', ['site', 'app', 'software', 'mobile'], true))
+: (str_contains($Q, "`Category` IN ('site', 'app')")
 ? array_filter(self::$Activities, static fn(array $A): bool => in_array($A['Category'] ?? '', ['site', 'app'], true))
-: self::$Activities;
+: self::$Activities);
 if (str_contains($Q, 'WHERE (')) {
 $Matches = array_filter($Pool, static fn(array $A): bool => self::matchesActivity($A, $P));
 return count($Matches);
@@ -502,5 +504,18 @@ $AppLinkSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/App-Link.php');
 check(!str_contains($AdminSrc, 'اتصال VPN') && !str_contains($AppLinkSrc, 'خارج از VPN') && !str_contains($GatewayCode, 'اتصال VPN'), 'Persian VPN notices avoid raw English VPN wording');
 check(str_contains($SchemaApp, '`Full_Name` VARCHAR(190) NULL') && str_contains($SchemaSql, '`Full_Name` VARCHAR(190) NULL'), 'App_Devices schema defines Full_Name column');
 check(str_contains($GatewayCode, 'private static function tehranNow(): string') && !str_contains($GatewayCode, "[time(), \$Telegram_Id"), 'AppGateway uses formatted datetime strings for TIMESTAMP columns instead of raw Unix integer timestamps');
+
+// 9. Monitor clear flows also count software and mobile categories
+Database::$Activities = [
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'software', 'Target' => 'Telegram Desktop', 'Hits' => 1, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-2', 'User_UUID' => 'uuid-2', 'Telegram_ID' => 102, 'Category' => 'mobile', 'Target' => 'Instagram', 'Hits' => 1, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()],
+];
+$AdminCtx->CallbackData = 'admin_monitor_clr:t:101:0:all';
+$Route->invoke(null, $AdminCtx);
+check(str_contains(TelegramClient::$LastText, 'تأیید پاک کردن تاریخچه کاربر'), 'user clear prompt counts software-only activities');
+$AdminCtx->CallbackData = 'admin_monitor_clrall:0';
+$Route->invoke(null, $AdminCtx);
+check(str_contains(TelegramClient::$LastText, 'تأیید پاک کردن کل تاریخچه'), 'clear-all prompt counts software and mobile activities');
+Database::$Activities = [];
 
 echo "OK monitor and support tests ({$Checks} assertions)\n";

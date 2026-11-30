@@ -33,7 +33,7 @@ function checkAccountRevocation(bool $ok, string $message): void {
 checkAccountRevocation(!AppAccountRevocation::revoke('') && !AppAccountRevocation::revoke('_')
     && Database::$Queries === [], 'empty and placeholder account IDs are ignored');
 checkAccountRevocation(AppAccountRevocation::revoke('panel-user-123'), 'valid account revocation succeeds');
-checkAccountRevocation(count(Database::$Queries) === 6, 'sessions, device links, sign-in and bot-link requests, notices and filters are cleaned');
+checkAccountRevocation(count(Database::$Queries) === 7, 'sessions, device links, sign-in and bot-link requests, notices, filters and bypass settings are cleaned');
 checkAccountRevocation(str_contains(Database::$Queries[0][0], 'UPDATE `App_Sessions`')
     && str_contains(Database::$Queries[0][0], '`Revoked_At` = CURRENT_TIMESTAMP'), 'all live session tokens are revoked');
 checkAccountRevocation(str_contains(Database::$Queries[1][0], 'DELETE FROM `App_Bot_Link_Requests`'), 'pending Telegram links are removed');
@@ -42,6 +42,7 @@ checkAccountRevocation(str_contains(Database::$Queries[3][0], 'DELETE FROM `App_
 checkAccountRevocation(str_contains(Database::$Queries[4][0], '`Is_Trusted` = 0')
     && str_contains(Database::$Queries[4][0], '`User_UUID` = NULL'), 'all linked devices lose trust and their account link');
 checkAccountRevocation(str_contains(Database::$Queries[5][0], 'DELETE FROM `App_Filter_Settings`'), 'account-specific app filter settings are removed');
+checkAccountRevocation(str_contains(Database::$Queries[6][0], 'DELETE FROM `App_Bypass_Settings`'), 'account-specific app bypass settings are removed');
 Database::$Fail = true;
 checkAccountRevocation(!AppAccountRevocation::revoke('panel-user-123'), 'database failures are contained and reported');
 $adminSource = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');

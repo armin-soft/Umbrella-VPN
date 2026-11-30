@@ -1471,6 +1471,7 @@ class FilterSettings {
   String get sourceLabel => switch (updatedBy.trim().toLowerCase()) {
         'bot' || 'telegram' => 'ربات تلگرام',
         'app' || 'windows' => 'برنامه ویندوز',
+        'android' => 'برنامه اندروید',
         'global' => 'مدیریت سراسری',
         _ => 'همگام با ربات',
       };

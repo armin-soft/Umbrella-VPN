@@ -63,9 +63,13 @@ class CoreRuntime {
         .where((String k) => k.isNotEmpty)
         .toList()
       ..sort();
+    final String secretDigest = (httpsFilterSecret != null &&
+            httpsFilterSecret.isNotEmpty)
+        ? sha256.convert(utf8.encode(httpsFilterSecret)).toString()
+        : '';
     final String runtimeKey = _sha256(<List<int>>[
       utf8.encode(
-        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|https=${httpsFilterPort ?? 'none'}|egress=${httpsFilterEgressPort ?? 'none'}|broad=$httpsFilterBroadMode|sticky=$stickyMinutes|local=${localKeys.join(',')}|',
+        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|https=${httpsFilterPort ?? 'none'}|egress=${httpsFilterEgressPort ?? 'none'}|sec=$secretDigest|broad=$httpsFilterBroadMode|sticky=$stickyMinutes|local=${localKeys.join(',')}|',
       ),
       _canonicalSettingsBytes(settingsBytes),
     ]);
