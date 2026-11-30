@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// برگردند. این آزمون کد را می خواند نه صفحه را، پس سریع است و در CI همیشه
 /// جلوی بازگشت آن رفتارها را می گیرد.
 void main() {
-  String read(String path) => File(path).readAsStringSync();
+  String read(String path) =>
+      File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
   group('لغو مجوز دستگاه از تلگرام', () {
     test('درگاه دسترسی نشست را با اعتماد دستگاه می سنجد', () {
