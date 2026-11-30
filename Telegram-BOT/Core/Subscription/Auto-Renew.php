@@ -153,6 +153,9 @@ $Renew_Fields[$Db_Key] = trim((string)$Json[$Api_Key]);
 }
 }
 Repository::updateUser($User_ID, $Renew_Fields);
+if (method_exists('Repository', 'addSubscriptionLog')) {
+Repository::addSubscriptionLog($User_ID, 'renew', $Plan_Name, $Days, (float)self::PLAN_GB, $Resolved_Uuid, 'auto_renew');
+}
 
 $User_Now = Repository::getUser($User_ID);
 $Full_Name = (string)($User_Now['Full_Name'] ?? '');

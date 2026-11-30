@@ -435,6 +435,26 @@ void main() {
         RegExp(r'^[0-9a-f]{64}$').hasMatch(core['sha256'] as String),
         isTrue,
       );
+
+      final String serviceNotificationKt = File(
+        'android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt',
+      ).readAsStringSync();
+      expect(
+        serviceNotificationKt,
+        contains('private const val SECURITY_THREAT_NOTIFICATION_ID = 5'),
+      );
+      expect(
+        serviceNotificationKt,
+        isNot(contains('SECURITY_ALERT_NOTIFICATION_ID + 1')),
+      );
+      final Iterable<RegExpMatch> notifIdMatches = RegExp(
+        r'private const val \w*NOTIFICATION_ID\s*=\s*(\d+)',
+      ).allMatches(serviceNotificationKt);
+      final List<String> notifIds = notifIdMatches
+          .map((RegExpMatch m) => m.group(1)!)
+          .toList(growable: false);
+      expect(notifIds.length, 5);
+      expect(notifIds.toSet().length, notifIds.length);
     });
 
     test('NativeBridge.performHttpRequest sends UTF-8 JSON bodies without truncating Persian chars',

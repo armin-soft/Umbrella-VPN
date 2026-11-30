@@ -717,8 +717,8 @@ return static::toPersian($Text);
 }
 
 public static function humanDuration(int $Seconds, int $Max_Parts = 7): string {
-if ($Seconds <= 0) return 'هم اکنون';
 if ($Seconds < 0) return 'زمان نامعتبر';
+if ($Seconds === 0) return 'هم اکنون';
 
 $Seconds = (int)abs($Seconds);
 $Total_Days = (int)floor($Seconds / 86400);

@@ -43,6 +43,7 @@ class ServiceNotification(
         private const val BALLOON_NOTIFICATION_ID = 2
         private const val SECURITY_ALERT_NOTIFICATION_ID = 3
         private const val PROMO_NOTIFICATION_ID = 4
+        private const val SECURITY_THREAT_NOTIFICATION_ID = 5
         private const val CHANNEL_ID = "umbrella_service_v2"
         private const val BALLOON_CHANNEL_ID = "umbrella_alerts_v3"
         private const val SECURITY_ALERT_CHANNEL_ID = "umbrella_security_alerts_v2"
@@ -301,7 +302,7 @@ class ServiceNotification(
             val cleanBody = sanitizePersian(body).ifEmpty { "فایل آلوده شناسایی و پاکسازی شد." }
             val openPending = PendingIntent.getActivity(
                 context,
-                4,
+                SECURITY_THREAT_NOTIFICATION_ID,
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK
                 },
@@ -326,7 +327,7 @@ class ServiceNotification(
                 builder.setLargeIcon(largeIcon)
             }
             UmbrellaApplication.notification.notify(
-                SECURITY_ALERT_NOTIFICATION_ID + 1,
+                SECURITY_THREAT_NOTIFICATION_ID,
                 builder.build(),
             )
         }

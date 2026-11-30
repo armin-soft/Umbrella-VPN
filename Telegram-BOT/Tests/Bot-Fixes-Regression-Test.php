@@ -142,9 +142,19 @@ if ((string)($U['Phone'] ?? '') === $Phone) return $U;
 return null;
 }
 public static function updateUser(int $Id, array $Fields): void { self::$Users[$Id] = array_replace(self::$Users[$Id] ?? [], $Fields); }
+public static function addMoney(int $Id, float $Amount): void {
+if (!isset(self::$Users[$Id])) self::$Users[$Id] = [];
+self::$Users[$Id]['Balance'] = (float)(self::$Users[$Id]['Balance'] ?? 0) + $Amount;
+}
+public static function removeMoney(int $Id, float $Amount): bool {
+$Bal = (float)(self::$Users[$Id]['Balance'] ?? 0);
+if ($Bal < $Amount) return false;
+self::$Users[$Id]['Balance'] = $Bal - $Amount;
+return true;
+}
 public static function addSubscriptionLog(...$Args): void {}
 public static function getSmsTemplate(string $Name): ?string { return null; }
-public static function getBalance(int $Id): float { return 0; }
+public static function getBalance(int $Id): float { return (float)(self::$Users[$Id]['Balance'] ?? 0); }
 public static function userTickets(int $Id): array { return []; }
 public static function openTickets(int $L = 100, int $O = 0): array { return []; }
 public static function getBlockedUsers(): array { return []; }
@@ -239,10 +249,11 @@ self::$LastText = $Text;
 self::$LastMarkup = $Markup;
 return true;
 }
-public static function sendSystemMessage(int $ChatId, string $Text, array $Markup = []): void {
+public static function sendSystemMessage(int $ChatId, string $Text, array $Markup = []): array {
 self::$SentChats[] = $ChatId;
 self::$LastText = $Text;
 self::$LastMarkup = $Markup;
+return ['ok' => true];
 }
 public static function answerCallbackQuery(?string $Id, string $Text = '', bool $Alert = false): void { self::$LastAlert = $Text; }
 public static function sendChatAction(int $ChatId): void {}
@@ -530,5 +541,25 @@ $SchemaSqlSrc = (string)file_get_contents(dirname(__DIR__) . '/Database/Schema.S
 foreach (['App_Cancelled_Payments', 'App_Device_Limits', 'App_Bypass_Settings', 'Auto_Renew_Plan', 'Actor_ID', 'Custom_GB', 'Ticket_Category', 'Ticket_Priority'] as $ColOrTable) {
     check(str_contains($SchemaSqlSrc, $ColOrTable), "Schema.SQL includes {$ColOrTable}");
 }
+
+// ---------------------------------------------------------------------------
+// 6. Admin creditStep strict numeric validation & AutoRenew log recording
+// ---------------------------------------------------------------------------
+$CreditStep = new ReflectionMethod(AdminFlow::class, 'creditStep');
+Repository::$Users[77] = ['Telegram_ID' => 77, 'Chat_ID' => 77, 'First_Name' => 'Test', 'Full_Name' => 'کاربر تست', 'Balance' => 100.0];
+foreach (['50.000.000', '12.3.4', 'abc', '-500', ''] as $BadAmount) {
+    Repository::$Session = ['Temp_UID' => 77, 'Flow' => 'admin:credit_add_amount'];
+    $CreditStep->invoke(null, $Admin, 'admin:credit_add_amount', $BadAmount, true);
+    check((float)Repository::$Users[77]['Balance'] === 100.0, "creditStep rejects malformed amount: {$BadAmount}");
+}
+Repository::$Session = ['Temp_UID' => 77, 'Flow' => 'admin:credit_add_amount'];
+$CreditStep->invoke(null, $Admin, 'admin:credit_add_amount', '50,000', true);
+check((float)Repository::$Users[77]['Balance'] === 50100.0, 'creditStep accepts thousand-separated amount 50,000');
+Repository::$Session = ['Temp_UID' => 77, 'Flow' => 'admin:credit_add_amount'];
+$CreditStep->invoke(null, $Admin, 'admin:credit_add_amount', '12500.5', true);
+check((float)Repository::$Users[77]['Balance'] === 62600.5, 'creditStep accepts valid decimal amount 12500.5');
+
+$AutoRenewSrc = (string)file_get_contents(dirname(__DIR__) . '/Core/Subscription/Auto-Renew.php');
+check(str_contains($AutoRenewSrc, "Repository::addSubscriptionLog(\$User_ID, 'renew', \$Plan_Name, \$Days, (float)self::PLAN_GB, \$Resolved_Uuid, 'auto_renew')"), 'Auto-Renew logs successful auto-renewals in Subscription_Logs');
 
 echo "OK bot fixes regression suite ({$Passed} assertions)\n";

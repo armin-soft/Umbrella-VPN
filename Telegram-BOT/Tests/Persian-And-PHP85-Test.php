@@ -119,6 +119,9 @@ assertOk(Helper::formatPlatform('iOS 18') === 'آی او اس ۱۸', 'iOS locali
 assertOk(Helper::formatPlatform('macOS') === 'مک', 'macOS localized');
 assertOk(Helper::formatPlatform('linux') === 'لینوکس', 'linux localized');
 assertOk(Helper::formatPlatform('') === 'ثبت نشده', 'empty platform localized');
+assertOk(Helper::humanDuration(-5) === 'زمان نامعتبر', 'humanDuration rejects negative seconds');
+assertOk(Helper::humanDuration(0) === 'هم اکنون', 'humanDuration formats zero seconds');
+assertOk(Helper::humanDuration(65) === '۱ دقیقه و ۵ ثانیه', 'humanDuration formats positive seconds');
 $FormattedDt = Helper::formatDateTimeText('2026-03-21 14:05:00');
 assertOk(preg_match('/[0-9]/', $FormattedDt) !== 1 && str_contains($FormattedDt, '۱۴:۰۵'), 'formatDateTimeText renders Persian Jalali date and time');
 

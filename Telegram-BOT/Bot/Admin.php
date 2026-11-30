@@ -4939,7 +4939,11 @@ TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "👌مب
 return;
 }
 
-$Amount = (float)(preg_replace('/[^0-9.]/', '', str_replace('٫', '.', Helper::toEnglish($Text))) ?? '0');
+$Clean_Amount = str_replace([',', '٬', ' ', "\u{00A0}", '٫'], ['', '', '', '', '.'], trim(Helper::toEnglish($Text)));
+$Amount = preg_match('/^\d+(?:\.\d+)?$/', $Clean_Amount) === 1 ? (float)$Clean_Amount : 0.0;
+if (!is_finite($Amount)) {
+$Amount = 0.0;
+}
 $Target = (int)(Repository::getUserSession($Context->UserId)['Temp_UID'] ?? 0);
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => null]);

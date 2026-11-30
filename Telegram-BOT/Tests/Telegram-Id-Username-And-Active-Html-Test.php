@@ -383,9 +383,11 @@ check(str_contains($PreservedMsg, '`-1001234567890`') === false && str_contains(
 Database::$DueRenewRows = [['Telegram_ID' => 777001, 'Auto_Renew_Plan' => '1', 'Balance' => 500000]];
 Repository::$Users[777001]['Expiration_Time_Stamp'] = time() + 3600;
 TelegramClient::$Sent = [];
+Repository::$SubLogs = [];
 AutoRenew::processDue(3);
 $AutoAdminMsg = end(TelegramClient::$Sent)['rendered'];
 check(str_contains($AutoAdminMsg, '@ali_tester') && str_contains($AutoAdminMsg, '`777001`') && !str_contains($AutoAdminMsg, '۷۷۷۰۰۱'), 'AutoRenew admin notice displays @username and English ID');
+check(count(Repository::$SubLogs) === 1 && Repository::$SubLogs[0][0] === 777001 && Repository::$SubLogs[0][1] === 'renew' && Repository::$SubLogs[0][6] === 'auto_renew', 'AutoRenew::processDue records renew subscription log with auto_renew source');
 
 // 6. AdminFlow views: userMonitorList, userMonitorView, blockedList, deviceLimitUserView, financialReport, ticketAdminView
 $AdminCtx = new Context([], 99, 99, 'Admin', true, null, 'cb-adm', 20, null);
