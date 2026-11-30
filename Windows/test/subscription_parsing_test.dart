@@ -178,7 +178,8 @@ proxies:
 
   group('پروفایل های مستقیم پنل', () {
     test('تشخیص خودکار وایرگارد و آمنزیا را با هم اشتباه نمی گیرد', () {
-      const String config = "[Interface]\nPrivateKey = synthetic\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = synthetic-peer\nEndpoint = example.invalid:51820\n";
+      const String config =
+          '[Interface]\nPrivateKey = synthetic\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = synthetic-peer\nEndpoint = example.invalid:51820\n';
       final ParseReport plain = SubscriptionParser.parseAuto(config, 'test');
       expect(plain.nodes, hasLength(1));
       expect(plain.nodes.single.protocol, NodeProtocol.wireguard);

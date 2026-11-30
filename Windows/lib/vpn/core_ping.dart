@@ -236,7 +236,7 @@ class CorePinger {
       sink = File(
         '${runDir.path}${Platform.pathSeparator}ping-$slot.log',
       ).openWrite(mode: FileMode.write);
-      final IOSink activeSink = sink!;
+      final IOSink activeSink = sink;
       void writePingBytes(List<int> data) {
         if (!sinkClosed) {
           try {
