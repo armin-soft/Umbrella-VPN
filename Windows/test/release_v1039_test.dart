@@ -704,27 +704,27 @@ void main() {
     });
   });
 
-  group('نسخه ۱.۰.۴ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
-    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.4 است', () {
-      expect(AppConfig.version, '1.0.4');
-      expect(AppConfig.versionLabel, '1.0.4');
-      expect(AppConfig.buildNumber, 5);
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.4+5'));
+  group('نسخه ۱.۰.۵ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
+    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.5 است', () {
+      expect(AppConfig.version, '1.0.5');
+      expect(AppConfig.versionLabel, '1.0.5');
+      expect(AppConfig.buildNumber, 6);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.5+6'));
       expect(
         File('installer/umbrella.iss').readAsStringSync(),
-        contains('#define AppVersion "1.0.4"'),
+        contains('#define AppVersion "1.0.5"'),
       );
       expect(
         File('windows/CMakeLists.txt').readAsStringSync(),
-        contains('project(UmbrellaVPN VERSION "1.0.4" LANGUAGES C CXX)'),
+        contains('project(UmbrellaVPN VERSION "1.0.5" LANGUAGES C CXX)'),
       );
       final String workflow =
           File('../.github/workflows/windows-draft.yml').readAsStringSync();
-      expect(workflow, contains('name: UmbrellaVPN-Setup-1.0.4-x64'));
+      expect(workflow, contains('name: UmbrellaVPN-Setup-1.0.5-x64'));
       expect(
         File('packages/umbrella_native/windows/winhttp_client.cpp')
             .readAsStringSync(),
-        contains('UmbrellaVPN/1.0.4'),
+        contains('UmbrellaVPN/1.0.5'),
       );
       expect(CoreRuntime.cacheSchemaVersion, 'umbrella-runtime-v10');
       final Map<String, dynamic> manifest =
@@ -1076,7 +1076,7 @@ void main() {
         r'مسیر C:\Users\Ali123\Downloads\bad2.exe و /sdcard/Download/2026/app1.apk',
       );
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
-      expect(AppConfig.versionPhrase, contains('۱٫۰٫۴'));
+      expect(AppConfig.versionPhrase, contains('۱٫۰٫۵'));
 
       // ۳. تمام برچسب های نمایشی مدل ها فارسی خالص، بدون لاتین، بدون رقم لاتین و بدون نیم فاصله اند.
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
@@ -1271,10 +1271,10 @@ void main() {
       // نسخه Runner.rc و THIRD-PARTY-NOTICES و سربرگ اصلی صفحه درباره.
       final String runnerRc =
           File('windows/runner/Runner.rc').readAsStringSync();
-      expect(runnerRc, contains('FILEVERSION 1,0,4,0'));
-      expect(runnerRc, contains('PRODUCTVERSION 1,0,4,0'));
-      expect(runnerRc, contains('VALUE "FileVersion", "1.0.4.0"'));
-      expect(runnerRc, contains('VALUE "ProductVersion", "1.0.4.0"'));
+      expect(runnerRc, contains('FILEVERSION 1,0,5,0'));
+      expect(runnerRc, contains('PRODUCTVERSION 1,0,5,0'));
+      expect(runnerRc, contains('VALUE "FileVersion", "1.0.5.0"'));
+      expect(runnerRc, contains('VALUE "ProductVersion", "1.0.5.0"'));
       expect(runnerRc, contains('VALUE "CompanyName", "Umbrella"'));
 
       final String notices = File('THIRD-PARTY-NOTICES.txt').readAsStringSync();
