@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/vpn/cli_session.dart';
@@ -108,6 +109,12 @@ void main() {
     test('فایل جلسه خالی رد می شود', () {
       expect(CliSessionFile.parse(''), isNull);
       expect(CliSessionFile.parse('{'), isNull);
+    });
+
+    test('CliSession.open مسیر اجرایی را بدون گیومه تو در تو به cmd start می دهد', () {
+      final String cli = File('lib/vpn/cli_session.dart').readAsStringSync();
+      expect(cli.contains(r'"$exe"'), isFalse);
+      expect(cli.contains("'/c', 'start', 'Umbrella CLI', exe, ...args"), isTrue);
     });
   });
 }

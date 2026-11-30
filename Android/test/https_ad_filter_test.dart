@@ -603,6 +603,20 @@ void main() {
       expect(proxy.stats.blockedRequests, 1);
       expect(proxy.stats.prunedJsonResponses, 1);
       expect(proxy.stats.injectedHtmlPages, 1);
+
+      for (final String infra in const <String>[
+        'umbrella.ir',
+        'umbrella-server.ir',
+        'user.umbrella-server.ir',
+        'umbrella-vpn.ir',
+        'armin-soft.ir',
+      ]) {
+        expect(
+          HttpsAdFilterProxy.isNeverInterceptHost(infra),
+          isTrue,
+          reason: 'Expected $infra to bypass HTTPS MITM',
+        );
+      }
     });
   });
 }

@@ -48,6 +48,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Credentials
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -796,6 +797,8 @@ class MethodHandler(
         val timeoutMs = (call.argument<Int>("timeoutMs") ?: 15000).toLong()
         val proxyHost = call.argument<String>("proxyHost")
         val proxyPort = call.argument<Int>("proxyPort") ?: 0
+        val proxyUser = call.argument<String>("proxyUser")
+        val proxyPassword = call.argument<String>("proxyPassword")
         val followRedirects = call.argument<Boolean>("followRedirects") ?: true
 
         val builder = baseHttpClient.newBuilder()
@@ -807,6 +810,16 @@ class MethodHandler(
 
         if (!proxyHost.isNullOrBlank() && proxyPort in 1..65535) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
+            if (!proxyUser.isNullOrEmpty() && !proxyPassword.isNullOrEmpty()) {
+                builder.proxyAuthenticator { _, response ->
+                    if (response.request.header("Proxy-Authorization") != null) {
+                        return@proxyAuthenticator null
+                    }
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", Credentials.basic(proxyUser, proxyPassword))
+                        .build()
+                }
+            }
         }
 
         val reqBody = when (method) {

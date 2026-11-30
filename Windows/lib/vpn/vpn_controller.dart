@@ -483,6 +483,12 @@ class VpnController extends ChangeNotifier {
   String get _probeProxyPassword =>
       _probeProxyPort > 0 ? _activeLocalProxySecret : '';
 
+  int get localProxyPort => _status.active ? _probeProxyPort : 0;
+
+  String get localProxyUser => _status.active ? _probeProxyUser : '';
+
+  String get localProxyPassword => _status.active ? _probeProxyPassword : '';
+
   String get _desiredSelectGroup => switch (_settings.selectionMode) {
         SelectionMode.roundRobin ||
         SelectionMode.consistentHash ||
@@ -4252,7 +4258,8 @@ class VpnController extends ChangeNotifier {
       timeout: timeout,
     );
     return proxy &&
-        (_proxyPort > 0 ||
+        (!_activePlanTun ||
+            _proxyPort > 0 ||
             await VerifiedProbe.check(proxyPort: 0, timeout: timeout));
   }
 
@@ -4581,7 +4588,7 @@ class VpnController extends ChangeNotifier {
     if (delay > 0) {
       return;
     }
-    if (_proxyPort > 0) {
+    if (_probeProxyPort > 0) {
       await _measureLiveLink();
     } else {
       await _measureLiveTunnel();
@@ -4589,12 +4596,17 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> _measureLiveLink() async {
-    if (!_status.active) {
+    final int port = _probeProxyPort;
+    if (!_status.active || port <= 0) {
       return;
     }
     ProxyLink? link = _link;
     if (link == null || !link.alive) {
-      link = await TunnelProbe.openLink(_proxyPort);
+      link = await TunnelProbe.openLink(
+        port,
+        proxyUser: _probeProxyUser,
+        proxyPassword: _probeProxyPassword,
+      );
       _link = link;
     }
     if (link == null) {
@@ -4749,7 +4761,7 @@ class VpnController extends ChangeNotifier {
     }
     _statsInFlight = true;
     try {
-      TunnelStats raw = _proxyPort > 0
+      TunnelStats raw = !_activePlanTun
           ? TunnelStats.empty
           : await _native.tunnelStats(hint: AppConfig.tunAdapterHint);
       if (!raw.available) {
@@ -4761,7 +4773,9 @@ class VpnController extends ChangeNotifier {
             rx: clash.rxBytes,
             tx: clash.txBytes,
             available: true,
-            adapter: _proxyPort > 0 ? 'SystemProxy' : 'Core',
+            adapter: _proxyPort > 0
+                ? 'SystemProxy'
+                : (!_activePlanTun ? 'Proxy' : 'Core'),
           );
         }
       }

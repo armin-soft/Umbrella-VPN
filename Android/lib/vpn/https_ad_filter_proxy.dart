@@ -754,6 +754,9 @@ class HttpsAdFilterProxy {
     'github.com',
     'api.github.com',
     'umbrella.ir',
+    'umbrella-server.ir',
+    'umbrella-vpn.ir',
+    'armin-soft.ir',
     'sentry.io',
   ];
 

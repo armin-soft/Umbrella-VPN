@@ -1524,5 +1524,16 @@ void main() {
         }
       }
     });
+
+    test('۲۰. سنجش سلامت و پینگ زنده حالت پروکسی محلی و رجیستری ویندوز بی خطا هستند', () {
+      final String vpn = read('lib/vpn/vpn_controller.dart');
+      expect(vpn.contains('!_activePlanTun'), isTrue);
+      expect(vpn.contains('if (_probeProxyPort > 0) {\n      await _measureLiveLink();'), isTrue);
+      expect(vpn.contains('TunnelProbe.openLink(\n        port,\n        proxyUser: _probeProxyUser,'), isTrue);
+
+      final String sysOps = read('packages/umbrella_native/windows/system_ops.cpp');
+      expect(sysOps.contains('server_status != ERROR_SUCCESS'), isTrue);
+      expect(sysOps.contains('disable_status != ERROR_SUCCESS'), isTrue);
+    });
   });
 }

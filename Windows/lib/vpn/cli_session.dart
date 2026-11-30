@@ -121,7 +121,7 @@ class CliSession {
       if (Platform.isWindows) {
         final Process process = await Process.start(
           'cmd.exe',
-          <String>['/c', 'start', 'Umbrella CLI', '"$exe"', ...args],
+          <String>['/c', 'start', 'Umbrella CLI', exe, ...args],
           environment: UmbrellaCore.ownerEnvironment(),
           mode: ProcessStartMode.detached,
         );

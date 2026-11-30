@@ -1500,13 +1500,17 @@ bool SystemOps::DisableSystemProxy() {
                        &enabled_size) == ERROR_SUCCESS &&
       enabled_type == REG_DWORD && enabled != 0;
   DWORD zero = 0;
-  RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
-                 reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
+  const LSTATUS disable_status = RegSetValueExW(
+      key, L"ProxyEnable", 0, REG_DWORD,
+      reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
   // The bypass list was written by us when the tunnel came up.
   const bool had_override =
       RegDeleteValueW(key, L"ProxyOverride") == ERROR_SUCCESS;
   RegCloseKey(key);
 
+  if (disable_status != ERROR_SUCCESS) {
+    return false;
+  }
   if (was_enabled || had_override) {
     NotifyProxySettingsChangedFast();
   }
@@ -1515,7 +1519,13 @@ bool SystemOps::DisableSystemProxy() {
 
 bool SystemOps::SetSystemProxy(const std::string& host, int port) {
   shutdown_clean_.store(false, std::memory_order_release);
-  std::wstring entry = ToWide(host + ":" + std::to_string(port));
+  if (host.empty() || port <= 0 || port > 65535) {
+    return false;
+  }
+  const std::wstring entry = ToWide(host + ":" + std::to_string(port));
+  if (entry.empty()) {
+    return false;
+  }
   HKEY key = nullptr;
   if (RegOpenKeyExW(HKEY_CURRENT_USER,
                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet "
@@ -1523,19 +1533,31 @@ bool SystemOps::SetSystemProxy(const std::string& host, int port) {
                     0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) {
     return false;
   }
-  DWORD one = 1;
-  RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
-                 reinterpret_cast<const BYTE*>(&one), sizeof(one));
-  RegSetValueExW(key, L"ProxyServer", 0, REG_SZ,
-                 reinterpret_cast<const BYTE*>(entry.c_str()),
-                 static_cast<DWORD>((entry.size() + 1) * sizeof(wchar_t)));
+  // Write server and bypass entries before enabling ProxyEnable so a failed
+  // registry write never leaves Internet Settings pointing at a half-applied
+  // proxy configuration.
+  const LSTATUS server_status = RegSetValueExW(
+      key, L"ProxyServer", 0, REG_SZ,
+      reinterpret_cast<const BYTE*>(entry.c_str()),
+      static_cast<DWORD>((entry.size() + 1) * sizeof(wchar_t)));
   // Loopback and the local network must never go through the tunnel proxy,
   // otherwise the app cannot reach its own core.
   const std::wstring bypass = L"<local>;127.0.0.1;localhost;::1";
-  RegSetValueExW(key, L"ProxyOverride", 0, REG_SZ,
-                 reinterpret_cast<const BYTE*>(bypass.c_str()),
-                 static_cast<DWORD>((bypass.size() + 1) * sizeof(wchar_t)));
+  const LSTATUS override_status = RegSetValueExW(
+      key, L"ProxyOverride", 0, REG_SZ,
+      reinterpret_cast<const BYTE*>(bypass.c_str()),
+      static_cast<DWORD>((bypass.size() + 1) * sizeof(wchar_t)));
+  DWORD one = 1;
+  const LSTATUS enable_status =
+      (server_status == ERROR_SUCCESS && override_status == ERROR_SUCCESS)
+          ? RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
+                           reinterpret_cast<const BYTE*>(&one), sizeof(one))
+          : ERROR_ACCESS_DENIED;
   RegCloseKey(key);
+  if (server_status != ERROR_SUCCESS || override_status != ERROR_SUCCESS ||
+      enable_status != ERROR_SUCCESS) {
+    return false;
+  }
   InternetSetOptionW(nullptr, INTERNET_OPTION_SETTINGS_CHANGED, nullptr, 0);
   InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH, nullptr, 0);
   return true;

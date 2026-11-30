@@ -49,6 +49,7 @@ import 'package:umbrella_vpn/vpn/core_runtime.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
 import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
 import 'package:umbrella_vpn/vpn/runtime_config.dart';
+import 'package:umbrella_vpn/vpn/tunnel_probe.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
@@ -3576,6 +3577,88 @@ void main() {
         expect(find.byIcon(Icons.shield_outlined), findsNothing, reason: status.name);
       }
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('Regression contracts for proxy-mode health, ProxyLink auth, and protected hosts', () {
+    test('ProxyLink rejects 407/502 error status and passes Basic auth headers', () async {
+      final ServerSocket server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final List<Socket> peers = <Socket>[];
+      addTearDown(() async {
+        for (final Socket s in peers) {
+          s.destroy();
+        }
+        await server.close();
+      });
+      final String expectedAuth =
+          'Proxy-Authorization: Basic ${base64Encode(utf8.encode('umbrella:pass42'))}';
+      int seq = 0;
+      server.listen((Socket socket) {
+        peers.add(socket);
+        socket.listen((List<int> chunk) async {
+          seq++;
+          final String req = utf8.decode(chunk, allowInvalid: true);
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          if (seq == 1) {
+            socket.add(ascii.encode('HTTP/1.1 502 Bad Gateway\r\n\r\n'));
+          } else if (!req.contains(expectedAuth)) {
+            socket.add(ascii.encode('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n'));
+          } else {
+            socket.add(ascii.encode('HTTP/1.1 204 No Content\r\nX: ok\r\n\r\n'));
+          }
+          await socket.flush();
+        });
+      });
+
+      final ProxyLink? badLink = await TunnelProbe.openLink(server.port);
+      expect(badLink, isNotNull);
+      expect(await badLink!.fetch('http://example.test/bad'), -1);
+      expect(badLink.alive, isFalse);
+
+      expect(await TunnelProbe.check(proxyPort: server.port, attempts: 1), isFalse);
+      expect(
+        await TunnelProbe.check(
+          proxyPort: server.port,
+          attempts: 1,
+          proxyUser: 'umbrella',
+          proxyPassword: 'pass42',
+        ),
+        isTrue,
+      );
+
+      final ProxyLink? okLink = await TunnelProbe.openLink(
+        server.port,
+        proxyUser: 'umbrella',
+        proxyPassword: 'pass42',
+      );
+      expect(okLink, isNotNull);
+      expect(await okLink!.fetch('http://example.test/ok'), greaterThan(0));
+      expect(okLink.alive, isTrue);
+      okLink.close();
+    });
+
+    test('FilterSettings protects umbrella-server.ir and VpnController/Subscription/OkHttp proxy paths match', () {
+      expect(FilterSettings.normalizeDomainSuffix('umbrella-server.ir'), isNull);
+      expect(FilterSettings.normalizeDomainSuffix('user.umbrella-server.ir'), isNull);
+      expect(FilterSettings.normalizeDomainSuffix('umbrella.ir'), isNull);
+      expect(HttpsAdFilterProxy.isNeverInterceptHost('user.umbrella-server.ir'), isTrue);
+      expect(HttpsAdFilterProxy.isNeverInterceptHost('armin-soft.ir'), isTrue);
+
+      final String root = Directory.current.path;
+      final String vpnSrc = File('$root/lib/vpn/vpn_controller.dart').readAsStringSync();
+      expect(vpnSrc.contains('int get localProxyPort => _status.active ? _probeProxyPort : 0;'), isTrue);
+      expect(vpnSrc.contains('if (_probeProxyPort > 0) {\n      await _measureLiveLink();'), isTrue);
+      expect(vpnSrc.contains("adapter: !_activePlanTun ? 'Proxy' : 'AndroidVPN',"), isTrue);
+      expect(vpnSrc.contains('proxyPort: 0, timeout: timeout'), isFalse);
+
+      final String subsSrc = File('$root/lib/state/subscription_controller.dart').readAsStringSync();
+      expect(subsSrc.contains('_vpn.localProxyPort'), isTrue);
+      expect(subsSrc.contains('_vpn.localProxyUser'), isTrue);
+      expect(subsSrc.contains('_vpn.localProxyPassword'), isTrue);
+
+      final String methodKt = File('$root/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt').readAsStringSync();
+      expect(methodKt.contains('proxyAuthenticator'), isTrue);
+      expect(methodKt.contains('Credentials.basic(proxyUser, proxyPassword)'), isTrue);
     });
   });
 }

@@ -1158,6 +1158,8 @@ class FilterSettings {
   /// دامنه های زیرساخت خود آمبرلا که مسدودسازی آن ها همگام سازی فیلتر را قفل می کند.
   static Set<String> get _protectedSuffixes {
     final Set<String> out = <String>{
+      'umbrella.ir',
+      'umbrella-server.ir',
       'umbrella-vpn.ir',
       'armin-soft.ir',
       'arminsoft.ir',

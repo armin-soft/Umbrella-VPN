@@ -497,6 +497,8 @@ class NativeBridge {
     int timeoutMs = 15000,
     String? proxyHost,
     int proxyPort = 0,
+    String proxyUser = '',
+    String proxyPassword = '',
     bool followRedirects = true,
   }) async {
     try {
@@ -511,6 +513,9 @@ class NativeBridge {
           'timeoutMs': timeoutMs,
           if (proxyHost != null && proxyHost.isNotEmpty) 'proxyHost': proxyHost,
           if (proxyPort > 0) 'proxyPort': proxyPort,
+          if (proxyPort > 0 && proxyUser.isNotEmpty) 'proxyUser': proxyUser,
+          if (proxyPort > 0 && proxyPassword.isNotEmpty)
+            'proxyPassword': proxyPassword,
           'followRedirects': followRedirects,
         },
       );

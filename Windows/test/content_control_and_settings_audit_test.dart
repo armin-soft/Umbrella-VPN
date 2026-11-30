@@ -15,6 +15,7 @@ import 'package:umbrella_vpn/state/settings_controller.dart';
 import 'package:umbrella_vpn/state/toast_controller.dart';
 import 'package:umbrella_vpn/ui/widgets/content_control.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
+import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
 import 'package:umbrella_vpn/vpn/runtime_config.dart';
 import 'package:umbrella_vpn/vpn/speed_test.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
@@ -112,6 +113,10 @@ void main() {
         '*',
         'armin-soft.ir',
         'api.armin-soft.ir',
+        'umbrella.ir',
+        'umbrella-server.ir',
+        'user.umbrella-server.ir',
+        'umbrella-vpn.ir',
         'soft98.site',
         'gw.soft98.site',
       ]) {
@@ -119,6 +124,19 @@ void main() {
           FilterSettings.normalizeDomainSuffix(bad),
           isNull,
           reason: 'Expected "$bad" to be rejected',
+        );
+      }
+      for (final String infra in const <String>[
+        'umbrella.ir',
+        'umbrella-server.ir',
+        'user.umbrella-server.ir',
+        'umbrella-vpn.ir',
+        'armin-soft.ir',
+      ]) {
+        expect(
+          HttpsAdFilterProxy.isNeverInterceptHost(infra),
+          isTrue,
+          reason: 'Expected $infra to bypass HTTPS MITM',
         );
       }
     });

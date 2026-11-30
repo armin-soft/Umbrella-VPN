@@ -28,9 +28,16 @@ class TunnelProbe {
     int proxyPort = 0,
     int attempts = 1,
     Duration timeout = const Duration(seconds: 4),
+    String proxyUser = '',
+    String proxyPassword = '',
   }) async {
     for (int attempt = 0; attempt < attempts; attempt++) {
-      if (await _race(proxyPort, timeout)) {
+      if (await _race(
+        proxyPort,
+        timeout,
+        proxyUser: proxyUser,
+        proxyPassword: proxyPassword,
+      )) {
         return true;
       }
       if (attempt + 1 < attempts) {
@@ -42,12 +49,23 @@ class TunnelProbe {
 
   /// همه نشانی ها با هم امتحان می شوند؛ اولین جواب موفق کافی است. این طور
   /// وصل شدن معطل یک سرور کند نمی شود.
-  static Future<bool> _race(int proxyPort, Duration timeout) {
+  static Future<bool> _race(
+    int proxyPort,
+    Duration timeout, {
+    String proxyUser = '',
+    String proxyPassword = '',
+  }) {
     final Completer<bool> done = Completer<bool>();
     int pending = _endpoints.length;
     for (final String url in _endpoints) {
       final Future<bool> probe = proxyPort > 0
-          ? _viaProxy(proxyPort, url, timeout)
+          ? _viaProxy(
+              proxyPort,
+              url,
+              timeout,
+              proxyUser: proxyUser,
+              proxyPassword: proxyPassword,
+            )
           : _direct(url, timeout);
       unawaited(
         probe.then<void>(
@@ -187,7 +205,12 @@ class TunnelProbe {
   /// اندازه گیری هر بار با اتصال تازه TCP، عدد پینگ را چند برابر واقعیت نشان
   /// می دهد (سه مرحله دست دادن)؛ همان کاری که کلاینت رسمی هسته می کند: اتصال
   /// باز می ماند و زمان خواندن سرور روی همان اتصال سنجیده می شود.
-  static Future<ProxyLink?> openLink(int port, {int timeoutSeconds = 6}) async {
+  static Future<ProxyLink?> openLink(
+    int port, {
+    int timeoutSeconds = 6,
+    String proxyUser = '',
+    String proxyPassword = '',
+  }) async {
     if (port <= 0) {
       return null;
     }
@@ -198,7 +221,11 @@ class TunnelProbe {
         port,
         timeout: Duration(seconds: timeoutSeconds),
       );
-      return ProxyLink._(socket);
+      return ProxyLink._(
+        socket,
+        proxyUser: proxyUser,
+        proxyPassword: proxyPassword,
+      );
     } catch (_) {
       socket?.destroy();
       return null;
@@ -208,9 +235,16 @@ class TunnelProbe {
   static Future<bool> _viaProxy(
     int port,
     String url,
-    Duration timeout,
-  ) async {
+    Duration timeout, {
+    String proxyUser = '',
+    String proxyPassword = '',
+  }) async {
     final Uri uri = Uri.parse(url);
+    final String authHeader =
+        proxyUser.isNotEmpty && proxyPassword.isNotEmpty
+            ? 'Proxy-Authorization: Basic '
+                '${base64Encode(utf8.encode('$proxyUser:$proxyPassword'))}\r\n'
+            : '';
     Socket? socket;
     try {
       socket = await Socket.connect(
@@ -223,6 +257,7 @@ class TunnelProbe {
         utf8.encode(
           'GET $url HTTP/1.1\r\n'
           'Host: ${uri.host}\r\n'
+          '$authHeader'
           'User-Agent: UmbrellaVPN/1.0\r\n'
           'Accept: */*\r\n'
           'Connection: close\r\n\r\n',
@@ -314,12 +349,20 @@ class TunnelProbe {
 
 /// اتصال باز به پروکسی محلی هسته؛ برای سنجش پینگ و سرعت زنده.
 class ProxyLink {
-  ProxyLink._(this._socket) {
+  ProxyLink._(
+    this._socket, {
+    String proxyUser = '',
+    String proxyPassword = '',
+  })  : _proxyUser = proxyUser,
+        _proxyPassword = proxyPassword {
     _socket.listen(_onData, onError: (Object _) => _closePending(),
         onDone: _closePending, cancelOnError: false);
   }
 
   final Socket _socket;
+  final String _proxyUser;
+  final String _proxyPassword;
+  final List<int> _headerData = <int>[];
   Completer<int>? _pending;
   Stopwatch? _watch;
   int _headerMatch = 0;
@@ -327,6 +370,24 @@ class ProxyLink {
   bool _closed = false;
 
   bool get alive => !_closed;
+
+  static bool _shouldCloseAfterResponse(String head) {
+    final String lower = head.toLowerCase();
+    if (lower.contains('connection: close') ||
+        lower.contains('proxy-connection: close') ||
+        lower.contains('transfer-encoding: chunked')) {
+      return true;
+    }
+    final RegExpMatch? match =
+        RegExp(r'^content-length:\s*(\d+)', multiLine: true).firstMatch(lower);
+    if (match != null) {
+      final int length = int.tryParse(match.group(1) ?? '') ?? 0;
+      if (length > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   void _onData(List<int> chunk) {
     final pending = _pending;
@@ -338,10 +399,22 @@ class ProxyLink {
         close();
         return;
       }
+      _headerData.add(byte);
       if (byte == marker[_headerMatch]) {
         _headerMatch++;
         if (_headerMatch == marker.length) {
-          pending.complete(_watch!.elapsedMilliseconds);
+          final String head = latin1.decode(_headerData, allowInvalid: true);
+          if (!TunnelProbe._statusOk(head)) {
+            close();
+            return;
+          }
+          final int ms = _watch!.elapsedMilliseconds;
+          final bool closeConn = _shouldCloseAfterResponse(head);
+          pending.complete(ms);
+          if (closeConn) {
+            _closed = true;
+            _socket.destroy();
+          }
           return;
         }
       } else {
@@ -358,11 +431,18 @@ class ProxyLink {
     _watch = Stopwatch()..start();
     _headerMatch = 0;
     _headerBytes = 0;
+    _headerData.clear();
     try {
       final uri = Uri.parse(url);
+      final String authHeader =
+          _proxyUser.isNotEmpty && _proxyPassword.isNotEmpty
+              ? 'Proxy-Authorization: Basic '
+                  '${base64Encode(utf8.encode('$_proxyUser:$_proxyPassword'))}\r\n'
+              : '';
       _socket.add(utf8.encode(
         'GET $url HTTP/1.1\r\n'
         'Host: ${uri.host}\r\n'
+        '$authHeader'
         'User-Agent: UmbrellaVPN/1.0\r\n'
         'Accept: */*\r\n\r\n',
       ));

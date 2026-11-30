@@ -779,13 +779,15 @@ class SubscriptionController extends ChangeNotifier {
     // در حالت قطع مستقیم) برای سازگاری کامل با محدودیت های TLS گوشی.
     final bool preferProxy = _vpn.status.active;
     if (_enableNativeTransport) {
-      final List<bool> proxyOrder = preferProxy
+      final int activeProxyPort = preferProxy ? _vpn.localProxyPort : 0;
+      final String proxyUser = preferProxy ? _vpn.localProxyUser : '';
+      final String proxyPassword = preferProxy ? _vpn.localProxyPassword : '';
+      final List<bool> proxyOrder = preferProxy && activeProxyPort > 0
           ? const <bool>[true, false]
           : const <bool>[false];
       for (final bool useProxy in proxyOrder) {
         attempts++;
-        final int proxyPort =
-            useProxy ? (_vpn.proxyPort > 0 ? _vpn.proxyPort : AppConfig.httpPortUmbrella) : 0;
+        final int proxyPort = useProxy ? activeProxyPort : 0;
         final NativeHttpResponse? native =
             await NativeBridge.performHttpRequest(
           method: 'GET',
@@ -794,6 +796,8 @@ class SubscriptionController extends ChangeNotifier {
           timeoutMs: 15000,
           proxyHost: useProxy && proxyPort > 0 ? '127.0.0.1' : null,
           proxyPort: useProxy ? proxyPort : 0,
+          proxyUser: useProxy ? proxyUser : '',
+          proxyPassword: useProxy ? proxyPassword : '',
         );
         if (native == null) {
           break;
@@ -830,7 +834,9 @@ class SubscriptionController extends ChangeNotifier {
             problem: null,
           );
         }
-        fallbackError ??= resp;
+        if (!useProxy || resp.statusCode != 407) {
+          fallbackError ??= resp;
+        }
         if (resp.statusCode == 401 || resp.statusCode == 404) {
           return (
             response: resp,
