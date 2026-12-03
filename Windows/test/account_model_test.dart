@@ -18,7 +18,7 @@ void main() {
     'current_usage_GB': 12.4,
     'package_days': 30,
     'start_date': '2026-11-01',
-    'expiry_date': '2026-12-01',
+    'expiry_date': '2099-12-01',
     'last_online': '2026-11-10 12:00:00',
     'mode': 'xray',
     'subscription_url': 'https://user.umbrella-server.ir/$uuid/sub/',

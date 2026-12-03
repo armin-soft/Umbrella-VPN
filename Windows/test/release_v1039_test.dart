@@ -857,7 +857,7 @@ void main() {
       expect(LanSharing.isValidPort(80), isFalse);
 
       final String openLink = LanSharing.socksLink(host: '192.168.1.42', port: 12338);
-      expect(openLink, 'socks://192.168.1.42:12338#Umbrella%20LAN');
+      expect(openLink, 'socks://192.168.1.42:12338#Umbrella');
       final String qr = LanSharing.qrPayload(
         host: '192.168.1.42',
         port: 12338,

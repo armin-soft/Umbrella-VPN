@@ -2261,7 +2261,7 @@ void main() {
       );
       expect(
         LanSharing.qrPayload(host: '192.168.1.42', port: 12338),
-        '#profile-title: Umbrella\\nsocks://192.168.1.42:12338#Umbrella',
+        '#profile-title: Umbrella\nsocks://192.168.1.42:12338#Umbrella',
       );
     });
 
