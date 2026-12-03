@@ -207,7 +207,7 @@ void main() {
       final FilterSettings policy = FilterSettings.fromJson(
         <String, dynamic>{
           'enabled': true,
-          'categories': <String>['adult', 'dating'],
+          'categories': <String>['adult', 'dating', 'ads'],
           'custom_domains': <String>['global.example', 'personal.example'],
           'global': <String, dynamic>{
             'enabled': true,
@@ -222,15 +222,15 @@ void main() {
         },
       );
 
-      expect(policy.categories, <String>['adult']);
+      expect(policy.categories, <String>['adult', 'ads']);
       expect(policy.isGlobalCategory('adult'), isTrue);
       expect(policy.isGlobalDomain('https://www.global.example/path'), isTrue);
       expect(policy.isGlobalCategory('dating'), isFalse);
 
       final FilterSettings edited = policy.copyWith(
-        categories: <String>['adult', 'dating', 'gambling'],
+        categories: <String>['adult', 'dating', 'gambling', 'ads'],
       );
-      expect(edited.categories, <String>['adult', 'gambling']);
+      expect(edited.categories, <String>['adult', 'gambling', 'ads']);
       final Map<String, dynamic> json = edited.toJson();
       expect((json['global'] as Map<String, dynamic>)['categories'], <String>['adult']);
       expect((json['personal'] as Map<String, dynamic>)['enabled'], isFalse);
@@ -243,10 +243,10 @@ void main() {
   });
 
   group('UmbrellaCore — کنترل محتوای دولایه و هماهنگی با مسیریابی', () {
-    test('مسدودسازی فوری بزرگسالان، قمار، تبلیغات همیشگی و دامنه سفارشی بدون خطای مثبت کاذب', () {
+    test('مسدودسازی اختیاری تبلیغات و دسته های دیگر بدون خطای مثبت کاذب', () {
       expect(
         FilterSettings.categoryLabels.keys.toList(),
-        <String>['adult', 'gambling'],
+        <String>['adult', 'gambling', 'ads'],
       );
       const FilterSettings all = FilterSettings(
         enabled: true,
@@ -278,6 +278,14 @@ void main() {
         );
       }
 
+      const FilterSettings adsOnly = FilterSettings(
+        enabled: true,
+        categories: <String>['ads'],
+      );
+      const FilterSettings withoutAds = FilterSettings(
+        enabled: true,
+        categories: <String>['adult', 'gambling'],
+      );
       for (final String adBlocked in <String>[
         'doubleclick.net',
         'pagead2.googlesyndication.com',
@@ -295,9 +303,19 @@ void main() {
         'adserver.example.net',
       ]) {
         expect(
-          UmbrellaCore.isAlwaysBlockedAdHost(adBlocked),
+          UmbrellaCore.matchesAdFilterHost(adBlocked),
           isTrue,
-          reason: 'Expected ad host "$adBlocked" to be always blocked',
+          reason: 'Expected ad-list matcher to recognize "$adBlocked"',
+        );
+        expect(
+          UmbrellaCore.matchesContentFilter(adsOnly, adBlocked),
+          isTrue,
+          reason: 'Selected ads category should block "$adBlocked"',
+        );
+        expect(
+          UmbrellaCore.matchesContentFilter(withoutAds, adBlocked),
+          isFalse,
+          reason: 'Ads should remain optional for "$adBlocked"',
         );
       }
 
@@ -342,21 +360,20 @@ void main() {
           reason: 'Expected "$safe" NOT to be blocked (false positive)',
         );
         expect(
-          UmbrellaCore.isAlwaysBlockedAdHost(safe),
+          UmbrellaCore.matchesAdFilterHost(safe),
           isFalse,
           reason: 'Expected "$safe" NOT to match ad host filter',
         );
       }
     });
 
-    test('مجموعه قوانین محلی کنترل محتوا همراه با ضد تبلیغات همیشگی و routingRegion به صورت قوانین مجزا تولید می شوند', () {
+    test('مجموعه قوانین محلی کنترل محتوا همراه با تبلیغات انتخابی و routingRegion به صورت قوانین مجزا تولید می شوند', () {
       final Map<String, dynamic> out = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,
         port: 12334,
         logFile: 'core.log',
         networkSettings: const AppSettings(
-          blockAds: true,
           routingRegion: RoutingRegion.ir,
           appRoutes: <AppRouteRule>[
             AppRouteRule(process: 'game.exe', action: AppRouteAction.direct),
@@ -364,7 +381,7 @@ void main() {
         ),
         contentFilter: const FilterSettings(
           enabled: true,
-          categories: <String>['adult', 'gambling'],
+          categories: <String>['adult', 'gambling', 'ads'],
           customDomains: <String>['blocked-user.site'],
         ),
       );
@@ -414,19 +431,30 @@ void main() {
         (Map<String, dynamic> r) => '${r['process_name']}'.contains('game.exe'),
       );
       expect(gameRule['outbound'], 'direct');
+      final List<Map<String, dynamic>> adsCategoryRules = rules
+          .where((Map<String, dynamic> r) => r['name'] == 'umbrella-filter-ads')
+          .toList();
+      expect(adsCategoryRules, hasLength(4));
+      expect(
+        jsonEncode(adsCategoryRules),
+        allOf(contains('filter-ads.srs'), contains('filter-youtube-ads.srs')),
+      );
       final List<Map<String, dynamic>> adsBlockRules = rules
           .where((Map<String, dynamic> r) => r['name'] == 'umbrella-block-ads')
           .toList();
-      expect(adsBlockRules, isNotEmpty);
-      expect(adsBlockRules.every((r) => r['outbound'] == 'block'), isTrue);
+      expect(adsBlockRules, hasLength(1));
+      expect(adsBlockRules.single['outbound'], 'block');
+      expect(jsonEncode(adsBlockRules), contains('geosite-category-ads-all.srs'));
+
+      final List<Map<String, dynamic>> securityRules = rules
+          .where((Map<String, dynamic> r) => r['name'] == 'umbrella-block-security')
+          .toList();
+      expect(securityRules, hasLength(1));
       expect(
-        jsonEncode(adsBlockRules),
-        allOf(
-          contains('geosite-category-ads-all.srs'),
-          contains('filter-ads.srs'),
-          contains('filter-youtube-ads.srs'),
-        ),
+        jsonEncode(securityRules),
+        allOf(contains('phishing'), contains('malware'), contains('cryptominers')),
       );
+      expect(jsonEncode(securityRules), isNot(contains('geosite-category-ads-all')));
       final List<Map<String, dynamic>> regionRules = rules
           .where((Map<String, dynamic> r) => r['name'] == 'umbrella-region-ir')
           .toList();
@@ -437,23 +465,33 @@ void main() {
       expect(regionDump, contains('geosite-ir.srs'));
       expect(regionDump, contains('geoip-ir.srs'));
 
-      // حتی اگر کنترل محتوا خاموش و blockAds در تنظیمات قدیمی false باشد، ضد تبلیغات همواره روشن است.
-      final Map<String, dynamic> alwaysOnAds = UmbrellaCore.settingsJson(
+      // Turning ads off must remove only ads rules; phishing/malware/cryptominer
+      // protection remains in the independent security rule set.
+      final Map<String, dynamic> withoutAdsSettings = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,
         port: 12334,
         logFile: 'core.log',
-        networkSettings: const AppSettings(blockAds: false),
-        contentFilter: const FilterSettings(enabled: false),
+        contentFilter: const FilterSettings(
+          enabled: true,
+          categories: <String>['adult', 'gambling'],
+        ),
       );
-      expect(alwaysOnAds['block-ads'], isTrue);
-      final List<Map<String, dynamic>> alwaysAdsRules =
-          ((alwaysOnAds['route-rule'] as Map<String, dynamic>)['rules']
+      expect(withoutAdsSettings['block-ads'], isFalse);
+      final List<Map<String, dynamic>> withoutAdsRules =
+          ((withoutAdsSettings['route-rule'] as Map<String, dynamic>)['rules']
                   as List<dynamic>)
               .cast<Map<String, dynamic>>();
       expect(
-        alwaysAdsRules.any((r) => r['name'] == 'umbrella-block-ads'),
-        isTrue,
+        withoutAdsRules.any((r) => r['name'] == 'umbrella-block-ads'),
+        isFalse,
+      );
+      final Map<String, dynamic> retainedSecurity = withoutAdsRules.singleWhere(
+        (r) => r['name'] == 'umbrella-block-security',
+      );
+      expect(
+        jsonEncode(retainedSecurity),
+        allOf(contains('phishing'), contains('malware'), contains('cryptominers')),
       );
     });
   });
@@ -801,6 +839,48 @@ void main() {
   });
 
   group('ContentControlCard — ویجت افزودن، حذف و همگام سازی دامنه سفارشی', () {
+    testWidgets('دسته تبلیغات و ردیاب ها اختیاری است و انتخاب آن ذخیره می شود', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(960, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final _FakeAuthController auth = _FakeAuthController(
+        initialFilter: const FilterSettings(
+          enabled: true,
+          categories: <String>['adult'],
+        ),
+      );
+      final ToastController toasts = ToastController();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: <ChangeNotifierProvider<dynamic>>[
+            ChangeNotifierProvider<AuthController>.value(value: auth),
+            ChangeNotifierProvider<ToastController>.value(value: toasts),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: SingleChildScrollView(child: ContentControlCard()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final Finder adsTile = find.text('تبلیغات و ردیاب ها');
+      expect(adsTile, findsOneWidget);
+      await tester.ensureVisible(adsTile);
+      await tester.tap(adsTile);
+      await tester.pump();
+      expect(auth.saveCalls, 1);
+      expect(auth.filter.activeBotCategories, <String>['adult', 'ads']);
+      expect(auth.filter.enabled, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+      toasts.dispose();
+    });
+
     testWidgets('افزودن دامنه و نشانی کامل، نمایش خطای نامعتبر، حذف تکی و حذف همه', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(960, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));

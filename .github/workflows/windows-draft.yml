@@ -295,7 +295,7 @@ jobs:
         if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip-draft]')) }}
         uses: actions/upload-artifact@v4
         with:
-          name: UmbrellaVPN-Setup-1.0.5-x64
+          name: UmbrellaVPN-Setup-1.0.6-x64
           path: Windows/installer/output/*.exe
           if-no-files-found: error
           retention-days: 7
@@ -316,7 +316,8 @@ jobs:
           $sha256 = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           $notes = @(
             "🎁 طرح رایگان ۳ گیگابایتی با ثبت نام مستقیم درون برنامه و تحویل آنی اشتراک",
-            "🛡 مسدودسازی همیشگی تبلیغات و ردیاب های وب به همراه فیلتر عمیق HTTPS اختیاری با گواهی محلی P-256",
+            "🛡 دسته اختیاری تبلیغات و ردیاب ها در کنترل محتوا، همگام با ربات تلگرام؛ فیلتر HTTPS عمیق با انتخاب این دسته فعال می شود",
+            "🔒 فهرست های فیشینگ، بدافزار و استخراج رمزارز مستقل از انتخاب تبلیغات؛ استثنای ads.google.com در route و DNS",
             "🚨 سپر امنیتی پیشرفته با پایش ۲۴ ساعته، تشخیص بدافزار و مسدودساز هوشمند پیوندهای مخرب",
             "📢 سامانه اطلاع رسانی و بنر اعلان تبلیغاتی همگام با ربات تلگرام به همراه اعلان سینی ویندوز",
             "🌐 رفع کامل حلقه قطع و وصل خودکار هنگام فعال بودن تونل و همگام سازی زنده تنظیمات امنیتی",

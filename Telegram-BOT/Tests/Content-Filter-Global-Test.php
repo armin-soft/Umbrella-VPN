@@ -62,11 +62,11 @@ $Passed++;
 
 $Global = AppFilter::saveGlobal([
 'enabled' => true,
-'categories' => ['adult', 'social', 'gambling'],
+'categories' => ['adult', 'social', 'gambling', 'ads'],
 'custom_domains' => ['https://www.global.example/path'],
 ]);
 $Check($Global['enabled'] === true, 'global policy is enabled when it has rules');
-$Check($Global['categories'] === ['adult', 'gambling'], 'global categories are restricted to bot-supported categories');
+$Check($Global['categories'] === ['adult', 'gambling', 'ads'], 'global categories accept the three supported bot categories and reject app-only ones');
 $Check($Global['custom_domains'] === ['global.example'], 'global domains are normalized');
 
 $Personal = AppFilter::save('account-one', [
@@ -91,13 +91,14 @@ $Check(!in_array('global.example', $Personal_After['custom_domains'], true), 'ad
 $Check(in_array('new-personal.example', $Personal_After['custom_domains'], true), 'app can still save personal domains');
 $Check(in_array('adult', $Saved['categories'], true) && in_array('global.example', $Saved['custom_domains'], true), 'saved response still enforces global policy');
 
-// The Windows UI and bot expose only the two bot categories (`adult`, `gambling`),
-// so mimic its model dropping legacy/removed categories from both views.
-$Check(!array_key_exists('ads', AppFilter::BOT_CATEGORIES), 'ads is removed from BOT_CATEGORIES because ad blocking is always active');
+// Windows and Telegram expose the same three categories; app-only categories
+// remain stored even when their controls are not shown in the bot.
+$Check(array_key_exists('ads', AppFilter::BOT_CATEGORIES), 'ads is an optional bot category');
 $Windows_View = AppFilter::loadEffective('account-one');
 $Windows_View['categories'] = array_values(array_intersect($Windows_View['categories'], array_keys(AppFilter::BOT_CATEGORIES)));
 $Windows_View['personal']['categories'] = array_values(array_intersect($Windows_View['personal']['categories'], array_keys(AppFilter::BOT_CATEGORIES)));
 AppFilter::saveFromApp('account-one', $Windows_View);
+$Check(in_array('ads', AppFilter::load('account-one')['categories'], true), 'Windows save preserves the selected ads category');
 $Check(in_array('messaging', AppFilter::load('account-one')['categories'], true), 'Windows save preserves personal categories not exposed by its UI');
 
 AppFilter::save('account-hidden-disabled', [
@@ -119,7 +120,7 @@ AppFilter::save('account-two', [
 ], 'app');
 $Disabled_Personal = AppFilter::loadEffective('account-two');
 $Check($Disabled_Personal['enabled'] === true, 'global policy applies to a user with personal filtering off');
-$Check($Disabled_Personal['categories'] === ['adult', 'gambling'], 'disabled personal rules do not become active under global enforcement');
+$Check($Disabled_Personal['categories'] === ['adult', 'gambling', 'ads'], 'only the selected global categories apply when personal filtering is disabled');
 $Check($Disabled_Personal['personal']['enabled'] === false, 'personal disabled state remains separately available');
 $Unchanged = AppFilter::saveFromApp('account-two', $Disabled_Personal);
 $Check(AppFilter::load('account-two')['enabled'] === false, 'saving an unchanged effective view does not enable personal filtering');

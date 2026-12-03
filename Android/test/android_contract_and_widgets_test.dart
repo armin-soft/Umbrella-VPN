@@ -573,6 +573,57 @@ void main() {
   });
 
   group('Android widget smoke tests', () {
+    testWidgets(
+      'ContentControlCard lets the user select and sync ads',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final _ContentFilterTestAuth auth = _ContentFilterTestAuth(
+          native: _FakeNative(),
+          initialFilter: const FilterSettings(
+            enabled: true,
+            categories: <String>['adult'],
+          ),
+        );
+        final ToastController toasts = ToastController();
+        addTearDown(auth.dispose);
+        addTearDown(toasts.dispose);
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: <ChangeNotifierProvider<dynamic>>[
+              ChangeNotifierProvider<AuthController>.value(value: auth),
+              ChangeNotifierProvider<ToastController>.value(value: toasts),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.dark(),
+              home: const Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(
+                  body: SingleChildScrollView(child: ContentControlCard()),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(auth.filter.activeBotCategories, <String>['adult']);
+
+        final Finder adsTile = find.text('تبلیغات و ردیاب ها');
+        expect(adsTile, findsOneWidget);
+        await tester.ensureVisible(adsTile);
+        await tester.tap(adsTile);
+        await tester.pump();
+
+        expect(auth.saveCalls, 1);
+        expect(auth.filter.activeBotCategories, <String>['adult', 'ads']);
+        expect(auth.filter.enabled, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
+
     testWidgets('LandingPage renders and fires onStart', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(412, 915));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1458,7 +1509,6 @@ void main() {
       // Verify Android fast StartService settings omit remote .srs URLs & auto-rules,
       // while RuntimeConfig.finalize injects bundled filter-ads + geoip-ir/geosite-ir offline.
       const AppSettings adAndIrSettings = AppSettings(
-        blockAds: true,
         routingRegion: RoutingRegion.ir,
       );
       final Map<String, dynamic> fastStartSettings = UmbrellaCore.settingsJson(
@@ -1466,11 +1516,19 @@ void main() {
         systemProxy: false,
         port: 12334,
         networkSettings: adAndIrSettings,
-        contentFilter: const FilterSettings(bypassIran: true),
+        contentFilter: const FilterSettings(
+          enabled: true,
+          bypassIran: true,
+          categories: <String>['ads'],
+        ),
         includeFilterRuleSets: false,
       );
       expect(fastStartSettings['region'], 'other');
       expect(fastStartSettings['block-ads'], isFalse);
+      expect(
+        jsonEncode(fastStartSettings['route-rule']),
+        contains('umbrella-filter-ads'),
+      );
       expect(jsonEncode(fastStartSettings), isNot(contains('.srs')));
 
       final Map<String, dynamic> fullHotReloadSettings = UmbrellaCore.settingsJson(
@@ -1478,7 +1536,11 @@ void main() {
         systemProxy: false,
         port: 12334,
         networkSettings: adAndIrSettings,
-        contentFilter: const FilterSettings(bypassIran: true),
+        contentFilter: const FilterSettings(
+          enabled: true,
+          bypassIran: true,
+          categories: <String>['ads'],
+        ),
         includeFilterRuleSets: true,
       );
       expect(fullHotReloadSettings['region'], 'ir');
@@ -3842,6 +3904,40 @@ class _RecoveryCoreNative extends _ImmediateConnectNative {
 
   @override
   Future<bool> restoreNetworkDefaults() async => true;
+}
+
+class _ContentFilterTestAuth extends AuthController {
+  _ContentFilterTestAuth({
+    required NativeBridge native,
+    required FilterSettings initialFilter,
+  }) : _currentFilter = initialFilter,
+       super(native: native);
+
+  FilterSettings _currentFilter;
+  int saveCalls = 0;
+
+  @override
+  bool get signedIn => true;
+
+  @override
+  FilterSettings get filter => _currentFilter;
+
+  @override
+  bool get savingFilter => false;
+
+  @override
+  String get error => '';
+
+  @override
+  Future<bool> syncFilter({bool silent = true}) async => true;
+
+  @override
+  Future<bool> saveFilter(FilterSettings next) async {
+    saveCalls++;
+    _currentFilter = next;
+    notifyListeners();
+    return true;
+  }
 }
 
 class _ConnectSignedAuth extends AuthController {

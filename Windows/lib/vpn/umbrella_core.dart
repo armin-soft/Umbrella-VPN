@@ -211,13 +211,17 @@ class UmbrellaCore {
   /// نشانی قوانین داخلی مسدودسازی محتوا که با فایل های محلی `.srs` همراه برنامه جایگزین می شوند.
   static const String _localFilterRuleSetBase = 'https://local.umbrella';
 
-  /// مجموعه قوانین رسمی مسدودسازی تبلیغات، بدافزار، فیشینگ و استخراج رمز ارز در هسته.
-  static const List<String> adBlockRuleSetUrls = <String>[
+  /// تهدیدهای امنیتی (فیشینگ، بدافزار و استخراج رمز ارز) مستقل از انتخاب فیلتر تبلیغات باقی می مانند.
+  static const List<String> securityBlockRuleSetUrls = <String>[
     '$_geoRuleSetBase/block/geoip-phishing.srs',
     '$_geoRuleSetBase/block/geoip-malware.srs',
     '$_geoRuleSetBase/block/geosite-malware.srs',
     '$_geoRuleSetBase/block/geosite-phishing.srs',
     '$_geoRuleSetBase/block/geosite-cryptominers.srs',
+  ];
+
+  /// قانون عمومی تبلیغات فقط وقتی دسته «تبلیغات و ردیاب ها» فعال باشد اعمال می شود.
+  static const List<String> adBlockRuleSetUrls = <String>[
     '$_geoRuleSetBase/block/geosite-category-ads-all.srs',
   ];
 
@@ -380,8 +384,8 @@ class UmbrellaCore {
     return false;
   }
 
-  /// بررسی اینکه آیا نام میزبان در فهرست تبلیغات/ردیاب مسدودی همیشگی قرار دارد یا خیر.
-  static bool isAlwaysBlockedAdHost(String rawHost) {
+  /// بررسی تطبیق نام میزبان با الگوهای محلی دسته ads؛ فعال بودن دسته جداگانه کنترل می شود.
+  static bool matchesAdFilterHost(String rawHost) {
     final String? host = FilterSettings.normalizeDomainSuffix(rawHost);
     final String probe = (host ?? rawHost.trim().toLowerCase())
         .replaceFirst(RegExp(r'\.+$'), '');
@@ -1245,12 +1249,15 @@ class UmbrellaCore {
         CoreLogLevel.normalize(networkSettings?.logLevel ?? logLevel);
     final bool timedDiagnostic =
         normalizedLog == 'debug' || normalizedLog == 'trace';
+    final bool adFilterEnabled = !isolatedProbe &&
+        (contentFilter?.hasActiveRules ?? false) &&
+        (contentFilter?.activeBotCategories.contains('ads') ?? false);
     // در `hiddify-core v5.9.11` به محض ارسال `route-rule`، قوانین داخلی
     // `block-ads`، `bypass-lan` و `region` خاموش می شوند (`useAppRules`).
     // بنابراین قوانین با ترتیب اولویت دقیق ساخته می شوند:
     // ۱) کنترل محتوا (بالاترین اولویت — حتی دامنه داخلی هم اگر مسدود شده رد می شود)
     // ۲) مسیریابی بر اساس برنامه (در همه حالت های سرویس روی ویندوز فعال است)
-    // ۳) مسدودسازی تبلیغات و بدافزار (در صورت روشن بودن `blockAds`)
+    // ۳) حفاظت دائمی از فیشینگ/بدافزار؛ تبلیغات و ردیاب ها فقط با دسته ads
     // ۴) مسیریابی مستقیم منطقه انتخابی (مانند `.ir` + `geoip-ir` + `geosite-ir`)
     // قانون `bypass-lan` (`ip_is_private`) نیز در `RuntimeConfig.finalize` حفظ می شود.
     final List<Map<String, dynamic>> combinedRules = <Map<String, dynamic>>[];
@@ -1326,46 +1333,21 @@ class UmbrellaCore {
       }
 
       if (!isolatedProbe && includeFilterRuleSets) {
-        final bool adsAlreadyInFilter = (contentFilter?.enabled ?? false) &&
-            (contentFilter?.activeBotCategories.contains('ads') ?? false);
-        final _CategoryFilterSpec? adSpec = _categoryFilterSpecs['ads'];
-        if (!adsAlreadyInFilter && adSpec != null) {
-          if (adSpec.suffixes.isNotEmpty) {
-            combinedRules.add(<String, dynamic>{
-              'list_order': combinedRules.length,
-              'enabled': true,
-              'name': 'umbrella-block-ads',
-              'outbound': 'block',
-              'domain_suffix': adSpec.suffixes,
-            });
-          }
-          if (adSpec.keywords.isNotEmpty) {
-            combinedRules.add(<String, dynamic>{
-              'list_order': combinedRules.length,
-              'enabled': true,
-              'name': 'umbrella-block-ads',
-              'outbound': 'block',
-              'domain_keyword': adSpec.keywords,
-            });
-          }
-          if (adSpec.regexes.isNotEmpty) {
-            combinedRules.add(<String, dynamic>{
-              'list_order': combinedRules.length,
-              'enabled': true,
-              'name': 'umbrella-block-ads',
-              'outbound': 'block',
-              'domain_regex': adSpec.regexes,
-            });
-          }
+        // Phishing and malware protection remains independent from optional ad blocking.
+        combinedRules.add(<String, dynamic>{
+          'list_order': combinedRules.length,
+          'enabled': true,
+          'name': 'umbrella-block-security',
+          'outbound': 'block',
+          'rule_set': securityBlockRuleSetUrls,
+        });
+        if (adFilterEnabled && adBlockRuleSetUrls.isNotEmpty) {
           combinedRules.add(<String, dynamic>{
             'list_order': combinedRules.length,
             'enabled': true,
             'name': 'umbrella-block-ads',
             'outbound': 'block',
-            'rule_set': <String>[
-              ...adBlockRuleSetUrls,
-              ...adSpec.ruleSets,
-            ],
+            'rule_set': adBlockRuleSetUrls,
           });
         }
       }
@@ -1484,7 +1466,7 @@ class UmbrellaCore {
       'bypass-lan': networkSettings?.bypassLan ?? false,
       'allow-connection-from-lan': lanShared,
       'block-quic': networkSettings?.blockQuic ?? false,
-      'block-ads': !isolatedProbe && includeFilterRuleSets,
+      'block-ads': adFilterEnabled && includeFilterRuleSets,
       'enable-full-config': false,
       'use-xray-core-when-possible': false,
       // رابط کلش روشن است؛ خود هسته در حالت `run` آن را روی ۱۶۷۵۶ باز می

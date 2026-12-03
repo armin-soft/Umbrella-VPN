@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Contract & regression suite for:
  * 1) Automatic channel membership detection (no manual recheck buttons)
- * 2) Removal of ad-block toggle from Telegram bot filter categories
+ * 2) Optional ads category is synchronized in Telegram bot filters
  * 3) Security shield entry in Bot serviceMenu + detailed shield report screen
  * 4) Immediate admin notification when an app user registers & receives free plan
  * 5) Zero ZWNJ (U+200C) across modified PHP files
@@ -52,7 +52,7 @@ $Assert(str_contains($Sources['Bot/Scheduler.php'], 'checkPendingChannelJoins()'
 $Assert(str_contains($Sources['Bot/Scheduler.php'], 'ChannelMembership::fulfillPendingJoin($UserId, true)'), 'chat_member event triggers instant auto-unlock');
 $Assert(str_contains($Sources['Core/App/App-Bot-Link.php'], 'function resumePendingById('), 'AppBotLink supports resuming pending link prompts after auto-join');
 
-// 2. Telegram bot content filter excludes ads (always-on in apps), preserves DB compatibility.
+// 2. Telegram bot exposes ads as an optional category and preserves DB compatibility.
 $Filter_Code = preg_replace('/^<\?php\s*declare\(strict_types=1\);\s*/', '', $Sources['Core/App/App-Filter.php']) ?? '';
 $Filter_Code = preg_replace('/require_once\s+[^;]+;/', '', $Filter_Code) ?? '';
 if (!class_exists('Database')) {
@@ -61,8 +61,9 @@ eval('final class Database { public static function getInstance(): object { retu
 if (!class_exists('AppFilter')) {
 eval($Filter_Code);
 }
-$Assert(!array_key_exists('ads', AppFilter::BOT_CATEGORIES), 'AppFilter::BOT_CATEGORIES must not contain ads');
+$Assert(array_key_exists('ads', AppFilter::BOT_CATEGORIES), 'AppFilter::BOT_CATEGORIES exposes optional ads');
 $Assert(array_key_exists('adult', AppFilter::BOT_CATEGORIES) && array_key_exists('gambling', AppFilter::BOT_CATEGORIES), 'AppFilter::BOT_CATEGORIES retains adult & gambling');
+$Assert(AppFilter::BOT_CATEGORIES['ads'] === 'تبلیغات و ردیاب ها', 'ads label is shared with Android and Windows');
 $Assert(array_key_exists('ads', AppFilter::CATEGORIES), 'AppFilter::CATEGORIES retains ads for backwards DB schema compatibility');
 
 // 3. Dispatcher routes security shield & Admin signup notification exists in AppGateway.

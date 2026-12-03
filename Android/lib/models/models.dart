@@ -1148,11 +1148,13 @@ class FilterSettings {
   static const Map<String, String> categoryLabels = <String, String>{
     'adult': 'محتوای بزرگسال',
     'gambling': 'شرط بندی',
+    'ads': 'تبلیغات و ردیاب ها',
   };
 
   static const Map<String, String> categorySubtitles = <String, String>{
     'adult': 'مسدودسازی دامنه ها و سایت های بزرگسال',
     'gambling': 'مسدودسازی سایت های قمار و شرط بندی',
+    'ads': 'مسدودسازی تبلیغات و ردیاب ها؛ همگام با ربات تلگرام',
   };
 
   /// دامنه های زیرساخت خود آمبرلا که مسدودسازی آن ها همگام سازی فیلتر را قفل می کند.
@@ -1172,7 +1174,7 @@ class FilterSettings {
     return out;
   }
 
-  /// دسته های فعال مطابق با چهار دسته ربات تلگرام.
+  /// دسته های فعال مطابق با دسته های رسمی ربات تلگرام.
   List<String> get activeBotCategories =>
       categoryLabels.keys.where(categories.contains).toList(growable: false);
 
@@ -2491,7 +2493,6 @@ class AppSettings {
     this.enableFakeDns = false,
     this.routingRegion = RoutingRegion.other,
     this.bypassLan = false,
-    this.blockAds = true,
     this.httpsAdFilter = false,
     this.httpsAdFilterMode = 'smart',
     this.resolveDestination = false,
@@ -2554,7 +2555,6 @@ class AppSettings {
   final bool enableFakeDns;
   final RoutingRegion routingRegion;
   final bool bypassLan;
-  final bool blockAds;
   final bool httpsAdFilter;
   final String httpsAdFilterMode;
   final bool resolveDestination;
@@ -2619,7 +2619,6 @@ class AppSettings {
     bool? enableFakeDns,
     RoutingRegion? routingRegion,
     bool? bypassLan,
-    bool? blockAds,
     bool? httpsAdFilter,
     String? httpsAdFilterMode,
     bool? resolveDestination,
@@ -2689,7 +2688,6 @@ class AppSettings {
       enableFakeDns: enableFakeDns ?? this.enableFakeDns,
       routingRegion: routingRegion ?? this.routingRegion,
       bypassLan: bypassLan ?? this.bypassLan,
-      blockAds: blockAds ?? this.blockAds,
       httpsAdFilter: httpsAdFilter ?? this.httpsAdFilter,
       httpsAdFilterMode:
           normalizeHttpsAdFilterMode(httpsAdFilterMode ?? this.httpsAdFilterMode),
@@ -2765,7 +2763,6 @@ class AppSettings {
         'enableFakeDns': enableFakeDns,
         'routingRegion': routingRegion.name,
         'bypassLan': bypassLan,
-        'blockAds': blockAds,
         'httpsAdFilter': httpsAdFilter,
         'httpsAdFilterMode': httpsAdFilterMode,
         'resolveDestination': resolveDestination,
@@ -2912,7 +2909,6 @@ class AppSettings {
         RoutingRegion.other,
       ),
       bypassLan: JsonX.boolean(json['bypassLan']),
-      blockAds: true,
       httpsAdFilter: JsonX.boolean(json['httpsAdFilter'], fallback: false),
       httpsAdFilterMode:
           normalizeHttpsAdFilterMode(JsonX.text(json['httpsAdFilterMode'])),

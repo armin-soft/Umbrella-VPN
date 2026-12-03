@@ -379,10 +379,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(bypassLan: value));
   }
 
-  Future<void> setBlockAds(bool value) async {
-    await update(_settings.copyWith(blockAds: true));
-  }
-
   Future<void> setHttpsAdFilter(bool value) async {
     await update(_settings.copyWith(httpsAdFilter: value));
   }

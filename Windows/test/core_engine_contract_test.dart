@@ -160,6 +160,62 @@ void main() {
     }
   }
 
+  test('optional ads category does not disable independent security blocklists', () {
+    const FilterSettings noAds = FilterSettings(
+      enabled: true,
+      categories: <String>['adult', 'gambling'],
+    );
+    final Map<String, dynamic> disabled = UmbrellaCore.settingsJson(
+      tun: true,
+      systemProxy: false,
+      port: 12334,
+      contentFilter: noAds,
+    );
+    final List<dynamic> disabledRules =
+        (disabled['route-rule'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+    expect(disabled['block-ads'], isFalse);
+    expect(
+      disabledRules.any((dynamic rule) =>
+          rule is Map && rule['name'] == 'umbrella-block-ads'),
+      isFalse,
+    );
+    final Map<String, dynamic> security = disabledRules.singleWhere(
+      (dynamic rule) => rule is Map && rule['name'] == 'umbrella-block-security',
+    ) as Map<String, dynamic>;
+    expect(
+      jsonEncode(security),
+      allOf(contains('phishing'), contains('malware'), contains('cryptominers')),
+    );
+
+    final Map<String, dynamic> enabled = UmbrellaCore.settingsJson(
+      tun: true,
+      systemProxy: false,
+      port: 12334,
+      contentFilter: const FilterSettings(
+        enabled: true,
+        categories: <String>['ads'],
+      ),
+    );
+    final List<dynamic> enabledRules =
+        (enabled['route-rule'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+    expect(enabled['block-ads'], isTrue);
+    expect(
+      enabledRules.any((dynamic rule) =>
+          rule is Map && rule['name'] == 'umbrella-filter-ads'),
+      isTrue,
+    );
+    expect(
+      enabledRules.any((dynamic rule) =>
+          rule is Map && rule['name'] == 'umbrella-block-ads'),
+      isTrue,
+    );
+    expect(
+      enabledRules.any((dynamic rule) =>
+          rule is Map && rule['name'] == 'umbrella-block-security'),
+      isTrue,
+    );
+  });
+
   test('full compiled runtime starts in a fresh directory with cache and authenticated Clash API', () async {
     await generate(const ChainSettings(), startRuntime: true);
     await generate(
@@ -597,7 +653,7 @@ void main() {
           remoteDns: 'https://sky.rethinkdns.com/dns-query',
           contentFilter: const FilterSettings(
             enabled: true,
-            categories: <String>['adult', 'gambling'],
+            categories: <String>['adult', 'gambling', 'ads'],
             customDomains: <String>['blocked.example.com'],
             bypassDomains: <String>['direct-example.org'],
             bypassIran: true,
@@ -702,7 +758,6 @@ void main() {
             localProxyAuth: true,
             lanSharingPassword: proxySecret,
             bypassLan: true,
-            blockAds: true,
             blockIpv6: true,
             routingRegion: RoutingRegion.ir,
             resolveDestination: true,
@@ -733,7 +788,7 @@ void main() {
           ),
           contentFilter: const FilterSettings(
             enabled: true,
-            categories: <String>['adult', 'gambling'],
+            categories: <String>['adult', 'gambling', 'ads'],
             customDomains: <String>[
               'https://www.My-Blocked-Site.TEST/path',
               'second-blocked.example',

@@ -274,7 +274,7 @@ class RuntimeConfig {
       outbounds,
       blockPagePort: blockPagePort,
     );
-    _excludeGoogleAdsConsoleFromYoutubeAdRules(config);
+    _excludeGoogleAdsConsoleFromAdRules(config);
     _configureOfflineIranBypass(
       config,
       outbounds,
@@ -462,11 +462,10 @@ class RuntimeConfig {
     return index;
   }
 
-  /// `filter-youtube-ads.srs` currently includes `ads.google.com`. Keep the
-  /// advertiser console usable without weakening the rest of that rule-set:
-  /// block matches only when the ad list matches AND the host is not the
-  /// Google Ads site. Apply the same exception at route and DNS layers.
-  static void _excludeGoogleAdsConsoleFromYoutubeAdRules(
+  /// Exempt the Google Ads console from all ad-only lists, not just YouTube's list.
+  /// Security rule sets remain independent, so this does not weaken phishing or
+  /// malware protection even when a bundled block list contains mixed categories.
+  static void _excludeGoogleAdsConsoleFromAdRules(
     Map<String, dynamic> config,
   ) {
     const Set<String> routeActionKeys = <String>{
@@ -528,15 +527,24 @@ class RuntimeConfig {
       'enabled',
     };
 
-    bool isYoutubeRuleSet(String name) {
-      final String normalized = name.trim().toLowerCase();
-      return normalized == 'filter-youtube-ads' ||
+    bool isAdRuleSet(String name) {
+      final String normalized = name
+          .trim()
+          .toLowerCase()
+          .replaceAll('\\', '/');
+      return normalized == 'filter-ads' ||
+          normalized == 'filter-ads.srs' ||
+          normalized.endsWith('/filter-ads.srs') ||
+          normalized == 'filter-youtube-ads' ||
           normalized == 'filter-youtube-ads.srs' ||
-          normalized.endsWith('/filter-youtube-ads.srs');
+          normalized.endsWith('/filter-youtube-ads.srs') ||
+          normalized.contains('geosite-category-ads-all') ||
+          normalized.contains('adblock');
     }
 
-    // Core-generated rule-set tags can differ from the local filename.
-    final Set<String> youtubeRuleSetTags = <String>{};
+    // A core may assign an arbitrary tag to a local/remote set. Resolve those
+    // tags back to their ad-list URL or filename before rewriting its matcher.
+    final Set<String> adRuleSetTags = <String>{};
     final Object? rawRouteForSets = config['route'];
     final Object? rawRuleSets = rawRouteForSets is Map
         ? rawRouteForSets['rule_set']
@@ -550,22 +558,21 @@ class RuntimeConfig {
             .toLowerCase()
             .replaceAll('\\', '/');
         if (tag.isNotEmpty &&
-            (isYoutubeRuleSet(tag) || isYoutubeRuleSet(source))) {
-          youtubeRuleSetTags.add(tag.toLowerCase());
+            (isAdRuleSet(tag) || isAdRuleSet(source))) {
+          adRuleSetTags.add(tag.toLowerCase());
         }
       }
     }
 
-    bool isYoutubeRuleSetReference(String name) =>
-        isYoutubeRuleSet(name) ||
-        youtubeRuleSetTags.contains(name.trim().toLowerCase());
+    bool isAdRuleSetReference(String name) =>
+        isAdRuleSet(name) || adRuleSetTags.contains(name.trim().toLowerCase());
 
     Object ruleSetValue(List<String> names, Object? original) =>
         original is String && names.length == 1 ? names.single : names;
 
     Map<String, dynamic> withGoogleAdsExclusion(
       Map<String, dynamic> raw,
-      List<String> youtubeRuleSets, {
+      List<String> adRuleSets, {
       required bool dns,
     }) {
       final Set<String> actionKeys = dns ? dnsActionKeys : routeActionKeys;
@@ -579,7 +586,9 @@ class RuntimeConfig {
           match[entry.key] = entry.value;
         }
       }
-      match['rule_set'] = ruleSetValue(youtubeRuleSets, raw['rule_set']);
+      if (adRuleSets.isNotEmpty) {
+        match['rule_set'] = ruleSetValue(adRuleSets, raw['rule_set']);
+      }
       return <String, dynamic>{
         'type': 'logical',
         'mode': 'and',
@@ -601,10 +610,13 @@ class RuntimeConfig {
         if (value is! Map<String, dynamic> || value['type'] == 'logical') {
           continue;
         }
+        final String name = '${value['name'] ?? ''}'.trim().toLowerCase();
+        final bool namedAdRule =
+            name == 'umbrella-block-ads' || name == 'umbrella-filter-ads';
         final List<String> ruleSets = _stringValues(value['rule_set']);
-        final List<String> youtubeRuleSets =
-            ruleSets.where(isYoutubeRuleSetReference).toList(growable: false);
-        if (youtubeRuleSets.isEmpty) continue;
+        final List<String> adRuleSets = ruleSets
+            .where(isAdRuleSetReference)
+            .toList(growable: false);
         final bool blocks = dns
             ? value['action'] == 'reject' || value['server'] == 'dns-block'
             : value['action'] == 'reject' ||
@@ -612,28 +624,33 @@ class RuntimeConfig {
                 value['outbound'] == blockPageOutboundTag;
         if (!blocks) continue;
 
-        final List<String> otherRuleSets =
-            ruleSets
-                .where((String name) => !isYoutubeRuleSetReference(name))
-                .toList();
-        if (otherRuleSets.isNotEmpty) {
-          final Map<String, dynamic> unaffected =
-              Map<String, dynamic>.from(value)
-                ..['rule_set'] = ruleSetValue(otherRuleSets, value['rule_set']);
-          rules[i] = unaffected;
-          rules.insert(
-            i + 1,
-            withGoogleAdsExclusion(
-              value,
-              youtubeRuleSets,
-              dns: dns,
-            ),
-          );
-          i++;
-        } else {
+        if (ruleSets.isNotEmpty) {
+          // Do not apply the ad exception to mixed or security-only sets.
+          if (adRuleSets.isEmpty) continue;
+          final List<String> otherRuleSets = ruleSets
+              .where((String name) => !isAdRuleSetReference(name))
+              .toList(growable: false);
+          if (otherRuleSets.isNotEmpty) {
+            final Map<String, dynamic> unaffected =
+                Map<String, dynamic>.from(value)
+                  ..['rule_set'] = ruleSetValue(otherRuleSets, value['rule_set']);
+            rules[i] = unaffected;
+            rules.insert(
+              i + 1,
+              withGoogleAdsExclusion(value, adRuleSets, dns: dns),
+            );
+            i++;
+          } else {
+            rules[i] = withGoogleAdsExclusion(value, adRuleSets, dns: dns);
+          }
+          continue;
+        }
+
+        // The app's offline suffix, keyword and regex ad rules have no rule_set.
+        if (namedAdRule) {
           rules[i] = withGoogleAdsExclusion(
             value,
-            youtubeRuleSets,
+            const <String>[],
             dns: dns,
           );
         }
@@ -1526,9 +1543,7 @@ class RuntimeConfig {
         }
       }
     }
-    if (coreSettings?['block-ads'] == true ||
-        localPaths.containsKey('filter-ads') ||
-        localPaths.containsKey('filter-youtube-ads')) {
+    if (coreSettings?['block-ads'] == true) {
       requestedRegexCategories.add('ads');
       for (final String tag in const <String>[
         'filter-ads',

@@ -104,6 +104,7 @@ public const DOMAINS_PER_PAGE = 8;
 public const BOT_CATEGORIES = [
 'adult' => 'محتوای بزرگسال',
 'gambling' => 'شرط بندی',
+'ads' => 'تبلیغات و ردیاب ها',
 ];
 public static function loadGlobal(): array {
 return ['enabled' => false, 'categories' => ['adult'], 'custom_domains' => ['example.com']];
@@ -645,6 +646,7 @@ Repository::$Settings['Nowruz_Claimed_1'] = '0';
 
 AdminFlow::globalContentFilterMenu($Context);
 $Filter_Calls = calls();
+check(in_array('admin_gfilter_toggle:ads', $Filter_Calls, true), 'global content filter exposes the optional ads category');
 check(count(array_keys($Filter_Calls, 'مدیریت', true)) === 1, 'global content filter has a single admin home button');
 check(end($Filter_Calls) === 'مدیریت', 'global content filter ends with admin home');
 AdminFlow::globalContentFilterDomainsMenu($Context);

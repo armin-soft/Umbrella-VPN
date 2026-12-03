@@ -735,6 +735,9 @@ class _SettingsPageState extends State<SettingsPage>
     ToastController toasts,
     AppSettings cfg,
   ) {
+    final FilterSettings contentFilter = vpn.contentFilter;
+    final bool adsFilteringEnabled = contentFilter.hasActiveRules &&
+        contentFilter.activeBotCategories.contains('ads');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -742,7 +745,7 @@ class _SettingsPageState extends State<SettingsPage>
           icon: Icons.route_rounded,
           title: 'منطقه و قوانین مسیریابی',
           subtitle:
-              'عبور مستقیم ترافیک داخلی منطقه انتخابی، شبکه محلی، مسدودسازی تبلیغات و تنظیم آی پی نسخه ۶',
+              'عبور مستقیم ترافیک داخلی منطقه انتخابی، شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
             AnchoredSelectField<RoutingRegion>(
               label: 'منطقه',
@@ -811,7 +814,7 @@ class _SettingsPageState extends State<SettingsPage>
                         ),
                         const SizedBox(height: AppMetrics.space1),
                         Text(
-                          'حذف دامنه های تبلیغاتی، ردیاب ها و تبلیغات ویدیویی در سطح هسته همواره فعال است',
+                          'از کارت کنترل محتوا در صفحه اتصال روشن یا خاموش کنید؛ انتخاب با ربات تلگرام همگام می شود',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: colors.textSecondary,
                               ),
@@ -821,8 +824,8 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   const SizedBox(width: AppMetrics.space2),
                   Pill(
-                    label: 'همیشه فعال',
-                    color: colors.success,
+                    label: adsFilteringEnabled ? 'فعال' : 'غیرفعال',
+                    color: adsFilteringEnabled ? colors.success : colors.textSecondary,
                     dense: true,
                   ),
                 ],

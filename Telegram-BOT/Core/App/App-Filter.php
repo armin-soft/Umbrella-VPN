@@ -24,13 +24,14 @@ private const GLOBAL_SETTINGS_KEY = 'App_Content_Filter_Global';
 public const BOT_CATEGORIES = [
 'adult' => 'محتوای بزرگسال',
 'gambling' => 'شرط بندی',
+'ads' => 'تبلیغات و ردیاب ها',
 ];
 
 public const CATEGORIES = [
 'adult' => 'محتوای بزرگسال',
 'social' => 'شبکه های اجتماعی',
 'gambling' => 'شرط بندی',
-'ads' => 'تبلیغات',
+'ads' => 'تبلیغات و ردیاب ها',
 'streaming' => 'ویدیو و پخش',
 'dating' => 'دوستیابی',
 'violence' => 'محتوای خشن',

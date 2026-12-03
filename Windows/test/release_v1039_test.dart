@@ -70,10 +70,10 @@ void main() {
   });
 
   group('v1.0.39 — همگام سازی کامل کنترل محتوا با ربات تلگرام', () {
-    test('دقیقاً دو دسته رسمی ربات تلگرام در کنترل محتوا پشتیبانی می شوند و تبلیغات همیشه فعال است', () {
+    test('سه دسته رسمی ربات تلگرام شامل تبلیغات و ردیاب ها قابل انتخاب هستند', () {
       expect(
         FilterSettings.categoryLabels.keys.toList(),
-        <String>['adult', 'gambling'],
+        <String>['adult', 'gambling', 'ads'],
       );
 
       final FilterSettings parsed = FilterSettings.fromJson(<String, dynamic>{
@@ -89,7 +89,7 @@ void main() {
         'updated_by': 'telegram',
       });
       expect(parsed.enabled, isTrue);
-      expect(parsed.categories, <String>['adult', 'gambling']);
+      expect(parsed.categories, <String>['adult', 'gambling', 'ads']);
       expect(
         parsed.normalizedCustomDomains,
         <String>['example.com', 'tracker.net'],
@@ -130,7 +130,7 @@ void main() {
       expect(FilterSettings.normalizeDomainSuffix(''), isNull);
     });
 
-    test('قوانین مسدودسازی کنترل محتوا و تبلیغات همیشگی وارد تنظیمات هسته می شوند', () {
+    test('قوانین کنترل محتوا، تبلیغات انتخابی و محافظت امنیتی مستقل وارد تنظیمات هسته می شوند', () {
       final Map<String, dynamic> settings = UmbrellaCore.settingsJson(
         tun: false,
         systemProxy: true,
@@ -146,18 +146,23 @@ void main() {
           settings['route-rule'] as Map<String, dynamic>;
       final List<Map<String, dynamic>> rules =
           (routeRule['rules'] as List<dynamic>).cast<Map<String, dynamic>>();
-      expect(rules, hasLength(13));
+      expect(rules, isNotEmpty);
       expect(
         rules.every((Map<String, dynamic> item) => item['outbound'] == 'block'),
         isTrue,
       );
-      expect(
-        jsonEncode(rules),
-        contains('custom-block.test'),
-      );
+      expect(jsonEncode(rules), contains('custom-block.test'));
+      expect(settings['block-ads'], isFalse);
       expect(
         rules.any((Map<String, dynamic> r) => r['name'] == 'umbrella-block-ads'),
-        isTrue,
+        isFalse,
+      );
+      final Map<String, dynamic> securityRule = rules.singleWhere(
+        (Map<String, dynamic> r) => r['name'] == 'umbrella-block-security',
+      );
+      expect(
+        jsonEncode(securityRule),
+        allOf(contains('phishing'), contains('malware'), contains('cryptominers')),
       );
 
       final Map<String, dynamic> disabled = UmbrellaCore.settingsJson(
@@ -179,9 +184,10 @@ void main() {
             .any((Map<String, dynamic> r) => r['name']!.toString().startsWith('umbrella-filter-')),
         isFalse,
       );
+      expect(disabled['block-ads'], isFalse);
       expect(
         disabledRules
-            .every((Map<String, dynamic> r) => r['name'] == 'umbrella-block-ads'),
+            .every((Map<String, dynamic> r) => r['name'] == 'umbrella-block-security'),
         isTrue,
       );
     });
@@ -721,27 +727,27 @@ void main() {
     });
   });
 
-  group('نسخه ۱.۰.۵ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
-    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.5 است', () {
-      expect(AppConfig.version, '1.0.5');
-      expect(AppConfig.versionLabel, '1.0.5');
-      expect(AppConfig.buildNumber, 6);
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.5+6'));
+  group('نسخه ۱.۰.۶ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
+    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.6 است', () {
+      expect(AppConfig.version, '1.0.6');
+      expect(AppConfig.versionLabel, '1.0.6');
+      expect(AppConfig.buildNumber, 7);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.6+7'));
       expect(
         File('installer/umbrella.iss').readAsStringSync(),
-        contains('#define AppVersion "1.0.5"'),
+        contains('#define AppVersion "1.0.6"'),
       );
       expect(
         File('windows/CMakeLists.txt').readAsStringSync(),
-        contains('project(UmbrellaVPN VERSION "1.0.5" LANGUAGES C CXX)'),
+        contains('project(UmbrellaVPN VERSION "1.0.6" LANGUAGES C CXX)'),
       );
       final String workflow =
           File('../.github/workflows/windows-draft.yml').readAsStringSync();
-      expect(workflow, contains('name: UmbrellaVPN-Setup-1.0.5-x64'));
+      expect(workflow, contains('name: UmbrellaVPN-Setup-1.0.6-x64'));
       expect(
         File('packages/umbrella_native/windows/winhttp_client.cpp')
             .readAsStringSync(),
-        contains('UmbrellaVPN/1.0.5'),
+        contains('UmbrellaVPN/1.0.6'),
       );
       expect(CoreRuntime.cacheSchemaVersion, 'umbrella-runtime-v10');
       final Map<String, dynamic> manifest =
@@ -893,7 +899,6 @@ void main() {
         enableFakeDns: true,
         routingRegion: RoutingRegion.ir,
         bypassLan: true,
-        blockAds: true,
         resolveDestination: true,
         blockQuic: true,
         ipv6RouteMode: Ipv6RouteMode.preferIpv6,
@@ -932,6 +937,10 @@ void main() {
         systemProxy: false,
         port: restored.mixedPort,
         networkSettings: restored,
+        contentFilter: const FilterSettings(
+          enabled: true,
+          categories: <String>['ads'],
+        ),
       );
       expect(coreJson['enable-tun'], isFalse);
       expect(coreJson['set-system-proxy'], isFalse);
@@ -952,9 +961,10 @@ void main() {
           tun: false,
           systemProxy: false,
           port: restored.mixedPort,
-          networkSettings: restored.copyWith(blockAds: false),
+          networkSettings: restored,
+          contentFilter: FilterSettings.empty,
         )['block-ads'],
-        isTrue,
+        isFalse,
       );
       expect(coreJson['resolve-destination'], isTrue);
       expect(coreJson['block-quic'], isTrue);
@@ -1095,7 +1105,7 @@ void main() {
         r'مسیر C:\Users\Ali123\Downloads\bad2.exe و /sdcard/Download/2026/app1.apk',
       );
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
-      expect(AppConfig.versionPhrase, contains('۱٫۰٫۵'));
+      expect(AppConfig.versionPhrase, contains('۱٫۰٫۶'));
 
       // ۳. تمام برچسب های نمایشی مدل ها فارسی خالص، بدون لاتین، بدون رقم لاتین و بدون نیم فاصله اند.
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
@@ -1290,10 +1300,10 @@ void main() {
       // نسخه Runner.rc و THIRD-PARTY-NOTICES و سربرگ اصلی صفحه درباره.
       final String runnerRc =
           File('windows/runner/Runner.rc').readAsStringSync();
-      expect(runnerRc, contains('FILEVERSION 1,0,5,0'));
-      expect(runnerRc, contains('PRODUCTVERSION 1,0,5,0'));
-      expect(runnerRc, contains('VALUE "FileVersion", "1.0.5.0"'));
-      expect(runnerRc, contains('VALUE "ProductVersion", "1.0.5.0"'));
+      expect(runnerRc, contains('FILEVERSION 1,0,6,0'));
+      expect(runnerRc, contains('PRODUCTVERSION 1,0,6,0'));
+      expect(runnerRc, contains('VALUE "FileVersion", "1.0.6.0"'));
+      expect(runnerRc, contains('VALUE "ProductVersion", "1.0.6.0"'));
       expect(runnerRc, contains('VALUE "CompanyName", "Umbrella"'));
 
       final String notices = File('THIRD-PARTY-NOTICES.txt').readAsStringSync();

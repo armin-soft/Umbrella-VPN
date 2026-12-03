@@ -583,6 +583,7 @@ void main() {
 
       expect(find.byType(ContentControlCard), findsOneWidget);
       expect(find.text('کنترل محتوا'), findsOneWidget);
+      expect(find.text('تبلیغات و ردیاب ها'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       auth.dispose();
@@ -1464,7 +1465,7 @@ void main() {
           includeFilterRuleSets: true,
           contentFilter: const FilterSettings(
             enabled: true,
-            categories: <String>['adult', 'gambling'],
+            categories: <String>['adult', 'gambling', 'ads'],
             customDomains: <String>['custom-blocked.example'],
           ),
         );
@@ -1535,14 +1536,18 @@ void main() {
         );
         expect(
           routeRules.any((Map<String, dynamic> r) =>
-              '${r['rule_set']}'.contains('filter-ads') &&
-              r['action'] == 'reject'),
+              r['action'] == 'reject' &&
+              jsonEncode(r).contains('filter-ads') &&
+              jsonEncode(r).contains('ads.google.com')),
           isTrue,
+          reason: 'Selected ad rule sets remain active with the Google Ads console exception',
         );
         final List<dynamic> dnsRules =
             (runtime['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>;
         expect(
-          dnsRules.any((dynamic r) => '$r'.contains('filter-ads')),
+          dnsRules.any((dynamic r) =>
+              jsonEncode(r).contains('filter-ads') &&
+              jsonEncode(r).contains('ads.google.com')),
           isTrue,
         );
         expect(
@@ -2005,7 +2010,7 @@ void main() {
     );
 
     test(
-      'always-on AdBlock, native filename hardening, and live security-state sync work end-to-end',
+      'optional ads category, native hardening, and independent security protection work end-to-end',
       () async {
         final String scannerCpp = File(
           'packages/umbrella_native/windows/security_scanner.cpp',
@@ -2023,16 +2028,30 @@ void main() {
           'lib/ui/pages/settings_page.dart',
         ).readAsStringSync();
         expect(settingsUi, isNot(contains('settings.setBlockAds(')));
-        expect(settingsUi, contains('همیشه فعال'));
+        expect(settingsUi, contains('کارت کنترل محتوا'));
+        expect(settingsUi, isNot(contains('همیشه فعال')));
 
         final Map<String, dynamic> coreNoFilter = UmbrellaCore.settingsJson(
           tun: false,
           systemProxy: true,
           port: 12334,
-          networkSettings: const AppSettings(blockAds: false),
+          networkSettings: const AppSettings(),
           contentFilter: FilterSettings.empty,
         );
-        expect(coreNoFilter['block-ads'], isTrue);
+        expect(coreNoFilter['block-ads'], isFalse);
+        final List<dynamic> securityOnlyRules =
+            (coreNoFilter['route-rule'] as Map<String, dynamic>)['rules']
+                as List<dynamic>;
+        expect(
+          securityOnlyRules.any((dynamic r) =>
+              r is Map && r['name'] == 'umbrella-block-security'),
+          isTrue,
+        );
+        expect(
+          securityOnlyRules.any((dynamic r) =>
+              r is Map && r['name'] == 'umbrella-block-ads'),
+          isFalse,
+        );
 
         final Map<String, dynamic> runtimeNoBlockPage = <String, dynamic>{
           'experimental': <String, dynamic>{
@@ -2153,7 +2172,7 @@ void main() {
       () async {
         const FilterSettings filter = FilterSettings(
           enabled: true,
-          categories: <String>['adult', 'gambling'],
+          categories: <String>['adult', 'gambling', 'ads'],
         );
 
         // ۱. بزرگسالان ایرانی و بین المللی بدون false-positive
@@ -2243,9 +2262,21 @@ void main() {
           'cdn.tapsell.ir',
         ]) {
           expect(
-            UmbrellaCore.isAlwaysBlockedAdHost(adHost),
+            UmbrellaCore.matchesAdFilterHost(adHost),
             isTrue,
-            reason: 'Expected ad block for $adHost',
+            reason: 'Expected ad-list matcher to recognize $adHost',
+          );
+          expect(UmbrellaCore.matchesContentFilter(filter, adHost), isTrue);
+          expect(
+            UmbrellaCore.matchesContentFilter(
+              const FilterSettings(
+                enabled: true,
+                categories: <String>['adult', 'gambling'],
+              ),
+              adHost,
+            ),
+            isFalse,
+            reason: 'Ad blocking is optional for $adHost',
           );
         }
         for (final String ytCore in const <String>[
@@ -2254,7 +2285,7 @@ void main() {
           'youtubei.googleapis.com',
           'i.ytimg.com',
         ]) {
-          expect(UmbrellaCore.isAlwaysBlockedAdHost(ytCore), isFalse);
+          expect(UmbrellaCore.matchesAdFilterHost(ytCore), isFalse);
         }
 
         // ۴. تزریق domain_regex و مسدودی Mozilla DoH canary در RuntimeConfig.finalize
@@ -2264,7 +2295,7 @@ void main() {
           port: 12334,
           logFile: 'core.log',
           contentFilter: filter,
-          networkSettings: const AppSettings(blockAds: true),
+          networkSettings: const AppSettings(),
         );
         final Map<String, dynamic> compiled = <String, dynamic>{
           'experimental': <String, dynamic>{

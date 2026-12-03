@@ -163,7 +163,7 @@ void main() {
           reason: 'Human verification must remain untouched for $host',
         );
         expect(
-          UmbrellaCore.isAlwaysBlockedAdHost(host),
+          UmbrellaCore.matchesAdFilterHost(host),
           isFalse,
           reason: 'Human verification must not be classified as an ad host: $host',
         );
@@ -175,6 +175,10 @@ void main() {
         tun: true,
         systemProxy: false,
         port: 12334,
+        contentFilter: const FilterSettings(
+          enabled: true,
+          categories: <String>['ads'],
+        ),
       );
       final Map<String, dynamic> runtime = <String, dynamic>{
         'outbounds': <dynamic>[
@@ -250,8 +254,13 @@ void main() {
           });
 
       Map<String, dynamic> adsBlock(List<Map<String, dynamic>> rules) =>
-          rules.firstWhere((Map<String, dynamic> rule) =>
-              hasRuleSet(rule['rule_set'], 'filter-ads'));
+          rules.firstWhere((Map<String, dynamic> rule) {
+            if (hasRuleSet(rule['rule_set'], 'filter-ads')) return true;
+            final Object? nested = rule['rules'];
+            return nested is List &&
+                nested.any((dynamic item) =>
+                    item is Map && hasRuleSet(item['rule_set'], 'filter-ads'));
+          });
 
       final List<Map<String, dynamic>> routeRules =
           ((runtime['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
@@ -264,7 +273,11 @@ void main() {
       );
       final Map<String, dynamic> ordinaryAdsRouteBlock = adsBlock(routeRules);
       expect(ordinaryAdsRouteBlock['action'], 'reject');
-      expect(ordinaryAdsRouteBlock['type'], isNot('logical'));
+      expect(ordinaryAdsRouteBlock['type'], 'logical');
+      expect(
+        (ordinaryAdsRouteBlock['rules'] as List<dynamic>).any(hasGoogleAdsExclusion),
+        isTrue,
+      );
 
       final List<Map<String, dynamic>> dnsRules =
           ((runtime['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
@@ -277,10 +290,14 @@ void main() {
       );
       final Map<String, dynamic> ordinaryAdsDnsBlock = adsBlock(dnsRules);
       expect(ordinaryAdsDnsBlock['action'], 'reject');
-      expect(ordinaryAdsDnsBlock['type'], isNot('logical'));
+      expect(ordinaryAdsDnsBlock['type'], 'logical');
+      expect(
+        (ordinaryAdsDnsBlock['rules'] as List<dynamic>).any(hasGoogleAdsExclusion),
+        isTrue,
+      );
 
-      expect(UmbrellaCore.isAlwaysBlockedAdHost('ads.google.com'), isFalse);
-      expect(UmbrellaCore.isAlwaysBlockedAdHost('adservice.google.com'), isTrue);
+      expect(UmbrellaCore.matchesAdFilterHost('ads.google.com'), isFalse);
+      expect(UmbrellaCore.matchesAdFilterHost('adservice.google.com'), isTrue);
     });
 
     test('Option 1 includes PersianBlocker, Brave, and uAssets ad/tracker suffixes', () {
@@ -293,9 +310,9 @@ void main() {
         'youtube.cleverads.vn',
       ]) {
         expect(
-          UmbrellaCore.isAlwaysBlockedAdHost(adHost),
+          UmbrellaCore.matchesAdFilterHost(adHost),
           isTrue,
-          reason: 'Expected always-on adblock to block $adHost',
+          reason: 'Expected the ad-list matcher to recognize $adHost',
         );
       }
       expect(

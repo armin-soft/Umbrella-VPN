@@ -1230,7 +1230,6 @@ class VpnController extends ChangeNotifier {
         a.enableFakeDns != b.enableFakeDns ||
         a.routingRegion != b.routingRegion ||
         a.bypassLan != b.bypassLan ||
-        a.blockAds != b.blockAds ||
         a.httpsAdFilter != b.httpsAdFilter ||
         a.httpsAdFilterMode != b.httpsAdFilterMode ||
         a.resolveDestination != b.resolveDestination ||
@@ -4787,7 +4786,12 @@ class VpnController extends ChangeNotifier {
   Future<({int? filterPort, int? egressPort, String secret, bool broadMode})>
       _prepareHttpsFilterForSession() async {
     final bool broad = _settings.httpsAdFilterMode == 'broad';
-    if (!_settings.blockAds || !_settings.httpsAdFilter || _disposed || _shuttingDown) {
+    final bool adsFilteringEnabled = _contentFilter.hasActiveRules &&
+        _contentFilter.activeBotCategories.contains('ads');
+    if (!adsFilteringEnabled ||
+        !_settings.httpsAdFilter ||
+        _disposed ||
+        _shuttingDown) {
       await _stopHttpsFilterProxy();
       return (filterPort: null, egressPort: null, secret: '', broadMode: broad);
     }

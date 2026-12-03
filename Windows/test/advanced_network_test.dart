@@ -7,8 +7,17 @@ import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
 
 void main() {
-  Map<String, dynamic> core(AppSettings settings, {bool tun = true}) => UmbrellaCore.settingsJson(
-    tun: tun, systemProxy: !tun, port: 12334, networkSettings: settings);
+  Map<String, dynamic> core(
+    AppSettings settings, {
+    bool tun = true,
+    FilterSettings? contentFilter,
+  }) => UmbrellaCore.settingsJson(
+    tun: tun,
+    systemProxy: !tun,
+    port: 12334,
+    networkSettings: settings,
+    contentFilter: contentFilter,
+  );
 
   test('default and old saved settings keep chain and process rules off', () {
     final AppSettings old = AppSettings.fromJson(<String, dynamic>{'mtu': 1400});
@@ -20,13 +29,41 @@ void main() {
             const <dynamic>[];
     expect(
       rules.every(
-        (dynamic r) => r is Map && r['name'] == 'umbrella-block-ads',
+        (dynamic r) => r is Map && r['name'] == 'umbrella-block-security',
       ),
       true,
     );
     expect(defaults['local-proxy-in-vpn'], true);
     expect(defaults['allow-connection-from-lan'], false);
   });
+  test('ads are opt-in without removing permanent security blocklists', () {
+    final Map<String, dynamic> noAds = core(
+      const AppSettings(),
+      contentFilter: const FilterSettings(
+        enabled: true,
+        categories: <String>['adult'],
+      ),
+    );
+    expect(noAds['block-ads'], isFalse);
+    final List<dynamic> noAdsRules =
+        (noAds['route-rule'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+    expect(noAdsRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-ads'), isFalse);
+    expect(noAdsRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-security'), isTrue);
+
+    final Map<String, dynamic> withAds = core(
+      const AppSettings(),
+      contentFilter: const FilterSettings(
+        enabled: true,
+        categories: <String>['ads'],
+      ),
+    );
+    expect(withAds['block-ads'], isTrue);
+    final List<dynamic> adsRules =
+        (withAds['route-rule'] as Map<String, dynamic>)['rules'] as List<dynamic>;
+    expect(adsRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-ads'), isTrue);
+    expect(adsRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-security'), isTrue);
+  });
+
   test('every exposed hop maps to real pinned-core keys in both directions', () {
     for (final ChainPosition position in <ChainPosition>[ChainPosition.extraSecurity, ChainPosition.unblocker]) {
       for (final ChainTransport transport in ChainTransport.values) {
@@ -95,7 +132,7 @@ void main() {
         .where((dynamic r) => r is Map && (r['process_name'] != null || r['process_path'] != null))
         .toList(growable: false);
     expect(rules, hasLength(2));
-    expect(allRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-ads'), isTrue);
+    expect(allRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-security'), isTrue);
     expect(rules[0]['process_name'], <String>['browser.exe']);
     expect(rules[1]['process_path'], <String>[r'C:\Apps\blocked.exe']);
     expect(rules[0]['outbound'], 'direct');

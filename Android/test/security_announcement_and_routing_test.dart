@@ -630,6 +630,7 @@ void main() {
 
       expect(find.byType(ContentControlCard), findsOneWidget);
       expect(find.text('کنترل محتوا'), findsOneWidget);
+      expect(find.text('تبلیغات و ردیاب ها'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -1761,7 +1762,7 @@ void main() {
           includeFilterRuleSets: false,
           contentFilter: const FilterSettings(
             enabled: true,
-            categories: <String>['adult', 'gambling'],
+            categories: <String>['adult', 'gambling', 'ads'],
             customDomains: <String>['custom-blocked.example'],
           ),
         );
@@ -1831,14 +1832,18 @@ void main() {
         );
         expect(
           routeRules.any((Map<String, dynamic> r) =>
-              '${r['rule_set']}'.contains('filter-ads') &&
-              r['action'] == 'reject'),
+              r['action'] == 'reject' &&
+              jsonEncode(r).contains('filter-ads') &&
+              jsonEncode(r).contains('ads.google.com')),
           isTrue,
+          reason: 'Selected ad rule sets remain active with the Google Ads console exception',
         );
         final List<dynamic> dnsRules =
             (runtime['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>;
         expect(
-          dnsRules.any((dynamic r) => '$r'.contains('filter-ads')),
+          dnsRules.any((dynamic r) =>
+              jsonEncode(r).contains('filter-ads') &&
+              jsonEncode(r).contains('ads.google.com')),
           isTrue,
         );
         expect(
@@ -1956,27 +1961,54 @@ void main() {
     );
 
     test(
-      'Android end-to-end: always-on AdBlock, 2-category filter UI, Trojan reject fallback, background scanner hardening, and telemetry',
+      'Android end-to-end: optional ads category, independent security rules, Trojan fallback, and telemetry',
       () async {
-        expect(FilterSettings.categoryLabels.keys.toList(), <String>['adult', 'gambling']);
-        expect(FilterSettings.categoryLabels.containsKey('ads'), isFalse);
+        expect(FilterSettings.categoryLabels.keys.toList(), <String>['adult', 'gambling', 'ads']);
+        expect(FilterSettings.categoryLabels.containsKey('ads'), isTrue);
 
-        final Map<String, dynamic> fullAlwaysAd = UmbrellaCore.settingsJson(
+        final Map<String, dynamic> fullWithoutAds = UmbrellaCore.settingsJson(
           tun: true,
           systemProxy: false,
           port: 12334,
-          networkSettings: const AppSettings(blockAds: false),
-          contentFilter: const FilterSettings(enabled: false),
+          networkSettings: const AppSettings(),
+          contentFilter: FilterSettings.empty,
           includeFilterRuleSets: true,
         );
-        expect(fullAlwaysAd['block-ads'], isTrue);
+        expect(fullWithoutAds['block-ads'], isFalse);
+        final List<dynamic> securityOnlyRules =
+            (fullWithoutAds['route-rule'] as Map<String, dynamic>)['rules']
+                as List<dynamic>;
+        expect(
+          securityOnlyRules.any((dynamic r) =>
+              r is Map && r['name'] == 'umbrella-block-security'),
+          isTrue,
+        );
+        expect(
+          securityOnlyRules.any((dynamic r) =>
+              r is Map && r['name'] == 'umbrella-block-ads'),
+          isFalse,
+        );
+
+        const FilterSettings selectedAds = FilterSettings(
+          enabled: true,
+          categories: <String>['ads'],
+        );
+        final Map<String, dynamic> fullAds = UmbrellaCore.settingsJson(
+          tun: true,
+          systemProxy: false,
+          port: 12334,
+          networkSettings: const AppSettings(),
+          contentFilter: selectedAds,
+          includeFilterRuleSets: true,
+        );
+        expect(fullAds['block-ads'], isTrue);
 
         final Map<String, dynamic> fastStart = UmbrellaCore.settingsJson(
           tun: true,
           systemProxy: false,
           port: 12334,
-          networkSettings: const AppSettings(blockAds: false),
-          contentFilter: const FilterSettings(enabled: false),
+          networkSettings: const AppSettings(),
+          contentFilter: selectedAds,
           includeFilterRuleSets: false,
         );
         expect(fastStart['block-ads'], isFalse);
@@ -1998,7 +2030,7 @@ void main() {
         RuntimeConfig.finalize(
           runtimeNoBlockPage,
           profileTags: const <String>{},
-          coreSettings: fullAlwaysAd,
+          coreSettings: fullAds,
           blockPagePort: 0,
           localRuleSetPaths: const <String, String>{
             'filter-ads.srs': '/data/user/0/ir.umbrella.vpn/files/data/filter-ads.srs',
@@ -2074,7 +2106,8 @@ void main() {
         final String settingsPageDart = File(
           'lib/ui/pages/settings_page.dart',
         ).readAsStringSync();
-        expect(settingsPageDart, contains('همیشه فعال'));
+        expect(settingsPageDart, contains('کارت کنترل محتوا'));
+        expect(settingsPageDart, isNot(contains('همیشه فعال')));
 
         final Map<String, dynamic> capturedHeartbeat = <String, dynamic>{};
         final Map<String, dynamic> capturedAlert = <String, dynamic>{};
@@ -2148,7 +2181,7 @@ void main() {
       () async {
         const FilterSettings filter = FilterSettings(
           enabled: true,
-          categories: <String>['adult', 'gambling'],
+          categories: <String>['adult', 'gambling', 'ads'],
         );
 
         // ۱. بزرگسالان ایرانی و بین المللی بدون false-positive
@@ -2244,9 +2277,21 @@ void main() {
           'cdn.tapsell.ir',
         ]) {
           expect(
-            UmbrellaCore.isAlwaysBlockedAdHost(adHost),
+            UmbrellaCore.matchesAdFilterHost(adHost),
             isTrue,
-            reason: 'Expected ad block for $adHost',
+            reason: 'Expected ad-list matcher to recognize $adHost',
+          );
+          expect(UmbrellaCore.matchesContentFilter(filter, adHost), isTrue);
+          expect(
+            UmbrellaCore.matchesContentFilter(
+              const FilterSettings(
+                enabled: true,
+                categories: <String>['adult', 'gambling'],
+              ),
+              adHost,
+            ),
+            isFalse,
+            reason: 'Ad blocking is optional for $adHost',
           );
         }
         for (final String ytCore in const <String>[
@@ -2255,7 +2300,7 @@ void main() {
           'youtubei.googleapis.com',
           'i.ytimg.com',
         ]) {
-          expect(UmbrellaCore.isAlwaysBlockedAdHost(ytCore), isFalse);
+          expect(UmbrellaCore.matchesAdFilterHost(ytCore), isFalse);
         }
 
         // Google's normal user-facing sites, APIs, and storage remain untouched;
@@ -2277,7 +2322,7 @@ void main() {
           'www.googleusercontent.com',
         ]) {
           expect(
-            UmbrellaCore.isAlwaysBlockedAdHost(googleSite),
+            UmbrellaCore.matchesAdFilterHost(googleSite),
             isFalse,
             reason: 'A normal Google site must not match the ad-host denylist: $googleSite',
           );
@@ -2294,7 +2339,7 @@ void main() {
           systemProxy: false,
           port: 12334,
           contentFilter: filter,
-          networkSettings: const AppSettings(blockAds: true),
+          networkSettings: const AppSettings(),
         );
         final Map<String, dynamic> compiled = <String, dynamic>{
           'experimental': <String, dynamic>{
