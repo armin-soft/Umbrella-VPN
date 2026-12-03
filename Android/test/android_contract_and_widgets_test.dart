@@ -2252,16 +2252,16 @@ void main() {
       expect(notificationShell, contains('expanded &&'));
     });
 
-    test('نام پروفایل اشتراک محلی و شبکه در هر دو مسیر دقیقا Umbrella است', () {
-      expect(LanSharing.lanProfileName, 'Umbrella');
-      expect(LanSharing.localProfileName, 'Umbrella');
+    test('نام لینک استاندارد SOCKS و QR اشتراک محلی و شبکه Umbrella LAN است', () {
+      expect(LanSharing.lanProfileName, 'Umbrella LAN');
+      expect(LanSharing.localProfileName, 'Umbrella LAN');
       expect(
         LanSharing.socksLink(host: '192.168.1.42', port: 12338),
-        'socks://192.168.1.42:12338#Umbrella',
+        'socks://192.168.1.42:12338#Umbrella%20LAN',
       );
       expect(
         LanSharing.qrPayload(host: '192.168.1.42', port: 12338),
-        '#profile-title: Umbrella\nsocks://192.168.1.42:12338#Umbrella',
+        '#profile-title: Umbrella LAN\nsocks://192.168.1.42:12338#Umbrella%20LAN',
       );
     });
 

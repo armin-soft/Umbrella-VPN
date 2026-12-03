@@ -52,10 +52,10 @@ This matrix keeps each product request independently testable. Automated CI veri
 - **Focused tests:** `Android/test/models_and_device_test.dart`, `Android/test/android_contract_and_widgets_test.dart`, `Windows/test/update_controller_auto_check_test.dart`, and `Windows/test/connect_feedback_test.dart`.
 - **Status:** Android/Windows Flutter analyze and test jobs passed. CI also built the Android APK and Windows app/installer; actual package installation and OS permission flows on devices remain unverified.
 
-## 11. Shared LAN/Local profile name is exactly `Umbrella`
-- **Accept when:** Android and Windows use the exact name `Umbrella` in generated share links and QR titles, while generated credentials retain the expected format.
+## 11. Shared LAN/Local profile name is exactly `Umbrella LAN`
+- **Accept when:** Android and Windows use the exact name `Umbrella LAN` for LAN and local sharing; the standard `socks://` share URI carries the encoded `#Umbrella%20LAN` fragment and the QR payload carries the matching title. The naming applies to Umbrella's generated share output, not just a Hiddify-only title.
 - **Focused tests:** `Android/test/android_contract_and_widgets_test.dart` and `Windows/test/release_v1039_test.dart`.
-- **Status:** Android and Windows Flutter test jobs passed in CI.
+- **Status:** implementation and focused assertions now specify `Umbrella LAN`; rerun Android/Windows Flutter CI after this correction before marking this revised criterion verified.
 
 ## Verification record and remaining limits
 - CI for commit `6da037d` passed: Android analyze + full Flutter tests + APK build (`Android APK build`, run `47056370254`); Windows Flutter analyze + tests + Windows app/core/installer build, PHP 8.3 and 8.5 lint/test suites, and MySQL integration (`Windows installer draft`, run `47056370284`). The initial CI run identified stale QR/name and time-dependent test expectations; these were corrected before the passing run. `[skip-draft]` prevented release publication.

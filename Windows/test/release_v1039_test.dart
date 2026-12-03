@@ -856,15 +856,17 @@ void main() {
       expect(LanSharing.isValidPort(12334, forbiddenPort: 12334), isFalse);
       expect(LanSharing.isValidPort(80), isFalse);
 
+      expect(LanSharing.lanProfileName, 'Umbrella LAN');
+      expect(LanSharing.localProfileName, 'Umbrella LAN');
       final String openLink = LanSharing.socksLink(host: '192.168.1.42', port: 12338);
-      expect(openLink, 'socks://192.168.1.42:12338#Umbrella');
+      expect(openLink, 'socks://192.168.1.42:12338#Umbrella%20LAN');
       final String qr = LanSharing.qrPayload(
         host: '192.168.1.42',
         port: 12338,
         password: 'MySecret-99',
       );
-      expect(qr.startsWith('#profile-title: Umbrella\nsocks://'), isTrue);
-      expect(qr.contains(':MySecret-99@192.168.1.42:12338#Umbrella'), isTrue);
+      expect(qr.startsWith('#profile-title: Umbrella LAN\nsocks://'), isTrue);
+      expect(qr.contains(':MySecret-99@192.168.1.42:12338#Umbrella%20LAN'), isTrue);
       final String tg = LanSharing.telegramLink(
         host: '192.168.1.42',
         port: 12338,
