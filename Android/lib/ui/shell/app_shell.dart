@@ -995,6 +995,26 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                             ),
                                           ],
                                           if (expanded &&
+                                              item.historyBody.trim().isNotEmpty &&
+                                              item.historyBody !=
+                                                  item.compactBody) ...<Widget>[
+                                            const SizedBox(
+                                              height: AppMetrics.space2,
+                                            ),
+                                            Text(
+                                              Fa.num(item.historyBody),
+                                              softWrap: true,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        colors.textSecondary,
+                                                    height: 1.5,
+                                                  ),
+                                            ),
+                                          ],
+                                          if (expanded &&
                                               item.sentAt != null) ...<Widget>[
                                             const SizedBox(
                                               height: AppMetrics.space2,

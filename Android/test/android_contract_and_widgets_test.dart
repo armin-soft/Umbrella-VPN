@@ -17,6 +17,7 @@ import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/core/ui_formatters.dart';
 import 'package:umbrella_vpn/core/utils.dart';
 import 'package:umbrella_vpn/data/gateway_client.dart';
+import 'package:umbrella_vpn/models/advanced_network.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
 import 'package:umbrella_vpn/platform/services.dart';
@@ -2228,6 +2229,39 @@ void main() {
       expect(
         AppNotification.summarizeBody('حجم مصرفی شما 12.5 گیگابایت است'),
         contains('۱۲.۵'),
+      );
+
+      const String fullBody = 'خط اول اعلان\nجزئیات کامل اشتراک\nپایان پیام';
+      final AppNotification fromApi = AppNotification.fromJson(<String, dynamic>{
+        'id': 3,
+        'title': 'یادآور تمدید اشتراک',
+        'body': 'خلاصه کوتاه',
+        'full_body': fullBody,
+        'level': 'warning',
+        'sent_at': '2026-11-17T00:00:00Z',
+      });
+      expect(fromApi.historyBody, fullBody);
+      expect(fromApi.balloonBody, 'خلاصه کوتاه');
+      expect(fromApi.copyWith(read: true).historyBody, fullBody);
+      expect(AppNotification.fromJson(fromApi.toJson()).historyBody, fullBody);
+      final String notificationShell = File(
+        '$root/lib/ui/shell/app_shell.dart',
+      ).readAsStringSync();
+      expect(notificationShell, contains('item.historyBody'));
+      expect(notificationShell, contains('item.compactBody'));
+      expect(notificationShell, contains('expanded &&'));
+    });
+
+    test('نام پروفایل اشتراک محلی و شبکه در هر دو مسیر دقیقا Umbrella است', () {
+      expect(LanSharing.lanProfileName, 'Umbrella');
+      expect(LanSharing.localProfileName, 'Umbrella');
+      expect(
+        LanSharing.socksLink(host: '192.168.1.42', port: 12338),
+        'socks://192.168.1.42:12338#Umbrella',
+      );
+      expect(
+        LanSharing.qrPayload(host: '192.168.1.42', port: 12338),
+        '#profile-title: Umbrella\\nsocks://192.168.1.42:12338#Umbrella',
       );
     });
 

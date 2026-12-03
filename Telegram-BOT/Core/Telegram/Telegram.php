@@ -301,6 +301,14 @@ if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
 return self::call('editMessageText', $Payload);
 }
 
+public static function editMessageReplyMarkup(int $Chat_ID, int $Message_ID, array $Markup): array {
+return self::call('editMessageReplyMarkup', [
+'chat_id' => $Chat_ID,
+'message_id' => $Message_ID,
+'reply_markup' => $Markup,
+]);
+}
+
 public static function deleteMessage(int $Chat_ID, int $Message_ID): array {
 return self::call('deleteMessage', ['chat_id' => $Chat_ID, 'message_id' => $Message_ID]);
 }

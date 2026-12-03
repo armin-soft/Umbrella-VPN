@@ -227,6 +227,23 @@ void main() {
       expect(item.compactTitle, 'یادآور تمدید');
       expect(item.compactBody, '۲ روز تا پایان اعتبار · مانده ۴٫۲ گیگابایت');
     });
+
+    test('تاریخچه متن کامل چندخطی را نگه می دارد اما خلاصه بالون کوتاه می ماند', () {
+      const String fullBody = 'خط اول اعلان\nجزئیات کامل اشتراک با چند خط متن\nپایان پیام';
+      final AppNotification item = AppNotification.fromJson(<String, dynamic>{
+        'id': 3,
+        'title': 'یادآور تمدید اشتراک',
+        'body': 'اشتراک تا دو روز دیگر پایان می یابد',
+        'full_body': fullBody,
+        'level': 'warning',
+        'sent_at': '2026-11-17T00:00:00Z',
+      });
+      expect(item.historyBody, fullBody);
+      expect(item.historyBody, contains('\n'));
+      expect(item.balloonBody, 'اشتراک تا دو روز دیگر پایان می یابد');
+      expect(item.copyWith(read: true).historyBody, fullBody);
+      expect(AppNotification.fromJson(item.toJson()).historyBody, fullBody);
+    });
   });
 
   group('v1.0.39 — اشتراک رایگان یک بار مصرف و اشتراک نوروزی شرطی', () {
@@ -846,8 +863,8 @@ void main() {
         port: 12338,
         password: 'MySecret-99',
       );
-      expect(qr.startsWith('#profile-title: Umbrella LAN\nsocks://'), isTrue);
-      expect(qr.contains(':MySecret-99@192.168.1.42:12338#Umbrella%20LAN'), isTrue);
+      expect(qr.startsWith('#profile-title: Umbrella\nsocks://'), isTrue);
+      expect(qr.contains(':MySecret-99@192.168.1.42:12338#Umbrella'), isTrue);
       final String tg = LanSharing.telegramLink(
         host: '192.168.1.42',
         port: 12338,

@@ -38,6 +38,15 @@ $Exists = $Database->scalar("SELECT COUNT(*) FROM information_schema.columns WHE
 if (!(int)$Exists) $Database->connection()->exec('ALTER TABLE `App_Notifications` ADD COLUMN `Event_Key` CHAR(64) NULL UNIQUE');
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][AppSchema] notification event key: ' . $Error->getMessage()); }
 
+// Keep phone-based account checks safe on installations created before the
+// device table stored verified sign-in numbers.
+try {
+$HasPhone = (int)$Database->scalar("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'App_Devices' AND column_name = 'Phone'");
+if ($HasPhone === 0) {
+$Database->connection()->exec('ALTER TABLE `App_Devices` ADD COLUMN `Phone` VARCHAR(20) NULL AFTER `App_Version`');
+}
+} catch (Throwable $Error) { error_log('[Umbrella-Bot][AppSchema] devices phone migration: ' . $Error->getMessage()); }
+
 try {
 $HasFullName = (int)$Database->scalar("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'App_Devices' AND column_name = 'Full_Name'");
 if ($HasFullName === 0) {

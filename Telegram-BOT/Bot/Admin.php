@@ -4172,6 +4172,12 @@ self::deliveryMenu($Context, 'custom', 'اطلاع رسانی سفارشی');
 
 public static function serverNotifyIdle(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+Repository::updateUserSession($Context->UserId, ['Idle_Notify_Mode' => null, 'Idle_Notify_Users' => null]);
+self::deliveryMenu($Context, 'idle', 'اطلاع رسانی به کاربران غیرفعال');
+}
+
+private static function previewIdleUsers(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال بررسی کاربران غیرفعال...', false);
@@ -4182,7 +4188,8 @@ $Now_Ts = time();
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Telegram_ID`, `Chat_ID`, `Phone`, `Client_ID`, `Full_Name`, `Username`
 FROM `Users`
-WHERE `Client_ID` IS NOT NULL
+WHERE `Is_Blocked` = 0
+AND `Client_ID` IS NOT NULL
 AND `Client_ID` != ''
 AND `Client_ID` != '_'
 AND `Expiration_Time_Stamp` IS NOT NULL
@@ -4193,9 +4200,10 @@ AND `Expiration_Time_Stamp` > ?",
 $Users_List = [];
 
 foreach ($Rows as $Row) {
+$User_ID = (int)($Row['Telegram_ID'] ?? 0);
 $Client_ID = trim((string)($Row['Client_ID'] ?? ''));
 
-if ($Client_ID === '' || $Client_ID === '_') continue;
+if ($User_ID <= 0 || $Client_ID === '' || $Client_ID === '_') continue;
 $Server_Response = ServerClient::getUser($Client_ID);
 $Json = $Server_Response['Json'] ?? [];
 $Last_Online = '';
@@ -4216,12 +4224,16 @@ $Diff_Seconds = time() - $Last_Ts;
 
 if ($Diff_Seconds < 0) continue;
 if ($Diff_Seconds < ($Threshold_Days * 86400)) continue;
+// A block can happen while the live panel is being queried; discard that
+// account before it enters the preview batch as well as filtering the query.
+$Fresh_User = Repository::getUser($User_ID);
+if (!is_array($Fresh_User) || $Fresh_User === [] || (int)($Fresh_User['Is_Blocked'] ?? 1) !== 0) continue;
 $Users_List[] = [
-'User_ID' => (int)($Row['Telegram_ID'] ?? 0),
-'Chat_ID' => (int)($Row['Chat_ID'] ?? 0),
-'Username' => self::cleanUsername((string)($Row['Username'] ?? '')),
-'Phone' => trim((string)($Row['Phone'] ?? '')),
-'Full_Name' => trim((string)($Row['Full_Name'] ?? '')),
+'User_ID' => $User_ID,
+'Chat_ID' => (int)($Fresh_User['Chat_ID'] ?? 0),
+'Username' => self::cleanUsername((string)($Fresh_User['Username'] ?? '')),
+'Phone' => trim((string)($Fresh_User['Phone'] ?? '')),
+'Full_Name' => trim((string)($Fresh_User['Full_Name'] ?? '')),
 'Last_Online' => $Last_Online,
 'Days' => (int)floor($Diff_Seconds / 86400),
 'Seconds' => $Diff_Seconds,
@@ -4231,6 +4243,7 @@ $Users_List[] = [
 }
 
 if (empty($Users_List)) {
+Repository::updateUserSession($Context->UserId, ['Idle_Notify_Mode' => null, 'Idle_Notify_Users' => null]);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'عدم استفاده از سرور') . "🚫⭕️هیچ کاربر فعالی وجود ندارد که بیش از " . Helper::toPersian((string)$Threshold_Days) . " روز از آخرین اتصالش گذشته باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
@@ -4255,9 +4268,12 @@ $Preview .= "├─" . Helper::toPersian((string)$Count) . ". " . ($U['Full_Name
 . " - ⏳ " . ((string)($U['Duration'] ?? '') !== '' ? $U['Duration'] : 'نامشخص') . "\n";
 }
 
-$Preview .= "\n⚠️<b>پس از تایید، پیام به تمام این کاربران (هم تلگرام و هم پیامک) ارسال خواهد شد.</b>" . Helper::adminFooter();
+$Delivery_Mode = (string)(Repository::getUserSession($Context->UserId)['Idle_Notify_Mode'] ?? 'both');
+$Preview .= "\n📤<b>روش ارسال:</b> " . self::deliveryModeLabel($Delivery_Mode) . "\n"
+. "⚠️<b>پس از تایید، پیام از روش انتخاب شده برای کاربران شناسایی شده ارسال خواهد شد.</b>" . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'پیش نمایش اطلاع رسانی') . $Preview, TelegramClient::inlineKeyboard([
 [['text' => '✅بله، ارسال شود', 'callback_data' => 'تایید اطلاع رسانی غیرفعال']],
+[['text' => '🔄تغییر روش ارسال', 'callback_data' => 'اطلاع رسانی عدم استفاده']],
 Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
 }
@@ -4272,13 +4288,18 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, '📨در حال ار�
 $Session = Repository::getUserSession($Context->UserId);
 $Users_Json = (string)($Session['Idle_Notify_Users'] ?? '');
 $Users_List = json_decode($Users_Json, true);
+$Mode = (string)($Session['Idle_Notify_Mode'] ?? 'both');
+if (!in_array($Mode, ['telegram', 'sms', 'app', 'all', 'both'], true)) $Mode = 'both';
+$Send_Telegram = in_array($Mode, ['telegram', 'all', 'both'], true);
+$Send_Sms = in_array($Mode, ['sms', 'all', 'both'], true);
+$Send_App = in_array($Mode, ['app', 'all'], true);
 
 if (!is_array($Users_List) || empty($Users_List)) {
 TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . '❌خطا: لیست کاربران منقضی شده است. لطفاً مجدد اقدام کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
 return;
 }
 
-Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Idle_Notify_Users' => null]);
+Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Idle_Notify_Users' => null, 'Idle_Notify_Mode' => null]);
 $Sms_Template = Repository::getSmsTemplate('idle_notify');
 
 if ($Sms_Template === null || trim($Sms_Template) === '') {
@@ -4288,15 +4309,38 @@ $Sms_Template = "{full_name} گرامی از آخرین اتصال شما به �
 $Sent_Tg = 0;
 $Sent_Sms = 0;
 $Failed_Sms = 0;
+$Sent_App = 0;
+$Failed_App = 0;
+$Skipped_Blocked = 0;
 
 foreach ($Users_List as $U) {
 $User_ID = (int)($U['User_ID'] ?? 0);
-$Chat_ID = (int)($U['Chat_ID'] ?? 0);
-$Phone = trim((string)($U['Phone'] ?? ''));
-$Name = trim((string)($U['Full_Name'] ?? ''));
+if ($User_ID <= 0) continue;
+$Fresh_User = Repository::getUser($User_ID);
+if (!is_array($Fresh_User) || $Fresh_User === []) continue;
+if ((int)($Fresh_User['Is_Blocked'] ?? 1) !== 0) {
+$Skipped_Blocked++;
+continue;
+}
+$Blocked_During_Delivery = false;
+$Recipient_Is_Unblocked = static function () use ($User_ID, &$Skipped_Blocked, &$Blocked_During_Delivery): bool {
+$Latest_User = Repository::getUser($User_ID);
+if (!is_array($Latest_User) || $Latest_User === []) return false;
+if ((int)($Latest_User['Is_Blocked'] ?? 1) !== 0) {
+if (!$Blocked_During_Delivery) {
+$Skipped_Blocked++;
+$Blocked_During_Delivery = true;
+}
+return false;
+}
+return true;
+};
+$Chat_ID = (int)($Fresh_User['Chat_ID'] ?? 0);
+$Phone = trim((string)($Fresh_User['Phone'] ?? ''));
+$Name = trim((string)($Fresh_User['Full_Name'] ?? ''));
 
 if ($Name === '') {
-$Name = trim((string)(Repository::getUser($User_ID)['First_Name'] ?? ''));
+$Name = trim((string)($Fresh_User['First_Name'] ?? ''));
 }
 
 if ($Name === '') $Name = 'کاربر';
@@ -4309,12 +4353,16 @@ $Duration = Helper::humanDuration((int)($U['Seconds'] ?? 0));
 $Last_Online = trim((string)($U['Last_Online'] ?? ''));
 $Last_Online_Label = 'نامشخص';
 
-if ($Last_Online !== '' && $Last_Online !== '0001-01-01 00:00:00') {
+if ($Last_Online !== '' && $Last_Online !== '0001-01-01 00:00:00' && $Last_Online !== '0000-00-00 00:00:00') {
 try {
-$Last_Online_Label = Helper::gregorianToJalali(substr($Last_Online, 0, 10)) . ' - ' . Helper::formatTime(substr($Last_Online, 11, 8));
+$Last_Online_Ts = Helper::parseServerTimeSafe($Last_Online);
+if ($Last_Online_Ts > 0) {
+$Last_Online_Tehran = (new DateTimeImmutable('@' . $Last_Online_Ts))->setTimezone(new DateTimeZone('Asia/Tehran'));
+$Last_Online_Label = Helper::gregorianToJalali($Last_Online_Tehran->format('Y-m-d')) . ' - ' . Helper::formatTime($Last_Online_Tehran->format('H:i:s'));
+}
 }
 
-catch (Throwable) { $Last_Online_Label = $Last_Online; }
+catch (Throwable) { /* Invalid or zero dates stay unknown. */ }
 }
 
 $Idle_Days = (int)($U['Days'] ?? 0);
@@ -4338,7 +4386,7 @@ $Tg_Text = Helper::frame('کاربر', $Name, 'گزارش عدم استفاده'
 . "📶<b>برای اتصال، اپلیکیشن آمبرلا را باز کنید و وارد حساب کاربری شوید.</b>\n"
 . "🎁با تشکر از همراهی شما — <b>سرور آمبرلا</b>" . Helper::userFooter();
 
-if ($Chat_ID > 0) {
+if ($Send_Telegram && $Chat_ID > 0 && $Recipient_Is_Unblocked()) {
 $Result = TelegramClient::sendMessage($Chat_ID, $Tg_Text, TelegramClient::inlineKeyboard([
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 [['text' => '🎫تیکت ها و پشتیبانی', 'callback_data' => 'تیکت های من']],
@@ -4348,7 +4396,7 @@ Menu::userHome(),
 if (($Result['ok'] ?? false) === true) $Sent_Tg++;
 }
 
-if ($Phone !== '' && strlen($Phone) >= 10) {
+if ($Send_Sms && $Phone !== '' && strlen($Phone) >= 10 && $Recipient_Is_Unblocked()) {
 $Sms_Ok = IppanelClient::send($User_ID, $Phone, $Sms_Text);
 
 if ($Sms_Ok === true) {
@@ -4359,13 +4407,28 @@ else {
 $Failed_Sms++;
 }
 }
+
+if ($Send_App && $Recipient_Is_Unblocked()) {
+try {
+require_once __DIR__ . '/../Core/App/System-Notifications.php';
+$Queued = SystemNotifications::queue($User_ID, 'گزارش عدم استفاده', $Tg_Text);
+if ($Queued > 0) $Sent_App += $Queued;
+else $Failed_App++;
+} catch (Throwable $Error) {
+$Failed_App++;
+error_log('[Umbrella-Bot][Idle-App-Notice] user=' . $User_ID . ' ' . $Error->getMessage());
+}
+}
 }
 
-$Summary = "✅تعداد موفق تلگرام: " . Helper::toPersian($Sent_Tg) . " نفر\n";
-$Summary .= "✅تعداد موفق پیامک: " . Helper::toPersian($Sent_Sms) . " پیامک\n";
-$Summary .= "⛔️تعداد ناموفق پیامک: " . Helper::toPersian($Failed_Sms) . " پیامک";
+$Summary = [];
+if ($Send_Telegram) $Summary[] = "✅تعداد موفق تلگرام: " . Helper::toPersian((string)$Sent_Tg) . " نفر";
+if ($Send_Sms) $Summary[] = "✅تعداد موفق پیامک: " . Helper::toPersian((string)$Sent_Sms) . " پیامک\n⛔️تعداد ناموفق پیامک: " . Helper::toPersian((string)$Failed_Sms) . " پیامک";
+if ($Send_App) $Summary[] = "✅اعلان های برنامه در صف: " . Helper::toPersian((string)$Sent_App) . " دستگاه\n⛔️تعداد ناموفق برنامه: " . Helper::toPersian((string)$Failed_App) . " دستگاه";
+if ($Skipped_Blocked > 0) $Summary[] = "🚫کاربران مسدودِ رد شده: " . Helper::toPersian((string)$Skipped_Blocked);
+$Summary_Text = implode("\n", $Summary);
 
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . '✅اطلاع رسانی با موفقیت انجام شد.' . "\n{$Summary}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . '✅اطلاع رسانی با موفقیت انجام شد.' . "\n{$Summary_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
 }
 
 private static function renderIdleSms(string $Template, string $Name, string $Duration, string $Last_Online_Label = 'نامشخص', string $Days_Label = ''): string {
@@ -5079,6 +5142,11 @@ return;
 }
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
+if ($Activate && (int)($User['Is_Blocked'] ?? 0) === 1) {
+$Name = self::targetDisplayName($Target, $User);
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⛔️حساب کاربر {$Name} مسدود است؛ تا زمان رفع مسدودی امکان فعالسازی کلاینت وجود ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+return;
+}
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target]);
 $Client_ID = (string)($User['Client_ID'] ?? '');
 
@@ -5370,7 +5438,7 @@ private static function notifyUser(Context $Context, string $Message): void {
 self::sendSingleMessage($Context, $Message, 'اطلاع رسانی اول');
 }
 
-/** چهار روش مشترک برای پیام تکی، همگانی و اطلاع رسانی. */
+/** چهار روش مشترک برای پیام تکی، همگانی، اطلاع رسانی و گزارش کاربران غیرفعال. */
 private static function deliveryMenu(Context $Context, string $Scope, string $Title): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -5388,6 +5456,11 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if (!in_array($Mode, ['telegram', 'sms', 'app', 'all'], true)) return;
 if ($Scope === 'single') { self::startInputSingleSmsUid($Context, $Mode); return; }
 if ($Scope === 'notify') { self::startInputNotifyUid($Context, $Mode); return; }
+if ($Scope === 'idle') {
+Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Idle_Notify_Mode' => $Mode, 'Idle_Notify_Users' => null]);
+self::previewIdleUsers($Context);
+return;
+}
 if (!in_array($Scope, ['broadcast', 'custom'], true)) return;
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:notify_broadcast_text', 'Broadcast_Mode' => $Mode, 'Temp_UID' => null]);
 $Parent = $Scope === 'custom' ? 'اطلاع رسانی سفارشی اول' : 'ارسال پیامک همگانی اول';
@@ -7075,19 +7148,27 @@ $Duration_Label = (method_exists('Helper', 'durationLabel') && $Server_Package_D
 $Duration_Breakdown = self::packageBreakdown($Server_Package_Days);
 $Last_Online_Label = 'نامشخص';
 
-if ($Server_Last_Online !== '' && $Server_Last_Online !== '0001-01-01 00:00:00') {
+if ($Server_Last_Online !== ''
+&& $Server_Last_Online !== '0001-01-01 00:00:00'
+&& $Server_Last_Online !== '0000-00-00 00:00:00') {
 try {
-$Lo_Date = substr($Server_Last_Online, 0, 10);
-$Lo_Time = substr($Server_Last_Online, 11, 8);
-$Last_Online_Label = Helper::gregorianToJalali($Lo_Date) . ' - ' . Helper::formatTime($Lo_Time);
-$Lo_Stamp = method_exists('Helper', 'parseServerTimeSafe')
-? Helper::parseServerTimeSafe($Server_Last_Online)
-: (int)strtotime($Server_Last_Online);
+// The panel's documented last_online format is timezone-less SQL datetime;
+// parse it as Tehran unless an explicit RFC3339/UTC offset is present.
+$Lo_Stamp = Helper::parseServerTimeSafe($Server_Last_Online);
+if ($Lo_Stamp > 0) {
+$Lo_Tehran = (new DateTimeImmutable('@' . $Lo_Stamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
+$Last_Online_Label = Helper::gregorianToJalali($Lo_Tehran->format('Y-m-d'))
+. ' - ' . Helper::formatTime($Lo_Tehran->format('H:i:s'));
 $Lo_Diff = time() - $Lo_Stamp;
-if ($Lo_Stamp > 0 && $Lo_Diff >= -300 && $Lo_Diff <= 300) { $Last_Online_Label = '🟢آنلاین'; }
+if ($Lo_Diff >= -300 && $Lo_Diff <= 300) {
+$Last_Online_Label = '🟢آنلاین';
+} elseif ($Lo_Diff < -300) {
+$Last_Online_Label = 'زمان نامعتبر';
+}
+}
 }
 
-catch (Throwable) { $Last_Online_Label = $Server_Last_Online; }
+catch (Throwable) { $Last_Online_Label = 'نامشخص'; }
 }
 
 $Clean_Server_Name = trim($Server_Name);

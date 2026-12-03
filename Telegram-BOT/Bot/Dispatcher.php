@@ -409,6 +409,7 @@ match($Data) {
 'app_notifications' => UserFlow::accountMenu($Context),
 'nightly_report_on' => UserFlow::setNightlyReport($Context, true),
 'nightly_report_off' => UserFlow::setNightlyReport($Context, false),
+'nightly_message_toggle' => UserFlow::toggleNightlyReportFromMessage($Context),
 'app_bypass' => AppFlow::bypassMenu($Context),
 'app_bypass_add' => AppFlow::bypassDomainsStart($Context),
 'app_bypass_iran' => AppFlow::bypassIran($Context),

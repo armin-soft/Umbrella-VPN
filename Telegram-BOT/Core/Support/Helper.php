@@ -1201,23 +1201,21 @@ return static::rankMedal($Rank);
 
 public static function parseServerTime(string $Raw): int {
 $Raw = trim($Raw);
+if ($Raw === '' || str_starts_with($Raw, '0001-01-01') || str_starts_with($Raw, '0000-00-00')) return 0;
 
-if ($Raw === '' || str_starts_with($Raw, '0001-01-01')) return 0;
-
-if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/', $Raw, $M)) return 0;
+// Panel versions may return Tehran-local timestamps without an offset, or
+// RFC3339 timestamps with Z / +03:30. Explicit offsets must be honored rather
+// than silently interpreting UTC as Tehran local time.
+if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i', $Raw) !== 1) return 0;
 
 try {
-$Stamp = DateTimeImmutable::createFromFormat(
-'Y-m-d H:i:s',
-$M[1] . '-' . $M[2] . '-' . $M[3] . ' ' . $M[4] . ':' . $M[5] . ':' . ($M[6] ?? '00'),
-new DateTimeZone('Asia/Tehran')
-);
+$Stamp = new DateTimeImmutable($Raw, new DateTimeZone('Asia/Tehran'));
 }
 catch (Throwable) {
 return 0;
 }
 
-return $Stamp === false ? 0 : $Stamp->getTimestamp();
+return $Stamp->getTimestamp();
 }
 
 public static function parseServerTimeSafe(string $Raw): int {

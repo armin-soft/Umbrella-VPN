@@ -797,16 +797,49 @@ self::categoryMenu($Context, 'دستگاه من', Menu::rows([
 ]));
 }
 
-public static function setNightlyReport(Context $Context, bool $Enabled): void {
-[$User, $Live] = self::subscriptionMenuState($Context->UserId, true);
-if (self::nightlyMenuVisible($User, $Live)) {
-Repository::setNightlyReportEnabled($Context->UserId, $Enabled);
+private static function persistNightlyReportPreference(int $User_ID, array $User, bool $Enabled): void {
+Repository::setNightlyReportEnabled($User_ID, $Enabled);
 $Client_ID = trim((string)($User['Client_ID'] ?? ''));
 if ($Client_ID !== '' && $Client_ID !== '_' && method_exists('Repository', 'setSetting')) {
 Repository::setSetting('Nightly_Report_App_' . $Client_ID, $Enabled ? '1' : '0');
 }
 }
+
+public static function setNightlyReport(Context $Context, bool $Enabled): void {
+[$User, $Live] = self::subscriptionMenuState($Context->UserId, true);
+if (self::nightlyMenuVisible($User, $Live)) {
+self::persistNightlyReportPreference($Context->UserId, $User, $Enabled);
+}
 self::accountMenu($Context);
+}
+
+/** دکمهٔ روی خود گزارش، وضعیت را عوض می کند و فقط صفحه کلید همان پیام را تازه می کند. */
+public static function toggleNightlyReportFromMessage(Context $Context): void {
+if (!$Context->IsCallback || $Context->CallbackId === null || $Context->MessageId === null) {
+return;
+}
+
+[$User, $Live] = self::subscriptionMenuState($Context->UserId, true);
+if (!self::nightlyMenuVisible($User, $Live)) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'برای تغییر گزارش شبانه، اشتراک فعال لازم است.', true);
+self::accountMenu($Context);
+return;
+}
+
+$Enabled = !Repository::nightlyReportEnabled($Context->UserId);
+self::persistNightlyReportPreference($Context->UserId, $User, $Enabled);
+$Toggle_Label = $Enabled ? '🔕خاموش کردن گزارش شبانه' : '🔔روشن کردن گزارش شبانه';
+$Markup = TelegramClient::inlineKeyboard([
+[Menu::button($Toggle_Label, 'nightly_message_toggle')],
+[Menu::button('👤پروفایل کاربری', 'پروفایل کاربری'), Menu::button('📊گزارش مصرف', 'گزارش مصرف')],
+Common::mainButton(),
+]);
+TelegramClient::editMessageReplyMarkup($Context->ChatId, $Context->MessageId, $Markup);
+TelegramClient::answerCallbackQuery(
+$Context->CallbackId,
+$Enabled ? 'گزارش شبانه روشن شد.' : 'گزارش شبانه خاموش شد.',
+false
+);
 }
 
 public static function statsMenu(Context $Context): void {

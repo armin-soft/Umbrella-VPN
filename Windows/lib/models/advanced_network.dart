@@ -818,8 +818,8 @@ class LanSharing {
   static const int defaultLanPort = 12338;
   static const int minPort = 1024;
   static const int maxPort = 65535;
-  static const String lanProfileName = 'Umbrella LAN';
-  static const String localProfileName = 'Umbrella Local';
+  static const String lanProfileName = 'Umbrella';
+  static const String localProfileName = 'Umbrella';
 
   // ارقام تصادفی امن تا هم در نمایش به ارقام فارسی خوانا باشد و هم هنگام
   // وارد کردن دستی روی گوشی یا دستگاه دیگر خطای حروف کوچک و بزرگ رخ ندهد.

@@ -91,8 +91,14 @@ public static function queue(int $Id, ...$Args): int { self::$Sent[] = $Id; self
 final class TelegramClient {
 public static array $Sent = [];
 public static array $Bodies = [];
+public static array $Markups = [];
 public static function inlineKeyboard(array $Rows): array { return $Rows; }
-public static function sendMessage(int $Id, ...$Args): array { self::$Sent[] = $Id; self::$Bodies[] = (string)($Args[0] ?? ''); return ['ok' => true]; }
+public static function sendMessage(int $Id, ...$Args): array {
+self::$Sent[] = $Id;
+self::$Bodies[] = (string)($Args[0] ?? '');
+self::$Markups[] = $Args[1] ?? [];
+return ['ok' => true];
+}
 }
 final class Common {
 public static function mainButton(): array { return []; }
@@ -167,6 +173,9 @@ $TgReport = TelegramClient::$Bodies[0] ?? '';
 $StoredReport = SystemNotifications::$Bodies[0] ?? '';
 check(str_contains($TgReport, 'گزارش شبانه مصرف شما') && str_contains($TgReport, 'وضعیت مصرف:') && str_contains($TgReport, 'سهمیه کل:') && str_contains($TgReport, 'مصرف شده:') && str_contains($TgReport, 'باقیمانده:') && str_contains($TgReport, 'با مدیریت هوشمند مصرف'), 'Telegram nightly report remains complete and un-shortened');
 check($StoredReport === $TgReport, 'stored bot notification retains complete un-shortened report');
+$ReportButtons = array_merge(...(TelegramClient::$Markups[0] ?? [[]]));
+$NightlyToggle = array_values(array_filter($ReportButtons, static fn(array $Button): bool => ($Button['callback_data'] ?? '') === 'nightly_message_toggle'));
+check(count($NightlyToggle) === 1 && str_contains((string)$NightlyToggle[0]['text'], 'خاموش کردن'), 'nightly report itself exposes the inline on/off control');
 $Report->invoke(null);
 check(TelegramClient::$Sent === [1], 'daily repeat suppressed');
 unset(Repository::$Settings['Last_User_Usage_Report']); Repository::$Reads = []; Repository::$LateBlock = true;

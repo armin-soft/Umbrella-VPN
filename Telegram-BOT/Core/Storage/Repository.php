@@ -24,7 +24,7 @@ private const USER_COLUMNS = [
 'Last_Login_At', 'Auto_Renew_Plan', 'Username',
 ];
 
-private const SESSION_COLUMNS = ['Flow', 'Temp_UID', 'Temp_Ticket_ID', 'Ticket_Subject', 'Ticket_Description', 'Ticket_Media_JSON', 'Ticket_Category', 'Ticket_Priority', 'Custom_Days', 'Custom_GB', 'Template_Code', 'Pending_Plan', 'Pending_Payment', 'Pending_Custom_Plan', 'Pending_Topup', 'Broadcast_Mode', 'Idle_Notify_Users', 'Is_In_Support'];
+private const SESSION_COLUMNS = ['Flow', 'Temp_UID', 'Temp_Ticket_ID', 'Ticket_Subject', 'Ticket_Description', 'Ticket_Media_JSON', 'Ticket_Category', 'Ticket_Priority', 'Custom_Days', 'Custom_GB', 'Template_Code', 'Pending_Plan', 'Pending_Payment', 'Pending_Custom_Plan', 'Pending_Topup', 'Broadcast_Mode', 'Idle_Notify_Mode', 'Idle_Notify_Users', 'Is_In_Support'];
 public const CLIENT_CONDITION = "`Client_ID` IS NOT NULL AND `Client_ID` != '' AND `Client_ID` != '_'";
 
 public static function createUserIfMissing(int $User_Id): void {
@@ -52,7 +52,7 @@ $Candidates = self::phoneVariants($Phone);
 if ($Candidates === []) return [];
 $Placeholders = implode(',', array_fill(0, count($Candidates), '?'));
 $Row = Database::getInstance()->fetch(
-'SELECT `Telegram_ID`, `Full_Name`, `Phone` FROM `Users` WHERE `Phone` IN (' . $Placeholders . ') AND `Telegram_ID` <> ? LIMIT 1',
+'SELECT `Telegram_ID`, `Full_Name`, `Phone`, `Is_Blocked`, `Client_ID` FROM `Users` WHERE `Phone` IN (' . $Placeholders . ') AND `Telegram_ID` <> ? LIMIT 1',
 [...$Candidates, $Exclude_User_ID]
 );
 

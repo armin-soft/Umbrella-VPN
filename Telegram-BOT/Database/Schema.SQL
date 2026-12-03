@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS `User_Sessions` (
 `Pending_Custom_Plan` TEXT NULL,
 `Pending_Topup` DECIMAL(18,0) NULL,
 `Broadcast_Mode` VARCHAR(20) NULL,
+`Idle_Notify_Mode` VARCHAR(20) NULL,
 `Idle_Notify_Users` TEXT NULL,
 `Is_In_Support` TINYINT(1) NOT NULL DEFAULT 0,
 `Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

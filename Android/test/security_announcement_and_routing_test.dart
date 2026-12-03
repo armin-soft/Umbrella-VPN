@@ -2229,9 +2229,15 @@ void main() {
         // ۳. ضدتبلیغات یوتیوب و ایرانی ۲۰۲۶ بدون مسدودی دامنه های اصلی پخش ویدیو
         for (final String adHost in const <String>[
           'ads.youtube.com',
+          'adservice.google.com',
+          'adservice.google.ca',
           'adservice.google.de',
           'ep1.adtrafficquality.google',
           'pagead2.googlesyndication.com',
+          'tpc.googlesyndication.com',
+          'www.googleadservices.com',
+          'www.googletagmanager.com',
+          'fundingchoicesmessages.google.com',
           'raykaad.com',
           'adnegah.com',
           'api.yektanet.com',
@@ -2250,6 +2256,36 @@ void main() {
           'i.ytimg.com',
         ]) {
           expect(UmbrellaCore.isAlwaysBlockedAdHost(ytCore), isFalse);
+        }
+
+        // Google's normal user-facing sites, APIs, and storage remain untouched;
+        // only their dedicated advertising/measurement hosts are blocked above.
+        for (final String googleSite in const <String>[
+          'google.com',
+          'www.google.com',
+          'mail.google.com',
+          'drive.google.com',
+          'maps.google.com',
+          'translate.google.com',
+          'accounts.google.com',
+          'photos.google.com',
+          'docs.google.com',
+          'calendar.google.com',
+          'support.google.com',
+          'googleapis.com',
+          'storage.googleapis.com',
+          'www.googleusercontent.com',
+        ]) {
+          expect(
+            UmbrellaCore.isAlwaysBlockedAdHost(googleSite),
+            isFalse,
+            reason: 'A normal Google site must not match the ad-host denylist: $googleSite',
+          );
+          expect(
+            UmbrellaCore.matchesContentFilter(filter, googleSite),
+            isFalse,
+            reason: 'A normal Google site must not match content filters: $googleSite',
+          );
         }
 
         // ۴. تزریق domain_regex و مسدودی Mozilla DoH canary در RuntimeConfig.finalize

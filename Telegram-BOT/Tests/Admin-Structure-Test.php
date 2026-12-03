@@ -40,6 +40,7 @@ public static function getBlockedUsers(): array { return []; }
 public static function getUser(int $Id): array { return self::$User; }
 public static function updateUserSession(int $Id, array $Values): void { self::$Session = array_replace(self::$Session, $Values); }
 public static function getUserSession(int $Id): array { return self::$Session; }
+public static function getSmsTemplate(string $Code): ?string { return null; }
 public static function setSetting(string $Key, string $Value): void { self::$Settings[$Key] = $Value; }
 public static function getSetting(string $Key, string $Default = ''): string { return (string)(self::$Settings[$Key] ?? $Default); }
 }
@@ -50,6 +51,7 @@ public static function getUser(string $Id): array { return self::$Response ?? ['
 final class Common {
 public static function greet(Context $Context, string $Section): string { return $Section; }
 public static function isRobotOn(): bool { return (Repository::$Settings['Robot_Status'] ?? '🟢روشن') === '🟢روشن'; }
+public static function mainButton(): array { return Menu::userHome(); }
 public static function syncSubscriptionFromServer(array $User, ?array $Live = null): array { return $User; }
 }
 final class Database {
@@ -126,8 +128,10 @@ public static function formatBytes(int $Bytes): string { return $Bytes . ' B'; }
 final class TelegramClient {
 public static array $Last = [];
 public static string $Text = "";
+public static array $MarkupEdits = [];
 public static function inlineKeyboard(array $Rows): array { return ['inline_keyboard' => $Rows]; }
 public static function sendMessage(int $ChatId, string $Text, array $Markup = []): void { self::$Last = $Markup; self::$Text = $Text; }
+public static function editMessageReplyMarkup(int $ChatId, int $MessageId, array $Markup): array { self::$Last = $Markup; self::$MarkupEdits[] = [$ChatId, $MessageId, $Markup]; return ['ok' => true]; }
 public static function editOrSendMessage(int $ChatId, ?int $MessageId, string $Text, array $Markup = []): void { self::$Last = $Markup; self::$Text = $Text; }
 public static function editMessageText(int $ChatId, int $MessageId, string $Text, array $Markup = []): void { self::$Last = $Markup; self::$Text = $Text; }
 public static function sendReadableMessage(int $ChatId, ?int $MessageId, string $Text, array $Markup = []): bool { self::$Last = $Markup; self::$Text = $Text; return true; }
@@ -258,7 +262,7 @@ $LeafParents = [
 'updateAllUsages' => 'پیکربندی سرور', 'configMenu' => 'پیکربندی سرور',
 'pricingMenu' => 'admin_subscriptions_menu', 'linksMenu' => 'admin_subscriptions_menu',
 'databaseBackup' => 'منوی سیستم', 'databaseReset' => 'منوی سیستم',
-'serverNotifyIdle' => 'منوی پیامک', 'appPushStart' => 'منوی پیامک', 'notifyAllStart' => 'منوی پیامک',
+'appPushStart' => 'منوی پیامک', 'notifyAllStart' => 'منوی پیامک',
 ];
 foreach ($LeafParents as $Method => $Parent) {
 $Start = strpos($AdminSource, 'public static function ' . $Method . '(');
@@ -318,6 +322,34 @@ Repository::$Session = ['Flow' => 'untouched'];
 AdminFlow::selectDeliveryMode($Guest, $Scope, 'all');
 check(Repository::$Session === ['Flow' => 'untouched'], 'delivery selection admin-only');
 }
+AdminFlow::serverNotifyIdle($Context);
+check(calls() === ['delivery_mode:idle:telegram', 'delivery_mode:idle:sms', 'delivery_mode:idle:app', 'delivery_mode:idle:all', 'منوی پیامک', 'مدیریت'], 'idle notices offer all four delivery channels');
+Database::$Devices = [];
+$Context->CallbackData = 'delivery_mode:idle:all';
+$Route->invoke(null, $Context);
+check(str_contains(Database::$LastQuery, 'WHERE `Is_Blocked` = 0'), 'idle preview excludes blocked bot accounts');
+Repository::$Session = ['Idle_Notify_Mode' => 'all', 'Idle_Notify_Users' => json_encode([['User_ID' => 777, 'Chat_ID' => 777, 'Phone' => '09123456789']])];
+Repository::$User = ['Is_Blocked' => 1];
+AdminFlow::serverNotifyIdleSend($Context);
+check(str_contains(TelegramClient::$Text, 'کاربران مسدودِ رد شده: 1'), 'idle confirmation rechecks and skips users blocked after preview');
+$IdlePreviewStart = strpos($AdminSource, 'private static function previewIdleUsers(');
+$IdlePreviewEnd = $IdlePreviewStart === false ? false : strpos($AdminSource, 'public static function serverNotifyIdleSend(', $IdlePreviewStart);
+$IdlePreviewSource = $IdlePreviewStart === false || $IdlePreviewEnd === false ? '' : substr($AdminSource, $IdlePreviewStart, $IdlePreviewEnd - $IdlePreviewStart);
+$LiveLookup = strpos($IdlePreviewSource, 'ServerClient::getUser($Client_ID)');
+$BlockRecheck = strpos($IdlePreviewSource, 'Repository::getUser($User_ID)');
+$PreviewInsert = strpos($IdlePreviewSource, '$Users_List[] = [');
+check($LiveLookup !== false && $BlockRecheck !== false && $PreviewInsert !== false && $LiveLookup < $BlockRecheck && $BlockRecheck < $PreviewInsert, 'idle discovery rechecks blocked status after live activity lookup before preview insertion');
+check(str_contains($IdlePreviewSource, 'deliveryModeLabel($Delivery_Mode)') && str_contains($IdlePreviewSource, 'اطلاع رسانی عدم استفاده'), 'idle preview displays selected delivery mode and exposes a change-method callback');
+$IdleSendStart = strpos($AdminSource, 'public static function serverNotifyIdleSend(');
+$IdleSendEnd = $IdleSendStart === false ? false : strpos($AdminSource, 'private static function renderIdleSms(', $IdleSendStart);
+$IdleSendSource = $IdleSendStart === false || $IdleSendEnd === false ? '' : substr($AdminSource, $IdleSendStart, $IdleSendEnd - $IdleSendStart);
+check(substr_count($IdleSendSource, '$Recipient_Is_Unblocked()') === 3, 'idle sender rechecks blocked status immediately before each selected channel');
+check(Repository::$Session['Idle_Notify_Mode'] === null, 'idle sender clears its chosen delivery mode');
+Repository::$User = [];
+$Guest = new Context(false);
+Repository::$Session = ['Flow' => 'untouched'];
+AdminFlow::selectDeliveryMode($Guest, 'idle', 'app');
+check(Repository::$Session === ['Flow' => 'untouched'], 'idle delivery selection remains admin-only');
 Repository::$User = ['Client_ID' => 'test', 'Subscription' => 'monthly', 'Client_Status' => 'فعال', 'Expiration_Time_Stamp' => time() + 86400];
 $UserContext->CallbackData = 'nightly_report_off';
 $Route->invoke(null, $UserContext);
@@ -328,6 +360,21 @@ check(!Repository::nightlyReportEnabled($UserContext->UserId), 'repeated off cal
 $UserContext->CallbackData = 'nightly_report_on';
 $Route->invoke(null, $UserContext);
 check(Repository::nightlyReportEnabled($UserContext->UserId) && in_array('nightly_report_off', calls(), true), 'nightly preference saved on');
+Repository::$User = ['Client_ID' => 'nightly-client', 'Subscription' => 'monthly', 'Is_Blocked' => 0, 'Client_Status' => 'فعال', 'Expiration_Time_Stamp' => time() + 86400];
+Repository::$Settings['nightly_' . $UserContext->UserId] = '1';
+$UserContext->CallbackData = 'nightly_message_toggle';
+$MarkupEditsBefore = count(TelegramClient::$MarkupEdits);
+$Route->invoke(null, $UserContext);
+check(!Repository::nightlyReportEnabled($UserContext->UserId) && Repository::getSetting('Nightly_Report_App_nightly-client') === '0', 'nightly message toggle updates bot and app preferences together');
+check(count(TelegramClient::$MarkupEdits) === $MarkupEditsBefore + 1 && TelegramClient::$MarkupEdits[array_key_last(TelegramClient::$MarkupEdits)][1] === $UserContext->MessageId, 'nightly toggle edits only the inline keyboard on the same report message');
+$NightlyMessageButtons = array_merge(...(TelegramClient::$Last['inline_keyboard'] ?? [[]]));
+$NightlyMessageButton = array_values(array_filter($NightlyMessageButtons, static fn(array $Button): bool => ($Button['callback_data'] ?? '') === 'nightly_message_toggle'));
+check(count($NightlyMessageButton) === 1 && str_contains((string)$NightlyMessageButton[0]['text'], 'روشن کردن'), 'disabled report exposes the enable action on that same message');
+$Route->invoke(null, $UserContext);
+check(Repository::nightlyReportEnabled($UserContext->UserId) && Repository::getSetting('Nightly_Report_App_nightly-client') === '1', 'same nightly message can turn the preference back on');
+$NightlyMessageButtons = array_merge(...(TelegramClient::$Last['inline_keyboard'] ?? [[]]));
+$NightlyMessageButton = array_values(array_filter($NightlyMessageButtons, static fn(array $Button): bool => ($Button['callback_data'] ?? '') === 'nightly_message_toggle'));
+check(count($NightlyMessageButton) === 1 && str_contains((string)$NightlyMessageButton[0]['text'], 'خاموش کردن'), 're-enabled report exposes the disable action');
 Repository::$User = [];
 // Old security callbacks now open account settings, never a separate category.
 $UserContext->CallbackData = 'user_security_menu';

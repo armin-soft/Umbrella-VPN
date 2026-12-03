@@ -78,10 +78,11 @@ self::queue((int)$Rows[0]['Telegram_ID'], 'اعلان سیستمی آمبرلا'
 }
 
 /**
- * Formats a stored full notification exclusively for the Windows client API
- * (`/app/notifications`), keeping Telegram Bot messages and DB rows un-summarized.
+ * Formats a stored notification for the shared app API: `body` stays compact for
+ * tray balloons while `full_body` retains the complete text for expanded history.
+ * Telegram Bot messages and database rows remain un-summarized.
  *
- * @return array{title: string, body: string, level: string}
+ * @return array{title: string, body: string, full_body: string, level: string}
  */
 public static function formatForWindowsApp(string $Title, string $Body, string $Level = 'info', int $Max = 160): array {
 $RawBodyForLevel = trim($Body);
@@ -100,6 +101,7 @@ if (str_contains($CleanTitle, 'گزارش شبانه') || str_contains($Normaliz
 return [
 'title' => 'گزارش شبانه',
 'body' => self::compactNightlyReport($NormalizedBody, $Max),
+'full_body' => $NormalizedBody,
 'level' => $FinalLevel,
 ];
 }
@@ -134,6 +136,7 @@ $CleanTitle = rtrim(mb_substr($CleanTitle, 0, 59)) . '…';
 return [
 'title' => $CleanTitle,
 'body' => self::compact($NormalizedBody, $Max),
+'full_body' => $NormalizedBody,
 'level' => $FinalLevel,
 ];
 }

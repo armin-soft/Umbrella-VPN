@@ -142,6 +142,13 @@ if ($Device_Id === '') {
 self::fail(422, 'invalid_device', 'شناسه دستگاه ارسال نشد.');
 }
 
+// Reject locally-known blocked phone numbers before unrelated device-limit
+// failures can mask the account state; the resolved panel/UUID check below
+// covers numbers whose bot/profile linkage is incomplete.
+if (self::isBlockedAccount(0, '', $Phone)) {
+self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
+}
+
 // One trusted device per account by default — the admin raises it per user
 // from the bot's «📱مجوز دستگاه کاربران» panel. Checked before any SMS is
 // spent, and checked again at verify() (belt and braces).
@@ -165,6 +172,13 @@ self::fail(403, 'device_limit', 'این حساب قبلاً روی دستگاه 
 // in the panel itself.
 [$Known, $Lookup_Source] = self::findCustomerAccount($Phone);
 $Exists = $Known !== null;
+if (self::isBlockedAccount(
+(int)(is_array($Known) ? ($Known['telegram_id'] ?? ($Known['Telegram_ID'] ?? 0)) : 0),
+(string)(is_array($Known) ? ($Known['uuid'] ?? ($Known['Client_ID'] ?? '')) : ''),
+$Phone
+)) {
+self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
+}
 $List_Error = $Exists ? null : PanelClient::lastListError();
 
 // If all local tables (Users, App_Devices, App_SignIn_Requests) have no UUID
@@ -353,6 +367,9 @@ self::fail(409, 'code_invalid', 'کد وارد شده درست نیست.');
 $Phone = (string)$Row['Phone'];
 $UUID = trim((string)($Row['User_UUID'] ?? ''));
 $Telegram_Id = (int)$Row['Telegram_ID'];
+if (self::isBlockedAccount($Telegram_Id, $UUID, $Phone)) {
+self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
+}
 
 // The panel account for a brand-new number was intentionally not created at
 // start() — only now, after the code has proven the phone, do we mint it.
@@ -572,6 +589,9 @@ $UUID = trim((string)($Row['User_UUID'] ?? ''));
 
 if ($UUID === '' || $UUID === '_') {
 self::fail(409, 'no_account', 'حسابی به این شماره وصل نیست.');
+}
+if (self::isBlockedAccount((int)($Row['Telegram_ID'] ?? 0), $UUID, (string)($Row['Phone'] ?? ''))) {
+self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
 }
 
 $Account = PanelClient::get($UUID);
@@ -1109,7 +1129,8 @@ return false;
 }
 
 private static function notifications(): void {
-$Session = self::sessionRow(self::bearer());
+// Account-block notices must remain readable so the user can see why access was suspended.
+$Session = self::sessionRow(self::bearer(), true);
 
 if ($Session === null) {
 self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
@@ -1165,6 +1186,7 @@ return [
 'id' => (int)$Row['ID'],
 'title' => $Formatted['title'],
 'body' => $Formatted['body'],
+'full_body' => $Formatted['full_body'],
 'level' => $Formatted['level'],
 'sent_at' => (string)$Row['Sent_At'],
 'delivered' => (bool)$Row['_delivered'],
@@ -3377,17 +3399,13 @@ $TelegramId = 0;
 $Uuid = '';
 
 if ($Token !== '') {
-try {
-$SessionRow = $Db->fetch(
-'SELECT `User_UUID`, `Device_ID`, `Telegram_ID` FROM `App_Sessions` WHERE `Token_Hash` = ? LIMIT 1',
-[hash('sha256', $Token)]
-);
-} catch (Throwable) {}
-if (is_array($SessionRow)) {
+// Blocked users can still contact support to appeal, but a supplied session
+// must remain trusted and unrevoked; never trust a raw token-hash lookup here.
+$SessionRow = self::sessionRow($Token, true);
+if ($SessionRow === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
 $DeviceId = trim((string)($SessionRow['Device_ID'] ?? $DeviceId));
 $Uuid = trim((string)($SessionRow['User_UUID'] ?? ''));
 $TelegramId = (int)($SessionRow['Telegram_ID'] ?? 0);
-}
 }
 
 if ($DeviceId !== '') {
@@ -4375,11 +4393,30 @@ preg_replace('/[^a-f0-9]/', '', (string)($_GET['challenge'] ?? '')) ?? ''
 );
 }
 
-private static function sessionRow(string $Token): ?array {
+private static function isBlockedAccount(int $TelegramId = 0, string $UUID = '', string $Phone = ''): bool {
+$Candidates = [];
+if ($TelegramId > 0 && method_exists('Repository', 'getUser')) {
+$Candidates[] = Repository::getUser($TelegramId);
+}
+$UUID = trim($UUID);
+if ($UUID !== '' && $UUID !== '_' && method_exists('Repository', 'getUserByClientId')) {
+$Candidates[] = Repository::getUserByClientId($UUID);
+}
+$Phone = trim($Phone);
+if ($Phone !== '' && method_exists('Repository', 'findUserByPhone')) {
+$Candidates[] = Repository::findUserByPhone($Phone);
+}
+foreach ($Candidates as $Candidate) {
+if (is_array($Candidate) && (int)($Candidate['Is_Blocked'] ?? 0) === 1) return true;
+}
+return false;
+}
+
+private static function sessionRow(string $Token, bool $AllowBlocked = false): ?array {
 if ($Token === '') return null;
 
 $Row = Database::getInstance()->fetch(
-'SELECT `S`.*, `D`.`Is_Trusted` AS `Device_Trusted`
+'SELECT `S`.*, `D`.`Is_Trusted` AS `Device_Trusted`, `D`.`Telegram_ID` AS `Device_Telegram_ID`, `D`.`Phone` AS `Device_Phone`
 FROM `App_Sessions` AS `S`
 LEFT JOIN `App_Devices` AS `D` ON `D`.`Device_ID` = `S`.`Device_ID`
 WHERE `S`.`Token_Hash` = ?
@@ -4397,6 +4434,11 @@ self::fail(403, 'device_revoked', 'مجوز این دستگاه لغو شده ی
 }
 
 if (($Row['Revoked_At'] ?? null) !== null) return null;
+$TelegramId = (int)($Row['Telegram_ID'] ?? 0);
+if ($TelegramId <= 0) $TelegramId = (int)($Row['Device_Telegram_ID'] ?? 0);
+if (!$AllowBlocked && self::isBlockedAccount($TelegramId, (string)($Row['User_UUID'] ?? ''), (string)($Row['Device_Phone'] ?? ''))) {
+self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ اتصال فیلترشکن قطع شد. برای پیگیری با پشتیبانی تماس بگیرید.');
+}
 return $Row;
 }
 

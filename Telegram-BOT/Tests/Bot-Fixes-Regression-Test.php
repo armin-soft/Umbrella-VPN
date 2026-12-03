@@ -618,9 +618,10 @@ check(Repository::$Locks === [], 'claimSubscription releases app_claim lock even
 // ---------------------------------------------------------------------------
 $AdminSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
 check(
-    str_contains($AdminSrc, "method_exists('Helper', 'parseServerTimeSafe')")
+    str_contains($AdminSrc, '$Lo_Stamp = Helper::parseServerTimeSafe($Server_Last_Online);')
+    && str_contains($AdminSrc, "new DateTimeZone('Asia/Tehran')")
     && str_contains($AdminSrc, '$Lo_Diff >= -300 && $Lo_Diff <= 300'),
-    'Admin::processUpdatePair parses server last_online via parseServerTimeSafe with bounded +/-300s window'
+    'Admin::processUpdatePair renders last_online in Tehran from the safe parsed instant and keeps the bounded +/-300s online window'
 );
 $UserSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/User.php');
 check(

@@ -163,6 +163,7 @@ public static array $Templates = [
 'expire_warn_2' => '{full_name} {plan} {days} {remaining}',
 'expire_warn_1' => '{full_name} {plan} {days} {remaining}',
 'expired' => '{full_name} {plan} expired',
+'exhausted' => '{full_name} {plan} {limit} exhausted',
 'channel_warning' => '{full_name} {minutes} {channel}',
 'channel_disabled' => '{full_name} {channel}',
 ];
@@ -231,6 +232,7 @@ $SendExpiry = new ReflectionMethod(Scheduler::class, 'sendExpiryWarnings');
 $SendNightly = new ReflectionMethod(Scheduler::class, 'sendUserUsageReportsIfDue');
 $SendLeave = new ReflectionMethod(Scheduler::class, 'sendLeaveWarning');
 $Expire = new ReflectionMethod(Scheduler::class, 'expireSubscription');
+$Exhausted = new ReflectionMethod(Scheduler::class, 'catchExhaustedSubscriptions');
 $AlertSync = new ReflectionMethod(Scheduler::class, 'alertUsageSyncFailure');
 
 // 1) Renewal warnings: 15 runs across 3d -> 2d -> 1d boundaries + server drift + ambiguous Telegram response + auto-renew low balance => STRICTLY 1/day!
@@ -397,7 +399,28 @@ check(count(SystemNotifications::$Queued[50] ?? []) === 1, 'expiry app notice st
 check(HttpClient::$SmsCalls === 1, 'expiry SMS strictly 1/day');
 check(AdminFlow::$Errors === 1, 'expiry server error admin alert strictly 1/day per user');
 
-// 6) Usage sync failure alert repeated 5 times => strictly 1/day!
+// 6) Exhausted quota sends app, Telegram, and SMS notices only once per quota event.
+resetAll();
+Repository::$Users[55] = [
+'Telegram_ID' => 55,
+'Chat_ID' => 55,
+'Full_Name' => 'نرگس',
+'Phone' => '09123456789',
+'Client_ID' => 'uuid-quota',
+'Client_Status' => 'فعال',
+'Subscription' => 'اشتراک یک ماهه',
+'Total_Usage_GB' => 10,
+'Used_Usage_GB' => 10,
+'Expiration_Time_Stamp' => time() + 86400 * 5,
+'Is_Blocked' => 0,
+'Deactivation_Message' => '',
+];
+for ($I = 0; $I < 3; $I++) $Exhausted->invoke(null);
+check(count(TelegramClient::$AllByChat[55] ?? []) === 1, 'exhausted quota Telegram notice sent once');
+check(count(SystemNotifications::$Queued[55] ?? []) === 1, 'exhausted quota app notice sent once');
+check(HttpClient::$SmsCalls === 1, 'exhausted quota SMS notification sent once');
+
+// 7) Usage sync failure alert repeated 5 times => strictly 1/day!
 resetAll();
 for ($I = 0; $I < 5; $I++) {
 $AlertSync->invoke(null, 502, 'bad gateway');

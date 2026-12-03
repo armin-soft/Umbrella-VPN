@@ -416,9 +416,14 @@ foreach (['🚫غیر فعال', 'غیر فعال', '🚫غیرفعال', 'غی�
 }
 
 // 5c. AdminFlow::processUpdatePair parses server last_online in Asia/Tehran with bounded [-300, 300]s online check
+$TehranTz = new DateTimeZone('Asia/Tehran');
+$ExpectedLastOnline = (new DateTimeImmutable('2026-11-22 15:30:00', $TehranTz))->getTimestamp();
+check(Helper::parseServerTimeSafe('2026-11-22 15:30:00') === $ExpectedLastOnline, 'timezone-less panel timestamps retain the established Asia/Tehran interpretation');
+check(Helper::parseServerTimeSafe('2026-11-22T12:00:00Z') === $ExpectedLastOnline, 'UTC last_online timestamps are converted by their explicit Z offset');
+check(Helper::parseServerTimeSafe('2026-11-22T15:30:00+03:30') === $ExpectedLastOnline, 'RFC3339 Tehran-offset last_online timestamps preserve their instant');
+check(Helper::parseServerTimeSafe('0001-01-01 00:00:00') === 0, 'panel zero-date last_online is ignored');
 $AdminPairCtx = new Context([], 99, 99, 'Admin', true, null, 'cb-pair', 19, null);
 $PairMethod = new ReflectionMethod(AdminFlow::class, 'processUpdatePair');
-$TehranTz = new DateTimeZone('Asia/Tehran');
 $MakePairPayload = static fn(int $Stamp): array => [
     'StatusCode' => 200,
     'Json' => [
@@ -452,6 +457,19 @@ TelegramClient::$Sent = [];
 $PairMethod->invoke(null, $AdminPairCtx, '777001', 'uuid-777001');
 $LiveOut = implode("\n", array_column(TelegramClient::$Sent, 'rendered'));
 check(str_contains($LiveOut, '🟢آنلاین'), 'processUpdatePair detects recent Asia/Tehran last_online within 5 minutes');
+$OffsetStamp = (new DateTimeImmutable('2024-03-05 18:25:30', new DateTimeZone('UTC')))->getTimestamp();
+$OffsetPayload = $MakePairPayload($OffsetStamp);
+$OffsetPayload['Json']['last_online'] = '2024-03-05T18:25:30Z';
+ServerClient::$GetOverride = $OffsetPayload;
+TelegramClient::$Sent = [];
+$PairMethod->invoke(null, $AdminPairCtx, '777001', 'uuid-777001');
+$OffsetOut = implode("\n", array_column(TelegramClient::$Sent, 'rendered'));
+$OffsetTehran = (new DateTimeImmutable('@' . $OffsetStamp))->setTimezone($TehranTz);
+$OffsetExpected = Helper::digitsToPersian(
+    Helper::gregorianToJalali($OffsetTehran->format('Y-m-d')) . ' - '
+    . Helper::formatTime($OffsetTehran->format('H:i:s'))
+);
+check(str_contains($OffsetOut, $OffsetExpected) && !str_contains($OffsetOut, '2024-03-05T18:25:30Z'), 'admin user details render offset-aware Tehran time instead of slicing the raw timestamp');
 ServerClient::$GetOverride = null;
 
 // 6. AdminFlow views: userMonitorList, userMonitorView, blockedList, deviceLimitUserView, financialReport, ticketAdminView

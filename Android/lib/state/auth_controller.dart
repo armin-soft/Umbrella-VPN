@@ -172,6 +172,8 @@ class AuthController extends ChangeNotifier {
       _botLinked = linked;
       notifyListeners();
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return;
       if (error.code == 'device_revoked') await _handleDeviceRevoked(error.message);
     }
   }
@@ -192,6 +194,8 @@ class AuthController extends ChangeNotifier {
       }
       return JsonX.text(result['url']);
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -255,6 +259,7 @@ class AuthController extends ChangeNotifier {
       _applyWallet(value);
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return false;
       if (error.code == 'account_not_linked') _walletLoaded = false;
       if (error.code == 'device_revoked') {
@@ -303,6 +308,7 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
@@ -339,6 +345,7 @@ class AuthController extends ChangeNotifier {
       _walletCheckoutUrl = JsonX.text(result['checkout_url']);
       return result;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
@@ -393,6 +400,7 @@ class AuthController extends ChangeNotifier {
   bool _restored = false;
   bool _checkingDeviceAccess = false;
   bool _revokingSession = false;
+  bool _accountBlocked = false;
   bool _batterySaving = false;
   bool _appVisible = true;
   DateTime? _lastHeartbeatAt;
@@ -996,6 +1004,7 @@ class AuthController extends ChangeNotifier {
     try {
       final SessionData session = await _gateway.session(_challenge);
       _session = session;
+      _accountBlocked = false;
       _phase = AuthPhase.done;
       _phone = session.account.phone.isNotEmpty ? session.account.phone : _phone;
       _historySynced = false;
@@ -1155,6 +1164,8 @@ class AuthController extends ChangeNotifier {
         scannedApps: secState?['scanned_apps'] as int?,
         scannedProcesses: secState?['scanned_processes'] as int?,
       );
+      if (_session?.token != session.token) return;
+      _accountBlocked = false;
       if (pendingActivity.isNotEmpty) {
         ActivityMonitorBuffer.instance.confirmSent(pendingActivity);
       }
@@ -1174,7 +1185,13 @@ class AuthController extends ChangeNotifier {
       final bool wantHistory = !_historySynced;
       await fetchNotifications(includeHistory: wantHistory);
     } on ApiError catch (error) {
-      if (error.code == 'device_revoked') {
+      if (_session?.token != session.token) return;
+      if (error.code == 'account_blocked') {
+        await _handleAccountBlocked(error.message, expectedToken: session.token);
+        if (_session?.token == session.token) {
+          await fetchNotifications(includeHistory: !_historySynced);
+        }
+      } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
         await signOut(callServer: false);
@@ -1183,6 +1200,63 @@ class AuthController extends ChangeNotifier {
       }
     } finally {
       _checkingDeviceAccess = false;
+    }
+  }
+
+  Future<void> _handleAccountBlocked(
+    String serverMessage, {
+    String? expectedToken,
+  }) async {
+    final SessionData? current = _session;
+    if (_accountBlocked ||
+        current == null ||
+        (expectedToken != null && current.token != expectedToken)) {
+      return;
+    }
+    _accountBlocked = true;
+    final String message = serverMessage.trim().isNotEmpty
+        ? serverMessage.trim()
+        : 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.';
+    final SessionData blockedSession = current.copyWith(
+      account: current.account.copyWith(enable: false, isActive: false),
+    );
+    _session = blockedSession;
+    _error = message;
+    _info = 'اتصال فیلترشکن متوقف شد؛ برای پیگیری با پشتیبانی تماس بگیرید.';
+    // Disconnect immediately, before persistence or tray I/O can yield to a
+    // new sign-in or leave the old VPN tunnel running.
+    try {
+      onAccessRevoked?.call(message);
+    } catch (_) {}
+    try {
+      await _store.writeJson(StoreKeys.session, blockedSession.toJson());
+    } catch (_) {}
+    if (_session?.token != current.token) return;
+    if (notificationsEnabled) {
+      try {
+        await _tray?.balloon('دسترسی حساب مسدود شد', message, warning: true);
+      } catch (_) {}
+    }
+    if (_session?.token != current.token) return;
+    if (soundEnabled) {
+      try {
+        await _sound?.play('notify');
+      } catch (_) {}
+    }
+    if (_session?.token != current.token) return;
+    _logError(message);
+    notifyListeners();
+  }
+
+  Future<void> _handleBlockedApiError(
+    ApiError error,
+    String expectedToken, {
+    bool fetchNotice = true,
+  }) async {
+    if (error.code != 'account_blocked') return;
+    await _handleAccountBlocked(error.message, expectedToken: expectedToken);
+    if (fetchNotice && _session?.token == expectedToken) {
+      await fetchNotifications(includeHistory: !_historySynced);
     }
   }
 
@@ -1237,6 +1311,7 @@ class AuthController extends ChangeNotifier {
     try {
       final ({String content, String subscriptionUrl, String accountBase})?
           fetched = await _gateway.fetchSubscription(session.token);
+      if (_session?.token != session.token) return null;
       if (fetched == null) {
         return null;
       }
@@ -1261,6 +1336,8 @@ class AuthController extends ChangeNotifier {
       }
       return fetched.content;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
@@ -1353,6 +1430,7 @@ class AuthController extends ChangeNotifier {
       if (_session?.token != session.token) {
         return false;
       }
+      _accountBlocked = false;
       final Account prev = session.account;
       final Account preserved = _mergeAccount(
         prev,
@@ -1394,7 +1472,13 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return true;
     } on ApiError catch (error) {
-      if (error.code == 'device_revoked') {
+      if (_session?.token != session.token) return false;
+      if (error.code == 'account_blocked') {
+        await _handleAccountBlocked(error.message, expectedToken: session.token);
+        if (_session?.token == session.token) {
+          await fetchNotifications(includeHistory: !_historySynced);
+        }
+      } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
         await signOut(callServer: false);
@@ -1535,6 +1619,7 @@ class AuthController extends ChangeNotifier {
     }
     try {
       final FilterSettings latest = await _gateway.getFilter(session.token);
+      if (_session?.token != session.token) return false;
       final SessionData? current = _session;
       if (current != null && !_savingFilter && !current.filter.sameAs(latest)) {
         final bool effectChanged = !current.filter.sameEffectAs(latest);
@@ -1548,6 +1633,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
@@ -1577,7 +1664,8 @@ class AuthController extends ChangeNotifier {
       final FilterSettings previous = session.filter;
       final FilterSettings saved =
           await _gateway.saveFilter(session.token, settings);
-      final SessionData nextSession = (_session ?? session).copyWith(
+      if (_session?.token != session.token) return false;
+      final SessionData nextSession = _session!.copyWith(
         filter: saved,
       );
       _session = nextSession;
@@ -1588,6 +1676,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1633,6 +1723,8 @@ class AuthController extends ChangeNotifier {
       );
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       final SessionData? current = _session;
       if (current != null && current.token == session.token) {
         _session = current.copyWith(
@@ -1685,6 +1777,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1711,6 +1805,8 @@ class AuthController extends ChangeNotifier {
       _walletBalance = result.balance;
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (!silent) {
         _error = error.message;
         _logError(error.message);
@@ -1761,6 +1857,8 @@ class AuthController extends ChangeNotifier {
       }
       return (status: status, checkoutUrl: checkoutUrl, message: message);
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1794,7 +1892,8 @@ class AuthController extends ChangeNotifier {
         token: session.token,
         type: type,
       );
-      final SessionData base = _session ?? session;
+      if (_session?.token != session.token) return null;
+      final SessionData base = _session!;
       final Account prev = base.account;
       final Account merged = res.account.copyWith(
         panelId: res.account.panelId > 0 ? res.account.panelId : prev.panelId,
@@ -1822,6 +1921,8 @@ class AuthController extends ChangeNotifier {
               ? 'اشتراک نوروزی با موفقیت فعال شد.'
               : 'اشتراک رایگان با موفقیت فعال شد.');
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.code == 'already_claimed' ||
@@ -1893,6 +1994,7 @@ class AuthController extends ChangeNotifier {
         byKey[key] = previous.copyWith(
           title: item.title.isNotEmpty ? item.title : previous.title,
           body: item.body.isNotEmpty ? item.body : previous.body,
+          fullBody: item.fullBody.isNotEmpty ? item.fullBody : previous.fullBody,
           level: item.level.isNotEmpty ? item.level : previous.level,
           sentAt: item.sentAt ?? previous.sentAt,
           read: previous.read,
@@ -1963,6 +2065,7 @@ class AuthController extends ChangeNotifier {
           x.read != y.read ||
           x.title != y.title ||
           x.body != y.body ||
+          x.fullBody != y.fullBody ||
           x.level != y.level ||
           x.sentAt != y.sentAt) {
         return false;
@@ -2015,6 +2118,7 @@ class AuthController extends ChangeNotifier {
           // and delayed responses from showing that stale warning after approval.
           .where((AppNotification item) => !_isStaleDeviceRevocation(item))
           .toList();
+      if (_session?.token != session.token) return;
       if (includeHistory) {
         _historySynced = true;
       }
@@ -2040,10 +2144,12 @@ class AuthController extends ChangeNotifier {
         await _announce(result.fresh);
       }
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token, fetchNotice: false);
       if (_loadingNotifications) {
         _loadingNotifications = false;
         notifyListeners();
       }
+      if (_session?.token != session.token) return;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {

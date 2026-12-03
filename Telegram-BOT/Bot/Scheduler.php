@@ -798,6 +798,7 @@ if ($Client_Key !== '' && $Client_Key !== '_') $Seen_Clients[$Client_Key] = true
 SystemNotifications::queue($User_ID, 'گزارش شبانه مصرف', $Text, 'nightly:' . $Today);
 if ($Chat_ID <= 0) continue;
 $Result = TelegramClient::sendMessage($Chat_ID, $Text, TelegramClient::inlineKeyboard([
+[['text' => '🔕خاموش کردن گزارش شبانه', 'callback_data' => 'nightly_message_toggle']],
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری'], ['text' => '📊گزارش مصرف', 'callback_data' => 'گزارش مصرف']],
 Common::mainButton(),
 ]));
@@ -974,6 +975,20 @@ TelegramClient::inlineKeyboard([
 Common::mainButton(),
 ])
 );
+}
+
+$Phone = trim((string)($User['Phone'] ?? ''));
+if (Helper::validatePhone($Phone)) {
+$Sms_Template = Repository::getSmsTemplate('exhausted');
+if ($Sms_Template === null || trim($Sms_Template) === '') {
+$Sms_Template = "{full_name} گرامی حجم اشتراک {plan} ({limit}) شما به پایان رسید. برای ادامه، اشتراک خود را تمدید کنید.\n\nسرور آمبرلا";
+}
+$Sms_Text = strtr($Sms_Template, [
+'{full_name}' => (string)($User['Full_Name'] ?? 'کاربر'),
+'{plan}' => Helper::smsPlan($Subscription),
+'{limit}' => $Limit_Label,
+]);
+IppanelClient::sendOnce($User_ID, $Phone, $Sms_Text, 'exhausted:' . $Quota_Event);
 }
 }
 } finally {
@@ -1376,12 +1391,13 @@ Repository::addSubscriptionLog($User_ID, 'expire', $Subscription, null, null, '�
 }
 
 $Expired_Event = IppanelClient::subscriptionEvent('expired', $Row);
+$Can_Notify_User = (int)($Row['Is_Blocked'] ?? 0) === 0;
 $Expire_App_Key = 'ExpireNotice_' . hash('sha256', $User_ID . ':' . $Expired_Event . ':app');
-if (!self::hasSetting($Expire_App_Key) && self::claimDaily('expired_app', $User_ID) && self::claimOnce($Expire_App_Key, '1')) {
+if ($Can_Notify_User && !self::hasSetting($Expire_App_Key) && self::claimDaily('expired_app', $User_ID) && self::claimOnce($Expire_App_Key, '1')) {
 SystemNotifications::queue($User_ID, 'انقضای اشتراک', 'اشتراک ' . $Subscription . ' شما به پایان رسید؛ برای ادامه سرویس تمدید کنید.', 'expired:' . (int)($Row['Expiration_Time_Stamp'] ?? 0), 'warning');
 }
 
-if ($Chat_ID > 0) {
+if ($Can_Notify_User && $Chat_ID > 0) {
 $Expire_Tg_Key = 'ExpireNotice_' . hash('sha256', $User_ID . ':' . $Expired_Event . ':telegram');
 if (!self::hasSetting($Expire_Tg_Key) && self::claimDaily('expired_tg', $User_ID) && self::claimOnce($Expire_Tg_Key, '1')) {
 $Exp_Stamp_For_Notice = (int)($Row['Expiration_Time_Stamp'] ?? 0);
@@ -1396,7 +1412,7 @@ Common::mainButton(),
 }
 }
 
-if (Helper::validatePhone($Phone)) {
+if ($Can_Notify_User && Helper::validatePhone($Phone)) {
 if (self::claimDaily('expired_sms', $User_ID)) {
 $Plan = Helper::smsPlan((string)($Subscription ?? ''));
 $Template = Repository::getSmsTemplate('expired');

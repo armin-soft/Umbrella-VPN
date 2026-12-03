@@ -1842,6 +1842,7 @@ class AppNotification {
     required this.body,
     required this.level,
     required this.sentAt,
+    this.fullBody = '',
     this.read = false,
     this.delivered,
   });
@@ -1849,6 +1850,7 @@ class AppNotification {
   final int id;
   final String title;
   final String body;
+  final String fullBody;
   final String level;
   final DateTime? sentAt;
   final bool read;
@@ -1865,6 +1867,9 @@ class AppNotification {
 
   /// متن فشرده ویژه بالون اعلان ویندوز.
   String get balloonBody => summarizeBody(body, title: title, maxChars: 105);
+
+  /// متن کامل برای تاریخچه؛ اعلان های محلی و داده های قدیمی از body استفاده می کنند.
+  String get historyBody => fullBody.trim().isNotEmpty ? fullBody : body;
 
   static String summarizeTitle(String rawTitle, [String rawBody = '']) {
     String clean = Fa.num(
@@ -2021,6 +2026,7 @@ class AppNotification {
   AppNotification copyWith({
     String? title,
     String? body,
+    String? fullBody,
     String? level,
     DateTime? sentAt,
     bool? read,
@@ -2030,6 +2036,7 @@ class AppNotification {
         id: id,
         title: title ?? this.title,
         body: body ?? this.body,
+        fullBody: fullBody ?? this.fullBody,
         level: level ?? this.level,
         sentAt: sentAt ?? this.sentAt,
         read: read ?? this.read,
@@ -2040,6 +2047,7 @@ class AppNotification {
         'id': id,
         'title': title,
         'body': body,
+        'full_body': fullBody,
         'level': level,
         'sent_at': sentAt?.toIso8601String(),
         'read': read,
@@ -2052,6 +2060,7 @@ class AppNotification {
       id: JsonX.integer(json['id']),
       title: JsonX.text(json['title']),
       body: JsonX.text(json['body']),
+      fullBody: JsonX.text(json['full_body'], JsonX.text(json['body'])),
       level: JsonX.text(json['level'], 'info'),
       sentAt: JsonX.dateTime(json['sent_at']),
       read: JsonX.boolean(json['read']),

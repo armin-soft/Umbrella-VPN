@@ -134,6 +134,30 @@ class _MockSocks5Relay {
 
 void main() {
   group('Option 1 & 2 - AdBlock Domains, Local CA & HTTPS Deep Filter', () {
+    test('CAPTCHA remains a user-solved challenge outside the HTTPS MITM path', () {
+      for (final String host in const <String>[
+        'google.com',
+        'www.google.com',
+        'www.gstatic.com',
+        'recaptcha.net',
+        'www.recaptcha.net',
+        'hcaptcha.com',
+        'newassets.hcaptcha.com',
+        'challenges.cloudflare.com',
+      ]) {
+        expect(
+          HttpsAdFilterProxy.isNeverInterceptHost(host),
+          isTrue,
+          reason: 'Human verification must remain untouched for $host',
+        );
+        expect(
+          UmbrellaCore.isAlwaysBlockedAdHost(host),
+          isFalse,
+          reason: 'Human verification must not be classified as an ad host: $host',
+        );
+      }
+    });
+
     test('Option 1 includes PersianBlocker, Brave, and uAssets ad/tracker suffixes', () {
       for (final String adHost in const <String>[
         'hadeseh.simra.cloud',

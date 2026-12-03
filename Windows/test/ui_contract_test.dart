@@ -678,6 +678,11 @@ void main() {
       expect(app.contains('themeAnimationDuration: Duration.zero'), isTrue);
       final String gateway = read('../Telegram-BOT/Core/App/App-Gateway.php');
       expect(gateway.contains("\$_GET['history']"), isTrue);
+      expect(gateway.contains("'full_body' => \$Formatted['full_body']"), isTrue);
+      expect(auth.contains('x.fullBody != y.fullBody'), isTrue);
+      expect(auth.contains('fullBody: item.fullBody'), isTrue);
+      final String shell = read('lib/ui/shell/app_shell.dart');
+      expect(shell.contains('item.historyBody'), isTrue);
     });
 
     test('صدای اعلان در دارایی های برنامه هست', () {
