@@ -649,26 +649,25 @@ class UpdateService {
     final RegExp? exactAbiPattern = abi.isNotEmpty
         ? RegExp('(^|[-_])${RegExp.escape(abi)}([-_.]|\$)')
         : null;
-    final RegExp knownAbiPattern =
-        RegExp(r'(^|[-_])(arm64-v8a|armeabi-v7a|x86_64|x86)([-_.]|$)');
+    // Never guess that an unmarked or other-ABI APK is compatible.
+    final RegExp universalApkPattern =
+        RegExp(r'(^|[-_])universal([-_.]|$)');
     Map<String, dynamic>? universalApk;
-    Map<String, dynamic>? anyApk;
     for (final Map<String, dynamic> asset in assets) {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
       if (url.isEmpty || !name.endsWith('.apk')) continue;
-      anyApk ??= asset;
       final bool isExactAbi = exactAbiPattern != null &&
           !(abi == 'x86' && name.contains('x86_64')) &&
           exactAbiPattern.hasMatch(name);
       if (isExactAbi) {
         return asset;
       }
-      if (name.contains('universal') || !knownAbiPattern.hasMatch(name)) {
+      if (universalApkPattern.hasMatch(name)) {
         universalApk ??= asset;
       }
     }
-    return universalApk ?? anyApk;
+    return universalApk;
   }
 
   static String _extractDigestSha256(String digest) {

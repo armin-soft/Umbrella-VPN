@@ -178,6 +178,55 @@ void main() {
       expect(fallback.available!.sha256, universalHash);
     });
 
+    test('does not use an incompatible or unmarked APK fallback', () async {
+      const String arm64Hash =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      final MockClient client = MockClient((http.Request req) async {
+        if (req.url.toString() == AppConfig.releasesListApiUrl) {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode(<Map<String, dynamic>>[
+                <String, dynamic>{
+                  'tag_name': '9.9.9',
+                  'prerelease': false,
+                  'draft': false,
+                  'published_at': '2026-11-22T12:00:00Z',
+                  'assets': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'name': 'UmbrellaVPN-9.9.9-arm64-v8a.apk',
+                      'browser_download_url':
+                          'https://example.com/UmbrellaVPN-9.9.9-arm64-v8a.apk',
+                      'digest': 'sha256:$arm64Hash',
+                    },
+                    <String, dynamic>{
+                      'name': 'UmbrellaVPN-9.9.9.apk',
+                      'browser_download_url':
+                          'https://example.com/UmbrellaVPN-9.9.9.apk',
+                    },
+                  ],
+                },
+              ]),
+            ),
+            200,
+            headers: <String, String>{
+              'content-type': 'application/json; charset=utf-8',
+            },
+          );
+        }
+        return http.Response('', 404);
+      });
+
+      final UpdateService service = UpdateService(
+        client: client,
+        preferredAbi: 'armeabi-v7a',
+      );
+      final ({UpdateInfo? available, List<UpdateInfo> releases}) catalog =
+          await service.fetchCatalog(channel: UpdateChannel.stable);
+      expect(catalog.available, isNull);
+      expect(catalog.releases, isEmpty);
+      client.close();
+    });
+
     test('BatteryPowerState reflects mobile battery & exemption state', () {
       const BatteryPowerState optimized = BatteryPowerState(
         hasBattery: true,

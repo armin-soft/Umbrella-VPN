@@ -698,14 +698,21 @@ class HttpsAdFilterProxy {
   /// دامنه هایی که به علت امنیت بانکی، احراز هویت یا Certificate Pinning
   /// هرگز نباید تحت بازگشایی TLS قرار گیرند (حتی در حالت Broad Mode).
   static const List<String> neverInterceptSuffixes = <String>[
-    // دامنه های تأیید انسانی (reCAPTCHA / hCaptcha / Cloudflare Turnstile) و
-    // میزبان های Google که خود challenge را ارائه می کنند؛ کاربر باید چالش را
+    // دامنه های تأیید انسانی (reCAPTCHA / hCaptcha / Cloudflare Turnstile /
+    // Arkose / GeeTest / DataDome) و میزبان های Google که خود challenge را
     // خودش حل کند و TLS/صفحه آن بدون MITM یا دستکاری باقی بماند.
     'google.com',
     'gstatic.com',
     'recaptcha.net',
     'hcaptcha.com',
     'challenges.cloudflare.com',
+    'arkoselabs.com',
+    'funcaptcha.com',
+    'geetest.com',
+    'geevisit.com',
+    'gsensebot.com',
+    'datadome.co',
+    'captcha-delivery.com',
     // بانک ها، شاپرک، درگاه های پرداخت و سامانه های حاکمیتی ایران
     'shaparak.ir',
     'bmi.ir',

@@ -144,6 +144,18 @@ void main() {
         'hcaptcha.com',
         'newassets.hcaptcha.com',
         'challenges.cloudflare.com',
+        'arkoselabs.com',
+        'client-api.arkoselabs.com',
+        'gsensebot.com',
+        'geetest.com',
+        'geevisit.com',
+        'datadome.co',
+        'captcha-delivery.com',
+        'funcaptcha.com',
+        'static.geetest.com',
+        'api.geevisit.com',
+        'js.datadome.co',
+        'ct.captcha-delivery.com',
       ]) {
         expect(
           HttpsAdFilterProxy.isNeverInterceptHost(host),
@@ -156,6 +168,119 @@ void main() {
           reason: 'Human verification must not be classified as an ad host: $host',
         );
       }
+    });
+
+    test('adds a narrow Google Ads console exclusion to route and DNS filters', () {
+      final Map<String, dynamic> coreSettings = UmbrellaCore.settingsJson(
+        tun: true,
+        systemProxy: false,
+        port: 12334,
+      );
+      final Map<String, dynamic> runtime = <String, dynamic>{
+        'outbounds': <dynamic>[
+          <String, dynamic>{'type': 'direct', 'tag': RuntimeConfig.directOutboundTag},
+          <String, dynamic>{'type': 'selector', 'tag': 'select'},
+        ],
+        'experimental': <String, dynamic>{
+          'monitoring': <String, dynamic>{},
+        },
+        'dns': <String, dynamic>{
+          'rules': <dynamic>[
+            <String, dynamic>{
+              'rule_set': <String>['youtube-ads-rules'],
+              'action': 'reject',
+            },
+          ],
+        },
+        'route': <String, dynamic>{
+          'rule_set': <dynamic>[
+            <String, dynamic>{
+              'type': 'remote',
+              'tag': 'youtube-ads-rules',
+              'url': 'https://local.umbrella/data/filter-youtube-ads.srs',
+            },
+          ],
+          'rules': <dynamic>[
+            <String, dynamic>{'action': 'sniff'},
+            <String, dynamic>{
+              'rule_set': <String>['youtube-ads-rules'],
+              'action': 'reject',
+            },
+          ],
+        },
+      };
+      RuntimeConfig.finalize(
+        runtime,
+        profileTags: const <String>{},
+        coreSettings: coreSettings,
+        localRuleSetPaths: const <String, String>{
+          'filter-ads.srs': 'data/filter-ads.srs',
+          'filter-youtube-ads.srs': 'data/filter-youtube-ads.srs',
+        },
+      );
+
+      bool hasRuleSet(Object? value, String expected) {
+        bool matches(Object? item) {
+          final String name = '$item'.trim().toLowerCase();
+          return name == expected ||
+              name == '$expected.srs' ||
+              name.endsWith('/$expected.srs');
+        }
+
+        if (value is String) return matches(value);
+        if (value is List) return value.any(matches);
+        return false;
+      }
+
+      bool hasGoogleAdsExclusion(Object? value) =>
+          value is Map &&
+          value['invert'] == true &&
+          value['domain_suffix'] is List &&
+          (value['domain_suffix'] as List).length == 1 &&
+          (value['domain_suffix'] as List).single == 'ads.google.com';
+
+      Map<String, dynamic> youtubeBlock(List<Map<String, dynamic>> rules) =>
+          rules.firstWhere((Map<String, dynamic> rule) {
+            final Object? nested = rule['rules'];
+            return rule['type'] == 'logical' &&
+                nested is List &&
+                nested.any((dynamic item) =>
+                    item is Map &&
+                    hasRuleSet(item['rule_set'], 'youtube-ads-rules'));
+          });
+
+      Map<String, dynamic> adsBlock(List<Map<String, dynamic>> rules) =>
+          rules.firstWhere((Map<String, dynamic> rule) =>
+              hasRuleSet(rule['rule_set'], 'filter-ads'));
+
+      final List<Map<String, dynamic>> routeRules =
+          ((runtime['route'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      final Map<String, dynamic> routeBlock = youtubeBlock(routeRules);
+      expect(routeBlock['action'], 'reject');
+      expect(
+        (routeBlock['rules'] as List<dynamic>).any(hasGoogleAdsExclusion),
+        isTrue,
+      );
+      final Map<String, dynamic> ordinaryAdsRouteBlock = adsBlock(routeRules);
+      expect(ordinaryAdsRouteBlock['action'], 'reject');
+      expect(ordinaryAdsRouteBlock['type'], isNot('logical'));
+
+      final List<Map<String, dynamic>> dnsRules =
+          ((runtime['dns'] as Map<String, dynamic>)['rules'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      final Map<String, dynamic> dnsBlock = youtubeBlock(dnsRules);
+      expect(dnsBlock['action'], 'reject');
+      expect(
+        (dnsBlock['rules'] as List<dynamic>).any(hasGoogleAdsExclusion),
+        isTrue,
+      );
+      final Map<String, dynamic> ordinaryAdsDnsBlock = adsBlock(dnsRules);
+      expect(ordinaryAdsDnsBlock['action'], 'reject');
+      expect(ordinaryAdsDnsBlock['type'], isNot('logical'));
+
+      expect(UmbrellaCore.isAlwaysBlockedAdHost('ads.google.com'), isFalse);
+      expect(UmbrellaCore.isAlwaysBlockedAdHost('adservice.google.com'), isTrue);
     });
 
     test('Option 1 includes PersianBlocker, Brave, and uAssets ad/tracker suffixes', () {

@@ -303,7 +303,9 @@ void main() {
               .readAsStringSync();
       expect(ops, contains('CREATE_BREAKAWAY_FROM_JOB'));
       expect(ops, contains('CREATE_NEW_PROCESS_GROUP'));
-      expect(ops, contains(':Zone.Identifier'));
+      expect(ops, contains('Zone.Identifier'));
+      expect(ops, contains('SmartScreen'));
+      expect(ops, isNot(contains('DeleteFileW(motw.c_str())')));
       expect(ops, contains('info.lpDirectory'));
     });
   });

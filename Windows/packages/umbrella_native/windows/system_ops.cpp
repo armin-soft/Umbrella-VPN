@@ -432,11 +432,8 @@ bool SystemOps::RunElevated(const std::string& exe, const std::string& args) {
   if (slash != std::wstring::npos && slash > 0) {
     work_dir = file.substr(0, slash);
   }
-  if (!is_core && !file.empty()) {
-    const std::wstring motw = file + L":Zone.Identifier";
-    DeleteFileW(motw.c_str());
-  }
-
+  // Keep the installer's NTFS Zone.Identifier intact. Windows SmartScreen uses
+  // Mark-of-the-Web to show origin/reputation warnings for downloaded files.
   // When launching an external installer from an already-elevated process,
   // spawn it detached and outside our job/tree so quitting the app (or setup
   // closing UmbrellaVPN.exe) never aborts the installer mid-flight.

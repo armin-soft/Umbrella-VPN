@@ -1595,7 +1595,10 @@ Repository::updateUser($User_ID, $Fields);
 $Synced++;
 }
 
-if ($Has_Full_Sync && $Seen_Uuids !== [] && method_exists('Repository', 'allUserIds')) {
+// Watashi API v2.2.0 defines a successful user-list response as an array;
+// an empty array is valid when the panel has no users. Still reconcile local
+// UUIDs against per-user GETs so an empty list cannot hide the last deletion.
+if ($Has_Full_Sync && method_exists('Repository', 'allUserIds')) {
 foreach (Repository::allUserIds() as $Candidate_Uid) {
 $Candidate = Repository::getUser((int)$Candidate_Uid);
 $Cid = trim((string)($Candidate['Client_ID'] ?? ''));

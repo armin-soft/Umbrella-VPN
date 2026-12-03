@@ -274,6 +274,7 @@ class RuntimeConfig {
       outbounds,
       blockPagePort: blockPagePort,
     );
+    _excludeGoogleAdsConsoleFromYoutubeAdRules(config);
     _configureOfflineIranBypass(
       config,
       outbounds,
@@ -459,6 +460,200 @@ class RuntimeConfig {
       break;
     }
     return index;
+  }
+
+  /// `filter-youtube-ads.srs` currently includes `ads.google.com`. Keep the
+  /// advertiser console usable without weakening the rest of that rule-set:
+  /// block matches only when the ad list matches AND the host is not the
+  /// Google Ads site. Apply the same exception at route and DNS layers.
+  static void _excludeGoogleAdsConsoleFromYoutubeAdRules(
+    Map<String, dynamic> config,
+  ) {
+    const Set<String> routeActionKeys = <String>{
+      'action',
+      'outbound',
+      'method',
+      'no_drop',
+      'server',
+      'timeout',
+      'strategy',
+      'disable_cache',
+      'disable_optimistic_cache',
+      'rewrite_ttl',
+      'client_subnet',
+      'remove_client_subnet',
+      'override_address',
+      'override_port',
+      'override_tunnel_destination',
+      'network_strategy',
+      'fallback_delay',
+      'udp_disable_domain_unmapping',
+      'udp_connect',
+      'udp_timeout',
+      'tls_fragment',
+      'tls_fragment_fallback_delay',
+      'tls_record_fragment',
+      'tls_spoof',
+      'tls_spoof_method',
+    };
+    // `outbound` is a DNS matcher (not an action), so keep it in the nested rule.
+    const Set<String> dnsActionKeys = <String>{
+      'action',
+      'server',
+      'speculative',
+      'tag',
+      'timeout',
+      'strategy',
+      'disable_cache',
+      'disable_optimistic_cache',
+      'rewrite_ttl',
+      'client_subnet',
+      'remove_client_subnet',
+      'bypass_if_failed',
+      'ipv6_by_outbound',
+      'method',
+      'no_drop',
+      'rcode',
+      'answer',
+      'ns',
+      'extra',
+      'race',
+    };
+    const Set<String> structuralKeys = <String>{
+      'type',
+      'mode',
+      'rules',
+      'name',
+      'list_order',
+      'enabled',
+    };
+
+    bool isYoutubeRuleSet(String name) {
+      final String normalized = name.trim().toLowerCase();
+      return normalized == 'filter-youtube-ads' ||
+          normalized == 'filter-youtube-ads.srs' ||
+          normalized.endsWith('/filter-youtube-ads.srs');
+    }
+
+    // Core-generated rule-set tags can differ from the local filename.
+    final Set<String> youtubeRuleSetTags = <String>{};
+    final Object? rawRouteForSets = config['route'];
+    final Object? rawRuleSets = rawRouteForSets is Map
+        ? rawRouteForSets['rule_set']
+        : null;
+    if (rawRuleSets is List) {
+      for (final dynamic item in rawRuleSets) {
+        if (item is! Map) continue;
+        final String tag = '${item['tag'] ?? ''}'.trim();
+        final String source = '${item['path'] ?? item['url'] ?? ''}'
+            .trim()
+            .toLowerCase()
+            .replaceAll('\\', '/');
+        if (tag.isNotEmpty &&
+            (isYoutubeRuleSet(tag) || isYoutubeRuleSet(source))) {
+          youtubeRuleSetTags.add(tag.toLowerCase());
+        }
+      }
+    }
+
+    bool isYoutubeRuleSetReference(String name) =>
+        isYoutubeRuleSet(name) ||
+        youtubeRuleSetTags.contains(name.trim().toLowerCase());
+
+    Object ruleSetValue(List<String> names, Object? original) =>
+        original is String && names.length == 1 ? names.single : names;
+
+    Map<String, dynamic> withGoogleAdsExclusion(
+      Map<String, dynamic> raw,
+      List<String> youtubeRuleSets, {
+      required bool dns,
+    }) {
+      final Set<String> actionKeys = dns ? dnsActionKeys : routeActionKeys;
+      final Map<String, dynamic> match = <String, dynamic>{};
+      final Map<String, dynamic> action = <String, dynamic>{};
+      for (final MapEntry<String, dynamic> entry in raw.entries) {
+        if (structuralKeys.contains(entry.key)) continue;
+        if (actionKeys.contains(entry.key)) {
+          action[entry.key] = entry.value;
+        } else {
+          match[entry.key] = entry.value;
+        }
+      }
+      match['rule_set'] = ruleSetValue(youtubeRuleSets, raw['rule_set']);
+      return <String, dynamic>{
+        'type': 'logical',
+        'mode': 'and',
+        'rules': <Map<String, dynamic>>[
+          match,
+          <String, dynamic>{
+            'domain_suffix': <String>['ads.google.com'],
+            'invert': true,
+          },
+        ],
+        ...action,
+      };
+    }
+
+    void patchRules(List<dynamic>? rules, {required bool dns}) {
+      if (rules == null) return;
+      for (int i = 0; i < rules.length; i++) {
+        final dynamic value = rules[i];
+        if (value is! Map<String, dynamic> || value['type'] == 'logical') {
+          continue;
+        }
+        final List<String> ruleSets = _stringValues(value['rule_set']);
+        final List<String> youtubeRuleSets =
+            ruleSets.where(isYoutubeRuleSetReference).toList(growable: false);
+        if (youtubeRuleSets.isEmpty) continue;
+        final bool blocks = dns
+            ? value['action'] == 'reject' || value['server'] == 'dns-block'
+            : value['action'] == 'reject' ||
+                value['outbound'] == 'block' ||
+                value['outbound'] == blockPageOutboundTag;
+        if (!blocks) continue;
+
+        final List<String> otherRuleSets =
+            ruleSets
+                .where((String name) => !isYoutubeRuleSetReference(name))
+                .toList();
+        if (otherRuleSets.isNotEmpty) {
+          final Map<String, dynamic> unaffected =
+              Map<String, dynamic>.from(value)
+                ..['rule_set'] = ruleSetValue(otherRuleSets, value['rule_set']);
+          rules[i] = unaffected;
+          rules.insert(
+            i + 1,
+            withGoogleAdsExclusion(
+              value,
+              youtubeRuleSets,
+              dns: dns,
+            ),
+          );
+          i++;
+        } else {
+          rules[i] = withGoogleAdsExclusion(
+            value,
+            youtubeRuleSets,
+            dns: dns,
+          );
+        }
+      }
+    }
+
+    final Object? rawRoute = config['route'];
+    if (rawRoute is Map<String, dynamic>) {
+      patchRules(
+        rawRoute['rules'] is List ? rawRoute['rules'] as List<dynamic> : null,
+        dns: false,
+      );
+    }
+    final Object? rawDns = config['dns'];
+    if (rawDns is Map<String, dynamic>) {
+      patchRules(
+        rawDns['rules'] is List ? rawDns['rules'] as List<dynamic> : null,
+        dns: true,
+      );
+    }
   }
 
   static void _configureContentBlockRouting(

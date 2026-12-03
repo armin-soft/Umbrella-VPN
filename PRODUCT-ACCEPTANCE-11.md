@@ -24,8 +24,8 @@ This matrix keeps each product request independently testable. Automated CI veri
 
 ## 5. Deletion and account state stay synchronized
 - **Accept when:** a panel deletion/revocation or blocked-account change prevents future app sessions, invalidates affected sessions/devices, is reflected by the bot and app, and cannot be undone by an ordinary activation action.
-- **Focused tests:** `Telegram-BOT/Tests/App-Account-Revocation-Test.php`, `Telegram-BOT/Tests/App-Blocked-Session-Guard-Test.php`, and `Telegram-BOT/Tests/Panel-Bot-Windows-Sync-Test.php`; app routing coverage is in the Android/Windows security-routing tests.
-- **Status:** PHP 8.3/8.5 suites, Android/Windows Flutter tests, and the MySQL cancelled-payment integration job passed in CI. Full live panel → bot → Android/Windows propagation remains an integration check; sync changes must continue to follow the reviewed Watashi OpenAPI v2.2.0 contract.
+- **Focused tests:** `Telegram-BOT/Tests/App-Account-Revocation-Test.php`, `Telegram-BOT/Tests/App-Blocked-Session-Guard-Test.php`, `Telegram-BOT/Tests/Panel-Bot-Windows-Sync-Test.php`, and `Telegram-BOT/Tests/Usage-Sync-Empty-Panel-Reconciliation-Test.php`; app routing coverage is in the Android/Windows security-routing tests.
+- **Status:** PHP 8.3/8.5 suites, Android/Windows Flutter tests, and the MySQL cancelled-payment integration job passed in CI. The new empty-list regression test and related PHP-WASM checks passed locally; the current working-tree diff still needs native CI. The reviewed OpenAPI 3.0.3/v2.2.0 spec defines the user-list response as an array (so a successful empty array is valid) and includes `is_active` in `PatchUser`; the separate Manager HTML calls that field read-only, so those sources conflict and the live panel behavior remains unverified. Full live panel → bot → Android/Windows propagation remains an integration check.
 
 ## 6. Nightly report has an on/off control in the message
 - **Accept when:** each Telegram nightly report contains a callback button; pressing it toggles the preference, updates the same message’s button label, and synchronizes the app preference without replacing the report body.
@@ -49,8 +49,8 @@ This matrix keeps each product request independently testable. Automated CI veri
 
 ## 10. Updates are discovered and applied safely
 - **Accept when:** the app checks for updates automatically, validates the release/asset, presents the correct update path, and does not install without required OS/user authorization; Windows uses its elevated installer path and Android hands installation to the system when permission is needed.
-- **Focused tests:** `Android/test/models_and_device_test.dart`, `Android/test/android_contract_and_widgets_test.dart`, `Windows/test/update_controller_auto_check_test.dart`, and `Windows/test/connect_feedback_test.dart`.
-- **Status:** Android/Windows Flutter analyze and test jobs passed. CI also built the Android APK and Windows app/installer; actual package installation and OS permission flows on devices remain unverified.
+- **Focused tests:** `Android/test/models_and_device_test.dart`, `Android/test/android_contract_and_widgets_test.dart`, `Windows/test/update_controller_auto_check_test.dart`, `Windows/test/connect_feedback_test.dart`, and `Windows/test/login_and_shutdown_test.dart` (installer Mark-of-the-Web preservation).
+- **Status:** Earlier Android/Windows Flutter jobs passed on their then-current revisions. The Android updater now accepts only an exact ABI match or an explicitly marked universal APK; otherwise it reports no compatible release. Windows preserves `Zone.Identifier` so SmartScreen can evaluate downloaded installers. The new Android/Windows regression tests and native builds still need CI; actual package installation and OS permission flows on devices remain unverified.
 
 ## 11. Shared LAN/Local profile name is exactly `Umbrella LAN`
 - **Accept when:** Android and Windows use the exact name `Umbrella LAN` for LAN and local sharing; the standard `socks://` share URI carries the encoded `#Umbrella%20LAN` fragment and the QR payload carries the matching title. The naming applies to Umbrella's generated share output, not just a Hiddify-only title.
