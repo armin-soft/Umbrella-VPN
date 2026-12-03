@@ -41,6 +41,8 @@ class _Vpn extends ChangeNotifier implements VpnController {
   @override
   VpnStatus get status => VpnStatus.disconnected;
   @override
+  FilterSettings get contentFilter => FilterSettings.empty;
+  @override
   bool get httpsCaTrusted => false;
   @override
   bool get httpsCaStatusChecked => true;

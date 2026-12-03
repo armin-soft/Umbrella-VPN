@@ -70,6 +70,9 @@ class _TestWindow implements WindowService {
 
 class _TestVpn extends ChangeNotifier implements VpnController {
   @override
+  FilterSettings get contentFilter => FilterSettings.empty;
+
+  @override
   List<VpnNode> get nodes => const <VpnNode>[];
 
   @override
