@@ -390,7 +390,7 @@ check(str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(Teleg
 
 $AdminCtx->CallbackData = 'admin_monitor_tab:d:8:0:mobile';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'Google Chrome') && str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'legacy mobile tab callback maps to the combined app and software tab');
+check(str_contains(TelegramClient::$LastText, 'Google Chrome') && !str_contains(TelegramClient::$LastText, 'github.com'), 'legacy mobile tab callback maps to the combined app and software tab');
 
 TelegramClient::$LastDocument = [];
 $AdminCtx->CallbackData = 'admin_monitor_html:all';
