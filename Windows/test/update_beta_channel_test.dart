@@ -3,50 +3,40 @@ import 'package:umbrella_vpn/core/app_config.dart';
 import 'package:umbrella_vpn/models/models.dart';
 
 void main() {
-  group('beta update identity', () {
-    test('installed build identifies itself with its pre-release label', () {
-      expect(AppConfig.preRelease, startsWith('beta.'));
-      expect(
-        AppConfig.installedVersion,
-        '${AppConfig.version}-${AppConfig.preRelease}',
-      );
+  group('stable update identity', () {
+    test('the stable build identifies itself without a pre-release label', () {
+      expect(AppConfig.preRelease, isEmpty);
+      expect(AppConfig.installedVersion, AppConfig.version);
+      expect(AppConfig.version, '1.0.7');
     });
 
-    test('the next beta is offered to a user on the installed beta', () {
-      final int installedNumber =
-          int.parse(AppConfig.preRelease.split('.').last);
-      final UpdateInfo next = UpdateInfo(
-        version: '${AppConfig.version}-beta.${installedNumber + 1}',
-        url: 'https://example.invalid/app.apk',
-      );
-      expect(next.isNewer, isTrue);
-      expect(next.isCurrentVersion, isFalse);
+    test('the stable 1.0.7 release is newer than every 1.0.7 beta', () {
+      for (final String beta in <String>[
+        '1.0.7-beta.1',
+        '1.0.7-beta.8',
+        '1.0.7-beta.9',
+      ]) {
+        expect(UpdateInfo.compareVersions('1.0.7', beta), greaterThan(0));
+      }
     });
 
-    test('the installed beta and earlier betas are not offered again', () {
-      final UpdateInfo same = UpdateInfo(
-        version: AppConfig.installedVersion,
-        url: 'https://example.invalid/app.apk',
-      );
-      final UpdateInfo earlier = UpdateInfo(
-        version: '${AppConfig.version}-beta.1',
-        url: 'https://example.invalid/app.apk',
-      );
-      expect(same.isNewer, isFalse);
-      expect(same.isCurrentVersion, isTrue);
-      expect(earlier.isNewer, isFalse);
-    });
-
-    test('a stable release of the same version is newer than the beta', () {
+    test('a user on any 1.0.7 beta is offered the stable 1.0.7 release', () {
       final UpdateInfo stable = UpdateInfo(
-        version: AppConfig.version,
+        version: '1.0.7',
         url: 'https://example.invalid/app.apk',
       );
-      expect(stable.isNewer, isTrue);
       expect(
-        UpdateInfo.compareVersions(AppConfig.version, AppConfig.installedVersion),
+        UpdateInfo.compareVersions(stable.version, '1.0.7-beta.8'),
         greaterThan(0),
       );
+    });
+
+    test('betas are not offered again to a user on the stable build', () {
+      final UpdateInfo beta = UpdateInfo(
+        version: '1.0.7-beta.9',
+        url: 'https://example.invalid/app.apk',
+      );
+      expect(beta.isNewer, isFalse);
     });
   });
 }

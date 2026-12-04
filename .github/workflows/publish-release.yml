@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: 'Publish stable 1.0.6, create a combined draft, or publish a public beta prerelease'
+        description: 'Publish stable 1.0.6 (release), stable 1.0.7 (stable), create a combined draft, or publish a public beta prerelease'
         required: true
         default: 'draft'
         type: choice
@@ -15,6 +15,7 @@ on:
           - draft
           - beta
           - release
+          - stable
       beta_number:
         description: 'Beta sequence number for the tag (e.g. 1 for 1.0.7-beta.1)'
         required: true
@@ -185,7 +186,7 @@ jobs:
           python3 .github/scripts/virustotal_scan.py release-assets/*.apk release-assets/*.exe
 
   publish-candidate:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.channel == 'draft' || inputs.channel == 'beta') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.channel == 'draft' || inputs.channel == 'beta' || inputs.channel == 'stable') }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -224,18 +225,35 @@ jobs:
             echo '::error::Android and Windows app versions, build numbers, and pubspec versions must all match.'
             exit 1
           fi
-          if [[ ! "$BETA_NUM" =~ ^[1-9][0-9]*$ ]]; then
-            echo '::error::beta_number must be a positive integer.'
-            exit 1
+          if [[ "$CHANNEL" == 'stable' ]]; then
+            # Stable 1.0.7: no beta label; the installed app must carry an empty
+            # preRelease so that it sorts above every 1.0.7 beta.
+            expected_pre=''
+            tag="$version"
+            title="Umbrella VPN ${version}"
+            release_label='نسخه پایدار'
+            expected_prerelease=false
+            pre_flag='--prerelease=false'
+          else
+            if [[ ! "$BETA_NUM" =~ ^[1-9][0-9]*$ ]]; then
+              echo '::error::beta_number must be a positive integer.'
+              exit 1
+            fi
+            beta_number="$BETA_NUM"
+            # The installed app must identify itself as this beta, otherwise
+            # users on earlier betas will not be offered this release.
+            expected_pre="beta.${beta_number}"
+            tag="${version}-beta.${beta_number}"
+            title="Umbrella VPN ${version} Beta ${beta_number}"
+            if [[ "$CHANNEL" == 'draft' ]]; then title+=' (Draft)'; fi
+            release_label="پیش‌نمایش Beta ${beta_number}"
+            expected_prerelease=true
+            pre_flag='--prerelease'
           fi
-          beta_number="$BETA_NUM"
-          # The installed app must identify itself as this beta, otherwise
-          # users on earlier betas will not be offered this release.
-          expected_pre="beta.${beta_number}"
           android_pre=$(sed -n "s/^  static const String preRelease = '\\([^']*\\)';.*/\\1/p" Android/lib/core/app_config.dart | head -n1)
           windows_pre=$(sed -n "s/^  static const String preRelease = '\\([^']*\\)';.*/\\1/p" Windows/lib/core/app_config.dart | head -n1)
           if [[ "$android_pre" != "$expected_pre" || "$windows_pre" != "$expected_pre" ]]; then
-            echo "::error::AppConfig.preRelease must be '$expected_pre' on Android and Windows before publishing beta $beta_number."
+            echo "::error::AppConfig.preRelease must be '$expected_pre' on Android and Windows before publishing ${tag}."
             exit 1
           fi
 
@@ -280,9 +298,6 @@ jobs:
             echo "Waiting for platform CI; missing: ${missing[*]:-none}; pending: ${pending[*]:-none}"
             sleep 30
           done
-          tag="${version}-beta.${beta_number}"
-          title="Umbrella VPN ${version} Beta ${beta_number}"
-          if [[ "$CHANNEL" == 'draft' ]]; then title+=' (Draft)'; fi
           installer="UmbrellaVPN-Setup-${version}-x64.exe"
 
           rm -rf release-assets
@@ -335,13 +350,15 @@ jobs:
           fi
 
           cat > "$RUNNER_TEMP/umbrella-beta-notes.md" <<EOF
-          🇮🇷 فیلترشکن آمبرلا نسخه ${version} — پیش‌نمایش Beta ${beta_number}
+          🇮🇷 فیلترشکن آمبرلا نسخه ${version} — ${release_label}
 
           - اتصال فقط از تونل کامل انجام می‌شود؛ اگر آماده‌سازی تونل شکست بخورد، اتصال بدون جایگزین پروکسی متوقف می‌شود.
           - گزارش فعالیت از نمونه‌های اتصال و دامنه‌ها ساخته می‌شود؛ اتصال ثبت‌شده به‌تنهایی اثبات بازدید از صفحه نیست و درخواست‌های پس‌زمینه نیز ممکن است دیده شوند.
           - URL کامل، مسیر و query، تاریخچهٔ صفحه‌ها، محتوای صفحه و عبارت جستجو در گزارش ذخیره نمی‌شوند.
           - نام برنامه فقط وقتی ثبت می‌شود که نام دقیق آن از سیستم خوانده شده باشد؛ اندروید به Usage Access نیاز ندارد.
           - فایل SHA256SUMS.txt هش فایل نصب ویندوز و همهٔ APKهای این انتشار را در بر می‌گیرد.
+          - سپر امنیتی: فهرست معاف از اسکن برای فایل ها و پوشه های مطمئن در اندروید و ویندوز اضافه شد؛ موارد معاف شناسایی یا حذف نمی شوند.
+          - خطاهای مهم برنامه به صورت خودکار و بدون کلیک به ربات مدیریت گزارش می شوند؛ گزارش شامل اطلاعات دستگاه است.
           EOF
 
           notes_file="$RUNNER_TEMP/umbrella-beta-notes.md"
@@ -352,11 +369,11 @@ jobs:
             fi
             GH_TOKEN="$RELEASES_TOKEN" gh release upload "$tag" release-assets/* --clobber --repo "$RELEASES_REPO"
             GH_TOKEN="$RELEASES_TOKEN" gh release edit "$tag" --repo "$RELEASES_REPO" \
-              --target "$target_branch" --title "$title" --notes-file "$notes_file" --draft --prerelease
+              --target "$target_branch" --title "$title" --notes-file "$notes_file" --draft "$pre_flag"
           else
             GH_TOKEN="$RELEASES_TOKEN" gh release create "$tag" release-assets/* \
               --repo "$RELEASES_REPO" --target "$target_branch" --title "$title" \
-              --notes-file "$notes_file" --draft --prerelease
+              --notes-file "$notes_file" --draft "$pre_flag"
           fi
 
           expected_names=$(printf '%s\n' \
@@ -368,7 +385,7 @@ jobs:
             'SHA256SUMS.txt' | sort)
           draft_json=$(GH_TOKEN="$RELEASES_TOKEN" gh release view "$tag" --repo "$RELEASES_REPO" \
             --json url,tagName,name,isDraft,isPrerelease,assets)
-          jq -e '.isDraft == true and .isPrerelease == true' <<<"$draft_json" >/dev/null
+          jq -e --argjson pre "$expected_prerelease" '.isDraft == true and .isPrerelease == $pre' <<<"$draft_json" >/dev/null
           draft_names=$(jq -r '.assets[].name' <<<"$draft_json" | sort)
           if [[ "$expected_names" != "$draft_names" ]]; then
             echo '::error::Candidate draft assets do not match the verified Windows and Android package set; refusing to publish.'
@@ -376,16 +393,18 @@ jobs:
             exit 1
           fi
 
-          if [[ "$CHANNEL" == 'beta' ]]; then
+          if [[ "$CHANNEL" == 'beta' || "$CHANNEL" == 'stable' ]]; then
+            latest_args=()
+            if [[ "$CHANNEL" == 'stable' ]]; then latest_args=(--latest); fi
             GH_TOKEN="$RELEASES_TOKEN" gh release edit "$tag" --repo "$RELEASES_REPO" \
-              --title "$title" --notes-file "$notes_file" --draft=false --prerelease
+              --title "$title" --notes-file "$notes_file" --draft=false "$pre_flag" "${latest_args[@]}"
           fi
           release_json=$(GH_TOKEN="$RELEASES_TOKEN" gh release view "$tag" --repo "$RELEASES_REPO" \
             --json url,tagName,name,isDraft,isPrerelease,assets)
-          if [[ "$CHANNEL" == 'beta' ]]; then
-            jq -e '.isDraft == false and .isPrerelease == true' <<<"$release_json" >/dev/null
+          if [[ "$CHANNEL" == 'beta' || "$CHANNEL" == 'stable' ]]; then
+            jq -e --argjson pre "$expected_prerelease" '.isDraft == false and .isPrerelease == $pre' <<<"$release_json" >/dev/null
           else
-            jq -e '.isDraft == true and .isPrerelease == true' <<<"$release_json" >/dev/null
+            jq -e --argjson pre "$expected_prerelease" '.isDraft == true and .isPrerelease == $pre' <<<"$release_json" >/dev/null
           fi
           actual_names=$(jq -r '.assets[].name' <<<"$release_json" | sort)
           if [[ "$expected_names" != "$actual_names" ]]; then
@@ -394,13 +413,13 @@ jobs:
             exit 1
           fi
           jq '{url,tagName,name,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}' <<<"$release_json"
-          if [[ "$CHANNEL" == 'beta' ]]; then
+          if [[ "$CHANNEL" == 'beta' || "$CHANNEL" == 'stable' ]]; then
             public_release_json=$(curl --fail --silent --show-error --retry 5 --retry-all-errors \
               --retry-delay 2 --retry-max-time 30 \
               -H 'Accept: application/vnd.github+json' \
               "https://api.github.com/repos/${RELEASES_REPO}/releases/tags/${tag}")
             jq -e --arg tag "$tag" \
-              '.tag_name == $tag and .draft == false and .prerelease == true' \
+              --argjson pre "$expected_prerelease" '.tag_name == $tag and .draft == false and .prerelease == $pre' \
               <<<"$public_release_json" >/dev/null
             public_names=$(jq -r '.assets[].name' <<<"$public_release_json" | sort)
             if [[ "$expected_names" != "$public_names" ]]; then
@@ -408,5 +427,5 @@ jobs:
               printf 'Expected:\n%s\nPublic API:\n%s\n' "$expected_names" "$public_names"
               exit 1
             fi
-            echo "Verified public prerelease $tag through the unauthenticated GitHub Releases API."
+            echo "Verified public release $tag through the unauthenticated GitHub Releases API."
           fi
