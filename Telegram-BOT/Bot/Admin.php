@@ -5,6 +5,7 @@ require_once __DIR__ . '/Context.php';
 require_once __DIR__ . '/../Core/App/Device-Deletion.php';
 require_once __DIR__ . '/../Core/App/Account-Revocation.php';
 require_once __DIR__ . '/../Core/App/App-Filter.php';
+require_once __DIR__ . '/../Core/App/App-Bypass.php';
 require_once __DIR__ . '/Ticket-Media.php';
 require_once __DIR__ . '/Common.php';
 require_once __DIR__ . '/../Core/Telegram/Telegram.php';
@@ -360,7 +361,7 @@ $Text = Helper::adminGreeting($Context, 'رصد کاربران')
 '👥تعداد کاربران ثبت شده: ' . Helper::toPersian((string)$Total) . ' کاربر',
 '📄صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount),
 '🔄بازنشانی خودکار تاریخچه رصد: هر ۲۴ ساعت',
-'ℹ️روی نام هر کاربر کلیک کنید تا دستگاه ها، سایت ها، نرم افزارها و اپلیکیشن های باز شده او را جداگانه ببینید.',
+'ℹ️روی نام هر کاربر کلیک کنید تا دامنه ها و پردازش های ثبت شده از اتصال های شبکه را جداگانه ببینید.',
 ]);
 
 $Buttons = [];
@@ -834,16 +835,16 @@ $Text .= Helper::toPersian((string)($Idx + 1)) . '. ' . $TrustIcon . ' ' . $DevE
 }
 
 $CatLabel = match ($Category) {
-'site' => '🌐 سایت های باز شده',
-'software' => '💻 نرم افزارهای باز شده',
-'mobile' => '📱 اپلیکیشن های باز شده',
-'app' => '💻📱 نرم افزارها و اپلیکیشن های باز شده',
-default => '👁 همه سایت ها، نرم افزارها و اپلیکیشن ها',
+'site' => '🌐 دامنه های ثبت شده',
+'software' => '💻 پردازش های کامپیوتر ثبت شده',
+'mobile' => '📱 پردازش های موبایل ثبت شده',
+'app' => '💻📱 پردازش های ثبت شده',
+default => '👁 همه دامنه ها و پردازش های ثبت شده',
 };
 $Text .= "\n➖➖➖➖➖➖➖➖➖\n<b>{$CatLabel}</b> (صفحه " . Helper::toPersian((string)($InnerPage + 1)) . ' از ' . Helper::toPersian((string)$InnerPages) . "):\n\n";
 
 if ($Visible === []) {
-$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(هنگام اتصال فیلترشکن آمبرلا و استفاده کاربر از سایت ها، نرم افزارها و اپلیکیشن ها، اطلاعات خودکار ثبت می شود.)</i>\n";
+$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی، اتصال های برنامه پیش زمینه و دامنه های مرورگر هنگام فعال بودن اتصال و دسترسی لازم ثبت می شوند.)</i>\n";
 }
 
 foreach ($Visible as $Item) {
@@ -861,7 +862,7 @@ $DevName = $DeviceMap[$DevIdItem] ?? '';
 $WhenTs = (int)($Item['Last_Seen_At'] ?? 0);
 $WhenText = $WhenTs > 0 ? Helper::formatDateTimeText((string)$WhenTs) : '';
 
-$Line = "{$TypeBadge} · <code>{$TargetLabel}</code> — " . Helper::toPersian((string)$Hits) . ' بار';
+$Line = "{$TypeBadge} · <code>{$TargetLabel}</code> — " . Helper::toPersian((string)$Hits) . ' اتصال';
 if ($Bytes > 0) {
 $Line .= ' | ' . Helper::formatBytes($Bytes);
 }
@@ -1580,7 +1581,7 @@ $RowNumFa = self::faNumber($AIdx + 1);
 $RowsHtml .= '<tr class="act-row" data-search="' . self::htmlEsc(strtolower($TargetVal . ' ' . $DevName)) . '">'
 . '<td class="num-col" data-label="ردیف"><span class="row-num-pill">' . self::htmlEsc($RowNumFa) . '</span></td>'
 . '<td data-label="نام / نشانی" class="target-cell"><div class="target-wrap"><code class="target-code" dir="auto">' . self::htmlEsc($TargetDisplay) . '</code><div class="mini-bar"><span class="' . $CatKey . '" style="width:' . $BarPct . '%"></span></div></div></td>'
-. '<td data-label="تعداد" class="hits-col"><span class="hit-chip">' . self::htmlEsc($Hits) . ' بار</span></td>'
+. '<td data-label="اتصال ها" class="hits-col"><span class="hit-chip">' . self::htmlEsc($Hits) . ' اتصال</span></td>'
 . '<td data-label="ترافیک" class="mono-col">' . self::htmlEsc($Bytes) . '</td>'
 . '<td data-label="دستگاه">' . self::htmlEsc($DevName) . '</td>'
 . '<td data-label="آخرین زمان" class="time-col">' . self::htmlEsc($WhenStr) . '</td>'
@@ -1591,7 +1592,7 @@ $RowsHtml = '<tr><td colspan="6" class="empty">' . self::htmlEsc($EmptyMsg) . '<
 }
 return '<div class="cat-block cat-' . $CatKey . '" data-cat="' . $CatKey . '">'
 . '<div class="cat-head"><h4 class="ico-title">' . self::monitorSvg($IconId) . '<span>' . self::htmlEsc($Heading) . '</span></h4><span class="pill ' . $CatKey . '">' . $CountFa . ' مورد</span></div>'
-. '<div class="table-wrap"><table><thead><tr><th class="col-num">#</th><th>نام / نشانی</th><th>تعداد</th><th>ترافیک</th><th>دستگاه</th><th>آخرین زمان</th></tr></thead><tbody>'
+. '<div class="table-wrap"><table><thead><tr><th class="col-num">#</th><th>نام / نشانی</th><th>اتصال ها</th><th>ترافیک</th><th>دستگاه</th><th>آخرین زمان</th></tr></thead><tbody>'
 . $RowsHtml
 . '</tbody></table></div></div>';
 };
@@ -1650,9 +1651,9 @@ $CardsHtml .= '<section class="user-card" data-has-act="' . ($TotalActs > 0 ? '1
 . $DeviceRowsHtml
 . '</tbody></table></div></div>'
 . '<div class="cats-grid">'
-. $BuildActTable('site', 'i-globe', 'سایت های باز شده', 'سایتی ثبت نشده است.')
-. $BuildActTable('software', 'i-desktop', 'نرم افزارهای باز شده (کامپیوتر)', 'نرم افزاری ثبت نشده است.')
-. $BuildActTable('mobile', 'i-phone', 'اپلیکیشن های باز شده (موبایل)', 'اپلیکیشنی ثبت نشده است.')
+. $BuildActTable('site', 'i-globe', 'دامنه های ثبت شده', 'دامنه ای ثبت نشده است.')
+. $BuildActTable('software', 'i-desktop', 'پردازش های کامپیوتر ثبت شده', 'پردازشی ثبت نشده است.')
+. $BuildActTable('mobile', 'i-phone', 'پردازش های موبایل ثبت شده', 'پردازشی ثبت نشده است.')
 . '</div>'
 . '</div>'
 . '</section>';
@@ -1768,6 +1769,7 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . ".badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}"
 . ".badge.ok{background:rgba(34,197,94,.14);color:var(--success)}.badge.no{background:rgba(255,107,107,.14);color:var(--danger)}"
 . ".muted{color:var(--muted)}.small{font-size:12px}"
+. ".monitor-note{margin:0 0 16px;padding:12px 16px;border:1px solid var(--border);border-right:3px solid var(--info);border-radius:var(--r-md);background:var(--surface);color:var(--muted);font-size:12.5px;line-height:1.85;overflow-wrap:anywhere}"
 . ".empty,.empty-state{text-align:center;color:var(--muted);padding:24px 16px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}"
 . "td.empty{display:table-cell}"
 . ".foot{margin-top:26px;padding-top:18px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);text-align:center}"
@@ -1818,13 +1820,14 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<button type="button" class="btn" id="expandAllBtn" onclick="toggleAllCards()">' . self::monitorSvg('i-expand', 'ico-sm') . '<span id="expandTxt">جمع کردن همه</span></button>'
 . '<button type="button" class="btn primary" onclick="window.print()">' . self::monitorSvg('i-print', 'ico-sm') . '<span>چاپ / ذخیره PDF</span></button>'
 . '</div></header>'
+. '<aside class="monitor-note" role="note">این گزارش فقط ترافیک شبکه و نام میزبان یا دامنه اتصال های شناسایی شده را نشان می دهد، نه تاریخچه مرور. ثبت ترافیک به تنهایی اثبات نمی کند کاربر برنامه یا صفحه ای را فعالانه یا در پیش زمینه استفاده کرده باشد؛ تطبیق پردازش با برنامه پیش زمینه فقط یک فیلتر تقریبی است و صفحه یا تب دیده شده را مشخص نمی کند. URL کامل، شامل scheme، مسیر و query string، محتوای صفحه و عبارت جستجو ذخیره نمی شود و از این داده ها نیز به دست نمی آید. در کلاینت های فعلی، اتصال فقط وقتی به رصد برنامه یا دامنه افزوده می شود که با پردازش پیش زمینه هم خوان باشد؛ Android برای این کار به دسترسی Usage Access نیاز دارد و بدون آن رکورد تازه ای ساخته نمی شود. درخواست های تب ها یا سرویس های پس زمینه مرورگر هم ممکن است ثبت شوند.</aside>'
 . '<section class="stats">'
 . '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-users', 'ico-lg') . '</div><div class="stat-body"><div class="k">کاربران فعال</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['users'])) . '</div><div class="subv">در پنل رصد</div></div></div>'
 . '<div class="stat"><div class="stat-ico">' . self::monitorSvg('i-devices', 'ico-lg') . '</div><div class="stat-body"><div class="k">دستگاه های کاربر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['devices'])) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['trusted_devices'])) . ' دستگاه مجاز</div></div></div>'
-. '<div class="stat site"><div class="stat-ico">' . self::monitorSvg('i-globe', 'ico-lg') . '</div><div class="stat-body"><div class="k">سایت های رصد شده</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['site'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctSite)) . '٪</div></div></div>'
+. '<div class="stat site"><div class="stat-ico">' . self::monitorSvg('i-globe', 'ico-lg') . '</div><div class="stat-body"><div class="k">دامنه های رصد شده</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['site'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctSite)) . '٪</div></div></div>'
 . '<div class="stat soft"><div class="stat-ico">' . self::monitorSvg('i-desktop', 'ico-lg') . '</div><div class="stat-body"><div class="k">نرم افزارهای کامپیوتر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['software'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctSoft)) . '٪</div></div></div>'
 . '<div class="stat mob"><div class="stat-ico">' . self::monitorSvg('i-phone', 'ico-lg') . '</div><div class="stat-body"><div class="k">اپلیکیشن های موبایل</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['mobile'])) . '</div><div class="subv">سهم ' . self::htmlEsc(self::faNumber($PctMob)) . '٪</div></div></div>'
-. '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-activity', 'ico-lg') . '</div><div class="stat-body"><div class="k">مجموع ترافیک</div><div class="v">' . self::htmlEsc($SummaryBytes) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['hits'])) . ' درخواست</div></div></div>'
+. '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-activity', 'ico-lg') . '</div><div class="stat-body"><div class="k">مجموع ترافیک</div><div class="v">' . self::htmlEsc($SummaryBytes) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['hits'])) . ' اتصال تازه</div></div></div>'
 . '</section>'
 . '<section class="dist-card"><div class="dist-head"><span class="ico-title">' . self::monitorSvg('i-chart') . '<span>توزیع تفکیک شده فعالیت های شبکه</span></span>'
 . '<div class="dist-legend">'
@@ -1837,7 +1840,7 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<div class="toolbar">'
 . '<div class="tool-top">'
 . '<div class="search-box"><span class="search-ico">' . self::monitorSvg('i-search') . '</span><input id="q" class="search" type="search" placeholder="جستجو بر اساس نام کاربر، موبایل، تلگرام، دستگاه، IP، سایت یا برنامه..." oninput="applyFilter()"><button type="button" id="clearQ" class="clear-q" onclick="clearSearch()" title="پاک کردن">' . self::monitorSvg('i-x', 'ico-sm') . '</button></div>'
-. '<div class="sort-wrap"><span class="sort-ico">' . self::monitorSvg('i-sort', 'ico-sm') . '</span><select id="sortSel" class="sort-sel" onchange="sortCards(this.value)"><option value="last">مرتب سازی: آخرین فعالیت</option><option value="bytes">مرتب سازی: بیشترین ترافیک</option><option value="hits">مرتب سازی: بیشترین بازدید</option></select><span class="sort-chev">' . self::monitorSvg('i-chevron', 'ico-sm') . '</span></div>'
+. '<div class="sort-wrap"><span class="sort-ico">' . self::monitorSvg('i-sort', 'ico-sm') . '</span><select id="sortSel" class="sort-sel" onchange="sortCards(this.value)"><option value="last">مرتب سازی: آخرین فعالیت</option><option value="bytes">مرتب سازی: بیشترین ترافیک</option><option value="hits">مرتب سازی: بیشترین تعداد اتصال</option></select><span class="sort-chev">' . self::monitorSvg('i-chevron', 'ico-sm') . '</span></div>'
 . '</div>'
 . '<div class="tool-bot">'
 . '<div class="filters">'
@@ -2364,9 +2367,646 @@ $Text = Helper::adminGreeting($Context, 'اطلاعات کاربر')
 . "
 " . ((int)($User['Is_Blocked'] ?? 0) === 1 ? '🚫حساب مسدود است' : '✅حساب مسدود نیست');
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => '⚙️تنظیمات برنامه کاربر', 'callback_data' => 'admin_uapp:' . $Id . ':' . max(0, $Page)]],
 [['text' => '👤پروفایل تلگرام', 'url' => 'tg://user?id=' . $Id]],
 Menu::back('لیست کاربران', 'admin_users_page:' . max(0, $Page)), Menu::adminHome(),
 ]));
+}
+
+/** Finds the app UUID attached to a Telegram account without guessing between conflicting device rows. */
+private static function appUuidForUser(int $Telegram_Id, array $User): string {
+$Uuid = trim((string)($User['Client_ID'] ?? ''));
+if ($Uuid !== '' && $Uuid !== '_') return $Uuid;
+if ($Telegram_Id <= 0) return '';
+try {
+$Rows = Database::getInstance()->fetchAll(
+"SELECT DISTINCT `User_UUID` FROM `App_Devices` WHERE `Telegram_ID` = ? AND `User_UUID` IS NOT NULL AND TRIM(`User_UUID`) <> '' AND `User_UUID` <> '_' LIMIT 2",
+[$Telegram_Id]
+);
+$Candidates = array_values(array_unique(array_filter(array_map(
+static fn(array $Row): string => trim((string)($Row['User_UUID'] ?? '')),
+$Rows
+), static fn(string $Value): bool => $Value !== '' && $Value !== '_')));
+return count($Candidates) === 1 ? $Candidates[0] : '';
+} catch (Throwable) {
+return '';
+}
+}
+
+private static function userAppOwnerWhere(int $Telegram_Id, string $Uuid): array {
+$Parts = ['`Telegram_ID` = ?'];
+$Params = [$Telegram_Id];
+if ($Uuid !== '' && $Uuid !== '_') {
+// A UUID is only a fallback for legacy device rows without a Telegram owner;
+// never show or change a device whose Telegram_ID names a different person.
+$Parts[] = '((`Telegram_ID` IS NULL OR `Telegram_ID` = 0) AND `User_UUID` = ?)';
+$Params[] = $Uuid;
+}
+return ['sql' => '(' . implode(' OR ', $Parts) . ')', 'params' => $Params];
+}
+
+private static function logUserAppAction(Context $Context, int $Target_Id, string $Action, string $Details = ''): void {
+try {
+Repository::logAdminAction((int)$Context->UserId, $Action, $Target_Id, $Details);
+} catch (Throwable) {}
+}
+
+private static function showUserAppUnavailable(Context $Context, int $Target_Id, string $Title, string $Back): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+TelegramClient::editOrSendMessage(
+$Context->ChatId,
+$Context->MessageId,
+Helper::adminGreeting($Context, $Title)
+. "⚠️برای این کاربر هنوز حساب برنامه یا شناسه اشتراک متصل پیدا نشد.\n"
+. 'شناسه کاربر: <code>' . max(0, $Target_Id) . '</code>'
+. Helper::adminFooter(),
+TelegramClient::inlineKeyboard([Menu::back('تنظیمات برنامه کاربر', $Back), Menu::adminHome()])
+);
+}
+
+/** چهار قابلیت «دستگاه من» را برای یک حساب از طرف مدیر تنظیم می کند. */
+public static function userAppSettingsMenu(Context $Context, int $Id, int $List_Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+if (!$User) { self::accountUsers($Context, max(0, $List_Page)); return; }
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Uuid = self::appUuidForUser($Id, $User);
+$Filter = $Uuid !== '' ? AppFilter::load($Uuid) : ['enabled' => false, 'categories' => [], 'custom_domains' => []];
+$Bypass = $Uuid !== '' ? AppBypass::load($Uuid) : ['iran' => false, 'domains' => []];
+$Filter_On = !empty($Filter['enabled']) && ($Filter['categories'] !== [] || $Filter['custom_domains'] !== []);
+$Two_Step_Preference = class_exists('AppTwoStep') ? AppTwoStep::userEnabled($Id) : true;
+$Two_Step_Global = class_exists('AppTwoStep') ? AppTwoStep::globalEnabled() : true;
+$Device_Count = 0;
+try {
+$Owner = self::userAppOwnerWhere($Id, $Uuid);
+$Device_Count = (int)Database::getInstance()->scalar(
+'SELECT COUNT(*) FROM `App_Devices` WHERE ' . $Owner['sql'] . ' AND `Is_Trusted` = 1',
+$Owner['params'],
+0
+);
+} catch (Throwable) {}
+$Name = trim((string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر'));
+$Text = Helper::adminGreeting($Context, 'تنظیمات برنامه کاربر')
+. '👤کاربر: ' . self::listText($Name, 100)
+. "\nشناسه تلگرام: <code>" . $Id . '</code>'
+. "\nشناسه برنامه: " . self::listText($Uuid, 80)
+. "\n\nاز این بخش مدیر می تواند همان چهار قابلیت منوی «دستگاه من» را برای این کاربر تنظیم کند. تغییرها در تنظیمات مشترک برنامه و ربات ذخیره می شوند.";
+if (!$Two_Step_Global) {
+$Text .= "\n\n⚠️تأیید دومرحله ای سراسری خاموش است؛ ترجیح این کاربر ذخیره می ماند ولی تا روشن شدن تنظیم سراسری اثر ندارد.";
+}
+if ($Uuid === '') {
+$Text .= "\n\nℹ️کنترل محتوا و عبور مستقیم پس از اتصال حساب برنامه در دسترس خواهند بود.";
+}
+$Text .= Helper::adminFooter();
+$Rows = [
+[['text' => '🛡کنترل محتوا: ' . ($Filter_On ? 'روشن' : 'خاموش'), 'callback_data' => 'admin_uaf_menu:' . $Id]],
+[['text' => '🌐عبور مستقیم: ' . ((($Bypass['iran'] ?? false) || ($Bypass['domains'] ?? []) !== []) ? 'تنظیم شده' : 'بدون قانون') . ' · ' . Helper::toPersian((string)count($Bypass['domains'] ?? [])) . ' دامنه', 'callback_data' => 'admin_ubp:' . $Id . ':0']],
+[['text' => '🔐تأیید دومرحله ای: ' . ($Two_Step_Preference ? 'روشن' : 'خاموش') . ' · تغییر وضعیت', 'callback_data' => 'admin_u2fa:' . $Id . ':' . max(0, $List_Page)]],
+[['text' => '📱دستگاه های کاربر · ' . Helper::toPersian((string)$Device_Count) . ' دستگاه مجاز', 'callback_data' => 'admin_udev:' . $Id . ':0']],
+Menu::back('اطلاعات کاربر', 'admin_user_view:' . $Id . ':' . max(0, $List_Page)),
+Menu::adminHome(),
+];
+self::logMenuProblems('user-app-settings', $Rows);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+/** Personal content-filter editor for the selected user; global rules stay separate. */
+public static function userAppFilterMenu(Context $Context, int $Id, string $Notice = ''): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+if (!$User) { self::accountUsers($Context); return; }
+$Uuid = self::appUuidForUser($Id, $User);
+if ($Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'کنترل محتوای کاربر', 'admin_uapp:' . $Id . ':0');
+return;
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Settings = AppFilter::load($Uuid);
+$Global = AppFilter::loadGlobal();
+$Rows = [];
+$Pair = [];
+foreach (AppFilter::BOT_CATEGORIES as $Key => $Label) {
+$On = in_array($Key, $Settings['categories'], true);
+$Pair[] = ['text' => ($On ? '✅ ' : '⚪️ ') . $Label, 'callback_data' => 'admin_uaf_toggle:' . $Id . ':' . $Key];
+if (count($Pair) === 2) { $Rows[] = $Pair; $Pair = []; }
+}
+if ($Pair !== []) $Rows[] = $Pair;
+$Domain_Count = count($Settings['custom_domains']);
+$Rows[] = [[
+'text' => '🌐دامنه های سفارشی کاربر (' . Helper::toPersian((string)$Domain_Count) . ')',
+'callback_data' => 'admin_uafd:' . $Id . ':0',
+]];
+$Has_Rules = $Settings['categories'] !== [] || $Settings['custom_domains'] !== [];
+$Rows[] = [[
+'text' => !empty($Settings['enabled']) ? '🔴خاموش کردن کنترل محتوا برای این کاربر' : '🟢روشن کردن کنترل محتوا برای این کاربر',
+'callback_data' => 'admin_uaf_toggle:' . $Id . ':enabled',
+]];
+$Rows[] = Menu::back('تنظیمات برنامه کاربر', 'admin_uapp:' . $Id . ':0');
+$Rows[] = Menu::adminHome();
+$Text = Helper::adminGreeting($Context, 'کنترل محتوای کاربر')
+. 'شناسه تلگرام: <code>' . $Id . '</code>'
+. "\nشناسه برنامه: " . self::listText($Uuid, 80) . "\n"
+. AppFilter::summary($Settings)
+. "\n➖➖➖➖➖➖➖➖➖\n"
+. ($Has_Rules
+? 'مدیر می تواند دسته ها، دامنه ها و کلید اصلی را برای این کاربر تغییر دهد. این صفحه فقط تنظیم شخصی کاربر را ویرایش می کند.'
+: 'برای روشن کردن کنترل محتوا ابتدا یک دسته را انتخاب کنید یا دامنه سفارشی اضافه کنید.');
+if (!empty($Global['enabled'])) {
+$Text .= "\n\nℹ️قواعد سراسری کنترل محتوا نیز فعال است و مستقل از تنظیم شخصی این کاربر اعمال می شود.";
+}
+if ($Notice !== '') $Text .= "\n\n" . $Notice;
+$Text .= Helper::adminFooter();
+self::logMenuProblems('user-content-filter', $Rows);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+public static function userAppFilterToggle(Context $Context, int $Id, string $Category): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'کنترل محتوای کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+if ($Category === 'enabled') {
+$Current = AppFilter::load($Uuid);
+$Has_Rules = $Current['categories'] !== [] || $Current['custom_domains'] !== [];
+if (empty($Current['enabled']) && !$Has_Rules) {
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'ابتدا یک دسته را انتخاب کنید یا دامنه سفارشی اضافه کنید.', true);
+self::userAppFilterMenu($Context, $Id);
+return;
+}
+$Saved = AppFilter::save($Uuid, [
+'enabled' => empty($Current['enabled']),
+'categories' => $Current['categories'],
+'custom_domains' => implode("\n", $Current['custom_domains']),
+], 'admin');
+} elseif (isset(AppFilter::BOT_CATEGORIES[$Category])) {
+$Saved = AppFilter::toggle($Uuid, $Category, 'admin');
+} else {
+self::userAppFilterMenu($Context, $Id);
+return;
+}
+self::logUserAppAction($Context, $Id, 'app_user_filter_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16) . ';enabled=' . (int)!empty($Saved['enabled']) . ';category=' . $Category);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم کنترل محتوا برای کاربر ذخیره شد ✅');
+self::userAppFilterMenu($Context, $Id);
+}
+
+public static function userAppFilterDomainsMenu(Context $Context, int $Id, int $Page = 0, string $Notice = ''): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Settings = AppFilter::load($Uuid);
+$Domains = array_values($Settings['custom_domains']);
+$Total = count($Domains);
+$Page_Size = AppFilter::DOMAINS_PER_PAGE;
+$Page_Count = max(1, (int)ceil($Total / $Page_Size));
+$Page = max(0, min($Page, $Page_Count - 1));
+$Slice = array_slice($Domains, $Page * $Page_Size, $Page_Size);
+$Text = Helper::adminGreeting($Context, 'دامنه های کنترل محتوای کاربر')
+. Menu::pageLabel($Page, $Page_Count)
+. "\nشناسه کاربر: <code>" . $Id . '</code>'
+. "\n📊تعداد دامنه ها: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . "\n"
+. '🚦وضعیت شخصی: ' . (!empty($Settings['enabled']) ? '🟢فعال' : '⚪️خاموش') . "\n";
+if ($Notice !== '') $Text .= $Notice . "\n";
+foreach ($Slice as $Index => $Domain) {
+$Text .= Helper::toPersian((string)($Page * $Page_Size + $Index + 1)) . '. ' . self::listText($Domain, 100) . "\n";
+}
+if ($Slice === []) $Text .= "📭دامنه سفارشی ثبت نشده است.\n";
+$Text .= "\nبرای افزودن یا حذف، دامنه ها را بفرستید؛ برای حذف پیش از دامنه `-` بگذارید."
+. Helper::adminFooter();
+$Rows = [[['text' => '➕افزودن یا حذف دامنه', 'callback_data' => 'admin_uafd_add:' . $Id . ':' . $Page]]];
+foreach ($Slice as $Domain) {
+$Label = strlen($Domain) > 28 ? substr($Domain, 0, 25) . '...' : $Domain;
+$Rows[] = [[
+'text' => '🗑حذف ' . $Label,
+'callback_data' => 'admin_uafd_del:' . $Id . ':' . AppFilter::domainToken($Domain) . ':' . $Page,
+]];
+}
+if ($Page_Count > 1) $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'admin_uafd_page:' . $Id . ':'));
+if ($Total > 0) $Rows[] = [[ 'text' => '🧹حذف همه دامنه ها', 'callback_data' => 'admin_uafd_clear:' . $Id ]];
+$Rows[] = Menu::back('کنترل محتوای کاربر', 'admin_uaf_menu:' . $Id);
+$Rows[] = Menu::adminHome();
+self::logMenuProblems('user-content-filter-domains', $Rows);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+public static function userAppFilterDomainsStart(Context $Context, int $Id, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:user_filter_domains:' . $Id . ':' . max(0, $Page)]);
+TelegramClient::sendMessage(
+$Context->ChatId,
+self::header($Context, 'دامنه های کنترل محتوای کاربر')
+. "🌐دامنه یا نشانی سایت را بفرستید؛ چند مورد را با فاصله یا خط جدید جدا کنید.\n"
+. "برای حذف، پیش از دامنه `-` بگذارید؛ نمونه: example.com یا -example.com.\n"
+. 'حداکثر ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . ' دامنه مجاز است.'
+. Helper::adminFooter(),
+TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_uafd:' . $Id . ':' . max(0, $Page)), Menu::adminHome()])
+);
+}
+
+private static function userAppFilterDomainsInput(Context $Context, string $Flow, string $Text): void {
+if (!$Context->isAdmin() || preg_match('/^admin:user_filter_domains:([1-9][0-9]*):([0-9]+)$/D', $Flow, $Match) !== 1) {
+self::unknownAdminInput($Context);
+return;
+}
+$Id = (int)$Match[1];
+$Page = (int)$Match[2];
+if (in_array(trim($Text), ['لغو', 'انصراف', '/cancel', 'cancel'], true)) {
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+self::userAppFilterDomainsMenu($Context, $Id, $Page);
+return;
+}
+$User = Repository::getUser($Id);
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+$Parsed = AppFilter::parseDomainsInput($Text);
+if ($Parsed['add'] === [] && $Parsed['remove'] === []) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'دامنه نامعتبر') . '⚠️دامنه معتبری پیدا نشد؛ نمونه درست: example.com' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_uafd:' . $Id . ':' . $Page), Menu::adminHome()]));
+return;
+}
+$Result = AppFilter::applyDomainChanges($Uuid, $Parsed['add'], $Parsed['remove'], 'admin');
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Lines = [];
+if ($Result['added'] !== []) $Lines[] = '✅' . Helper::toPersian((string)count($Result['added'])) . ' دامنه اضافه شد.';
+if ($Result['removed'] !== []) $Lines[] = '🗑' . Helper::toPersian((string)count($Result['removed'])) . ' دامنه حذف شد.';
+if ($Result['duplicates'] !== []) $Lines[] = 'ℹ️' . Helper::toPersian((string)count($Result['duplicates'])) . ' مورد از قبل ثبت بود.';
+if ($Result['skipped_limit'] !== []) $Lines[] = '⚠️به سقف دامنه ها رسیدید؛ موارد مازاد نادیده گرفته شد.';
+if ($Parsed['invalid'] !== []) $Lines[] = '⚠️' . Helper::toPersian((string)count($Parsed['invalid'])) . ' مورد نامعتبر نادیده گرفته شد.';
+if ($Lines === []) $Lines[] = 'ℹ️تغییری در فهرست ایجاد نشد.';
+self::logUserAppAction($Context, $Id, 'app_user_filter_domains_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
+self::userAppFilterDomainsMenu($Context, $Id, 0, implode("\n", $Lines));
+}
+
+public static function userAppFilterDomainDelete(Context $Context, int $Id, string $Token, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+$CleanToken = preg_replace('/[^a-f0-9]/', '', strtolower($Token)) ?? '';
+$Result = $CleanToken !== '' ? AppFilter::removeDomainByToken($Uuid, $CleanToken, 'admin') : ['removed' => null];
+if ($Result['removed'] !== null) self::logUserAppAction($Context, $Id, 'app_user_filter_domain_delete', 'domain=' . $Result['removed']);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Result['removed'] !== null ? 'دامنه کاربر حذف شد ✅' : 'این دامنه قبلاً حذف شده بود.');
+self::userAppFilterDomainsMenu($Context, $Id, max(0, $Page));
+}
+
+public static function userAppFilterDomainsClearAsk(Context $Context, int $Id): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+$Count = count(AppFilter::load($Uuid)['custom_domains']);
+if ($Count === 0) { self::userAppFilterDomainsMenu($Context, $Id); return; }
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId,
+self::header($Context, 'تأیید حذف دامنه های کاربر') . '⚠️آیا تمام ' . Helper::toPersian((string)$Count) . ' دامنه سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
+TelegramClient::inlineKeyboard([
+[['text' => '🧹تأیید حذف همه', 'callback_data' => 'admin_uafd_clear_ok:' . $Id]],
+Menu::back('انصراف', 'admin_uafd:' . $Id . ':0'), Menu::adminHome(),
+]));
+}
+
+public static function userAppFilterDomainsClearConfirm(Context $Context, int $Id): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'دامنه های کنترل محتوای کاربر', 'admin_uaf_menu:' . max(1, $Id));
+return;
+}
+AppFilter::clearDomains($Uuid, 'admin');
+self::logUserAppAction($Context, $Id, 'app_user_filter_domains_clear', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام دامنه های کنترل محتوا برای کاربر حذف شد ✅');
+self::userAppFilterDomainsMenu($Context, $Id, 0, '🧹تمام دامنه های سفارشی حذف شدند.');
+}
+
+/** Per-user direct-routing policy, shared with the signed-in app. */
+public static function userAppBypassMenu(Context $Context, int $Id, int $Page = 0, string $Notice = ''): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Settings = AppBypass::load($Uuid);
+$Domains = array_values($Settings['domains']);
+$Total = count($Domains);
+$Page_Size = 8;
+$Page_Count = max(1, (int)ceil($Total / $Page_Size));
+$Page = max(0, min($Page, $Page_Count - 1));
+$Slice = array_slice($Domains, $Page * $Page_Size, $Page_Size);
+$Text = Helper::adminGreeting($Context, 'عبور مستقیم کاربر')
+. '⚠️موارد این فهرست خارج از فیلترشکن و از اینترنت عادی باز می شوند.'
+. "\nشناسه کاربر: <code>" . $Id . '</code>'
+. "\n🇮🇷عبور مستقیم سایت های ایرانی: " . ($Settings['iran'] ? '🟢روشن' : '🔴خاموش')
+. "\n🌐تعداد دامنه، IP و CIDR: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . "\n";
+if ($Notice !== '') $Text .= $Notice . "\n";
+foreach ($Slice as $Index => $Target) $Text .= Helper::toPersian((string)($Page * $Page_Size + $Index + 1)) . '. ' . self::listText($Target, 100) . "\n";
+if ($Slice === []) $Text .= "📭هنوز مقصد مستقیمی برای این کاربر ثبت نشده است.\n";
+$Text .= "\nبرای حذف تکی از دکمه همان مورد استفاده کنید؛ برای حذف یا افزودن گروهی، پیش از مقصد `-` بگذارید."
+. Helper::adminFooter();
+$Rows = [
+[[
+'text' => $Settings['iran'] ? '🇮🇷خاموش کردن عبور مستقیم سایت های ایرانی' : '🇮🇷روشن کردن عبور مستقیم سایت های ایرانی',
+'callback_data' => 'admin_ubp_iran:' . $Id . ':' . $Page,
+]],
+[['text' => '➕افزودن یا حذف دامنه، IP و CIDR', 'callback_data' => 'admin_ubp_add:' . $Id . ':' . $Page]],
+];
+foreach ($Slice as $Target) {
+$Label = strlen($Target) > 28 ? substr($Target, 0, 25) . '...' : $Target;
+$Rows[] = [[
+'text' => '🗑حذف ' . $Label,
+'callback_data' => 'admin_ubp_del:' . $Id . ':' . self::bypassTargetToken($Target) . ':' . $Page,
+]];
+}
+if ($Page_Count > 1) $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'admin_ubp_page:' . $Id . ':'));
+if ($Total > 0) $Rows[] = [[ 'text' => '🧹حذف همه مقصدها', 'callback_data' => 'admin_ubp_clear:' . $Id ]];
+$Rows[] = Menu::back('تنظیمات برنامه کاربر', 'admin_uapp:' . $Id . ':0');
+$Rows[] = Menu::adminHome();
+self::logMenuProblems('user-direct-routing', $Rows);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+private static function bypassTargetToken(string $Target): string {
+return substr(hash('sha256', strtolower(trim($Target))), 0, 12);
+}
+
+public static function userAppBypassToggleIran(Context $Context, int $Id, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Settings = AppBypass::load($Uuid);
+$Settings['iran'] = !$Settings['iran'];
+AppBypass::save($Uuid, $Settings);
+self::logUserAppAction($Context, $Id, 'app_user_bypass_iran', 'enabled=' . (int)$Settings['iran']);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم عبور مستقیم برای کاربر ذخیره شد ✅');
+self::userAppBypassMenu($Context, $Id, max(0, $Page));
+}
+
+public static function userAppBypassDomainsStart(Context $Context, int $Id, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:user_bypass_targets:' . $Id . ':' . max(0, $Page)]);
+TelegramClient::sendMessage($Context->ChatId,
+self::header($Context, 'مقصدهای عبور مستقیم کاربر')
+. "دامنه، IP یا CIDR را بفرستید؛ چند مورد را با فاصله یا خط جدید جدا کنید.\n"
+. "برای حذف، پیش از مقصد `-` بگذارید؛ نمونه: example.com یا -example.com یا 203.0.113.0/24.\n"
+. 'این مقصدها از اینترنت عادی باز می شوند.' . Helper::adminFooter(),
+TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . max(0, $Page)), Menu::adminHome()])
+);
+}
+
+private static function userAppBypassDomainsInput(Context $Context, string $Flow, string $Text): void {
+if (!$Context->isAdmin() || preg_match('/^admin:user_bypass_targets:([1-9][0-9]*):([0-9]+)$/D', $Flow, $Match) !== 1) {
+self::unknownAdminInput($Context);
+return;
+}
+$Id = (int)$Match[1];
+$Page = (int)$Match[2];
+if (in_array(trim($Text), ['لغو', 'انصراف', '/cancel', 'cancel'], true)) {
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+self::userAppBypassMenu($Context, $Id, $Page);
+return;
+}
+$User = Repository::getUser($Id);
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Parsed = AppBypass::parseTargetsInput($Text);
+if ($Parsed['add'] === [] && $Parsed['remove'] === [] || $Parsed['invalid'] !== []) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مقصد نامعتبر') . '⚠️دامنه، IP یا CIDR نامعتبر است؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
+return;
+}
+$Settings = AppBypass::load($Uuid);
+$Next = array_values(array_unique(array_merge(array_diff($Settings['domains'], $Parsed['remove']), $Parsed['add'])));
+if (count($Next) > AppBypass::MAX_DOMAINS) {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ظرفیت فهرست پر است') . '⚠️حداکثر ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . ' مقصد ثبت می شود؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
+return;
+}
+$Settings['domains'] = $Next;
+AppBypass::save($Uuid, $Settings);
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+self::logUserAppAction($Context, $Id, 'app_user_bypass_domains_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
+self::userAppBypassMenu($Context, $Id, 0, '✅تغییر مقصدهای عبور مستقیم ذخیره شد.');
+}
+
+public static function userAppBypassDomainDelete(Context $Context, int $Id, string $Token, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$CleanToken = preg_replace('/[^a-f0-9]/', '', strtolower($Token)) ?? '';
+$Settings = AppBypass::load($Uuid);
+$Before = count($Settings['domains']);
+$Settings['domains'] = array_values(array_filter($Settings['domains'], static fn(string $Target): bool => $CleanToken === '' || !hash_equals(self::bypassTargetToken($Target), $CleanToken)));
+if (count($Settings['domains']) !== $Before) {
+AppBypass::save($Uuid, $Settings);
+self::logUserAppAction($Context, $Id, 'app_user_bypass_domain_delete', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
+}
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, count($Settings['domains']) !== $Before ? 'مقصد از فهرست کاربر حذف شد ✅' : 'این مقصد قبلاً حذف شده بود.');
+self::userAppBypassMenu($Context, $Id, max(0, $Page));
+}
+
+public static function userAppBypassClearAsk(Context $Context, int $Id): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Settings = AppBypass::load($Uuid);
+if ($Settings['domains'] === []) { self::userAppBypassMenu($Context, $Id); return; }
+$Count = count($Settings['domains']);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId,
+self::header($Context, 'تأیید حذف مقصدهای کاربر') . '⚠️آیا تمام ' . Helper::toPersian((string)$Count) . ' مقصد سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
+TelegramClient::inlineKeyboard([
+[['text' => '🧹تأیید حذف همه', 'callback_data' => 'admin_ubp_clear_ok:' . $Id]],
+Menu::back('انصراف', 'admin_ubp:' . $Id . ':0'), Menu::adminHome(),
+]));
+}
+
+public static function userAppBypassClearConfirm(Context $Context, int $Id): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'عبور مستقیم کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Settings = AppBypass::load($Uuid);
+$Settings['domains'] = [];
+AppBypass::save($Uuid, $Settings);
+self::logUserAppAction($Context, $Id, 'app_user_bypass_domains_clear', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام مقصدهای سفارشی کاربر حذف شدند ✅');
+self::userAppBypassMenu($Context, $Id, 0, '🧹تمام مقصدهای سفارشی حذف شدند.');
+}
+
+/** Admin may set the user's Telegram confirmation preference; the global switch still takes precedence. */
+public static function userAppTwoStepToggle(Context $Context, int $Id, int $List_Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+if (!$User || !class_exists('AppTwoStep')) { self::userAppSettingsMenu($Context, max(1, $Id), $List_Page); return; }
+$Enabled = !AppTwoStep::userEnabled($Id);
+AppTwoStep::set($Id, $Enabled);
+self::logUserAppAction($Context, $Id, 'app_user_two_step_update', 'enabled=' . (int)$Enabled);
+if ($Context->CallbackId !== null) {
+$Message = !AppTwoStep::globalEnabled()
+? 'ترجیح کاربر ذخیره شد؛ تأیید سراسری در حال حاضر خاموش است.'
+: ($Enabled ? 'تأیید دومرحله ای این کاربر روشن شد ✅' : 'تأیید دومرحله ای این کاربر خاموش شد.');
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Message);
+}
+self::userAppSettingsMenu($Context, $Id, max(0, $List_Page));
+}
+
+/** Per-user list of trusted and revoked devices, with owner-scoped grant/revoke controls. */
+public static function userAppDevicesMenu(Context $Context, int $Id, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+if (!$User) { self::accountUsers($Context); return; }
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$Uuid = self::appUuidForUser($Id, $User);
+$Owner = self::userAppOwnerWhere($Id, $Uuid);
+$Database = Database::getInstance();
+$Page_Size = 5;
+try {
+$Total = (int)$Database->scalar('SELECT COUNT(*) FROM `App_Devices` WHERE ' . $Owner['sql'], $Owner['params'], 0);
+$Page_Count = max(1, (int)ceil($Total / $Page_Size));
+$Page = max(0, min($Page, $Page_Count - 1));
+$Rows = $Database->fetchAll(
+' SELECT `ID`, `Device_ID`, `Device_Name`, `Platform`, `App_Version`, `Last_IP`, `First_Seen_At`, `Last_Seen_At`, `Is_Trusted` FROM `App_Devices` WHERE ' . $Owner['sql'] . ' ORDER BY `Last_Seen_At` DESC, `ID` DESC LIMIT ? OFFSET ?',
+[...$Owner['params'], $Page_Size, $Page * $Page_Size]
+);
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][User-App-Devices] ' . $Error->getMessage());
+$Total = 0; $Page_Count = 1; $Page = 0; $Rows = [];
+}
+$Text = Helper::adminGreeting($Context, 'دستگاه های کاربر')
+. '👤کاربر: ' . self::listText(trim((string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر')), 100)
+. "\nشناسه تلگرام: <code>" . $Id . '</code>'
+. "\n📊تعداد دستگاه ها: " . Helper::toPersian((string)$Total)
+. "\n📄صفحه " . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$Page_Count) . "\n";
+if ($Rows === []) $Text .= "\n📭دستگاهی برای این کاربر ثبت نشده است.\n";
+$Buttons = [];
+foreach ($Rows as $Index => $Row) {
+$Number = Helper::toPersian((string)($Page * $Page_Size + $Index + 1));
+$DeviceName = self::listText((string)($Row['Device_Name'] ?? 'دستگاه بی نام'), 64);
+$Platform = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform((string)($Row['Platform'] ?? '')) : (string)($Row['Platform'] ?? '');
+$Seen = trim((string)($Row['Last_Seen_At'] ?? ''));
+if ($Seen === '' || str_starts_with($Seen, '0000-00-00')) $Seen = trim((string)($Row['First_Seen_At'] ?? ''));
+$SeenLabel = $Seen !== '' && !str_starts_with($Seen, '0000-00-00')
+? (method_exists('Helper', 'formatDateTimeText') ? Helper::formatDateTimeText($Seen) : $Seen)
+: 'ثبت نشده';
+$Trusted = (int)($Row['Is_Trusted'] ?? 0) === 1;
+$Text .= "\n📱دستگاه {$Number}: {$DeviceName}"
+. "\n🖥سیستم عامل: " . self::listText($Platform, 40)
+. "\n🌐آخرین آی پی: " . self::listText(Helper::toPersian((string)($Row['Last_IP'] ?? '')), 45)
+. "\n🕓آخرین فعالیت: " . self::listText($SeenLabel, 32)
+. "\n🔐وضعیت: " . ($Trusted ? '✅مجاز' : '⛔️غیرمجاز') . "\n";
+$Prefix = substr((string)($Row['Device_ID'] ?? ''), 0, 20);
+$Buttons[] = [[
+'text' => ($Trusted ? '⛔️لغو مجوز دستگاه ' : '✅صدور مجوز دستگاه ') . $Number,
+'callback_data' => 'admin_udu:' . $Id . ':' . $Prefix . ':' . $Page,
+]];
+}
+if ($Page_Count > 1) $Buttons = array_merge($Buttons, Menu::pages($Page, $Page_Count, 'admin_udev_page:' . $Id . ':'));
+$Buttons[] = Menu::back('تنظیمات برنامه کاربر', 'admin_uapp:' . $Id . ':0');
+$Buttons[] = Menu::adminHome();
+self::logMenuProblems('user-app-devices', $Buttons);
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text . Helper::adminFooter(), TelegramClient::inlineKeyboard($Buttons));
+}
+
+public static function toggleUserAppDevice(Context $Context, int $Id, string $Device_Prefix, int $Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+if (!$User) { self::userAppDevicesMenu($Context, max(1, $Id), $Page); return; }
+$Uuid = self::appUuidForUser($Id, $User);
+$Owner = self::userAppOwnerWhere($Id, $Uuid);
+$Prefix = preg_replace('/[^A-Za-z0-9_-]/', '', $Device_Prefix) ?? '';
+$Database = Database::getInstance();
+$Matches = $Prefix === '' ? [] : $Database->fetchAll(
+'SELECT `Device_ID`, `User_UUID`, `Telegram_ID`, `Is_Trusted` FROM `App_Devices` WHERE `Device_ID` LIKE ? AND ' . $Owner['sql'] . ' LIMIT 2',
+[$Prefix . '%', ...$Owner['params']]
+);
+if (count($Matches) !== 1 || !str_starts_with((string)($Matches[0]['Device_ID'] ?? ''), $Prefix)) {
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'دستگاه پیدا نشد؛ فهرست را تازه سازی کنید.', true);
+self::userAppDevicesMenu($Context, $Id, $Page);
+return;
+}
+$Device = $Matches[0];
+$Device_Id = (string)$Device['Device_ID'];
+$Grant = (int)($Device['Is_Trusted'] ?? 0) !== 1;
+if ($Grant) {
+$Database->execute(
+'UPDATE `App_Devices` SET `Is_Trusted` = 1 WHERE `Device_ID` = ? AND ' . $Owner['sql'],
+[$Device_Id, ...$Owner['params']]
+);
+$Action = 'app_user_device_grant';
+$Notice = 'مجوز دستگاه برای این کاربر صادر شد ✅';
+} else {
+$Admin_Ids = self::administratorTelegramIds((int)$Context->UserId);
+$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Notify_Device = !self::isAdministratorDevice($Device, $Admin_Ids, $Admin_Uuids);
+$Database->transaction(static function (Database $Database) use ($Device_Id, $Device, $Owner, $Notify_Device): void {
+if ($Notify_Device) {
+$Database->execute(
+'INSERT INTO `App_Notifications` (`User_UUID`, `Device_ID`, `Title`, `Body`, `Level`) VALUES (?, ?, ?, ?, ?)',
+[trim((string)($Device['User_UUID'] ?? '')) ?: null, $Device_Id, 'مجوز دستگاه لغو شد', 'دسترسی این دستگاه به درخواست مدیر سامانه لغو شد.', 'warning']
+);
+}
+$Database->execute(
+'UPDATE `App_Devices` SET `Is_Trusted` = 0 WHERE `Device_ID` = ? AND ' . $Owner['sql'],
+[$Device_Id, ...$Owner['params']]
+);
+$Database->execute(
+'UPDATE `App_Sessions` SET `Revoked_At` = CURRENT_TIMESTAMP WHERE `Device_ID` = ? AND `Revoked_At` IS NULL',
+[$Device_Id]
+);
+});
+$Action = 'app_user_device_revoke';
+$Notice = 'مجوز دستگاه لغو شد و نشست های آن باطل شدند.';
+}
+self::logUserAppAction($Context, $Id, $Action, 'device=' . substr(hash('sha256', $Device_Id), 0, 16));
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Notice);
+self::userAppDevicesMenu($Context, $Id, max(0, $Page));
 }
 
 /** تغییر مجوز یک دستگاه؛ شناسه کامل به کاربر نمایش داده نمی شود. */
@@ -4706,6 +5346,8 @@ $Flow === 'admin:device_limit_target' => self::deviceLimitTarget($Context, trim(
 $Flow === 'admin:device_limit_pick' => self::deviceLimitPickInput($Context, trim($Text)),
 $Flow === 'admin:notify_all_text' => self::broadcastTelegramAndApp($Context, $Text),
 $Flow === 'admin:global_filter_domains' => self::globalContentFilterDomainsInput($Context, $Text),
+str_starts_with($Flow, 'admin:user_filter_domains:') => self::userAppFilterDomainsInput($Context, $Flow, $Text),
+str_starts_with($Flow, 'admin:user_bypass_targets:') => self::userAppBypassDomainsInput($Context, $Flow, $Text),
 $Flow === 'admin:app_push_target' => self::appPushTarget($Context, trim($Text)),
 $Flow === 'admin:app_push_text' => self::appPushText($Context, $Text),
 $Flow === 'admin:expire_uid' => self::manualExpire($Context, trim($Text)),

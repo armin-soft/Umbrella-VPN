@@ -753,7 +753,6 @@ void main() {
           port: customMixedPort,
           logFile: '${temp.path}/core.log',
           networkSettings: const AppSettings(
-            serviceMode: InboundServiceMode.proxy,
             mixedPort: customMixedPort,
             localProxyAuth: true,
             lanSharingPassword: proxySecret,

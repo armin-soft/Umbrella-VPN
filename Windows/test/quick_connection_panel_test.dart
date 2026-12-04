@@ -120,7 +120,9 @@ void main() {
     expect(find.byKey(const ValueKey<String>('quick-lan-row')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('quick-lan-qr-button')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('quick-lan-switch')), findsOneWidget);
-    expect(find.byType(SegmentedButton<InboundServiceMode>), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('connection-mode-tun-only')), findsOneWidget);
+    expect(find.text('تونل کامل'), findsOneWidget);
+    expect(find.byType(SegmentedButton<dynamic>), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -131,9 +133,7 @@ void main() {
     expect(settings.settings.chain.position, ChainPosition.extraSecurity);
     expect(find.text('امنیت بیشتر'), findsNothing);
 
-    await tester.tap(find.text('پروکسی سیستم'));
-    await tester.pumpAndSettle();
-    expect(settings.settings.serviceMode, InboundServiceMode.systemProxy);
+    expect(settings.settings.tunMode, isTrue);
     expect(settings.settings.chain.position, ChainPosition.extraSecurity);
 
     await tester.tap(find.byKey(const ValueKey<String>('quick-lan-switch')));

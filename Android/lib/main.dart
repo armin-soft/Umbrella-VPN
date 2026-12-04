@@ -180,15 +180,13 @@ Future<void> main(List<String> arguments) async {
       },
       accessGuard: () => auth.account.canConnect ? '' : auth.account.accessReason,
       securityGuard: () async {
-        if (settings.settings.tunMode && native.available) {
+        if (native.available) {
           await native.closeConflictingVpns();
         }
         final SecurityScanResult scan = await security.ensureCleanBeforeConnect();
-        final List<SecurityThreat> blocking = settings.settings.tunMode
-            ? scan.threats
-                .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
-                .toList()
-            : scan.threats;
+        final List<SecurityThreat> blocking = scan.threats
+            .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+            .toList();
         if (blocking.isEmpty) {
           return '';
         }

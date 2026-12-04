@@ -350,6 +350,13 @@ void UmbrellaNativePlugin::HandleMethodCall(
     });
     return;
   }
+  if (method == "foregroundProcess") {
+    RunOffUiThread(reply_guard_, std::move(result), []() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().ForegroundProcessName());
+    });
+    return;
+  }
   if (method == "resolveProcessLabels") {
     std::vector<std::string> names;
     auto it = args.find(flutter::EncodableValue(std::string("names")));
@@ -544,15 +551,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
               SystemOps::Instance().TerminateForeignVpns(exclude_dirs,
                                                          exclude_pids));
         });
-    return;
-  }
-  if (method == "setSystemProxy") {
-    const std::string host = StringOf(args, "host", "127.0.0.1");
-    const int port = IntOf(args, "port", 0);
-    RunOffUiThread(reply_guard_, std::move(result), [host, port]() {
-      return flutter::EncodableValue(
-          SystemOps::Instance().SetSystemProxy(host, port));
-    });
     return;
   }
   if (method == "disableSystemProxy") {

@@ -1916,7 +1916,7 @@ void main() {
           sound: _FakeSound(),
           tray: TrayService(native),
           provisioner: CoreProvisioner(),
-          settings: const AppSettings(corePreference: CorePreference.tun),
+          settings: const AppSettings(),
           securityGuard: () async {
             closedAtGuardTime = native.closeConflictingCalls;
             final SecurityScanResult scan = await sec.ensureCleanBeforeConnect();

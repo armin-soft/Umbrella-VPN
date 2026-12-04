@@ -68,7 +68,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، کارت شبکه تونل، پروکسی محلی و اشتراک گذاری';
+        return 'تونل کامل، تنظیمات ورودی و اشتراک در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، مبهم سازی نام سرور و لایه پرکننده';
     }
@@ -85,7 +85,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم، شیوه انتخاب نشانی و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، تنظیمات کارت شبکه تونل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
+        return 'تنظیمات تونل کامل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، درهم سازی حروف نام سرور و لایه گذاری برای عبور از محدودیت ها';
     }
@@ -423,8 +423,8 @@ class _SettingsPageState extends State<SettingsPage>
         return cfg.enableFakeDns ? 'دی ان اس مجازی' : null;
       case SettingsCategory.inbound:
         return cfg.allowConnectionFromLan
-            ? '${cfg.serviceMode.shortLabel} · اشتراک روشن'
-            : cfg.serviceMode.shortLabel;
+            ? 'تونل کامل · اشتراک روشن'
+            : 'تونل کامل';
       case SettingsCategory.tlsTricks:
         return cfg.tlsTricks.anyEnabled ? 'فعال' : null;
     }
@@ -469,7 +469,6 @@ class _SettingsPageState extends State<SettingsPage>
           colors,
           settings,
           vpn,
-          toasts,
           cfg,
         );
       case SettingsCategory.tlsTricks:
@@ -1377,7 +1376,6 @@ class _SettingsPageState extends State<SettingsPage>
     UmbrellaColors colors,
     SettingsController settings,
     VpnController vpn,
-    ToastController toasts,
     AppSettings cfg,
   ) {
     final String secret = cfg.lanSharingPassword.trim();
@@ -1386,34 +1384,37 @@ class _SettingsPageState extends State<SettingsPage>
       children: <Widget>[
         _Section(
           icon: Icons.login_rounded,
-          title: 'حالت سرویس و کارت شبکه تونل',
-          subtitle: 'انتخاب شیوه دریافت ترافیک سیستم و تنظیمات سطح پایین تونل',
+          title: 'تنظیمات تونل کامل',
+          subtitle: 'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
-            AnchoredSelectField<InboundServiceMode>(
-              label: 'حالت سرویس',
-              leadingIcon: Icons.shield_outlined,
-              value: cfg.serviceMode,
-              options: <SelectOption<InboundServiceMode>>[
-                for (final InboundServiceMode mode in InboundServiceMode.values)
-                  SelectOption<InboundServiceMode>(
-                    value: mode,
-                    label: mode.fullLabel,
-                    subtitle: mode.description,
-                    icon: mode.icon,
+            Container(
+              padding: const EdgeInsets.all(AppMetrics.space3),
+              decoration: BoxDecoration(
+                color: colors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(
+                  color: colors.info.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, color: colors.info),
+                  const SizedBox(width: AppMetrics.space2),
+                  Expanded(
+                    child: Text(
+                      Fa.num(
+                        'اتصال فقط از تونل کامل انجام می شود؛ اگر ساخت تونل ناموفق باشد، '
+                        'اتصال بدون جایگزین پروکسی متوقف می شود.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.5,
+                          ),
+                    ),
                   ),
-              ],
-              onChanged: (InboundServiceMode picked) async {
-                if (picked == InboundServiceMode.vpn && !settings.elevated) {
-                  toasts.info(
-                    'برای حالت تونل کامل برنامه را با دسترسی مدیر اجرا کنید',
-                    'حالت سرویس',
-                  );
-                }
-                await _applyRuntime(
-                  vpn,
-                  () => settings.setServiceMode(picked),
-                );
-              },
+                ],
+              ),
             ),
             const SizedBox(height: AppMetrics.space3),
             AnchoredSelectField<TunStack>(
@@ -1512,27 +1513,19 @@ class _SettingsPageState extends State<SettingsPage>
               ToggleRow(
                 icon: Icons.password_rounded,
                 title: 'درخواست رمز در پروکسی محلی',
-                subtitle: cfg.serviceMode == InboundServiceMode.systemProxy
-                    ? 'در حالت پروکسی سیستم غیرفعال است (ویندوز رمز پروکسی ارسال نمی کند)'
-                    : 'الزام به وارد کردن رمز پروکسی برای برنامه های محلی',
-                value: cfg.serviceMode != InboundServiceMode.systemProxy &&
-                    cfg.localProxyAuth,
-                onChanged: cfg.serviceMode == InboundServiceMode.systemProxy
-                    ? (bool _) => toasts.info(
-                          'برای رمزگذاری پروکسی محلی، حالت سرویس را روی پروکسی یا تونل کامل بگذارید',
-                          'پروکسی محلی',
-                        )
-                    : (bool v) async {
-                        if (v && secret.isEmpty) {
-                          await settings.setLanSharingPassword(
-                            LanSharing.generateSecret(),
-                          );
-                        }
-                        await _applyRuntime(
-                          vpn,
-                          () => settings.setLocalProxyAuth(v),
-                        );
-                      },
+                subtitle: 'الزام به وارد کردن رمز برای دسترسی به پروکسی محلی',
+                value: cfg.localProxyAuth,
+                onChanged: (bool v) async {
+                  if (v && secret.isEmpty) {
+                    await settings.setLanSharingPassword(
+                      LanSharing.generateSecret(),
+                    );
+                  }
+                  await _applyRuntime(
+                    vpn,
+                    () => settings.setLocalProxyAuth(v),
+                  );
+                },
               ),
             ],
           ),

@@ -164,21 +164,6 @@ class NativeBridge {
     }
   }
 
-  Future<bool> _dartSetSystemProxy(String host, int port) async {
-    final bool enabled = await _reg(<String>[
-      'add', _inetKey, '/v', 'ProxyEnable', '/t', 'REG_DWORD', '/d', '1', '/f',
-    ]);
-    final bool server = await _reg(<String>[
-      'add', _inetKey, '/v', 'ProxyServer', '/t', 'REG_SZ', '/d', '$host:$port',
-      '/f',
-    ]);
-    await _reg(<String>[
-      'add', _inetKey, '/v', 'ProxyOverride', '/t', 'REG_SZ',
-      '/d', '<local>;127.0.0.1;localhost;::1', '/f',
-    ]);
-    return enabled && server;
-  }
-
   Future<bool> _dartDisableSystemProxy() async {
     final bool ok = await _reg(<String>[
       'add', _inetKey, '/v', 'ProxyEnable', '/t', 'REG_DWORD', '/d', '0', '/f',
@@ -380,6 +365,15 @@ class NativeBridge {
       return null;
     } on PlatformException {
       return null;
+    }
+  }
+
+  /// نام پردازش پنجره فعال ویندوز؛ برای حذف اتصال های برنامه های پس زمینه از رصد.
+  Future<String> foregroundProcess() async {
+    try {
+      return await _invoke<String>('foregroundProcess') ?? '';
+    } on Object {
+      return '';
     }
   }
 
@@ -736,20 +730,6 @@ class NativeBridge {
     }
     await _dartDisableSystemProxy();
     return killed;
-  }
-
-  Future<bool> setSystemProxy({
-    String host = '127.0.0.1',
-    required int port,
-  }) async {
-    final bool? ok = await _invoke<bool>('setSystemProxy', <String, dynamic>{
-      'host': host,
-      'port': port,
-    });
-    if (ok == true) {
-      return true;
-    }
-    return _dartSetSystemProxy(host, port);
   }
 
   Future<bool> disableSystemProxy() async {

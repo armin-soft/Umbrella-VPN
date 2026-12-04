@@ -362,6 +362,62 @@ void main() {
     await LocalStore.instance.init();
   });
 
+  group('TUN-only settings migration', () {
+    test('connection controller constructs only a TUN plan and rejects proxy plans', () {
+      final String controller =
+          File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      final int planStart =
+          controller.indexOf('Future<List<LaunchPlan>> _buildPlans');
+      final int planEnd =
+          controller.indexOf('static const String umbrellaCoreId', planStart);
+      final String connectionPlan = controller.substring(planStart, planEnd);
+      expect(connectionPlan, contains('tun: true'));
+      expect(connectionPlan, contains('systemProxy: false'));
+      expect(connectionPlan, contains('proxyPort: 0'));
+      expect(connectionPlan, contains('readinessPort: 0'));
+      expect(RegExp(r'LaunchPlan\(').allMatches(connectionPlan), hasLength(1));
+      expect(
+        controller,
+        contains(
+          'if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0)',
+        ),
+      );
+    });
+
+    test('legacy connection modes are rewritten without changing server region', () async {
+      await LocalStore.instance.writeJson(StoreKeys.settings, <String, dynamic>{
+        'serviceMode': 'proxy',
+        'corePreference': 'systemProxy',
+        'modeChoiceExplicit': true,
+        'tunMode': false,
+        'connectionModeVersion': 0,
+        'serverRegionCode': 'ca',
+      });
+      final SettingsController settings = SettingsController(
+        native: _FakeNative(),
+        sound: _FakeSound(),
+        window: _FakeWindow(),
+      );
+      addTearDown(settings.dispose);
+      await settings.load();
+      expect(settings.settings.tunMode, isTrue);
+      await settings.migrateConnectionMode();
+
+      final Map<String, dynamic> saved =
+          LocalStore.instance.readJson(StoreKeys.settings);
+      expect(saved['tunMode'], isTrue);
+      expect(saved['connectionModeVersion'], AppSettings.currentTunnelOnlyVersion);
+      expect(saved['serverRegionCode'], 'ca');
+      for (final String legacyKey in <String>[
+        'serviceMode',
+        'corePreference',
+        'modeChoiceExplicit',
+      ]) {
+        expect(saved, isNot(contains(legacyKey)));
+      }
+    });
+  });
+
   group('Android native & manifest contracts', () {
     test('MethodHandler.kt covers every NativeBridge channel method', () {
       final String nativeDart =
@@ -388,6 +444,32 @@ void main() {
       }
     });
 
+    test('رصد Android به Usage Access و تطبیق پردازش پیش زمینه وابسته است', () {
+      final String manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      final String methodHandler = File(
+        'android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt',
+      ).readAsStringSync();
+      final String controller =
+          File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      final String settings =
+          File('lib/ui/pages/settings_page.dart').readAsStringSync();
+
+      expect(manifest, contains('android.permission.PACKAGE_USAGE_STATS'));
+      expect(methodHandler, contains('UsageStatsManager'));
+      expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_RESUMED'));
+      expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_PAUSED'));
+      expect(methodHandler, contains('power?.isInteractive != true'));
+      expect(controller, contains('ClashApi.activeConnections'));
+      expect(controller, contains('foregroundProcess()'));
+      expect(controller, contains('ClashApi.sameProcess(sample.process, foregroundProcess)'));
+      expect(controller, contains('resolveAppLabels(missing)'));
+      expect(controller, contains('requireForeground: true'));
+      expect(settings, contains('Usage Access'));
+      expect(settings, contains('ثبت ترافیک به تنهایی اثبات استفاده فعال'));
+      expect(settings, contains('query string'));
+    });
+
     test('AndroidManifest.xml and core manifest expose required capabilities', () {
       final String manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
@@ -401,7 +483,7 @@ void main() {
         contains('android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'),
       );
       expect(manifest, contains('.bg.VPNService'));
-      expect(manifest, contains('.bg.ProxyService'));
+      expect(manifest, isNot(contains('.bg.ProxyService')));
       expect(manifest, contains('.bg.TileService'));
       expect(manifest, contains('.bg.BootReceiver'));
       expect(manifest, contains('androidx.core.content.FileProvider'));
@@ -1678,7 +1760,6 @@ void main() {
         tray: TrayService(native),
         provisioner: provisioner,
         settings: const AppSettings(
-          corePreference: CorePreference.tun,
           selectionMode: SelectionMode.auto,
           autoFailover: true,
         ),
@@ -2330,6 +2411,184 @@ void main() {
       );
     });
 
+    test('نام بسته از مسیر APK استخراج و فعالیت پس زمینه Android حذف می شود', () {
+      final List<CoreActivitySample> apkSamples = ClashApi.parseConnections(
+        <String, dynamic>{
+          'connections': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'apk-reader',
+              'download': 2048,
+              'metadata': <String, dynamic>{
+                'host': 'example.org',
+                'destinationPort': '443',
+                'process': '10284',
+                'processPath':
+                    '/data/app/~~abc123/com.example.reader-XyZ_1234==/base.apk',
+              },
+            },
+          ],
+        },
+      );
+      expect(apkSamples, hasLength(1));
+      expect(apkSamples.single.process, 'com.example.reader');
+      expect(
+        ClashApi.friendlyProcessName(apkSamples.single.process),
+        'Example Reader',
+      );
+      expect(
+        ClashApi.sameProcess('com.android.chrome:renderer', 'com.android.chrome'),
+        isTrue,
+      );
+      final CoreActivitySample nonWebHost = ClashApi.parseConnections(
+        <String, dynamic>{
+          'connections': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'non-web-host',
+              'download': 4096,
+              'metadata': <String, dynamic>{
+                'host': 'docs.example.org',
+                'destinationPort': '5228',
+                'process': 'com.android.chrome',
+              },
+            },
+          ],
+        },
+      ).single;
+      expect(nonWebHost.host, 'docs.example.org');
+      expect(nonWebHost.destinationPort, 5228);
+
+      final ActivityMonitorBuffer buffer = ActivityMonitorBuffer();
+      buffer.recordConnections(
+        const <CoreActivitySample>[
+          CoreActivitySample(
+            id: 'background-app',
+            host: 'instagram.com',
+            process: 'com.instagram.android',
+            destinationPort: 443,
+            downBytes: 4096,
+          ),
+          CoreActivitySample(
+            id: 'foreground-browser',
+            host: 'm.youtube.com',
+            process: 'com.android.chrome',
+            destinationPort: 443,
+            downBytes: 2048,
+          ),
+          CoreActivitySample(
+            id: 'foreground-non-web',
+            host: 'docs.example.org',
+            process: 'com.android.chrome',
+            destinationPort: 5228,
+            downBytes: 4096,
+          ),
+        ],
+        foregroundProcess: 'com.android.chrome',
+        requireForeground: true,
+      );
+      final List<Map<String, dynamic>> payload = buffer.snapshotPayload();
+      expect(
+        payload.any((Map<String, dynamic> e) =>
+            e['category'] == 'app' && e['target'] == 'Instagram'),
+        isFalse,
+      );
+      expect(
+        payload.any((Map<String, dynamic> e) =>
+            e['category'] == 'app' && e['target'] == 'Google Chrome'),
+        isTrue,
+      );
+      expect(
+        payload.any((Map<String, dynamic> e) =>
+            e['category'] == 'site' && e['target'] == 'youtube.com'),
+        isTrue,
+      );
+      expect(
+        payload.any((Map<String, dynamic> e) =>
+            e['target'] == 'docs.example.org'),
+        isFalse,
+      );
+    });
+
+    test(
+      'activeConnections مسیر /connections را می خواند و فقط دامنه را برای پردازش پیش‌زمینه می فرستد',
+      () async {
+        final HttpServer server = await HttpServer.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        addTearDown(() => server.close(force: true));
+        final Completer<(String, String, String)> requestInfo =
+            Completer<(String, String, String)>();
+        server.listen((HttpRequest request) {
+          if (!requestInfo.isCompleted) {
+            requestInfo.complete((
+              request.method,
+              request.uri.path,
+              request.headers.value(HttpHeaders.authorizationHeader) ?? '',
+            ));
+          }
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode(<String, dynamic>{
+            'connections': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'loopback-browser-1',
+                'download': 4096,
+                'upload': 256,
+                'metadata': <String, dynamic>{
+                  'host':
+                      'https://www.example.com/private/path?token=must-not-be-sent',
+                  'destinationPort': '443',
+                  'processPath':
+                      r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+                },
+              },
+            ],
+          }));
+          unawaited(request.response.close());
+        });
+
+        final List<CoreActivitySample> samples =
+            await ClashApi.activeConnections(
+          port: server.port,
+          secret: 'test-secret',
+          timeout: const Duration(seconds: 2),
+        );
+        final (String, String, String) request =
+            await requestInfo.future.timeout(const Duration(seconds: 2));
+        expect(request.$1, 'GET');
+        expect(request.$2, '/connections');
+        expect(request.$3, 'Bearer test-secret');
+        expect(samples, hasLength(1));
+        expect(samples.single.host, 'example.com');
+        expect(samples.single.process, 'chrome.exe');
+
+        final ActivityMonitorBuffer buffer = ActivityMonitorBuffer();
+        buffer.recordConnections(samples);
+        expect(buffer.snapshotPayload(), isEmpty);
+        buffer.recordConnections(samples, foregroundProcess: 'telegram.exe');
+        expect(buffer.snapshotPayload(), isEmpty);
+        buffer.recordConnections(
+          samples,
+          foregroundProcess:
+              r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+        );
+        final List<Map<String, dynamic>> payload = buffer.snapshotPayload();
+        expect(
+          payload.any((Map<String, dynamic> item) =>
+              item['category'] == 'site' && item['target'] == 'example.com'),
+          isTrue,
+        );
+        expect(
+          payload.any((Map<String, dynamic> item) =>
+              item['category'] == 'app' && item['target'] == 'Google Chrome'),
+          isTrue,
+        );
+        final String encodedPayload = jsonEncode(payload);
+        expect(encodedPayload, isNot(contains('https://')));
+        expect(encodedPayload, isNot(contains('/private/path')));
+        expect(encodedPayload, isNot(contains('token=')));
+      },
+    );
+
     test('رصد فعالیت اندروید، ارسال گزارش پشتیبانی و عدم سرریز صفحه گزارش ها در عرض ۳۶۰', () async {
       AppLogger.instance.clear();
       ActivityMonitorBuffer.instance.clear();
@@ -2431,6 +2690,7 @@ void main() {
         resolvedLabels: const <String, String>{
           'com.samsung.android.rubin.app': ClashApi.ignoredProcessSentinel,
         },
+        requireForeground: false,
       );
       buf.recordConnections(<CoreActivitySample>[
         const CoreActivitySample(
@@ -2447,12 +2707,12 @@ void main() {
           downBytes: 512,
           upBytes: 128,
         ),
-      ]);
+      ], requireForeground: false);
       final List<Map<String, dynamic>> snapshot = buf.snapshotPayload();
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Instagram'), isTrue);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Google Chrome'), isTrue);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'youtube.com'), isTrue);
-      // Only browser-opened sites are recorded; mobile app API domains and background telemetry are excluded.
+      // Browser connection domains are distinct from app API traffic; background telemetry is excluded.
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'instagram.com'), isFalse);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'yektanet.com'), isFalse);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'prefetch.example.com'), isFalse);
@@ -2789,7 +3049,7 @@ void main() {
         sound: _FakeSound(),
         tray: TrayService(native),
         provisioner: provisioner,
-        settings: const AppSettings(corePreference: CorePreference.tun),
+        settings: const AppSettings(),
         securityGuard: () => scanGate.future,
       );
       controller.addListener(() {
@@ -2820,7 +3080,7 @@ void main() {
         sound: _FakeSound(),
         tray: TrayService(native),
         provisioner: provisioner,
-        settings: const AppSettings(corePreference: CorePreference.tun),
+        settings: const AppSettings(),
         securityGuard: () => slowScan.future,
       );
       addTearDown(cancellable.dispose);
@@ -2856,7 +3116,6 @@ void main() {
         tray: TrayService(native),
         provisioner: provisioner,
         settings: const AppSettings(
-          corePreference: CorePreference.tun,
           selectionMode: SelectionMode.manual,
         ),
         securityGuard: () => scanGate.future,
@@ -3264,7 +3523,6 @@ void main() {
         preparedLinks: links,
         fullSettings: fullSettings,
         stickyMinutes: 15,
-        serviceMode: 'vpn',
         hasBlockPage: true,
         localRuleSetPaths: <String, String>{'geosite-ir': ruleFile.path},
       );
@@ -3346,7 +3604,6 @@ void main() {
         preparedLinks: <String>[links.first],
         fullSettings: fullSettings,
         stickyMinutes: 15,
-        serviceMode: 'vpn',
         hasBlockPage: true,
         localRuleSetPaths: <String, String>{'geosite-ir': ruleFile.path},
       );
@@ -3520,13 +3777,14 @@ void main() {
         sound: sound,
         tray: TrayService(native),
         provisioner: provisioner,
-        settings: const AppSettings(
-          corePreference: CorePreference.systemProxy,
-          serviceMode: InboundServiceMode.proxy,
-          tunMode: false,
-          mixedPort: 12334,
-          autoFailover: true,
-        ),
+        settings: AppSettings.fromJson(<String, dynamic>{
+          'corePreference': 'systemProxy',
+          'serviceMode': 'proxy',
+          'modeChoiceExplicit': true,
+          'tunMode': false,
+          'mixedPort': 12334,
+          'autoFailover': true,
+        }),
       );
       addTearDown(() async {
         controller.dispose();
@@ -3552,6 +3810,11 @@ void main() {
       expect(controller.status, VpnStatus.connected);
       expect(native.startCalls.length, 1);
       expect(native.startCalls.first.enableRawConfig, isFalse);
+      final Map<String, dynamic> tunnelSettings = jsonDecode(
+        native.startCalls.first.settingsJson,
+      ) as Map<String, dynamic>;
+      expect(tunnelSettings['enable-tun'], isTrue);
+      expect(tunnelSettings['set-system-proxy'], isFalse);
 
       // 2) Unexpected stop with EMPTY status message still triggers _reconnect(),
       //    and the recovery boot uses 1-shot cached runtime-android.json with enableRawConfig: true and 0 hotReloads.
@@ -3824,8 +4087,8 @@ class _RecoveryCoreNative extends _ImmediateConnectNative {
   _RecoveryCoreNative(this._dataRoot);
 
   final String _dataRoot;
-  final List<({String configPath, bool enableRawConfig})> startCalls =
-      <({String configPath, bool enableRawConfig})>[];
+  final List<({String configPath, String settingsJson, bool enableRawConfig})>
+      startCalls = <({String configPath, String settingsJson, bool enableRawConfig})>[];
   int hotReloadCallsOnRaw = 0;
 
   @override
@@ -3833,10 +4096,13 @@ class _RecoveryCoreNative extends _ImmediateConnectNative {
     required String configPath,
     required String settingsJson,
     required String profileName,
-    String serviceMode = 'vpn',
     bool enableRawConfig = false,
   }) async {
-    startCalls.add((configPath: configPath, enableRawConfig: enableRawConfig));
+    startCalls.add((
+      configPath: configPath,
+      settingsJson: settingsJson,
+      enableRawConfig: enableRawConfig,
+    ));
     final String sep = Platform.pathSeparator;
     final File currentConfig =
         File('$_dataRoot${sep}work${sep}data${sep}current-config.json');
@@ -3887,7 +4153,7 @@ class _RecoveryCoreNative extends _ImmediateConnectNative {
         const AndroidServiceEvent(type: 'status', status: 'Started'),
       );
     });
-    return <String, dynamic>{'ok': true, 'serviceMode': serviceMode};
+    return <String, dynamic>{'ok': true, 'serviceMode': 'vpn'};
   }
 
   @override
@@ -4087,7 +4353,6 @@ class _TestCoreNative extends _FakeNative {
     required String configPath,
     required String settingsJson,
     required String profileName,
-    String serviceMode = 'vpn',
     bool enableRawConfig = false,
   }) async {
     startedConfigPaths.add(configPath);
@@ -4098,7 +4363,7 @@ class _TestCoreNative extends _FakeNative {
       'stopping': false,
     };
     scheduleMicrotask(() => onStartEmit?.call());
-    return <String, dynamic>{'ok': true, 'serviceMode': serviceMode};
+    return <String, dynamic>{'ok': true, 'serviceMode': 'vpn'};
   }
 
   @override

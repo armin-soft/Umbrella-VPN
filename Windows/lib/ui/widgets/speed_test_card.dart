@@ -41,7 +41,7 @@ class SpeedTestCard extends StatelessWidget {
           if (vpn.speedTesting) OutlinedButton(onPressed: withUiClick(context, vpn.cancelSpeedTest), child: const Text('لغو آزمایش')),
         ]),
         const Divider(height: AppMetrics.space6),
-        const Text('نشت دی ان اس: نتیجه ای ثبت نشده است. تایید اتصال امن و آزمایش سرعت، نبود نشت دی ان اس یا پوشش همه برنامه ها را ثابت نمی کنند. آزمایش مرورگر را در حالت تونل انجام دهید؛ مرورگر نباید قانون «مستقیم» داشته باشد. حالت پروکسی سیستمی همه دی ان اس ویندوز را پوشش نمی دهد.'),
+        const Text('نشت دی ان اس: نتیجه ای ثبت نشده است. تایید اتصال امن و آزمایش سرعت، نبود نشت دی ان اس یا پوشش همه برنامه ها را ثابت نمی کنند. آزمایش مرورگر را پس از اتصال تونل کامل انجام دهید؛ مرورگر نباید قانون «مستقیم» داشته باشد.'),
         Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
           icon: const Icon(Icons.open_in_new_rounded), label: const Text('آزمون مستقل دی ان اس در مرورگر'),
           onPressed: !connected ? null : withUiClick(context, () async {

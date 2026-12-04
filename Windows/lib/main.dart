@@ -200,11 +200,9 @@ Future<void> main(List<String> arguments) async {
           );
         }
         final SecurityScanResult scan = await security.ensureCleanBeforeConnect();
-        final List<SecurityThreat> blocking = settings.settings.tunMode
-            ? scan.threats
-                .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
-                .toList()
-            : scan.threats;
+        final List<SecurityThreat> blocking = scan.threats
+            .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+            .toList();
         if (blocking.isEmpty) {
           return '';
         }

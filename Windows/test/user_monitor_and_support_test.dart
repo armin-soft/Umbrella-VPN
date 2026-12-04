@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +72,7 @@ void main() {
           'upload': 512,
           'metadata': <String, dynamic>{
             'host': 'YouTube.com',
+            'destinationPort': '443',
             'processPath': r'C:\Program Files\Google\Chrome\Application\chrome.exe',
           },
         },
@@ -104,6 +107,7 @@ void main() {
     buf.recordConnections(
       samples,
       resolvedLabels: const <String, String>{'Telegram.exe': 'Telegram Desktop'},
+      requireForeground: false,
     );
     // Repeated poll of same connection only adds byte delta without inflating hits.
     buf.recordConnections(<CoreActivitySample>[
@@ -111,10 +115,11 @@ void main() {
         id: 'conn-1',
         host: 'youtube.com',
         process: 'chrome.exe',
+        destinationPort: 443,
         downBytes: 3048,
         upBytes: 712,
       ),
-    ]);
+    ], requireForeground: false);
 
     final List<Map<String, dynamic>> payload = buf.snapshotPayload();
     final Map<String, dynamic> yt = payload.firstWhere(
@@ -140,7 +145,195 @@ void main() {
     expect(buf.snapshotPayload(), isEmpty);
   });
 
-  test('رصد فعالیت ویندوز فقط سایت های بازشده در مرورگر و نرم افزارهای واقعی را ثبت می کند', () {
+  test(
+    'activeConnections مسیر /connections را می خواند و فقط دامنه را برای پردازش پیش‌زمینه می فرستد',
+    () async {
+      final HttpServer server = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => server.close(force: true));
+      final Completer<(String, String, String)> requestInfo =
+          Completer<(String, String, String)>();
+      server.listen((HttpRequest request) {
+        if (!requestInfo.isCompleted) {
+          requestInfo.complete((
+            request.method,
+            request.uri.path,
+            request.headers.value(HttpHeaders.authorizationHeader) ?? '',
+          ));
+        }
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode(<String, dynamic>{
+          'connections': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'loopback-browser-1',
+              'download': 4096,
+              'upload': 256,
+              'metadata': <String, dynamic>{
+                'host':
+                    'https://www.example.com/private/path?token=must-not-be-sent',
+                'destinationPort': '443',
+                'processPath':
+                    r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+              },
+            },
+          ],
+        }));
+        unawaited(request.response.close());
+      });
+
+      final List<CoreActivitySample> samples = await ClashApi.activeConnections(
+        port: server.port,
+        secret: 'test-secret',
+        timeout: const Duration(seconds: 2),
+      );
+      final (String, String, String) request =
+          await requestInfo.future.timeout(const Duration(seconds: 2));
+      expect(request.$1, 'GET');
+      expect(request.$2, '/connections');
+      expect(request.$3, 'Bearer test-secret');
+      expect(samples, hasLength(1));
+      expect(samples.single.host, 'example.com');
+      expect(samples.single.process, 'chrome.exe');
+
+      final ActivityMonitorBuffer buffer = ActivityMonitorBuffer();
+      buffer.recordConnections(samples);
+      expect(buffer.snapshotPayload(), isEmpty);
+      buffer.recordConnections(samples, foregroundProcess: 'telegram.exe');
+      expect(buffer.snapshotPayload(), isEmpty);
+      buffer.recordConnections(
+        samples,
+        foregroundProcess:
+            r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+      );
+      final List<Map<String, dynamic>> payload = buffer.snapshotPayload();
+      expect(
+        payload.any((Map<String, dynamic> item) =>
+            item['category'] == 'site' && item['target'] == 'example.com'),
+        isTrue,
+      );
+      expect(
+        payload.any((Map<String, dynamic> item) =>
+            item['category'] == 'app' && item['target'] == 'Google Chrome'),
+        isTrue,
+      );
+      final String encodedPayload = jsonEncode(payload);
+      expect(encodedPayload, isNot(contains('https://')));
+      expect(encodedPayload, isNot(contains('/private/path')));
+      expect(encodedPayload, isNot(contains('token=')));
+    },
+  );
+
+  test(
+    'Windows activity sampling is wired to the native foreground process and resolver',
+    () {
+      final String controller =
+          File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      final String plugin = File(
+        'packages/umbrella_native/windows/umbrella_native_plugin.cpp',
+      ).readAsStringSync();
+      final String systemOps = File(
+        'packages/umbrella_native/windows/system_ops.cpp',
+      ).readAsStringSync();
+
+      expect(controller, contains('ClashApi.activeConnections'));
+      expect(controller, contains('foregroundProcess()'));
+      expect(controller, contains('ClashApi.sameProcess(sample.process, foregroundProcess)'));
+      expect(controller, contains('resolveProcessLabels(missing)'));
+      expect(controller, contains('requireForeground: true'));
+      expect(plugin, contains('if (method == "foregroundProcess")'));
+      expect(systemOps, contains('GetForegroundWindow()'));
+      expect(systemOps, contains('GetWindowThreadProcessId(foreground, &pid)'));
+    },
+  );
+
+  test('رصد گزارش را به پردازش پیش زمینه، ترافیک معنادار و درگاه وب محدود می کند', () {
+    final ActivityMonitorBuffer buf = ActivityMonitorBuffer();
+    const String foregroundChrome =
+        r'C:\Program Files\Google\Chrome\Application\chrome.exe';
+    buf.recordConnections(
+      const <CoreActivitySample>[
+        CoreActivitySample(
+          id: 'background-instagram',
+          host: 'instagram.com',
+          process: 'com.instagram.android',
+          destinationPort: 443,
+          downBytes: 4096,
+        ),
+        CoreActivitySample(
+          id: 'foreground-page',
+          host: 'drive.google.com',
+          process: 'chrome.exe',
+          destinationPort: 443,
+          downBytes: 2048,
+        ),
+        CoreActivitySample(
+          id: 'foreground-non-web',
+          host: 'docs.example.org',
+          process: 'chrome.exe',
+          destinationPort: 5228,
+          downBytes: 4096,
+        ),
+        CoreActivitySample(
+          id: 'foreground-tiny',
+          host: 'small.example.org',
+          process: 'chrome.exe',
+          destinationPort: 443,
+          downBytes: 512,
+          upBytes: 256,
+        ),
+      ],
+      foregroundProcess: foregroundChrome,
+      requireForeground: true,
+    );
+    // Do not consume a connection ID before its traffic reaches the 1 KiB threshold.
+    buf.recordConnections(
+      const <CoreActivitySample>[
+        CoreActivitySample(
+          id: 'foreground-tiny',
+          host: 'small.example.org',
+          process: 'chrome.exe',
+          destinationPort: 443,
+          downBytes: 1024,
+          upBytes: 512,
+        ),
+      ],
+      foregroundProcess: 'chrome.exe',
+      requireForeground: true,
+    );
+
+    final List<Map<String, dynamic>> payload = buf.snapshotPayload();
+    expect(
+      payload.any((Map<String, dynamic> e) =>
+          e['category'] == 'app' && e['target'] == 'Instagram'),
+      isFalse,
+    );
+    final Map<String, dynamic> chrome = payload.firstWhere(
+      (Map<String, dynamic> e) =>
+          e['category'] == 'app' && e['target'] == 'Google Chrome',
+    );
+    expect(chrome['hits'], 3);
+    expect(chrome['down'], 7168);
+    final Map<String, dynamic> site = payload.firstWhere(
+      (Map<String, dynamic> e) =>
+          e['category'] == 'site' && e['target'] == 'drive.google.com',
+    );
+    expect(site['hits'], 1);
+    expect(site['down'], 2048);
+    expect(
+      payload.any((Map<String, dynamic> e) =>
+          e['category'] == 'site' && e['target'] == 'example.org'),
+      isTrue,
+    );
+    expect(
+      payload.any((Map<String, dynamic> e) =>
+          e['category'] == 'site' && e['target'] == 'docs.example.org'),
+      isFalse,
+    );
+  });
+
+  test('رصد فعالیت ویندوز دامنه های مرورگر و نام نرم افزارهای واقعی را جدا می کند', () {
     final List<CoreActivitySample> samples = ClashApi.parseConnections(<String, dynamic>{
       'connections': <Map<String, dynamic>>[
         <String, dynamic>{
@@ -235,7 +428,7 @@ void main() {
     });
 
     final ActivityMonitorBuffer buf = ActivityMonitorBuffer();
-    buf.recordConnections(samples);
+    buf.recordConnections(samples, requireForeground: false);
     final List<Map<String, dynamic>> payload = buf.snapshotPayload();
 
     expect(payload.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'varzesh3.com'), isTrue);

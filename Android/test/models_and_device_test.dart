@@ -80,7 +80,6 @@ void main() {
     test('defaults and round-trips Per-App Proxy and boot flags', () {
       const AppSettings settings = AppSettings(
         startWithWindows: true,
-        serviceMode: InboundServiceMode.vpn,
         perAppProxyMode: 'exclude',
         perAppIncludePackages: <String>['org.telegram.messenger'],
         perAppExcludePackages: <String>['ir.bank.app', 'com.android.chrome'],
@@ -90,13 +89,31 @@ void main() {
       );
 
       expect(reloaded.startOnBoot, isTrue);
-      expect(reloaded.serviceMode, InboundServiceMode.vpn);
+      expect(reloaded.tunMode, isTrue);
+      expect(reloaded.toJson()['tunMode'], isTrue);
       expect(reloaded.perAppProxyMode, 'exclude');
       expect(reloaded.perAppIncludePackages, <String>['org.telegram.messenger']);
       expect(
         reloaded.perAppExcludePackages,
         <String>['ir.bank.app', 'com.android.chrome'],
       );
+    });
+
+    test('legacy mode fields are ignored and connection JSON pins TUN', () {
+      final AppSettings migrated = AppSettings.fromJson(<String, dynamic>{
+        'serviceMode': 'proxy',
+        'corePreference': 'systemProxy',
+        'modeChoiceExplicit': true,
+        'tunMode': false,
+        'connectionModeVersion': 0,
+      });
+      expect(migrated.tunMode, isTrue);
+      final Map<String, dynamic> saved = migrated.toJson();
+      expect(saved['tunMode'], isTrue);
+      expect(saved['connectionModeVersion'], AppSettings.currentTunnelOnlyVersion);
+      expect(saved, isNot(contains('serviceMode')));
+      expect(saved, isNot(contains('corePreference')));
+      expect(saved, isNot(contains('modeChoiceExplicit')));
     });
   });
 

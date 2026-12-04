@@ -2901,8 +2901,24 @@ return substr($NormalizedHost, 0, 180);
 public static function normalizeAppDisplayName(string $Raw): string {
 $Normalized = trim(str_replace('\\', '/', $Raw));
 if ($Normalized === '') return '';
+$AndroidPackagePattern = '/^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+$/i';
+if (str_contains($Normalized, '/')) {
+$Segments = explode('/', $Normalized);
+$HasApkPath = str_ends_with(strtolower($Normalized), '.apk')
+|| str_contains(strtolower($Normalized), '/data/app/');
+if ($HasApkPath) {
+foreach (array_reverse($Segments) as $Segment) {
+$Candidate = trim((string)preg_replace('/-(?:[a-z0-9_=]{4,}|[0-9]+)$/i', '', trim($Segment)));
+if (in_array(strtolower($Candidate), ['base.apk', 'split_config.apk', 'app_process', 'app_process32', 'app_process64', 'zygote', 'zygote64'], true)) continue;
+if (preg_match($AndroidPackagePattern, $Candidate) === 1) {
+$Normalized = $Candidate;
+break;
+}
+}
+}
 if (str_contains($Normalized, '/')) {
 $Normalized = trim(basename($Normalized));
+}
 }
 if ($Normalized === '' || ctype_digit($Normalized)) return '';
 $TrimmedIp = trim($Normalized, '[]');
@@ -2915,6 +2931,9 @@ $Normalized = $BaseColon;
 }
 
 $Lower = strtolower($Normalized);
+if (in_array($Lower, ['base.apk', 'split_config.apk', 'app_process', 'app_process32', 'app_process64', 'zygote', 'zygote64'], true)) {
+return '';
+}
 foreach (['sing-box', 'hiddify', 'umbrella_vpn', 'umbrella-vpn', 'umbrella.exe', 'umbrellacore', 'ir.umbrella.vpn', 'clash', 'mihomo', 'xray'] as $Ignored) {
 if ($Lower === $Ignored || str_starts_with($Lower, $Ignored . '.')) {
 return '';
@@ -3187,12 +3206,30 @@ $Spaced = str_replace(['_', '-'], ' ', $Base);
 $Titled = ucwords($Spaced);
 return function_exists('mb_substr') ? mb_substr($Titled, 0, 120, 'UTF-8') : substr($Titled, 0, 120);
 }
-if (preg_match('/^(?:com|org|net|ir|io|app|me|cab|tv|us|co|dev|chat|ai|xyz|pro)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$/', $Lower) === 1) {
-$Parts = array_values(array_filter(explode('.', $Lower), static fn(string $P): bool => !in_array($P, ['com', 'org', 'net', 'ir', 'io', 'app', 'me', 'cab', 'tv', 'us', 'co', 'dev', 'chat', 'ai', 'xyz', 'pro', 'android', 'mobile', 'messenger', 'client', 'apps', 'google'], true)));
-if ($Parts !== []) {
-$Label = ucwords(str_replace('_', ' ', implode(' ', array_slice($Parts, 0, 2))));
+if (preg_match($AndroidPackagePattern, $Lower) === 1) {
+static $PackageNamespaceTokens = [
+'com' => true, 'org' => true, 'net' => true, 'ir' => true, 'io' => true,
+'app' => true, 'me' => true, 'cab' => true, 'tv' => true, 'us' => true,
+'co' => true, 'dev' => true, 'chat' => true, 'ai' => true, 'xyz' => true,
+'pro' => true, 'android' => true, 'ios' => true, 'mobile' => true,
+'messenger' => true, 'client' => true, 'apps' => true, 'google' => true,
+'in' => true, 'uk' => true, 'de' => true, 'fr' => true, 'es' => true,
+'it' => true, 'nl' => true, 'br' => true, 'ru' => true, 'cn' => true,
+'jp' => true, 'kr' => true, 'au' => true, 'ca' => true, 'mx' => true,
+'id' => true, 'sg' => true, 'tr' => true, 'pl' => true, 'se' => true,
+'no' => true, 'dk' => true, 'fi' => true, 'ua' => true, 'za' => true,
+'eu' => true, 'be' => true, 'at' => true, 'ch' => true, 'tw' => true,
+'th' => true, 'vn' => true, 'ar' => true, 'cl' => true, 'shopping' => true,
+'launcher' => true, 'service' => true, 'services' => true, 'sdk' => true,
+];
+$Parts = array_values(array_filter(
+explode('.', $Lower),
+static fn(string $Part): bool => !isset($PackageNamespaceTokens[$Part])
+));
+$LabelParts = array_slice($Parts, 0, 2);
+if ($LabelParts === []) return '';
+$Label = ucwords(str_replace('_', ' ', implode(' ', $LabelParts)));
 return function_exists('mb_substr') ? mb_substr($Label, 0, 120, 'UTF-8') : substr($Label, 0, 120);
-}
 }
 $Cleaned = trim(preg_replace('/\s+/u', ' ', $Normalized) ?? $Normalized);
 return function_exists('mb_substr') ? mb_substr($Cleaned, 0, 120, 'UTF-8') : substr($Cleaned, 0, 120);

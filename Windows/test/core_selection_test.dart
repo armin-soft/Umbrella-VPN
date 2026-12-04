@@ -73,48 +73,37 @@ void main() {
     });
   });
 
-  group('حالت اتصال', () {
-    test('هسته یکی است؛ انتخاب کاربر حالت عبور ترافیک است', () {
-      // هسته هیدیفای تنها هسته نسخه است، پس گزینه «کدام هسته» وجود ندارد.
-      expect(CorePreference.values, <CorePreference>[
-        CorePreference.auto,
-        CorePreference.tun,
-        CorePreference.systemProxy,
-      ]);
-    });
+  group('سیاست اتصال تونل کامل', () {
+    test('مقادیر legacy نادیده گرفته می شوند و JSON فقط TUN را ذخیره می کند', () {
+      final AppSettings restored = AppSettings.fromJson(<String, dynamic>{
+        'serviceMode': 'proxy',
+        'corePreference': 'systemProxy',
+        'modeChoiceExplicit': true,
+        'tunMode': false,
+        'connectionModeVersion': 0,
+        'serverRegionCode': 'ca',
+      });
 
-    test('هر حالت آیکون و نام خودش را دارد', () {
-      final Set<IconData> icons =
-          CorePreference.values.map((CorePreference item) => item.icon).toSet();
-      final Set<String> names =
-          CorePreference.values.map((CorePreference item) => item.faName).toSet();
-      expect(icons.length, CorePreference.values.length);
-      expect(names.length, CorePreference.values.length);
-    });
-
-    test('همه حالت ها در دسترس اند و نام و توضیح فارسی دارند', () {
-      for (final CorePreference item in CorePreference.values) {
-        expect(item.available, isTrue);
-        expect(item.faName.trim(), isNotEmpty);
-        expect(item.description.trim(), isNotEmpty);
+      expect(restored.tunMode, isTrue);
+      expect(restored.serverRegionCode, 'ca');
+      final Map<String, dynamic> json = restored.toJson();
+      expect(json['tunMode'], isTrue);
+      expect(
+        json['connectionModeVersion'],
+        AppSettings.currentTunnelOnlyVersion,
+      );
+      for (final String legacyKey in <String>[
+        'serviceMode',
+        'corePreference',
+        'modeChoiceExplicit',
+      ]) {
+        expect(json, isNot(contains(legacyKey)));
       }
     });
 
-    test('حالت خودکار و تونل، تونل کامل را ترجیح می دهند', () {
-      expect(CorePreference.auto.prefersTun, isTrue);
-      expect(CorePreference.tun.prefersTun, isTrue);
-      expect(CorePreference.systemProxy.prefersTun, isFalse);
-    });
-  });
-
-  group('تنظیمات هسته', () {
-    test('پیش فرض خودکار است و در JSON ذخیره و خوانده می شود', () {
+    test('default policy is TUN-only and regional preferences remain independent', () {
       const AppSettings settings = AppSettings();
-      expect(settings.corePreference, CorePreference.auto);
-      final AppSettings saved =
-          settings.copyWith(corePreference: CorePreference.tun);
-      final AppSettings restored = AppSettings.fromJson(saved.toJson());
-      expect(restored.corePreference, CorePreference.tun);
+      expect(settings.tunMode, isTrue);
       final AppSettings regional = settings.copyWith(serverRegionCode: 'ca');
       final AppSettings restoredRegion = AppSettings.fromJson(regional.toJson());
       expect(restoredRegion.serverRegionCode, 'ca');

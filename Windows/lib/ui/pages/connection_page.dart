@@ -365,13 +365,7 @@ class _ServerCard extends StatelessWidget {
             stacked: false,
             icon: Icons.wifi_tethering_rounded,
             label: 'حالت اتصال',
-            value: Fa.num(
-              has
-                  ? (settings.settings.tunMode
-                      ? 'تونل کامل'
-                      : 'پروکسی سیستمی')
-                  : '—',
-            ),
+            value: Fa.num(has ? 'تونل کامل' : '—'),
           ),
           const Divider(height: AppMetrics.space4),
           InfoRow(

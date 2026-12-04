@@ -1257,6 +1257,14 @@ std::string SystemOps::ProcessNameOf(int pid) {
   return name;
 }
 
+std::string SystemOps::ForegroundProcessName() {
+  const HWND foreground = GetForegroundWindow();
+  if (foreground == nullptr) return std::string();
+  DWORD pid = 0;
+  GetWindowThreadProcessId(foreground, &pid);
+  return pid > 0 ? ProcessNameOf(static_cast<int>(pid)) : std::string();
+}
+
 std::string SystemOps::ProcessPathOf(int pid) {
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                static_cast<DWORD>(pid));
@@ -1520,52 +1528,6 @@ bool SystemOps::DisableSystemProxy() {
   if (was_enabled || had_override) {
     NotifyProxySettingsChangedFast();
   }
-  return true;
-}
-
-bool SystemOps::SetSystemProxy(const std::string& host, int port) {
-  shutdown_clean_.store(false, std::memory_order_release);
-  if (host.empty() || port <= 0 || port > 65535) {
-    return false;
-  }
-  const std::wstring entry = ToWide(host + ":" + std::to_string(port));
-  if (entry.empty()) {
-    return false;
-  }
-  HKEY key = nullptr;
-  if (RegOpenKeyExW(HKEY_CURRENT_USER,
-                    L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet "
-                    L"Settings",
-                    0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) {
-    return false;
-  }
-  // Write server and bypass entries before enabling ProxyEnable so a failed
-  // registry write never leaves Internet Settings pointing at a half-applied
-  // proxy configuration.
-  const LSTATUS server_status = RegSetValueExW(
-      key, L"ProxyServer", 0, REG_SZ,
-      reinterpret_cast<const BYTE*>(entry.c_str()),
-      static_cast<DWORD>((entry.size() + 1) * sizeof(wchar_t)));
-  // Loopback and the local network must never go through the tunnel proxy,
-  // otherwise the app cannot reach its own core.
-  const std::wstring bypass = L"<local>;127.0.0.1;localhost;::1";
-  const LSTATUS override_status = RegSetValueExW(
-      key, L"ProxyOverride", 0, REG_SZ,
-      reinterpret_cast<const BYTE*>(bypass.c_str()),
-      static_cast<DWORD>((bypass.size() + 1) * sizeof(wchar_t)));
-  DWORD one = 1;
-  const LSTATUS enable_status =
-      (server_status == ERROR_SUCCESS && override_status == ERROR_SUCCESS)
-          ? RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
-                           reinterpret_cast<const BYTE*>(&one), sizeof(one))
-          : ERROR_ACCESS_DENIED;
-  RegCloseKey(key);
-  if (server_status != ERROR_SUCCESS || override_status != ERROR_SUCCESS ||
-      enable_status != ERROR_SUCCESS) {
-    return false;
-  }
-  InternetSetOptionW(nullptr, INTERNET_OPTION_SETTINGS_CHANGED, nullptr, 0);
-  InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH, nullptr, 0);
   return true;
 }
 

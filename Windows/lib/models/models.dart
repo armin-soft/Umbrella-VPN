@@ -2693,55 +2693,6 @@ class GeoInfo {
   static const GeoInfo empty = GeoInfo();
 }
 
-/// حالت اتصال که کاربر انتخاب می کند.
-///
-/// هسته یکی است (موتور هسته)؛ انتخاب کاربر فقط تعیین می کند ترافیک چطور از
-/// هسته رد شود. حالت «خودکار» اول تونل کامل را امتحان می کند و اگر نشد پروکسی
-/// سیستمی.
-enum CorePreference { auto, tun, systemProxy }
-
-extension CorePreferenceX on CorePreference {
-  String get faName {
-    switch (this) {
-      case CorePreference.auto:
-        return 'خودکار';
-      case CorePreference.tun:
-        return 'تونل کامل';
-      case CorePreference.systemProxy:
-        return 'پروکسی سیستمی';
-    }
-  }
-
-  String get description {
-    switch (this) {
-      case CorePreference.auto:
-        return 'اول تونل کامل، اگر نشد پروکسی سیستمی';
-      case CorePreference.tun:
-        return 'تمام ترافیک ویندوز از کارت شبکه مجازی هسته رد می شود';
-      case CorePreference.systemProxy:
-        return 'پروکسی ویندوز روی پورت محلی هسته تنظیم می شود';
-    }
-  }
-
-  /// آیکون ساده حالت؛ در رابط کاربری به جای تصویر لوگو استفاده می شود.
-  IconData get icon {
-    switch (this) {
-      case CorePreference.auto:
-        return Icons.auto_awesome_rounded;
-      case CorePreference.tun:
-        return Icons.shield_rounded;
-      case CorePreference.systemProxy:
-        return Icons.lan_rounded;
-    }
-  }
-
-  /// همه حالت ها با همین نسخه کار می کنند.
-  bool get available => true;
-
-  /// تونل کامل به دسترسی مدیر نیاز دارد؛ بدون آن پروکسی سیستمی می آید.
-  bool get prefersTun => this == CorePreference.tun || this == CorePreference.auto;
-}
-
 enum SelectionMode { auto, roundRobin, consistentHash, stickySession, manual }
 
 /// حالت هایی که در منوی برنامه نشان داده می شوند.
@@ -2956,7 +2907,6 @@ class AppSettings {
     this.autoConnect = false,
     this.killSwitch = false,
     this.freeCorePorts = true,
-    this.tunMode = true,
     this.startWithWindows = false,
     this.minimizeToTray = true,
     this.closeToTray = true,
@@ -2964,8 +2914,6 @@ class AppSettings {
     this.notificationsEnabled = true,
     this.batteryOptimization = true,
     this.selectionMode = SelectionMode.auto,
-    this.corePreference = CorePreference.auto,
-    this.serviceMode = InboundServiceMode.vpn,
     this.autoFailover = true,
     this.stickyMinutes = 30,
     this.tunStack = TunStack.auto,
@@ -3006,7 +2954,6 @@ class AppSettings {
     this.pingIntervalSeconds = 120,
     this.turboMode = false,
     this.logLevel = CoreLogLevel.defaultLevel,
-    this.modeChoiceExplicit = false,
     this.showCli = false,
   });
 
@@ -3022,8 +2969,6 @@ class AppSettings {
   /// فیلترشکن بسته می شوند، نه هر برنامه ای.
   final bool freeCorePorts;
 
-  /// تونل کامل با کارت شبکه مجازی به جای پروکسی سیستمی.
-  final bool tunMode;
   final bool startWithWindows;
   final bool minimizeToTray;
   final bool closeToTray;
@@ -3032,11 +2977,6 @@ class AppSettings {
   final bool batteryOptimization;
   final SelectionMode selectionMode;
 
-  /// هسته انتخابی کاربر؛ خودکار یعنی زنجیره پیش فرض.
-  final CorePreference corePreference;
-
-  /// حالت سرویس ورودی هسته (`پروکسی` / `پروکسی سیستم` / `VPN`).
-  final InboundServiceMode serviceMode;
   final bool autoFailover;
   final int stickyMinutes;
   final TunStack tunStack;
@@ -3081,10 +3021,6 @@ class AppSettings {
   final bool turboMode;
   final String logLevel;
 
-  /// کاربر خودش حالت اتصال (تونل یا پروکسی) را انتخاب کرده است؟ تا وقتی
-  /// انتخاب نکرده، پیش فرض برنامه (تونل کامل) اعمال می شود.
-  final bool modeChoiceExplicit;
-
   /// پنجره Umbrella CLI هنگام اتصال باز شود.
   final bool showCli;
 
@@ -3093,7 +3029,6 @@ class AppSettings {
     bool? autoConnect,
     bool? killSwitch,
     bool? freeCorePorts,
-    bool? tunMode,
     bool? startWithWindows,
     bool? minimizeToTray,
     bool? closeToTray,
@@ -3101,8 +3036,6 @@ class AppSettings {
     bool? notificationsEnabled,
     bool? batteryOptimization,
     SelectionMode? selectionMode,
-    CorePreference? corePreference,
-    InboundServiceMode? serviceMode,
     bool? autoFailover,
     int? stickyMinutes,
     TunStack? tunStack,
@@ -3143,7 +3076,6 @@ class AppSettings {
     int? pingIntervalSeconds,
     bool? turboMode,
     String? logLevel,
-    bool? modeChoiceExplicit,
     bool? showCli,
   }) {
     final Ipv6RouteMode nextIpv6Mode = ipv6RouteMode ??
@@ -3158,7 +3090,6 @@ class AppSettings {
       autoConnect: autoConnect ?? this.autoConnect,
       killSwitch: killSwitch ?? this.killSwitch,
       freeCorePorts: freeCorePorts ?? this.freeCorePorts,
-      tunMode: tunMode ?? this.tunMode,
       startWithWindows: startWithWindows ?? this.startWithWindows,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
       closeToTray: closeToTray ?? this.closeToTray,
@@ -3166,8 +3097,6 @@ class AppSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       batteryOptimization: batteryOptimization ?? this.batteryOptimization,
       selectionMode: selectionMode ?? this.selectionMode,
-      corePreference: corePreference ?? this.corePreference,
-      serviceMode: serviceMode ?? this.serviceMode,
       autoFailover: autoFailover ?? this.autoFailover,
       stickyMinutes: stickyMinutes ?? this.stickyMinutes,
       tunStack: tunStack ?? this.tunStack,
@@ -3210,12 +3139,15 @@ class AppSettings {
       pingIntervalSeconds: pingIntervalSeconds ?? this.pingIntervalSeconds,
       turboMode: turboMode ?? this.turboMode,
       logLevel: logLevel ?? this.logLevel,
-      modeChoiceExplicit: modeChoiceExplicit ?? this.modeChoiceExplicit,
       showCli: showCli ?? this.showCli,
     );
   }
 
   static const int currentCoreDefaultsVersion = 1;
+  static const int currentTunnelOnlyVersion = 1;
+
+  /// Connection is a fixed full-device TUN policy; legacy mode keys are never authoritative.
+  bool get tunMode => true;
 
   static String normalizeHttpsAdFilterMode(String raw) =>
       raw.trim().toLowerCase() == 'broad' ? 'broad' : 'smart';
@@ -3225,7 +3157,8 @@ class AppSettings {
         'autoConnect': autoConnect,
         'killSwitch': killSwitch,
         'freeCorePorts': freeCorePorts,
-        'tunMode': tunMode,
+        'tunMode': true,
+        'connectionModeVersion': currentTunnelOnlyVersion,
         'startWithWindows': startWithWindows,
         'minimizeToTray': minimizeToTray,
         'closeToTray': closeToTray,
@@ -3233,8 +3166,6 @@ class AppSettings {
         'notificationsEnabled': notificationsEnabled,
         'batteryOptimization': batteryOptimization,
         'selectionMode': selectionMode.name,
-        'corePreference': corePreference.name,
-        'serviceMode': serviceMode.name,
         'autoFailover': autoFailover,
         'stickyMinutes': stickyMinutes,
         'tunStack': tunStack.name,
@@ -3275,7 +3206,6 @@ class AppSettings {
         'pingIntervalSeconds': pingIntervalSeconds,
         'turboMode': turboMode,
         'logLevel': logLevel,
-        'modeChoiceExplicit': modeChoiceExplicit,
         'showCli': showCli,
         'cliPreferenceVersion': 1,
         'autoConnectPreferenceVersion': currentAutoConnectPreferenceVersion,
@@ -3300,18 +3230,6 @@ class AppSettings {
       return fallback;
     }
 
-    final CorePreference parsedCorePref =
-        pick(CorePreference.values, json['corePreference'], CorePreference.auto);
-    final bool parsedTunMode = JsonX.boolean(json['tunMode'], fallback: true);
-    final InboundServiceMode fallbackServiceMode =
-        parsedCorePref == CorePreference.systemProxy || !parsedTunMode
-            ? InboundServiceMode.systemProxy
-            : InboundServiceMode.vpn;
-    final InboundServiceMode parsedServiceMode = pick(
-      InboundServiceMode.values,
-      json['serviceMode'],
-      fallbackServiceMode,
-    );
     final bool parsedBlockIpv6 =
         JsonX.boolean(json['blockIpv6'], fallback: true);
     final Ipv6RouteMode parsedIpv6Mode = json['ipv6RouteMode'] != null
@@ -3343,7 +3261,6 @@ class AppSettings {
           JsonX.boolean(json['autoConnect']),
       killSwitch: JsonX.boolean(json['killSwitch'], fallback: false),
       freeCorePorts: JsonX.boolean(json['freeCorePorts'], fallback: true),
-      tunMode: parsedTunMode,
       startWithWindows: JsonX.boolean(json['startWithWindows']),
       minimizeToTray: JsonX.boolean(json['minimizeToTray'], fallback: true),
       closeToTray: JsonX.boolean(json['closeToTray'], fallback: true),
@@ -3358,8 +3275,6 @@ class AppSettings {
           _withoutManual(
             pick(SelectionMode.values, json['selectionMode'], SelectionMode.auto),
           ),
-      corePreference: parsedCorePref,
-      serviceMode: parsedServiceMode,
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
@@ -3427,7 +3342,6 @@ class AppSettings {
           : CoreLogLevel.normalize(
               JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel),
             ),
-      modeChoiceExplicit: JsonX.boolean(json['modeChoiceExplicit']),
       // Reset the old default-on console once. New explicit choices persist.
       showCli: json['cliPreferenceVersion'] == 1 && JsonX.boolean(json['showCli']),
     );

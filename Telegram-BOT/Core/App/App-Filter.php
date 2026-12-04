@@ -615,7 +615,7 @@ $Domains = self::splitDomains(is_array($Raw_Domains) ? implode("\n", array_map('
 $Values = [
 'Enabled' => $Enabled ? 1 : 0,
 'Custom_Domains' => implode("\n", $Domains),
-'Updated_By' => $Source === 'bot' ? 'bot' : 'app',
+'Updated_By' => in_array($Source, ['app', 'bot', 'admin'], true) ? $Source : 'app',
 ];
 
 foreach (self::CATEGORIES as $Key => $Label) {

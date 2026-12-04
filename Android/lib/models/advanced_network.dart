@@ -5,41 +5,6 @@ import 'package:flutter/material.dart' show IconData, Icons;
 
 import '../core/persian.dart';
 
-/// حالت سرویس ورودی هسته؛ هم راستا با سه حالت سریع صفحه اتصال و بخش ورودی.
-enum InboundServiceMode { proxy, systemProxy, vpn }
-
-extension InboundServiceModeX on InboundServiceMode {
-  String get shortLabel => switch (this) {
-        InboundServiceMode.proxy => 'پروکسی',
-        InboundServiceMode.systemProxy => 'پروکسی سیستم',
-        InboundServiceMode.vpn => 'تونل کامل',
-      };
-
-  String get fullLabel => switch (this) {
-        InboundServiceMode.proxy => 'فقط سرویس پروکسی',
-        InboundServiceMode.systemProxy => 'تنظیم پروکسی محلی',
-        InboundServiceMode.vpn => 'تونل کامل',
-      };
-
-  String get description => switch (this) {
-        InboundServiceMode.proxy =>
-          'فقط پورت محلی ساکس ۵ و وب باز می شود و تنظیمات سیستم تغییر نمی کند',
-        InboundServiceMode.systemProxy =>
-          'پروکسی محلی روی پورت هسته تنظیم می شود (بدون نیاز به کارت شبکه تونل)',
-        InboundServiceMode.vpn =>
-          'عبور تمام برنامه ها و بازی ها از کارت شبکه امن مجازی',
-      };
-
-  IconData get icon => switch (this) {
-        InboundServiceMode.proxy => Icons.hub_rounded,
-        InboundServiceMode.systemProxy => Icons.lan_rounded,
-        InboundServiceMode.vpn => Icons.shield_rounded,
-      };
-
-  bool get enablesTun => this == InboundServiceMode.vpn;
-  bool get enablesSystemProxy => this == InboundServiceMode.systemProxy;
-}
-
 /// استراتژی حل دامنه در دی ان اس اصلی و مستقیم هسته.
 enum DnsDomainStrategy { asIs, preferIpv6, preferIpv4, ipv4Only, ipv6Only }
 

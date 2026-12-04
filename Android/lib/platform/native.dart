@@ -328,7 +328,6 @@ class NativeBridge {
     required String configPath,
     required String settingsJson,
     required String profileName,
-    String serviceMode = 'vpn',
     bool enableRawConfig = false,
   }) async {
     final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
@@ -337,7 +336,6 @@ class NativeBridge {
         'configPath': configPath,
         'settingsJson': settingsJson,
         'profileName': profileName,
-        'serviceMode': serviceMode,
         'enableRawConfig': enableRawConfig,
       },
     );
@@ -813,6 +811,32 @@ class NativeBridge {
       );
     } on Object {
       return null;
+    }
+  }
+
+  /// نام بسته ای که در همین لحظه در پیش زمینه Android باز است.
+  /// خالی بودن خروجی یعنی دسترسی Usage Access داده نشده یا برنامه فعال قابل تشخیص نیست.
+  Future<String> foregroundProcess() async {
+    try {
+      return await _invoke<String>('getForegroundPackage') ?? '';
+    } on Object {
+      return '';
+    }
+  }
+
+  Future<bool> hasUsageAccess() async {
+    try {
+      return await _invoke<bool>('hasUsageAccess') ?? false;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<bool> openUsageAccessSettings() async {
+    try {
+      return await _invoke<bool>('openUsageAccessSettings') ?? false;
+    } on Object {
+      return false;
     }
   }
 

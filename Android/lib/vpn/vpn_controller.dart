@@ -180,11 +180,10 @@ class CoreLaunch {
   String get binaryName => exe.split(Platform.pathSeparator).last;
 }
 
-/// نقشه اجرای هسته برای یک سرور.
+/// اجرای یک سرور با تونل کامل.
 ///
-/// این نسخه یک هسته دارد (موتور هسته)، پس نقشه چیزی جز «همین هسته با این
-/// فایل لینک و این حالت» نیست. نگه داشتنش به صورت یک کلاس، تلاش دوباره با حالت
-/// دیگر و آزمون پذیری را ساده می کند.
+/// فیلدهای حالت قدیمی می مانند تا مرز اجرا بتواند هر طرح ناسازگار را
+/// صریحاً رد کند؛ اتصال واقعی فقط یک طرح TUN مجاز می کند.
 class LaunchPlan {
   const LaunchPlan({
     required this.cores,
@@ -196,8 +195,8 @@ class LaunchPlan {
     required this.chained,
     this.warning = '',
     this.proxyPort = 0,
-    this.tun = false,
-    this.systemProxy = true,
+    this.tun = true,
+    this.systemProxy = false,
   });
 
   final List<CoreLaunch> cores;
@@ -214,16 +213,15 @@ class LaunchPlan {
   final bool chained;
   final String warning;
 
-  /// اگر بزرگ تر از صفر باشد، هسته یک سرور پروکسی محلی روی این پورت می سازد.
+  /// پورت پروکسی مربوط به طرح قدیمی؛ باید صفر باشد برای TUN-only.
   final int proxyPort;
 
-  /// آیا این نقشه تونل کامل است (`--tun`)؟
+  /// طرح اتصال باید تونل کامل باشد؛ `_launch` هر مقدار دیگری را رد
+  /// می کند.
   final bool tun;
 
-  /// آیا پروکسی سیستم عامل روی [proxyPort] تنظیم شود؟ در حالت «فقط پروکسی» خاموش است.
+  /// طرح های legacy نباید پروکسی سیستم عامل را فعال کنند.
   final bool systemProxy;
-
-  bool get usesSystemProxy => proxyPort > 0 && !tun && systemProxy;
 }
 
 /// مغز اتصال: انتخاب سرور، ساخت پیکربندی، اجرای هسته، کیل سوییچ، پایش و
@@ -693,6 +691,7 @@ class VpnController extends ChangeNotifier {
   bool _lastLaunchUsedRawConfig = false;
   String _pendingAndroidRuntimeKey = '';
   final Map<String, String> _resolvedProcessLabels = <String, String>{};
+  final Map<String, DateTime> _processLabelRetryAfter = <String, DateTime>{};
 
   /// سرورهایی که در همین تلاش اتصال با خطای «قابل اجرا نبود» رد شده اند.
   ///
@@ -1200,10 +1199,7 @@ class VpnController extends ChangeNotifier {
   }
 
   static bool _runtimeSettingsChanged(AppSettings a, AppSettings b) {
-    if (a.tunMode != b.tunMode ||
-        a.corePreference != b.corePreference ||
-        a.serviceMode != b.serviceMode ||
-        a.selectionMode != b.selectionMode ||
+    if (a.selectionMode != b.selectionMode ||
         a.autoFailover != b.autoFailover ||
         a.stickyMinutes != b.stickyMinutes ||
         a.freeCorePorts != b.freeCorePorts ||
@@ -1293,8 +1289,8 @@ class VpnController extends ChangeNotifier {
 
   Timer? _liveReloadTimer;
 
-  /// بازاعمال خودکار تنظیمات هسته روی اتصال فعال (حالت سرویس، اشتراک LAN،
-  /// امنیت بیشتر، رفع فیلتر پروکسی، مسیریابی، DNS، ورودی و ترفندهای TLS).
+  /// بازاعمال خودکار تنظیمات هسته روی اتصال فعال (تونل، اشتراک LAN، امنیت
+  /// بیشتر، رفع فیلتر پروکسی، مسیریابی، DNS، ورودی و ترفندهای TLS).
   void scheduleLiveReload() {
     _liveReloadTimer?.cancel();
     if (_connectInFlight) {
@@ -1604,7 +1600,7 @@ class VpnController extends ChangeNotifier {
       return ConnectOutcome(ok: false, message: blocked, needsRenewal: true);
     }
     // بستن برنامه های فیلترشکن دیگر پیش از بررسی سپر امنیتی و ایجاد تونل.
-    if (_settings.tunMode && _native.available) {
+    if (_native.available) {
       await _terminateForeignCores();
       if (_cancelRequested) {
         return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
@@ -1633,13 +1629,6 @@ class VpnController extends ChangeNotifier {
       final String msg = chainError ?? routeError ?? 'حداکثر ۶۴ قانون برنامه مجاز است';
       _setStatus(VpnStatus.failed, msg);
       return ConnectOutcome(ok: false, message: msg);
-    }
-    if (_settings.appRoutes.any((AppRouteRule rule) => rule.enabled) &&
-        !_settings.tunMode) {
-      const String msg =
-          'قواعد برنامه فعال است؛ حالت سرویس را روی تونل کامل وی پی ان بگذارید یا قواعد را غیرفعال کنید.';
-      _setStatus(VpnStatus.failed, msg);
-      return const ConnectOutcome(ok: false, message: msg);
     }
     final bool hasAnyPool = _sessionNodes.isNotEmpty ||
         (requested == null && !_emergencySession && _emergencyNodes.isNotEmpty);
@@ -1700,17 +1689,12 @@ class VpnController extends ChangeNotifier {
             allowFailover: _settings.autoFailover,
             emergencyOnly: _emergencySession,
             accepts: (VpnNode node) =>
-                usable(node) && !node.disabled && _fitsPreference(node),
+                usable(node) && !node.disabled,
           )
         : const <VpnNode>[];
 
     final List<VpnNode> candidates;
     if (requested != null) {
-      if (!_fitsPreference(requested)) {
-        const String message = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
-        _setStatus(VpnStatus.failed, message);
-        return const ConnectOutcome(ok: false, message: message);
-      }
       candidates = _singleNodeSession
           ? _candidates(requested, 'سرور انتخابی شما.')
           : <VpnNode>[requested];
@@ -1730,7 +1714,7 @@ class VpnController extends ChangeNotifier {
         : (requested == null ? 'خودکار' : requested.protocol.label);
     _log.add(
       'درخواست اتصال: نوع «$profileLabel»، ${Fa.num(requested == null ? candidates.length : 1)} مرحله مسیر برای این انتخاب، '
-      'حالت «${_settings.corePreference.faName}» با هسته آمبرلا.',
+      'حالت «تونل کامل» با هسته آمبرلا؛ اتصال به هیچ حالت پروکسی جایگزین نمی شود.',
     );
     _setStatus(VpnStatus.connecting, 'آماده سازی هسته و بررسی شبکه...');
     try {
@@ -1816,17 +1800,6 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  /// آیا این سرور با هسته انتخابی کاربر اجرا می شود؟
-  bool _fitsPreference(VpnNode node) =>
-      fitsPreference(_settings.corePreference, node);
-
-  /// همان بررسی برای آزمون پذیری.
-  ///
-  /// هسته یکی است و همه پروتکل ها را می شناسد، پس حالت انتخابی هیچ سروری را
-  /// حذف نمی کند؛ فقط تعیین می کند اول با تونل کامل وصل شود یا با پروکسی
-  /// سیستمی. اگر راه اول نشد، همان هسته با حالت دیگر امتحان می شود.
-  static bool fitsPreference(CorePreference preference, VpnNode node) => true;
-
   /// سرور انتخاب شده و بعد از او **همه** سرورهای اشتراک، به ترتیب اولویت.
   ///
   /// **شکایت کاربر (۱٫۰٫۱۹):** تا این نسخه این فهرست فقط چهار تای اول را
@@ -1850,8 +1823,7 @@ class VpnController extends ChangeNotifier {
             node.id != first.id &&
             !node.disabled &&
             usable(node) &&
-            !_unusableInThisRun.contains(node.id) &&
-            _fitsPreference(node))
+            !_unusableInThisRun.contains(node.id))
         .toList();
     switch (_settings.selectionMode) {
       case SelectionMode.roundRobin:
@@ -1865,8 +1837,7 @@ class VpnController extends ChangeNotifier {
             if (candidate.id != first.id &&
                 !candidate.disabled &&
                 usable(candidate) &&
-                !_unusableInThisRun.contains(candidate.id) &&
-                _fitsPreference(candidate)) {
+                !_unusableInThisRun.contains(candidate.id)) {
               rotation.add(candidate);
             }
           }
@@ -1933,16 +1904,9 @@ class VpnController extends ChangeNotifier {
       );
     }
 
-    // یک هسته است، دو حالت: اگر راه اول (تونل کامل) به دلیل کارت شبکه یا
-    // مسیر ویندوز بالا نیامد ولی خود پروکسی هسته سالم بود، همان هسته با
-    // پروکسی سیستمی وصل می شود؛ اما اگر هیچ سروری پاسخ نداد، وقت کاربر با
-    // تکرار بی فایده همان فهرست گرفته نمی شود.
-    bool allowProxyFallbackNow = false;
-    for (int planIndex = 0; planIndex < plans.length; planIndex++) {
-      final LaunchPlan plan = plans[planIndex];
-      if (planIndex > 0 && plan.usesSystemProxy && !allowProxyFallbackNow) {
-        break;
-      }
+    // Each plan must be TUN-only; a failed TUN attempt may try another
+    // server, never another service mode.
+    for (final LaunchPlan plan in plans) {
       if (_cancelRequested) {
         await _stopCores();
         await _disableProxy();
@@ -1976,9 +1940,6 @@ class VpnController extends ChangeNotifier {
                 'امتحان می شود.',
             unusable: true,
           );
-        }
-        if (plan.tun) {
-          allowProxyFallbackNow = true;
         }
         continue;
       }
@@ -2038,9 +1999,6 @@ class VpnController extends ChangeNotifier {
             unusable: true,
           );
         }
-        if (plan.tun) {
-          allowProxyFallbackNow = true;
-        }
         continue;
       }
 
@@ -2060,7 +2018,6 @@ class VpnController extends ChangeNotifier {
       // verify end-to-end HTTPS through the loopback mixed port because the hop
       // sits outside the `lowest` group.
       _setStatus(VpnStatus.connecting, 'در انتظار پاسخ سرور...');
-      bool proxyEverVerified = false;
       bool poolExhausted = false;
       bool directRetested = false;
       int initialDelayMs = 0;
@@ -2105,7 +2062,6 @@ class VpnController extends ChangeNotifier {
                 if (_cancelRequested || _disposed) return false;
                 if (PingService.plausible(delay)) {
                   initialDelayMs = delay;
-                  proxyEverVerified = true;
                   return true;
                 }
               }
@@ -2120,7 +2076,6 @@ class VpnController extends ChangeNotifier {
               }
               initialIpInfo = snapshot.exitIpInfo;
               if (!_activeChain.enabled) {
-                proxyEverVerified = true;
                 return true;
               }
               // Chain hop enabled: ensure the hop finished handshaking too.
@@ -2133,9 +2088,6 @@ class VpnController extends ChangeNotifier {
                 proxyPassword: _probeProxyPassword,
                 timeout: cap,
               );
-              if (chainOk) {
-                proxyEverVerified = true;
-              }
               return chainOk;
             }
             return false;
@@ -2154,9 +2106,6 @@ class VpnController extends ChangeNotifier {
             proxyPassword: _probeProxyPassword,
             timeout: proxyCap,
           );
-          if (proxy) {
-            proxyEverVerified = true;
-          }
           return proxy;
         },
       );
@@ -2166,9 +2115,6 @@ class VpnController extends ChangeNotifier {
         return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
       }
       if (!flows) {
-        if (plan.tun && proxyEverVerified) {
-          allowProxyFallbackNow = true;
-        }
         final String coreLog = _coreLogPath(plan);
         final String tail = await _readLogTail(coreLog);
         _log.add(
@@ -2198,20 +2144,6 @@ class VpnController extends ChangeNotifier {
         continue;
       }
 
-      if (plan.usesSystemProxy) {
-        final bool proxyOk = await _enableProxy(plan);
-        if (!proxyOk) {
-          _log.add(
-            'سرویس پروکسی محلی آماده نشد؛ سرور بعدی امتحان می شود.',
-            level: 'error',
-          );
-          await _stopCores();
-          await _disableProxy();
-          continue;
-        }
-      } else if (!plan.tun) {
-        await _disableProxy();
-      }
       if (_cancelRequested || _disposed) {
         await _stopCores();
         await _disableProxy();
@@ -2282,10 +2214,7 @@ class VpnController extends ChangeNotifier {
         unawaited(_native.flushDns());
       }
       _preferredCore[node.id] = plan.cores.first.name;
-      final String modeLabel = plan.tun
-          ? 'تونل کامل'
-          : (plan.usesSystemProxy ? 'پروکسی سیستمی' : 'فقط سرویس پروکسی');
-      _log.add('اتصال امن آمبرلا با موفقیت برقرار شد ($modeLabel).');
+      _log.add('اتصال امن آمبرلا با تونل کامل برقرار شد.');
       _settings = _settings.copyWith(lastNodeId: node.id);
       onSettingsChanged?.call(_settings);
       return const _AttemptResult(message: 'اتصال برقرار شد.', ok: true);
@@ -2407,15 +2336,9 @@ class VpnController extends ChangeNotifier {
   /// همان «تاخیر تونل برای ۰ سرور» در گزارش کاربر.
   static const String pingDns = UmbrellaCore.defaultRemoteDns;
 
-  /// نقشه اجرا برای یک سرور.
-  ///
-  /// تنها هسته ای که وجود دارد موتور هسته است.
-  /// یک نقشه برگردانده می شود و اگر راه اول جواب نداد، همان هسته با حالت
-  /// دیگر امتحان می شود (تونل کامل و پروکسی سیستمی). این کار عیناً همان چیزی
-  /// است که لانچر رسمی هسته هم همان را می کند.
-  ///
-  /// ورودی هسته، خود لینک سرور است (`-c links.txt`)؛ هسته خودش پیکربندی
-  /// کامل، دی ان اس و مسیرها را می سازد.
+  /// Builds the single supported full-device TUN plan for one server.
+  /// There is deliberately no proxy or alternate-mode plan: inability to
+  /// establish the Android VPN must fail this attempt closed.
   Future<List<LaunchPlan>> _buildPlans(VpnNode node) async {
     if (!usable(node)) {
       return <LaunchPlan>[];
@@ -2449,43 +2372,26 @@ class VpnController extends ChangeNotifier {
       );
     }
 
-    final InboundServiceMode requestedMode = _settings.serviceMode;
-    final int activeMixedPort = LanSharing.isValidPort(_settings.mixedPort)
-        ? _settings.mixedPort
-        : _umbrellaPort;
-    final bool tun = requestedMode == InboundServiceMode.vpn &&
-        _settings.corePreference != CorePreference.systemProxy &&
-        _settings.tunMode;
-    final bool sysProxy = requestedMode == InboundServiceMode.systemProxy;
-    LaunchPlan makePlan({
-      required bool useTun,
-      required bool useSystemProxy,
-      String warning = '',
-    }) {
-      return LaunchPlan(
+    return <LaunchPlan>[
+      LaunchPlan(
         cores: <CoreLaunch>[
           CoreLaunch(
             exe: exe,
             args: const <String>[],
             workDir: runDir.path,
-            name: useTun ? 'umbrella-tun' : 'umbrella-proxy',
+            name: 'umbrella-tun',
           ),
         ],
         linksPath: links.path,
-        readinessPort: useTun ? 0 : activeMixedPort,
+        readinessPort: 0,
         primaryBinary: binary,
-        tunnelHint: useTun ? AppConfig.tunAdapterHint : '',
+        tunnelHint: AppConfig.tunAdapterHint,
         chained: false,
-        proxyPort: useTun ? 0 : activeMixedPort,
+        proxyPort: 0,
         runDir: runDir.path,
-        tun: useTun,
-        systemProxy: useSystemProxy,
-        warning: warning,
-      );
-    }
-
-    return <LaunchPlan>[
-      makePlan(useTun: tun, useSystemProxy: sysProxy),
+        tun: true,
+        systemProxy: false,
+      ),
     ];
   }
 
@@ -2636,7 +2542,7 @@ class VpnController extends ChangeNotifier {
       allowFailover: _settings.autoFailover,
       emergencyOnly: false,
       accepts: (VpnNode n) =>
-          usable(n) && !n.disabled && !DirectProfile.handles(n) && _fitsPreference(n),
+          usable(n) && !n.disabled && !DirectProfile.handles(n),
     );
     return stages.isEmpty ? null : stages.first;
   }
@@ -2736,9 +2642,7 @@ class VpnController extends ChangeNotifier {
       );
       if (prepared.links.isEmpty || shouldAbort()) return;
 
-      final bool tun = _settings.serviceMode == InboundServiceMode.vpn &&
-          _settings.corePreference != CorePreference.systemProxy &&
-          _settings.tunMode;
+      const bool tun = true;
       final int activeMixedPort = LanSharing.isValidPort(_settings.mixedPort)
           ? _settings.mixedPort
           : _umbrellaPort;
@@ -3072,6 +2976,13 @@ class VpnController extends ChangeNotifier {
   Future<bool> _launch(LaunchPlan plan) async {
     if (_cancelRequested || _disposed) return false;
     _lastLaunchUnusable = false;
+    if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0) {
+      const String message =
+          'اتصال فقط با تونل کامل مجاز است؛ طرح پروکسی جایگزین رد شد.';
+      _lastServiceAlert = message;
+      _log.add(message, level: 'error');
+      return false;
+    }
     _lastServiceAlert = '';
     _ensureServiceEventSubscription();
     if (_androidServiceRunning) {
@@ -3096,9 +3007,8 @@ class VpnController extends ChangeNotifier {
     final int effectivePort =
         plan.proxyPort > 0 ? plan.proxyPort : configuredMixedPort;
     final String proxySecret = _settings.lanSharingPassword.trim();
-    final bool localAuthEnabled = !(plan.usesSystemProxy && !plan.tun) &&
-        _settings.localProxyAuth &&
-        proxySecret.isNotEmpty;
+    final bool localAuthEnabled =
+        _settings.localProxyAuth && proxySecret.isNotEmpty;
     _activePlanTun = plan.tun;
     _activeMixedPort = effectivePort;
     _activeLocalProxyOpen = !plan.tun || _settings.localProxyInVpn;
@@ -3167,7 +3077,6 @@ class VpnController extends ChangeNotifier {
       excludePackages: _settings.perAppExcludePackages,
     );
 
-    final String mode = plan.tun ? 'vpn' : 'proxy';
     final bool hasHttpsFilter = httpsCfg.filterPort != null &&
         httpsCfg.filterPort! > 0 &&
         httpsCfg.egressPort != null &&
@@ -3176,7 +3085,6 @@ class VpnController extends ChangeNotifier {
       preparedLinks: prepared.links,
       fullSettings: _lastSettingsMap ?? rawSettings,
       stickyMinutes: _settings.stickyMinutes,
-      serviceMode: mode,
       hasBlockPage: blockPort != null,
       hasHttpsFilter: hasHttpsFilter,
       httpsFilterBroadMode: httpsCfg.broadMode,
@@ -3224,7 +3132,6 @@ class VpnController extends ChangeNotifier {
       configPath: compiledConfig.path,
       settingsJson: settingsPayload,
       profileName: AppConfig.appName,
-      serviceMode: mode,
       enableRawConfig: usedRawConfig,
     );
     bool ok = JsonX.boolean(started['ok']);
@@ -3259,7 +3166,6 @@ class VpnController extends ChangeNotifier {
         configPath: compiledConfig.path,
         settingsJson: settingsPayload,
         profileName: AppConfig.appName,
-        serviceMode: mode,
         enableRawConfig: false,
       );
       ok = JsonX.boolean(started['ok']);
@@ -3292,7 +3198,7 @@ class VpnController extends ChangeNotifier {
     _lastLaunchUsedRawConfig = usedRawConfig;
     _pendingAndroidRuntimeKey = usedRawConfig ? '' : runtimeKey;
     _androidServiceRunning = true;
-    _log.add('سرویس هسته آمبرلا در حالت ${plan.tun ? 'تونل کامل' : 'پروکسی'} اجرا شد.');
+    _log.add('سرویس هسته آمبرلا با تونل کامل اجرا شد.');
     return true;
   }
 
@@ -3528,7 +3434,7 @@ class VpnController extends ChangeNotifier {
         LogDetail(
           title: 'تنظیمات جلسه',
           text:
-              'حالت اتصال: ${plan.tun ? 'تونل وی پی ان اندروید' : 'پروکسی محلی'}${plan.proxyPort > 0 ? '\nپورت محلی: ${Fa.num(plan.proxyPort)}' : ''}',
+              'حالت اتصال: تونل کامل وی پی ان اندروید',
         ),
     ];
   }
@@ -3674,15 +3580,6 @@ class VpnController extends ChangeNotifier {
     } on FileSystemException {
       return '';
     }
-  }
-
-  Future<bool> _enableProxy(LaunchPlan plan) async {
-    if (!plan.usesSystemProxy) {
-      return false;
-    }
-    _proxyPort = plan.proxyPort;
-    _log.add('پروکسی محلی آمبرلا روی پورت ${Fa.num(plan.proxyPort)} فعال شد.');
-    return true;
   }
 
   Future<void> _disableProxy() async {
@@ -4237,28 +4134,55 @@ class VpnController extends ChangeNotifier {
         timeout: Duration(milliseconds: force ? 300 : 650),
       );
       if (samples.isNotEmpty) {
-        if (!force && _native.available) {
-          final List<String> missing = samples
+        String foregroundProcess = '';
+        if (_native.available) {
+          foregroundProcess = await _native
+              .foregroundProcess()
+              .timeout(
+                const Duration(milliseconds: 450),
+                onTimeout: () => '',
+              );
+        }
+        final List<CoreActivitySample> foregroundSamples = samples
+            .where((CoreActivitySample sample) =>
+                foregroundProcess.isNotEmpty &&
+                ClashApi.sameProcess(sample.process, foregroundProcess))
+            .toList(growable: false);
+        if (!force && _native.available && foregroundSamples.isNotEmpty) {
+          final DateTime labelResolutionTime = DateTime.now();
+          final List<String> missing = foregroundSamples
               .map((CoreActivitySample s) => s.process)
-              .where((String p) =>
-                  p.isNotEmpty &&
-                  !_resolvedProcessLabels.containsKey(p))
+              .where((String p) {
+                final String lower = p.toLowerCase();
+                final DateTime? retry =
+                    _processLabelRetryAfter[p] ?? _processLabelRetryAfter[lower];
+                return p.isNotEmpty &&
+                    !_resolvedProcessLabels.containsKey(p) &&
+                    !_resolvedProcessLabels.containsKey(lower) &&
+                    (retry == null || !retry.isAfter(labelResolutionTime));
+              })
               .toSet()
               .take(16)
               .toList(growable: false);
           if (missing.isNotEmpty) {
-            final Map<String, String> resolved = await _native
-                .resolveAppLabels(missing)
-                .timeout(
-                  const Duration(milliseconds: 350),
-                  onTimeout: () => const <String, String>{},
-                );
-            if (_resolvedProcessLabels.length > 256) {
+            Map<String, String> resolved = const <String, String>{};
+            try {
+              resolved = await _native
+                  .resolveAppLabels(missing)
+                  .timeout(
+                    const Duration(milliseconds: 350),
+                    onTimeout: () => const <String, String>{},
+                  );
+            } on Object {}
+            if (_resolvedProcessLabels.length > 256 ||
+                _processLabelRetryAfter.length > 256) {
               _resolvedProcessLabels.clear();
+              _processLabelRetryAfter.clear();
             }
             for (final String p in missing) {
-              final String basePkg =
-                  p.contains(':') && !p.contains(' ') ? p.split(':').first.trim() : p;
+              final String basePkg = p.contains(':') && !p.contains(' ')
+                  ? p.split(':').first.trim()
+                  : p;
               final String? label = resolved[p] ??
                   resolved[p.toLowerCase()] ??
                   resolved[basePkg] ??
@@ -4267,12 +4191,17 @@ class VpnController extends ChangeNotifier {
                 final String trimmed = label.trim();
                 _resolvedProcessLabels[p] = trimmed;
                 _resolvedProcessLabels[p.toLowerCase()] = trimmed;
+                _processLabelRetryAfter.remove(p);
+                _processLabelRetryAfter.remove(p.toLowerCase());
                 if (basePkg.isNotEmpty && basePkg != p) {
                   _resolvedProcessLabels[basePkg] = trimmed;
                   _resolvedProcessLabels[basePkg.toLowerCase()] = trimmed;
                 }
               } else {
-                _resolvedProcessLabels[p] = '';
+                final DateTime retryAt =
+                    labelResolutionTime.add(const Duration(minutes: 5));
+                _processLabelRetryAfter[p] = retryAt;
+                _processLabelRetryAfter[p.toLowerCase()] = retryAt;
               }
             }
           }
@@ -4280,6 +4209,8 @@ class VpnController extends ChangeNotifier {
         ActivityMonitorBuffer.instance.recordConnections(
           samples,
           resolvedLabels: _resolvedProcessLabels,
+          foregroundProcess: foregroundProcess,
+          requireForeground: true,
         );
         if (onNetworkConnectionsObserved != null) {
           unawaited(onNetworkConnectionsObserved!(samples));

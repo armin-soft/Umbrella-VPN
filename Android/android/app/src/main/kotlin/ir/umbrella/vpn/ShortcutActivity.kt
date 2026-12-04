@@ -12,7 +12,6 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import ir.umbrella.vpn.bg.BoxService
 import ir.umbrella.vpn.bg.ServiceConnection
-import ir.umbrella.vpn.constant.ServiceMode
 import ir.umbrella.vpn.constant.Status
 
 class ShortcutActivity : Activity(), ServiceConnection.Callback {
@@ -21,6 +20,7 @@ class ShortcutActivity : Activity(), ServiceConnection.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Settings.enforceTunOnly()
         if (intent.action == Intent.ACTION_CREATE_SHORTCUT) {
             val shortcut = ShortcutInfoCompat.Builder(this, "umbrella_toggle")
                 .setShortLabel(getString(R.string.quick_toggle))
@@ -43,9 +43,7 @@ class ShortcutActivity : Activity(), ServiceConnection.Callback {
         when (status) {
             Status.Started -> BoxService.stop(this)
             Status.Stopped -> {
-                if (Settings.activeConfigPath.isNotBlank() &&
-                    (Settings.serviceMode != ServiceMode.VPN || VpnService.prepare(this) == null)
-                ) {
+                if (Settings.activeConfigPath.isNotBlank() && VpnService.prepare(this) == null) {
                     BoxService.start(this, startCore = true)
                 }
             }

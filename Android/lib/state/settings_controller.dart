@@ -196,62 +196,22 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(killSwitch: value));
   }
 
-  Future<void> setTunMode(bool value) async {
-    await setServiceMode(
-      value ? InboundServiceMode.vpn : InboundServiceMode.systemProxy,
-    );
-  }
-
-  /// تغییر حالت سرویس ورودی (`پروکسی` / `پروکسی سیستم` / `VPN`).
-  Future<void> setServiceMode(InboundServiceMode mode) async {
-    final CorePreference pref = switch (mode) {
-      InboundServiceMode.vpn => CorePreference.tun,
-      InboundServiceMode.systemProxy => CorePreference.systemProxy,
-      InboundServiceMode.proxy => CorePreference.systemProxy,
-    };
-    await update(
-      _settings.copyWith(
-        serviceMode: mode,
-        corePreference: pref,
-        tunMode: mode.enablesTun,
-        modeChoiceExplicit: true,
-      ),
-    );
-  }
-
-  /// مایگریشن تنظیمات نسخه های پیشین: پیش فرض اتصال روی تونل کامل است و هر
-  /// فیلتر منطقه قدیمی (از منوی حذف شده «منطقه و سرورها») به «همه» برمی گردد
-  /// تا تمام سرورهای اشتراک `/sub/` کاربر فعال باشند.
+  /// Removes overlapping connection-mode keys left by previous releases and
+  /// rewrites the only supported policy (full-device TUN) to local storage.
+  /// The legacy `serviceMode`, `corePreference`, `tunMode=false`, and
+  /// `modeChoiceExplicit` values are ignored by AppSettings.fromJson.
   Future<void> migrateConnectionMode() async {
-    final bool needsTun = !_settings.modeChoiceExplicit && !_settings.tunMode;
-    final bool needsRegionReset = _settings.serverRegionCode != 'all';
-    if (!needsTun && !needsRegionReset) {
-      return;
-    }
-    await update(
-      _settings.copyWith(
-        tunMode: needsTun ? true : _settings.tunMode,
-        serviceMode:
-            needsTun ? InboundServiceMode.vpn : _settings.serviceMode,
-        serverRegionCode: 'all',
-      ),
-    );
-  }
-
-  /// ثبت حالت اتصال. `tunMode` هم به روز می شود تا این دو هیچ وقت ناهماهنگ
-  /// نباشند: «تونل کامل» یعنی تونل روشن، «پروکسی سیستمی» یعنی خاموش، و
-  /// «خودکار» یعنی اول تونل و اگر نشد پروکسی.
-  Future<void> setCorePreference(CorePreference value) async {
-    await update(
-      _settings.copyWith(
-        corePreference: value,
-        serviceMode: value.prefersTun
-            ? InboundServiceMode.vpn
-            : InboundServiceMode.systemProxy,
-        tunMode: value.prefersTun,
-        modeChoiceExplicit: true,
-      ),
-    );
+    final Map<String, dynamic> stored =
+        LocalStore.instance.readJson(StoreKeys.settings);
+    final bool needsModeMigration = stored.isNotEmpty &&
+        (stored['connectionModeVersion'] !=
+                AppSettings.currentTunnelOnlyVersion ||
+            stored.containsKey('serviceMode') ||
+            stored.containsKey('corePreference') ||
+            stored.containsKey('modeChoiceExplicit') ||
+            stored['tunMode'] != true);
+    if (!needsModeMigration) return;
+    await update(_settings, applyNative: false);
   }
 
   /// پنجره CLI هسته هنگام اتصال باز شود یا نه.

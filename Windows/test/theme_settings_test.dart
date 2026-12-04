@@ -73,6 +73,35 @@ void main() {
     await reloaded.load();
     expect(reloaded.themeMode, ThemeMode.system);
   });
+  test('legacy connection modes migrate to the pinned TUN-only setting', () async {
+    await LocalStore.instance.writeJson(StoreKeys.settings, <String, dynamic>{
+      'serviceMode': 'proxy',
+      'corePreference': 'systemProxy',
+      'modeChoiceExplicit': true,
+      'tunMode': false,
+      'connectionModeVersion': 0,
+      'serverRegionCode': 'ca',
+    });
+    final SettingsController controller = create();
+    addTearDown(controller.dispose);
+    await controller.load();
+    expect(controller.settings.tunMode, isTrue);
+
+    await controller.migrateConnectionMode();
+    final Map<String, dynamic> saved =
+        LocalStore.instance.readJson(StoreKeys.settings);
+    expect(saved['tunMode'], isTrue);
+    expect(saved['connectionModeVersion'], AppSettings.currentTunnelOnlyVersion);
+    expect(saved['serverRegionCode'], 'ca');
+    for (final String legacyKey in <String>[
+      'serviceMode',
+      'corePreference',
+      'modeChoiceExplicit',
+    ]) {
+      expect(saved, isNot(contains(legacyKey)));
+    }
+  });
+
   test('network setters persist without changing account/source fields', () async {
     final SettingsController controller = create();
     addTearDown(controller.dispose);
@@ -165,9 +194,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('connect mode and server selection dropdowns open anchored in RTL $brightness', (WidgetTester tester) async {
+    testWidgets('server selection dropdown opens anchored in RTL $brightness', (WidgetTester tester) async {
       final ThemeData theme = brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light();
-      CorePreference pickedConnection = CorePreference.auto;
       SelectionMode pickedSelection = SelectionMode.auto;
       await tester.pumpWidget(MaterialApp(
         theme: theme,
@@ -181,46 +209,21 @@ void main() {
                   padding: AppMetrics.pagePadding,
                   child: SizedBox(
                     width: AppMetrics.breakpointCompact,
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: AnchoredSelectField<CorePreference>(
-                            key: const ValueKey<String>('test-conn'),
-                            label: 'حالت اتصال',
-                            value: pickedConnection,
-                            options: <SelectOption<CorePreference>>[
-                              for (final CorePreference p in CorePreference.values)
-                                SelectOption<CorePreference>(
-                                  value: p,
-                                  label: p.faName,
-                                  subtitle: p.description,
-                                  icon: p.icon,
-                                ),
-                            ],
-                            onChanged: (CorePreference next) =>
-                                setState(() => pickedConnection = next),
+                    child: AnchoredSelectField<SelectionMode>(
+                      key: const ValueKey<String>('test-sel'),
+                      label: 'حالت انتخاب سرور',
+                      value: pickedSelection,
+                      options: <SelectOption<SelectionMode>>[
+                        for (final SelectionMode mode in SelectionModeList.visible)
+                          SelectOption<SelectionMode>(
+                            value: mode,
+                            label: mode.label,
+                            subtitle: mode.description,
+                            icon: mode.icon,
                           ),
-                        ),
-                        const SizedBox(width: AppMetrics.space3),
-                        Expanded(
-                          child: AnchoredSelectField<SelectionMode>(
-                            key: const ValueKey<String>('test-sel'),
-                            label: 'حالت انتخاب سرور',
-                            value: pickedSelection,
-                            options: <SelectOption<SelectionMode>>[
-                              for (final SelectionMode m in SelectionModeList.visible)
-                                SelectOption<SelectionMode>(
-                                  value: m,
-                                  label: m.label,
-                                  subtitle: m.description,
-                                  icon: m.icon,
-                                ),
-                            ],
-                            onChanged: (SelectionMode next) =>
-                                setState(() => pickedSelection = next),
-                          ),
-                        ),
                       ],
+                      onChanged: (SelectionMode next) =>
+                          setState(() => pickedSelection = next),
                     ),
                   ),
                 ),
@@ -232,24 +235,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // Open connection mode dropdown: must open anchored right below field, never as a Dialog.
-      await tester.tap(find.text('خودکار'));
+      await tester.tap(find.byKey(const ValueKey<String>('test-sel')));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
-      final Rect fieldRect = tester.getRect(find.byKey(const ValueKey<String>('test-conn')));
-      final Rect optionRect = tester.getRect(find.text('تونل کامل'));
+      final Rect fieldRect = tester.getRect(find.byKey(const ValueKey<String>('test-sel')));
+      final Rect optionRect = tester.getRect(find.text('گردشی'));
       expect((optionRect.right - fieldRect.right).abs(), lessThan(60));
       expect(optionRect.top, greaterThanOrEqualTo(fieldRect.bottom - 4));
       expect(optionRect.top, lessThan(fieldRect.bottom + 140));
-      await tester.tap(find.text('تونل کامل'));
-      await tester.pumpAndSettle();
-      expect(pickedConnection, CorePreference.tun);
-      expect(tester.takeException(), isNull);
-
-      // Open server selection dropdown and select round-robin cleanly.
-      await tester.tap(find.text('خودکار (کمترین پینگ)'));
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
       await tester.tap(find.text('گردشی'));
       await tester.pumpAndSettle();
       expect(pickedSelection, SelectionMode.roundRobin);

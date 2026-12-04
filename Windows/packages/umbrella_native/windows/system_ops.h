@@ -104,6 +104,8 @@ class SystemOps {
 
   /// نام فایل اجرایی یک پردازش (بدون مسیر)، برای گزارش به کاربر.
   std::string ProcessNameOf(int pid);
+  /// نام پردازش پنجره پیش زمینه فعال برای رصد فعالیت فقط هنگام استفاده.
+  std::string ForegroundProcessName();
 
   /// مسیر کامل فایل اجرایی یک پردازش؛ خالی یعنی خوانده نشد.
   std::string ProcessPathOf(int pid);
@@ -114,7 +116,6 @@ class SystemOps {
       const std::vector<int>& exclude_pids = {});
 
   bool DisableSystemProxy();
-  bool SetSystemProxy(const std::string& host, int port);
   bool SystemProxyEnabled();
 
   bool FlushDns();

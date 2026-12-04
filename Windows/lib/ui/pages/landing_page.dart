@@ -42,7 +42,7 @@ class _LandingPageState extends State<LandingPage>
   }
 
   static const List<(IconData, String, String)> _features = <(IconData, String, String)>[
-    (Icons.lock_rounded, 'حالت تونل ویندوز', 'امکان استفاده از تونل یا پروکسی سیستمی بر اساس تنظیمات اتصال.'),
+    (Icons.lock_rounded, 'تونل کامل ویندوز', 'تمام ترافیک دستگاه از کارت شبکه امن مجازی عبور می کند.'),
     (Icons.hub_rounded, 'هسته اتصال آمبرلا', 'اتصال با هسته همراه برنامه و تنظیمات شبکه قابل انتخاب.'),
     (Icons.speed_rounded, 'انتخاب خودکار سرور', 'پایدارترین سرور با کمترین پینگ، خودکار انتخاب می شود.'),
     (Icons.security_rounded, 'پایش اتصال', 'وضعیت تونل و مسیر اتصال به صورت دوره ای بررسی می شود.'),

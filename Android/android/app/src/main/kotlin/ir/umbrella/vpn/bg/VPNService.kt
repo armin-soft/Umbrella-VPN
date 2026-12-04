@@ -28,6 +28,7 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
 
     override fun onCreate() {
         UmbrellaApplication.initialize(this)
+        Settings.enforceTunOnly()
         super.onCreate()
     }
 

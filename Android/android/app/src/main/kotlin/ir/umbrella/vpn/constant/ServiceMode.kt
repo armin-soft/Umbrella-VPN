@@ -1,6 +1,6 @@
 package ir.umbrella.vpn.constant
 
+/** Only supported native service mode. */
 object ServiceMode {
-    const val PROXY = "proxy"
     const val VPN = "vpn"
 }

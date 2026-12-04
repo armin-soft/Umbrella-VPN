@@ -885,7 +885,6 @@ void main() {
 
       // ۲. ذخیره، بازیابی و خروجی JSON تمام گزینه های ۶ بخش به موتور 5.9.11
       final AppSettings configured = const AppSettings().copyWith(
-        serviceMode: InboundServiceMode.proxy,
         mixedPort: 14080,
         localProxyInVpn: false,
         localProxyAuth: true,
@@ -920,7 +919,7 @@ void main() {
       final AppSettings restored = AppSettings.fromJson(
         jsonDecode(jsonEncode(configured.toJson())) as Map<String, dynamic>,
       );
-      expect(restored.serviceMode, InboundServiceMode.proxy);
+      expect(restored.tunMode, isTrue);
       expect(restored.mixedPort, 14080);
       expect(restored.allowConnectionFromLan, isTrue);
       expect(restored.lanSharingPort, 14088);
@@ -1110,11 +1109,6 @@ void main() {
       // ۳. تمام برچسب های نمایشی مدل ها فارسی خالص، بدون لاتین، بدون رقم لاتین و بدون نیم فاصله اند.
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
       final List<String> allLabels = <String>[
-        for (final InboundServiceMode m in InboundServiceMode.values) ...<String>[
-          m.shortLabel,
-          m.fullLabel,
-          m.description,
-        ],
         for (final DnsDomainStrategy s in DnsDomainStrategy.values) s.label,
         for (final Ipv6RouteMode m in Ipv6RouteMode.values) m.label,
         for (final RoutingRegion r in RoutingRegion.values) ...<String>[
@@ -1138,10 +1132,6 @@ void main() {
           channel.label,
           channel.shortLabel,
           channel.subtitle,
-        ],
-        for (final CorePreference c in CorePreference.values) ...<String>[
-          c.faName,
-          c.description,
         ],
         for (final SelectionMode m in SelectionMode.values) ...<String>[
           m.label,
@@ -1180,7 +1170,7 @@ void main() {
       expect(RegExp(r'^\d{4}-\d{4}$').hasMatch(generated), isTrue);
       expect(RegExp(r'^[۰-۹]{4}-[۰-۹]{4}$').hasMatch(Fa.num(generated)), isTrue);
 
-      // ۶. پنجره تنظیمات اتصال فقط حالت سرویس و اشتراک شبکه محلی را نشان می دهد.
+      // ۶. پنل اتصال حالت ثابت TUN را نشان می دهد و انتخابگر حالت ندارد.
       final String quickPanel =
           File('lib/ui/widgets/quick_connection_panel.dart').readAsStringSync();
       expect(quickPanel.contains('_expanded'), isFalse);
@@ -1192,21 +1182,22 @@ void main() {
       expect(quickPanel.contains('quick-chain-settings'), isFalse);
       expect(quickPanel.contains('PopupMenuButton'), isFalse);
       expect(quickPanel.contains('chevron_right_rounded'), isFalse);
+      expect(quickPanel.contains('_ServiceModeSegmentedBar'), isFalse);
+      expect(quickPanel, contains('connection-mode-tun-only'));
 
       final String settingsPage =
           File('lib/ui/pages/settings_page.dart').readAsStringSync();
       expect(settingsPage.contains('PopupMenuButton'), isFalse);
       expect(settingsPage.contains('chevron_right_rounded'), isFalse);
+      expect(settingsPage.contains('InboundServiceMode'), isFalse);
 
       final String lanDialog =
           File('lib/ui/widgets/lan_sharing_dialog.dart').readAsStringSync();
       expect(lanDialog.contains('PopupMenuButton'), isFalse);
       expect(lanDialog.contains('MenuAnchor('), isTrue);
+      expect(lanDialog.contains('_DialogModeSwitch'), isFalse);
 
       // ۷. همه حالت ها و منوهای شبکه آیکون اختصاصی دارند.
-      for (final InboundServiceMode m in InboundServiceMode.values) {
-        expect(m.icon.codePoint, greaterThan(0));
-      }
       for (final DnsDomainStrategy s in DnsDomainStrategy.values) {
         expect(s.icon.codePoint, greaterThan(0));
       }

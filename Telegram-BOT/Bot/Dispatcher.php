@@ -622,6 +622,66 @@ AdminFlow::accountUsers($Context, (int)$Match[1]); return;
 if (preg_match('/^admin_user_view:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::accountUserView($Context, (int)$Match[1], (int)$Match[2]); return;
 }
+if (preg_match('/^admin_uapp:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppSettingsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uaf_menu:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterMenu($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_uaf_toggle:([1-9][0-9]*):([a-z]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterToggle($Context, (int)$Match[1], $Match[2]); return;
+}
+if (preg_match('/^admin_uafd:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_add:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsStart($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_del:([1-9][0-9]*):([a-f0-9]{12}):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainDelete($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^admin_uafd_clear:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsClearAsk($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_uafd_clear_ok:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsClearConfirm($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_ubp:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_iran:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassToggleIran($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_add:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassDomainsStart($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_del:([1-9][0-9]*):([a-f0-9]{12}):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassDomainDelete($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^admin_ubp_clear:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassClearAsk($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_ubp_clear_ok:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassClearConfirm($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_u2fa:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppTwoStepToggle($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udev:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppDevicesMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udev_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppDevicesMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udu:([1-9][0-9]*):([A-Za-z0-9_-]+):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::toggleUserAppDevice($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
 if (preg_match('/^admin_user_monitor_page:([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::userMonitorList($Context, (int)$Match[1]); return;
 }

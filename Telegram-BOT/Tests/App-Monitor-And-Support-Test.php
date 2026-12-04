@@ -313,9 +313,11 @@ check(str_contains($GatewayCode, "'activity_monitor'") && str_contains($GatewayC
 // 3. Activity target normalization & storage (sites & exact Windows/Android app names only, no IPs, no UIDs, no screens)
 $Norm = new ReflectionMethod(AppGateway::class, 'normalizeActivityTarget');
 check($Norm->invoke(null, 'site', 'https://www.YouTube.com:443/') === 'youtube.com', 'site normalization strips scheme, www, port and lowercases');
+check($Norm->invoke(null, 'site', 'https://www.example.com/private/path?token=must-not-be-stored') === 'example.com', 'server stores only the host from a full URL and discards path and query');
 check($Norm->invoke(null, 'site', 'localhost') === '' && $Norm->invoke(null, 'site', '127.0.0.1') === '' && $Norm->invoke(null, 'site', '192.168.1.10') === '' && $Norm->invoke(null, 'site', '142.250.185.78') === '' && $Norm->invoke(null, 'site', '2606:4700::1') === '', 'loopback, private and public raw IPs are ignored');
 check($Norm->invoke(null, 'app', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') === 'Google Chrome', 'Windows process path resolves exact application name');
 check($Norm->invoke(null, 'app', 'com.instagram.android') === 'Instagram', 'Android package name resolves exact app name');
+check($Norm->invoke(null, 'app', 'in.amazon.mShop.android.shopping') === 'Amazon Mshop' && $Norm->invoke(null, 'app', '/data/app/~~abc123/com.example.reader-XyZ_1234==/base.apk') === 'Example Reader' && $Norm->invoke(null, 'app', 'base.apk') === '', 'unknown Android package IDs and APK process paths become readable labels rather than raw IDs');
 check($Norm->invoke(null, 'app', '10284') === '' && $Norm->invoke(null, 'app', 'svchost.exe') === '', 'numeric UIDs and Windows background noise excluded');
 check($Norm->invoke(null, 'app', 'sing-box.exe') === '' && $Norm->invoke(null, 'app', 'ir.umbrella.vpn') === '', 'VPN core processes excluded from app monitoring');
 check($Norm->invoke(null, 'app', 'msedgewebview2.exe') === '' && $Norm->invoke(null, 'app', 'Microsoft Edge WebView2') === '', 'WebView2 background helper excluded both raw and friendly');
@@ -372,7 +374,7 @@ check(in_array('admin_monitor_html:all', $MonitorCallbacks, true), 'userMonitorL
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
 $AdminCtx->CallbackData = 'admin_monitor_view:t:101:0:all:0';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'github.com') && str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'اتصال'), 'userMonitorView displays opened sites and exact software name without in-app screens');
+check(str_contains(TelegramClient::$LastText, 'github.com') && str_contains(TelegramClient::$LastText, 'Telegram') && str_contains(TelegramClient::$LastText, 'اتصال'), 'userMonitorView describes observed network connections and readable software names');
 check(str_contains(TelegramClient::$LastText, 'Laptop &lt;Win&gt;'), 'userMonitorView HTML-escapes client device names');
 
 $ViewAllCbs = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? [])), 'callback_data');
@@ -391,8 +393,9 @@ check(str_contains(TelegramClient::$LastText, 'Google Chrome') && !str_contains(
 TelegramClient::$LastDocument = [];
 $AdminCtx->CallbackData = 'admin_monitor_html:all';
 $Route->invoke(null, $AdminCtx);
-check(!empty(TelegramClient::$LastDocument['content']) && str_contains(TelegramClient::$LastDocument['content'], '<!DOCTYPE html>') && str_contains(TelegramClient::$LastDocument['content'], 'سایت های باز شده') && str_contains(TelegramClient::$LastDocument['content'], 'نرم افزارهای باز شده') && str_contains(TelegramClient::$LastDocument['content'], 'اپلیکیشن های باز شده'), 'HTML export generates complete separated RTL report and sends document');
+check(!empty(TelegramClient::$LastDocument['content']) && str_contains(TelegramClient::$LastDocument['content'], '<!DOCTYPE html>') && str_contains(TelegramClient::$LastDocument['content'], 'دامنه های ثبت شده') && str_contains(TelegramClient::$LastDocument['content'], 'پردازش های کامپیوتر ثبت شده') && str_contains(TelegramClient::$LastDocument['content'], 'پردازش های موبایل ثبت شده'), 'HTML export generates complete separated RTL report and sends document');
 check(str_contains(TelegramClient::$LastDocument['content'], 'Laptop &lt;Win&gt;') && !is_file(TelegramClient::$LastDocument['path']), 'HTML export escapes device names and deletes temp file after send');
+check(str_contains(TelegramClient::$LastDocument['content'], 'name="viewport"') && str_contains(TelegramClient::$LastDocument['content'], 'monitor-note') && str_contains(TelegramClient::$LastDocument['content'], 'ثبت ترافیک به تنهایی اثبات نمی کند') && str_contains(TelegramClient::$LastDocument['content'], 'scheme، مسیر و query string') && str_contains(TelegramClient::$LastDocument['content'], 'Usage Access') && str_contains(TelegramClient::$LastDocument['content'], '@media(max-width:960px)'), 'HTML report includes mobile layout and states that traffic is not proof of active use and never includes full URLs');
 
 // App-only registered user displays Full_Name stored on App_Devices when Telegram is unlinked
 Database::$Devices[1]['Full_Name'] = 'زهرا کریمی';

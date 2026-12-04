@@ -199,11 +199,7 @@ class CliSession {
   }
 
   /// عنوان پنجره بدون افشای نام یا مشخصات سرور.
-  static String titleFor(VpnNode node, AppSettings settings) {
-    final String mode =
-        settings.tunMode ? 'تونل کامل' : 'پروکسی سیستمی';
-    return 'Umbrella CLI — $mode';
-  }
+  static String get connectionTitle => 'Umbrella CLI — تونل کامل';
 
   /// پورت نشانی gRPC که پنجره هسته روی آن گوش می دهد.
   static int get listenPort => AppConfig.coreGrpcPort;

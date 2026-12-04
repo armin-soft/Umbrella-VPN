@@ -138,12 +138,13 @@ class CoreTrafficTotals {
   final int activeConnections;
 }
 
-/// یک نشست باز از دید Clash `/connections` برای ثبت رصد سایت و نرم افزار/اپ.
+/// نمونه اتصال شبکه از دید Clash؛ به تنهایی اثبات باز بودن برنامه یا صفحه نیست.
 class CoreActivitySample {
   const CoreActivitySample({
     required this.id,
     this.host = '',
     this.process = '',
+    this.destinationPort = 0,
     this.downBytes = 0,
     this.upBytes = 0,
   });
@@ -151,9 +152,15 @@ class CoreActivitySample {
   final String id;
   final String host;
   final String process;
+  final int destinationPort;
   final int downBytes;
   final int upBytes;
 }
+
+const int _minimumActivityBytesForMonitoring = 1024;
+
+bool _isObservedWebPort(int port) =>
+    port == 80 || port == 443 || port == 8080 || port == 8443;
 
 class _BufferedActivity {
   int hits = 0;
@@ -161,7 +168,7 @@ class _BufferedActivity {
   int up = 0;
 }
 
-/// بافر سبک در حافظه برای تجمیع سایت ها و نرم افزارها/اپ های باز شده.
+/// بافر موقت برای تجمیع ترافیک برنامه پیش زمینه و دامنه های مرورگر.
 class ActivityMonitorBuffer {
   ActivityMonitorBuffer();
 
@@ -175,13 +182,40 @@ class ActivityMonitorBuffer {
     List<CoreActivitySample> samples, {
     Map<String, String> resolvedLabels = const <String, String>{},
     bool browserSitesOnly = true,
+    String foregroundProcess = '',
+    bool requireForeground = true,
   }) {
+    final String foregroundIdentity =
+        ClashApi.processIdentity(foregroundProcess);
     for (final CoreActivitySample sample in samples) {
+      final String appLabel = sample.process.isNotEmpty
+          ? ClashApi.friendlyProcessName(
+              sample.process,
+              resolvedLabels: resolvedLabels,
+            )
+          : '';
+      if (sample.process.isNotEmpty && appLabel.isEmpty) {
+        continue;
+      }
+
+      final int sampleTotalBytes = sample.downBytes + sample.upBytes;
+      final String processIdentity = ClashApi.processIdentity(sample.process);
+      final bool foregroundMatches = !requireForeground ||
+          (foregroundIdentity.isNotEmpty &&
+              processIdentity.isNotEmpty &&
+              processIdentity == foregroundIdentity);
+      if (!foregroundMatches ||
+          sampleTotalBytes < _minimumActivityBytesForMonitoring) {
+        continue;
+      }
+
+      // Only advance a watermark after a sample is eligible for activity
+      // recording. Otherwise background/tiny traffic could consume the first
+      // connection hit before the app comes to the foreground or reaches 1 KiB.
       final String connId = sample.id.trim();
       int deltaDown = sample.downBytes;
       int deltaUp = sample.upBytes;
       bool isNew = true;
-
       if (connId.isNotEmpty) {
         final ({int down, int up})? prev = _watermarks[connId];
         if (prev != null) {
@@ -200,22 +234,11 @@ class ActivityMonitorBuffer {
         }
       }
 
-      final String appLabel = sample.process.isNotEmpty
-          ? ClashApi.friendlyProcessName(
-              sample.process,
-              resolvedLabels: resolvedLabels,
-            )
-          : '';
-      if (sample.process.isNotEmpty && appLabel.isEmpty) {
-        continue;
-      }
-
-      final int sampleTotalBytes = sample.downBytes + sample.upBytes;
-      final bool allowSite = !browserSitesOnly ||
-          (ClashApi.isBrowserProcess(sample.process) && appLabel.isNotEmpty);
-      if (allowSite &&
-          sample.host.isNotEmpty &&
-          (sampleTotalBytes == 0 || sampleTotalBytes >= 1024)) {
+      final bool allowSite =
+          _isObservedWebPort(sample.destinationPort) &&
+              (!browserSitesOnly ||
+                  (ClashApi.isBrowserProcess(sample.process) && appLabel.isNotEmpty));
+      if (allowSite && sample.host.isNotEmpty) {
         final String siteHost = ClashApi.normalizeObservedSite(sample.host);
         if (siteHost.isNotEmpty) {
           final _BufferedActivity site = _pending.putIfAbsent(
@@ -650,7 +673,7 @@ class ClashApi {
     );
   }
 
-  /// استخراج لیست سایت ها و نرم افزارها/اپ های باز شده از خروجی `GET /connections`.
+  /// استخراج نام میزبان و فرایند از `GET /connections`؛ این داده صفحه فعال را مشخص نمی کند.
   static List<CoreActivitySample> parseConnections(Map<String, dynamic> json) {
     final Object? rawList = json['connections'];
     if (rawList is! List) return const <CoreActivitySample>[];
@@ -695,26 +718,36 @@ class ClashApi {
         'host',
         'sniffHost',
       ]);
-      final String rawProcess = _firstNonEmptyMeta(metaRaw, const <String>[
-        'processPath',
-        'process',
+      String rawProcess = '';
+      String process = '';
+      for (final String key in const <String>[
         'packageName',
+        'process',
+        'processPath',
         'user',
-      ]);
-      final String process = _cleanObservedProcess(rawProcess);
-      // اگر نام پردازش در داده های هسته موجود بوده ولی جزو هسته آمبرلا یا
-      // سرویس های پس زمینه سیستم عامل فیلتر شده است، دامنه مرتبط با آن را نیز
-      // به عنوان سایت بازشده کاربر ثبت نکن.
+      ]) {
+        final Object? rawValue = metaRaw[key];
+        if (rawValue == null) continue;
+        final String candidate = '$rawValue'.trim();
+        if (candidate.isEmpty) continue;
+        if (rawProcess.isEmpty) rawProcess = candidate;
+        final String cleanedCandidate = _cleanObservedProcess(candidate);
+        if (cleanedCandidate.isNotEmpty) {
+          rawProcess = candidate;
+          process = cleanedCandidate;
+          break;
+        }
+      }
+      // اگر نام پردازش جزو هسته آمبرلا یا سرویس پس زمینه سیستم عامل باشد،
+      // دامنه مرتبط با آن را وارد گزارش فعالیت نکن.
       if (rawProcess.isNotEmpty && process.isEmpty) {
         continue;
       }
 
-      final bool isWebPort = destPort == 0 ||
-          destPort == 80 ||
-          destPort == 443 ||
-          destPort == 8080 ||
-          destPort == 8443;
-      final String host = isWebPort ? _cleanObservedHost(rawHost) : '';
+      // Keep the sniffed host available to security inspection even when its
+      // destination port is unknown/non-web. ActivityMonitorBuffer applies the
+      // stricter web-port rule before recording a site.
+      final String host = _cleanObservedHost(rawHost);
       if (host.isEmpty && process.isEmpty) continue;
 
       final Object? downRaw = entry['download'];
@@ -730,6 +763,7 @@ class ClashApi {
         id: id,
         host: host,
         process: process,
+        destinationPort: destPort,
         downBytes: downBytes,
         upBytes: upBytes,
       ));
@@ -1182,7 +1216,7 @@ class ClashApi {
     return host == suffix || host.endsWith('.$suffix');
   }
 
-  /// پاکسازی، فیلتر نویز/تبلیغات/تله متری و نرمال سازی دامنه وب سایت بازشده.
+  /// پاکسازی و نرمال سازی دامنه مشاهده شده؛ مسیر و query کامل URL در دسترس نیست.
   static String normalizeObservedSite(String raw) => _cleanObservedHost(raw);
 
   static String _cleanObservedHost(String raw) {
@@ -1312,8 +1346,7 @@ class ClashApi {
     'org.lineageos.jelly',
   };
 
-  /// بررسی می کند پردازش/اپلیکیشن مبدا، یک مرورگر واقعی وب است یا خیر تا فقط
-  /// سایت های بازشده در مرورگر به عنوان سایت ثبت شوند.
+  /// بررسی می کند پردازش مبدا مرورگر است تا دامنه گزارش فقط از اتصال های مرورگر بیاید.
   static bool isBrowserProcess(String raw) {
     final String cleaned = _cleanObservedProcess(raw);
     if (cleaned.isEmpty) return false;
@@ -1712,16 +1745,75 @@ class ClashApi {
 
   static final RegExp _numericOnly = RegExp(r'^\d+$');
   static final RegExp _androidPkgPattern = RegExp(
-    r'^(?:com|org|net|ir|io|app|me|cab|tv|us|co|dev|chat|ai|xyz|pro)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+$',
+    r'^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$',
+    caseSensitive: false,
   );
+
+  static String _androidPackageFromPath(String rawPath) {
+    final String normalizedPath = rawPath.replaceAll('\\', '/');
+    final String lowerPath = normalizedPath.toLowerCase();
+    if (!lowerPath.endsWith('.apk') && !lowerPath.contains('/data/app/')) {
+      return '';
+    }
+    final List<String> segments = normalizedPath.split('/');
+    for (final String rawSegment in segments.reversed) {
+      final String segment = rawSegment.trim();
+      if (segment.isEmpty) continue;
+      final String candidate = segment.replaceFirst(
+        RegExp(r'-(?:[a-z0-9_=]{4,}|[0-9]+)$', caseSensitive: false),
+        '',
+      );
+      if (const <String>{
+        'base.apk',
+        'split_config.apk',
+        'app_process',
+        'app_process32',
+        'app_process64',
+        'zygote',
+        'zygote64',
+      }.contains(candidate.toLowerCase())) {
+        continue;
+      }
+      if (_androidPkgPattern.hasMatch(candidate.toLowerCase())) {
+        return candidate;
+      }
+    }
+    return '';
+  }
+
+  static String processIdentity(String raw) =>
+      _cleanObservedProcess(raw).toLowerCase();
+
+  static bool sameProcess(String first, String second) {
+    final String firstId = processIdentity(first);
+    final String secondId = processIdentity(second);
+    return firstId.isNotEmpty && firstId == secondId;
+  }
 
   static String _cleanObservedProcess(String raw) {
     String p = raw.trim();
     if (p.isEmpty) return '';
-    if (p.contains('\\')) p = p.split('\\').last;
-    if (p.contains('/')) p = p.split('/').last;
+    if (p.contains('\\') || p.contains('/')) {
+      final String packageFromPath = _androidPackageFromPath(p);
+      if (packageFromPath.isNotEmpty) {
+        p = packageFromPath;
+      } else {
+        p = p.replaceAll('\\', '/').split('/').last;
+      }
+    }
     p = p.trim();
     if (p.isEmpty || _numericOnly.hasMatch(p)) return '';
+    if (const <String>{
+      'base.apk',
+      'split_config.apk',
+      'app_process',
+      'app_process32',
+      'app_process64',
+      'zygote',
+      'zygote64',
+    }.contains(p.toLowerCase())) {
+      return '';
+    }
     if (InternetAddress.tryParse(p.replaceAll('[', '').replaceAll(']', '')) !=
         null) {
       return '';
@@ -1820,6 +1912,41 @@ class ClashApi {
         'android',
         'mobile',
         'messenger',
+        'in',
+        'uk',
+        'de',
+        'fr',
+        'es',
+        'it',
+        'nl',
+        'br',
+        'ru',
+        'cn',
+        'jp',
+        'kr',
+        'au',
+        'ca',
+        'mx',
+        'id',
+        'sg',
+        'tr',
+        'pl',
+        'se',
+        'no',
+        'dk',
+        'fi',
+        'ua',
+        'za',
+        'eu',
+        'be',
+        'at',
+        'ch',
+        'tw',
+        'th',
+        'vn',
+        'ar',
+        'cl',
+        'co',
         'client',
         'apps',
         'google',

@@ -170,7 +170,33 @@ void main() {
     expect(connect, contains('final bool hasAnyPool = _sessionNodes.isNotEmpty'));
     expect(connect, contains('if (!hasAnyPool)'));
     expect(controller, contains('networkSettings: _settings'));
-    expect(controller, contains('(!_settings.tunMode || !_device.elevated)'));
+    expect(controller, contains('if (!_device.elevated)'));
+    expect(controller, contains('if (shouldAbort() || !_device.elevated) return;'));
+    expect(controller, contains('systemProxy: false'));
+    final int planStart = controller.indexOf('Future<List<LaunchPlan>> _buildPlans');
+    final int planEnd = controller.indexOf('static const String umbrellaCoreId', planStart);
+    final String connectionPlan = controller.substring(planStart, planEnd);
+    expect(connectionPlan, contains('tun: true'));
+    expect(connectionPlan, contains('systemProxy: false'));
+    expect(connectionPlan, contains('proxyPort: 0'));
+    expect(connectionPlan, contains('readinessPort: 0'));
+    expect(
+      controller,
+      contains('if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0)'),
+    );
+    expect(controller, isNot(contains('setSystemProxy(')));
+    final String nativeBridge = File('lib/platform/native.dart').readAsStringSync();
+    expect(nativeBridge, isNot(contains('setSystemProxy')));
+    final String nativePlugin = File(
+      'packages/umbrella_native/windows/umbrella_native_plugin.cpp',
+    ).readAsStringSync();
+    expect(nativePlugin, isNot(contains('setSystemProxy')));
+    final String systemOps = File(
+      'packages/umbrella_native/windows/system_ops.cpp',
+    ).readAsStringSync();
+    expect(systemOps, isNot(contains('SetSystemProxy')));
+    expect(controller, isNot(contains('allowProxyFallbackNow')));
+    expect(controller, isNot(contains('_enableProxy(')));
     expect(controller, contains('if (_healthInFlight || _status != VpnStatus.connected) return;'));
     expect(controller, contains('epoch != _connectionEpoch'));
     expect(controller, contains('cancelSpeedTest();'));

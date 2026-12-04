@@ -2,7 +2,6 @@ package ir.umbrella.vpn
 
 import android.content.Context
 import android.content.Intent
-import ir.umbrella.vpn.bg.ProxyService
 import ir.umbrella.vpn.bg.VPNService
 import ir.umbrella.vpn.constant.PerAppProxyMode
 import ir.umbrella.vpn.constant.ServiceMode
@@ -55,9 +54,16 @@ object Settings {
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
 
-    var serviceMode: String
-        get() = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
-        set(value) = prefs.edit().putString("service_mode", value).apply()
+    /** Returns true once when an old proxy service preference is migrated. */
+    fun enforceTunOnly(): Boolean {
+        val previousMode = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
+        val previousProxy = prefs.getBoolean("system_proxy_enabled", false)
+        prefs.edit()
+            .putString("service_mode", ServiceMode.VPN)
+            .putBoolean("system_proxy_enabled", false)
+            .apply()
+        return previousMode != ServiceMode.VPN || previousProxy
+    }
 
     var grpcServicePort: Int
         get() = prefs.getInt("grpc_service_port", DEFAULT_SERVICE_GRPC_PORT)
@@ -84,8 +90,8 @@ object Settings {
         set(value) = prefs.edit().putBoolean("dynamic_notification", value).apply()
 
     var systemProxyEnabled: Boolean
-        get() = prefs.getBoolean("system_proxy_enabled", false)
-        set(value) = prefs.edit().putBoolean("system_proxy_enabled", value).apply()
+        get() = false
+        set(value) = prefs.edit().putBoolean("system_proxy_enabled", false).apply()
 
     var perAppProxyMode: String
         get() = prefs.getString("per_app_proxy_mode", PerAppProxyMode.OFF) ?: PerAppProxyMode.OFF
@@ -129,8 +135,7 @@ object Settings {
             perAppExcludePackages
         }
 
-    fun serviceClass(): Class<*> =
-        if (serviceMode == ServiceMode.PROXY) ProxyService::class.java else VPNService::class.java
+    fun serviceClass(): Class<*> = VPNService::class.java
 
     fun serviceIntent(context: Context): Intent = Intent(context, serviceClass())
 

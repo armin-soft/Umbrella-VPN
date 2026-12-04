@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.VpnService
 import ir.umbrella.vpn.Settings
 import ir.umbrella.vpn.UmbrellaApplication
-import ir.umbrella.vpn.constant.ServiceMode
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -17,13 +16,12 @@ class BootReceiver : BroadcastReceiver() {
             else -> return
         }
         UmbrellaApplication.initialize(context)
+        Settings.enforceTunOnly()
         UmbrellaBackgroundMonitor.initialize(context)
         UmbrellaBackgroundMonitor.triggerDebouncedQuickScan(context, delayMs = 2_500L)
         if (!Settings.startOnBoot) return
         if (Settings.activeConfigPath.isBlank()) return
-        if (Settings.serviceMode == ServiceMode.VPN && VpnService.prepare(context) != null) {
-            return
-        }
+        if (VpnService.prepare(context) != null) return
         BoxService.start(context, startCore = true)
     }
 }

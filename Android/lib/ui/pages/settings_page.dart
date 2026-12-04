@@ -69,7 +69,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، کارت شبکه تونل، پروکسی محلی و اشتراک گذاری';
+        return 'تونل کامل، تنظیمات ورودی و اشتراک در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، مبهم سازی نام سرور و لایه پرکننده';
     }
@@ -86,7 +86,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم، شیوه انتخاب نشانی و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، تنظیمات کارت شبکه تونل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
+        return 'تنظیمات تونل کامل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، درهم سازی حروف نام سرور و لایه گذاری برای عبور از محدودیت ها';
     }
@@ -142,6 +142,8 @@ class _SettingsPageState extends State<SettingsPage>
   SettingsCategory? _section;
   bool _httpsCaBusy = false;
   bool _savingNightlyReport = false;
+  bool _usageAccessGranted = false;
+  bool _checkingUsageAccess = false;
 
   Future<void> _toggleNightlyReport(
     AuthController auth,
@@ -172,6 +174,9 @@ class _SettingsPageState extends State<SettingsPage>
     super.initState();
     _section = widget.initialSection;
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_refreshUsageAccess());
+    });
   }
 
   @override
@@ -188,6 +193,7 @@ class _SettingsPageState extends State<SettingsPage>
       unawaited(() async {
         final bool wasTrusted = vpn.httpsCaTrusted;
         final bool nowTrusted = await vpn.refreshHttpsCaStatus();
+        await _refreshUsageAccess();
         if (!wasTrusted &&
             nowTrusted &&
             settings.settings.httpsAdFilter &&
@@ -203,6 +209,44 @@ class _SettingsPageState extends State<SettingsPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSection != widget.initialSection) {
       _section = widget.initialSection;
+    }
+  }
+
+  Future<void> _refreshUsageAccess() async {
+    if (!mounted || _checkingUsageAccess) return;
+    _checkingUsageAccess = true;
+    try {
+      final bool granted =
+          await context.read<NativeBridge>().hasUsageAccess();
+      if (mounted && granted != _usageAccessGranted) {
+        setState(() => _usageAccessGranted = granted);
+      }
+    } on Object {
+      if (mounted && _usageAccessGranted) {
+        setState(() => _usageAccessGranted = false);
+      }
+    } finally {
+      _checkingUsageAccess = false;
+    }
+  }
+
+  Future<void> _openUsageAccessSettings(ToastController toasts) async {
+    try {
+      final bool opened =
+          await context.read<NativeBridge>().openUsageAccessSettings();
+      if (!opened && mounted) {
+        toasts.warning(
+          'باز کردن تنظیمات دسترسی ناموفق بود',
+          'دسترسی Usage Access را از تنظیمات ویژه برنامه Android فعال کنید.',
+        );
+      }
+    } on Object {
+      if (mounted) {
+        toasts.warning(
+          'تنظیمات دسترسی در دسترس نیست',
+          'این گزینه فقط در Android پشتیبانی می شود.',
+        );
+      }
     }
   }
 
@@ -416,8 +460,8 @@ class _SettingsPageState extends State<SettingsPage>
         return cfg.enableFakeDns ? 'دی ان اس مجازی' : null;
       case SettingsCategory.inbound:
         return cfg.allowConnectionFromLan
-            ? '${cfg.serviceMode.shortLabel} · اشتراک روشن'
-            : cfg.serviceMode.shortLabel;
+            ? 'تونل کامل · اشتراک روشن'
+            : 'تونل کامل';
       case SettingsCategory.tlsTricks:
         return cfg.tlsTricks.anyEnabled ? 'فعال' : null;
     }
@@ -462,7 +506,6 @@ class _SettingsPageState extends State<SettingsPage>
           colors,
           settings,
           vpn,
-          toasts,
           cfg,
         );
       case SettingsCategory.tlsTricks:
@@ -727,6 +770,45 @@ class _SettingsPageState extends State<SettingsPage>
               ),
             ],
           ),
+        ),
+        const SizedBox(height: AppMetrics.space5),
+        _Section(
+          icon: Icons.visibility_rounded,
+          title: 'رصد فقط هنگام استفاده از برنامه',
+          subtitle: 'فیلتر اتصال های پس زمینه با دسترسی اختیاری Android',
+          children: <Widget>[
+            Text(
+              _usageAccessGranted
+                  ? 'دسترسی فعال است؛ گزارش، ترافیک و نام دامنه اتصال ها را نشان می دهد. ثبت ترافیک به تنهایی اثبات استفاده فعال یا پیش زمینه از برنامه یا صفحه نیست؛ تطبیق پردازش فقط یک فیلتر تقریبی است و صفحه یا تب دیده شده را مشخص نمی کند. درخواست های پس زمینه مرورگر هم ممکن است ثبت شوند. URL کامل (scheme، مسیر و query string)، محتوای صفحه و عبارت جستجو ذخیره نمی شود.'
+                  : 'برای حذف اتصال های پس زمینه از گزارش، Android باید اجازه Usage Access را بدهد. تا فعال شدن این اجازه، رصد برنامه و دامنه روی این دستگاه ثبت نمی شود. تاریخچه استفاده در خود برنامه ذخیره نمی شود.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                    height: 1.6,
+                  ),
+            ),
+            const SizedBox(height: AppMetrics.space3),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: const ValueKey<String>('activity-usage-access-settings'),
+                icon: Icon(
+                  _usageAccessGranted
+                      ? Icons.verified_user_rounded
+                      : Icons.open_in_new_rounded,
+                  size: AppMetrics.iconSm,
+                ),
+                label: Text(
+                  _usageAccessGranted
+                      ? 'بررسی دسترسی Usage Access'
+                      : 'تنظیم دسترسی Usage Access',
+                ),
+                onPressed: withUiClick(
+                  context,
+                  () => _openUsageAccessSettings(toasts),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1302,7 +1384,6 @@ class _SettingsPageState extends State<SettingsPage>
     UmbrellaColors colors,
     SettingsController settings,
     VpnController vpn,
-    ToastController toasts,
     AppSettings cfg,
   ) {
     final String secret = cfg.lanSharingPassword.trim();
@@ -1311,35 +1392,37 @@ class _SettingsPageState extends State<SettingsPage>
       children: <Widget>[
         _Section(
           icon: Icons.login_rounded,
-          title: 'حالت سرویس و کارت شبکه تونل',
-          subtitle: 'انتخاب شیوه دریافت ترافیک سیستم و تنظیمات سطح پایین تونل',
+          title: 'تنظیمات تونل کامل',
+          subtitle: 'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
-            AnchoredSelectField<InboundServiceMode>(
-              label: 'حالت سرویس',
-              leadingIcon: Icons.shield_outlined,
-              value: cfg.serviceMode == InboundServiceMode.proxy
-                  ? InboundServiceMode.proxy
-                  : InboundServiceMode.vpn,
-              options: const <SelectOption<InboundServiceMode>>[
-                SelectOption<InboundServiceMode>(
-                  value: InboundServiceMode.vpn,
-                  label: 'تونل کامل',
-                  subtitle: 'عبور تمام برنامه ها و بازی ها از کارت شبکه امن مجازی',
-                  icon: Icons.vpn_lock_rounded,
+            Container(
+              padding: const EdgeInsets.all(AppMetrics.space3),
+              decoration: BoxDecoration(
+                color: colors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(
+                  color: colors.info.withValues(alpha: 0.22),
                 ),
-                SelectOption<InboundServiceMode>(
-                  value: InboundServiceMode.proxy,
-                  label: 'فقط سرویس پروکسی',
-                  subtitle: 'ایجاد پروکسی محلی ساکس ۵ و وب بدون فعال سازی تونل',
-                  icon: Icons.hub_rounded,
-                ),
-              ],
-              onChanged: (InboundServiceMode picked) async {
-                await _applyRuntime(
-                  vpn,
-                  () => settings.setServiceMode(picked),
-                );
-              },
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, color: colors.info),
+                  const SizedBox(width: AppMetrics.space2),
+                  Expanded(
+                    child: Text(
+                      Fa.num(
+                        'اتصال فقط از تونل کامل انجام می شود؛ اگر ساخت تونل ناموفق باشد، '
+                        'اتصال بدون جایگزین پروکسی متوقف می شود.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.5,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppMetrics.space3),
             AnchoredSelectField<TunStack>(

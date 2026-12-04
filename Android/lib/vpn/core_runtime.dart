@@ -18,13 +18,12 @@ import 'runtime_config.dart';
 class CoreRuntime {
   const CoreRuntime._();
 
-  static const String cacheSchemaVersion = 'umbrella-android-runtime-v11';
+  static const String cacheSchemaVersion = 'umbrella-android-runtime-v12-tun-only';
 
   static String runtimeCacheKey({
     required List<String> preparedLinks,
     required Map<String, dynamic> fullSettings,
     required int stickyMinutes,
-    required String serviceMode,
     required bool hasBlockPage,
     bool hasHttpsFilter = false,
     bool httpsFilterBroadMode = false,
@@ -42,7 +41,7 @@ class CoreRuntime {
       ..sort();
     final String payload = jsonEncode(<String, dynamic>{
       'v': cacheSchemaVersion,
-      'mode': serviceMode,
+      'mode': 'vpn',
       'sticky': stickyMinutes,
       'blockPage': hasBlockPage,
       'httpsFilter': hasHttpsFilter,
