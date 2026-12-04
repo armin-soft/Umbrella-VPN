@@ -166,6 +166,57 @@ class SecurityShieldDialog extends StatelessWidget {
     }
   }
 
+  static Future<void> _showAllowlist(
+    BuildContext context,
+    SecurityAllowlist allowlist,
+  ) {
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final UmbrellaColors colors = dialogContext.colors;
+        return Dialog(
+          backgroundColor: colors.surface,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppMetrics.space4,
+            vertical: AppMetrics.space5,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
+            side: BorderSide(color: colors.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppMetrics.dialogMaxWidth,
+              maxHeight: AppMetrics.dialogMaxHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppMetrics.space4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: _AllowlistSection(allowlist: allowlist),
+                    ),
+                  ),
+                  const SizedBox(height: AppMetrics.space3),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('بستن'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final SecurityScannerController? security =
@@ -507,10 +558,6 @@ class SecurityShieldDialog extends StatelessWidget {
                           const SizedBox(height: AppMetrics.space2),
                         ],
                       ],
-                      if (security != null) ...<Widget>[
-                        const SizedBox(height: AppMetrics.space3),
-                        _AllowlistSection(allowlist: security.allowlist),
-                      ],
                     ],
                   ),
                 ),
@@ -567,6 +614,26 @@ class SecurityShieldDialog extends StatelessWidget {
                                 }
                               }
                             },
+                    ),
+                  if (security != null)
+                    AnimatedBuilder(
+                      animation: security.allowlist,
+                      builder: (BuildContext context, Widget? child) {
+                        final int count = security.allowlist.paths.length;
+                        return OutlinedButton.icon(
+                          key: const ValueKey<String>('security-allowlist-button'),
+                          icon: const Icon(
+                            Icons.shield_outlined,
+                            size: AppMetrics.iconSm,
+                          ),
+                          label: Text(
+                            count == 0
+                                ? 'معاف از اسکن'
+                                : 'معاف از اسکن ($count)',
+                          ),
+                          onPressed: () => _showAllowlist(context, security.allowlist),
+                        );
+                      },
                     ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),

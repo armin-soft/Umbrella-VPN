@@ -152,6 +152,8 @@ void main() {
       expect(dialog, contains('FilePicker.platform.getDirectoryPath('));
       expect(dialog, contains("'security-allow-file-button'"));
       expect(dialog, contains("'security-allow-folder-button'"));
+      expect(dialog, contains("'security-allowlist-button'"));
+      expect(dialog, contains('_showAllowlist('));
     });
   });
 }
