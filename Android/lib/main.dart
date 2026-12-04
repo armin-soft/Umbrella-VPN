@@ -15,6 +15,7 @@ import 'core/storage.dart';
 import 'core/utils.dart';
 import 'models/models.dart';
 import 'platform/app_crash_store.dart';
+import 'platform/support_auto_reporter.dart';
 import 'platform/native.dart';
 import 'platform/services.dart';
 import 'state/auth_controller.dart';
@@ -336,6 +337,8 @@ Future<void> main(List<String> arguments) async {
       auth.setAppVisible(visible);
     };
     await OccasionService.instance.load();
+
+    SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
 
     runApp(
       MultiProvider(

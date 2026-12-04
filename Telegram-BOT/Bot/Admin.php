@@ -3062,6 +3062,7 @@ public static function systemMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
 [['💾پشتیبان گیری دیتابیس', 'پشتیبان گیری دیتابیس']],
+[['🔁همگام سازی کامل با سرور', 'admin_db_full_sync']],
 [['🔄تنظیم مجدد دیتابیس', 'تنظیم مجدد دیتابیس']],
 ]);
 self::categoryMenu($Context, 'مدیریت دیتابیس', $Rows, 'مدیریت');
@@ -7033,6 +7034,144 @@ Menu::adminHome(),
 );
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+/** همگام سازی کامل دیتابیس ربات با سرور: تایید قبل از اجرا. */
+public static function askFullServerSync(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال آماده سازی...', false);
+}
+Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
+$Text = Helper::adminGreeting($Context, 'همگام سازی کامل با سرور')
+. "🔁*همگام سازی کامل دیتابیس ربات با پنل سرور:*\n➖➖➖➖➖➖➖➖➖\n"
+. "├─کاربرانی که در سرور هستند، اضافه یا بروزرسانی می شوند\n"
+. "├─حساب کاربرانی که دیگر در سرور نیستند از ربات پاک می شود (شناسه کلاینت، اشتراک، کلیدها و نشست های برنامه)\n"
+. "└─تراکنش ها و سوابق مالی حذف نمی شوند\n\n"
+. "⚠️اگر فهرست سرور دریافت نشود، خالی باشد، یا بیش از نیمی از حساب ها در آن نباشند، هیچ حذفی انجام نمی شود.\n"
+. Helper::adminFooter();
+$Rows = Menu::rows([
+[['✅بله، همگام سازی شود', 'admin_db_full_sync_go']],
+]);
+$Rows = array_merge($Rows, Menu::adminNav('منوی قبلی', 'منوی سیستم'));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+/** همگام سازی کامل: ابتدا افزودن و بروزرسانی از سرور (بدون حذف)، سپس پاک سازی حساب های نامعتبر محلی. */
+public static function runFullServerSync(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال همگام سازی...', false);
+}
+$Nav = TelegramClient::inlineKeyboard([Menu::adminNav('منوی قبلی', 'منوی سیستم')]);
+
+$Fetch = self::fetchServerUserIdsForSync();
+if ($Fetch['error'] !== '') {
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور')
+. "❌خطا: " . $Fetch['error'] . "\n➖➖➖➖➖➖➖➖➖\n⚠️هیچ تغییری در دیتابیس ربات اعمال نشد."
+. Helper::adminFooter(), $Nav);
+return;
+}
+
+// مرحله ۱: افزودن و بروزرسانی کاربران سرور. این تابع هیچ حذفی انجام نمی دهد.
+self::autoUpdateAllUsers($Context);
+
+// مرحله ۲: پاک سازی حساب های محلی که دیگر در سرور نیستند.
+$Prune = self::pruneLocalUsersMissingOnServer($Fetch['ids']);
+if ($Prune['aborted'] !== '') {
+$Body = "⚠️" . $Prune['aborted'] . "\n➖➖➖➖➖➖➖➖➖\n"
+. "👥حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n";
+} else {
+$Body = "✅همگام سازی کامل با سرور انجام شد.\n➖➖➖➖➖➖➖➖➖\n"
+. "👥حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n"
+. "🗑حساب های پاک شده (در سرور نیستند): " . Helper::toPersian((string)$Prune['removed']) . "\n"
+. "⏭بدون شناسه تلگرام (رد شد): " . Helper::toPersian((string)$Prune['skipped']) . "\n"
+. "❌خطا در پاک سازی: " . Helper::toPersian((string)$Prune['failed']) . "\n";
+}
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور') . $Body . Helper::adminFooter(), $Nav);
+}
+
+/** @return array{error:string, ids:array<string,bool>} */
+private static function fetchServerUserIdsForSync(): array {
+$Response = ServerClient::listUsers(3, 30);
+$Status = (int)($Response['StatusCode'] ?? 0);
+$Rows = self::unwrapServerUserRows($Response['Json'] ?? null);
+if ($Rows === null || $Status < 200 || $Status >= 300) {
+return ['error' => 'دریافت فهرست کاربران از سرور ناموفق بود (کد وضعیت ' . Helper::toPersian((string)$Status) . ').', 'ids' => []];
+}
+if ($Rows === []) {
+return ['error' => 'فهرست دریافتی از سرور خالی بود؛ برای جلوگیری از حذف اشتباه، همگام سازی انجام نشد.', 'ids' => []];
+}
+$Ids = [];
+foreach ($Rows as $Row) {
+if (!is_array($Row)) continue;
+$Uuid = strtolower(trim((string)($Row['uuid'] ?? '')));
+if ($Uuid !== '') $Ids[$Uuid] = true;
+}
+if ($Ids === []) {
+return ['error' => 'هیچ شناسه کلاینتی در فهرست سرور نبود؛ همگام سازی انجام نشد.', 'ids' => []];
+}
+return ['error' => '', 'ids' => $Ids];
+}
+
+/**
+ * حساب هایی را که شناسه کلاینت آن ها در سرور نیست پاک می کند (همان فیلدهای مسیر حذف کاربر).
+ * تراکنش ها و سوابق مالی دست نمی خورند.
+ *
+ * @param array<string,bool> $ServerIds
+ * @return array{checked:int, removed:int, skipped:int, failed:int, aborted:string}
+ */
+private static function pruneLocalUsersMissingOnServer(array $ServerIds): array {
+$Result = ['checked' => 0, 'removed' => 0, 'skipped' => 0, 'failed' => 0, 'aborted' => ''];
+try {
+$Local = Database::getInstance()->fetchAll(
+"SELECT `Telegram_ID`, `Client_ID` FROM `Users` WHERE `Client_ID` IS NOT NULL AND TRIM(`Client_ID`) <> '' AND TRIM(`Client_ID`) <> '_'",
+[]
+);
+} catch (Throwable) {
+$Result['aborted'] = 'خواندن دیتابیس ربات ناموفق بود؛ هیچ حسابی پاک نشد.';
+return $Result;
+}
+
+$Orphans = [];
+foreach ($Local as $Row) {
+$Result['checked']++;
+$Cid = trim((string)($Row['Client_ID'] ?? ''));
+if ($Cid === '' || isset($ServerIds[strtolower($Cid)])) continue;
+$Orphans[] = ['Telegram_ID' => (int)($Row['Telegram_ID'] ?? 0), 'Client_ID' => $Cid];
+}
+if ($Orphans === []) return $Result;
+
+// ایمنی: اگر بیش از نیمی از حساب ها در سرور نباشند، فهرست سرور احتمالاً ناقص است.
+if (count($Orphans) * 2 > max(1, $Result['checked'])) {
+$Result['aborted'] = 'بیش از نیمی از حساب های ربات در فهرست سرور نبودند؛ برای ایمنی هیچ حسابی پاک نشد.';
+return $Result;
+}
+
+foreach ($Orphans as $Orphan) {
+if ($Orphan['Telegram_ID'] <= 0) {
+$Result['skipped']++;
+continue;
+}
+try {
+AppAccountRevocation::revoke($Orphan['Client_ID']);
+Repository::updateUser($Orphan['Telegram_ID'], [
+'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => null,
+'Client_Status' => '🚫حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
+'Deactivation_Message' => null, 'Channel_Client_Disabled_At' => null,
+'Last_Online' => null, 'Server_Comment' => null, 'Profile_Updated_At' => null,
+'Package_Duration' => null, 'Package_Start_Date' => null, 'Total_Usage_GB' => null,
+'Used_Usage_GB' => null, 'Remaining_Usage_GB' => null, 'Percent_Usage' => null,
+'Subscription' => null, 'Expiration_Date' => null, 'Expiration_Time_Stamp' => null,
+'ED_25519_Private_Key' => null, 'ED_25519_Public_Key' => null,
+'WireGuard_Private_Key' => null, 'WireGuard_Public_Key' => null, 'WireGuard_PSK' => null,
+]);
+$Result['removed']++;
+} catch (Throwable) {
+$Result['failed']++;
+}
+}
+return $Result;
 }
 
 public static function askSingleUserData(Context $Context): void {

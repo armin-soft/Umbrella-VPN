@@ -350,6 +350,8 @@ match($Data) {
 'تایید حذف کاربر' => AdminFlow::deleteUserConfirm($Context),
 'بروز رسانی داده های کاربران اول' => AdminFlow::askUpdateUserData($Context),
 'admin_users_auto_sync' => AdminFlow::autoUpdateAllUsers($Context),
+'admin_db_full_sync' => AdminFlow::askFullServerSync($Context),
+'admin_db_full_sync_go' => AdminFlow::runFullServerSync($Context),
 'admin_users_single_sync' => AdminFlow::askSingleUserData($Context),
 'ارسال پیامک همگانی اول' => AdminFlow::broadcastMenu($Context),
 'پیام همگانی' => AdminFlow::broadcastMenu($Context),
