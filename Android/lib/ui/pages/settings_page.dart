@@ -664,22 +664,6 @@ class _SettingsPageState extends State<SettingsPage>
                       ),
                     ),
                   ),
-                  SizedBox(
-                    height: AppMetrics.controlHeightSmall,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.battery_saver_rounded,
-                        size: AppMetrics.iconSm,
-                      ),
-                      label: const Text('لغو محدودیت باتری'),
-                      onPressed: withUiClick(
-                        context,
-                        () => context
-                            .read<NativeBridge>()
-                            .requestIgnoreBatteryOptimization(),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],
@@ -698,9 +682,6 @@ class _SettingsPageState extends State<SettingsPage>
     ToastController toasts,
     AppSettings cfg,
   ) {
-    final FilterSettings contentFilter = vpn.contentFilter;
-    final bool adsFilteringEnabled = contentFilter.hasActiveRules &&
-        contentFilter.activeBotCategories.contains('ads');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -753,46 +734,6 @@ class _SettingsPageState extends State<SettingsPage>
               value: cfg.bypassLan,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBypassLan(v)),
-            ),
-            const Divider(height: AppMetrics.space3),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppMetrics.space2),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.verified_user_rounded,
-                    size: AppMetrics.iconSm,
-                    color: colors.success,
-                  ),
-                  const SizedBox(width: AppMetrics.space3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'مسدودسازی تبلیغات و ردیاب ها',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: AppMetrics.space1),
-                        Text(
-                          'از کارت کنترل محتوا در صفحه اتصال روشن یا خاموش کنید؛ انتخاب با ربات تلگرام همگام می شود',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppMetrics.space2),
-                  Pill(
-                    label: adsFilteringEnabled ? 'فعال' : 'غیرفعال',
-                    color: adsFilteringEnabled ? colors.success : colors.textSecondary,
-                    dense: true,
-                  ),
-                ],
-              ),
             ),
             const Divider(height: AppMetrics.space3),
             _buildHttpsAdFilterSection(context, colors, settings, vpn, toasts, cfg),
