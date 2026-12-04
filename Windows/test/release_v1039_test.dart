@@ -731,8 +731,8 @@ void main() {
     test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.7 است', () {
       expect(AppConfig.version, '1.0.7');
       expect(AppConfig.versionLabel, '1.0.7');
-      expect(AppConfig.buildNumber, 9);
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.7+9'));
+      expect(AppConfig.buildNumber, 10);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.7+10'));
       expect(
         File('installer/umbrella.iss').readAsStringSync(),
         contains('#define AppVersion "1.0.7"'),
