@@ -10,6 +10,7 @@ SecurityThreat _threat({String path = '', String target = ''}) => SecurityThreat
       name: 'sample',
       category: 'malware',
       severity: 'critical',
+      detail: '',
       path: path,
       target: target,
     );
@@ -142,7 +143,7 @@ void main() {
     test('the shield dialog offers file and folder pickers', () {
       final String dialog =
           File('lib/ui/widgets/security_shield_dialog.dart').readAsStringSync();
-      expect(dialog, contains("FilePicker.platform.pickFiles("));
+      expect(dialog, contains('FilePicker.platform.pickFiles('));
       expect(dialog, contains('allowMultiple: true'));
       expect(dialog, contains('FilePicker.platform.getDirectoryPath('));
       expect(dialog, contains("'security-allow-file-button'"));

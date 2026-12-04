@@ -982,8 +982,6 @@ class _AllowlistSection extends StatelessWidget {
                         message: path,
                         child: Text(
                           _nameOf(path),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppMetrics.fontSmall,
                             color: colors.textPrimary,
