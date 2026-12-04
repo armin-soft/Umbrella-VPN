@@ -3509,10 +3509,11 @@ class UpdateInfo {
     );
   }
 
-  bool get isNewer => compareVersions(version, AppConfig.version) > 0;
+  bool get isNewer =>
+      compareVersions(version, AppConfig.installedVersion) > 0;
 
   bool get isCurrentVersion =>
-      compareVersions(version, AppConfig.version) == 0;
+      compareVersions(version, AppConfig.installedVersion) == 0;
 
   /// یادداشت های انتشار پاک سازی شده برای نمایش خوانا به صورت خطوط مجزا زیر هم.
   List<String> get changelogItems {

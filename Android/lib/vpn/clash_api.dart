@@ -189,7 +189,7 @@ class ActivityMonitorBuffer {
         ClashApi.processIdentity(foregroundProcess);
     for (final CoreActivitySample sample in samples) {
       final String appLabel = sample.process.isNotEmpty
-          ? ClashApi.friendlyProcessName(
+          ? ClashApi.exactProcessLabel(
               sample.process,
               resolvedLabels: resolvedLabels,
             )
@@ -1847,6 +1847,36 @@ class ClashApi {
       return '';
     }
     return p.length > 120 ? p.substring(0, 120) : p;
+  }
+
+  /// نام دقیق برنامه برای رصد کاربران.
+  ///
+  /// فقط نامی برمی گرداند که از خود سیستم عامل خوانده شده یا در فهرست نام های
+  /// شناخته شده آمده است. هیچ حدسی از روی نام پکیج یا نام فایل اجرایی ساخته
+  /// نمی شود، چون ربات تلگرام نام پکیج خام را به عنوان نام برنامه نشان می داد.
+  /// خروجی خالی یعنی نام دقیق معلوم نیست و آن مورد ثبت نمی شود.
+  static String exactProcessLabel(
+    String raw, {
+    Map<String, String> resolvedLabels = const <String, String>{},
+  }) {
+    final String cleaned = _cleanObservedProcess(raw);
+    if (cleaned.isEmpty) return '';
+    final String lower = cleaned.toLowerCase();
+    final String? resolved = resolvedLabels[cleaned] ?? resolvedLabels[lower];
+    if (resolved != null) {
+      final String candidate = resolved.trim();
+      final String candLow = candidate.toLowerCase();
+      if (candidate.isNotEmpty &&
+          candidate != ignoredProcessSentinel &&
+          candLow != lower &&
+          !candLow.contains('webview2') &&
+          !candLow.contains('telemetry') &&
+          !candLow.contains('crashpad') &&
+          !candLow.contains('software reporter')) {
+        return candidate.length > 120 ? candidate.substring(0, 120) : candidate;
+      }
+    }
+    return _knownProcessNames[lower] ?? '';
   }
 
   /// تبدیل نام خام فرایند یا شناسه بسته به نام خوانای نرم افزار یا اپلیکیشن.

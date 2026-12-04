@@ -393,13 +393,8 @@ class _DevicePageState extends State<DevicePage> {
         children: <Widget>[
           SectionHeader(
             icon: Icons.phonelink_lock_rounded,
-            title: 'هویت و امنیت این دستگاه',
-            subtitle: 'شناسه دستگاه، محدودیت باتری و سطح دسترسی برنامه',
-            trailing: Pill(
-              label: device.batteryOptimized ? 'نیاز به تنظیم باتری' : 'پیکربندی بهینه',
-              color: device.batteryOptimized ? colors.warning : colors.success,
-              dense: true,
-            ),
+            title: 'هویت این دستگاه',
+            subtitle: 'نام و مدل دستگاه برای شناسایی در پنل',
           ),
           const Divider(height: AppMetrics.space5),
           InfoRow(
@@ -437,7 +432,49 @@ class _DevicePageState extends State<DevicePage> {
                     onTap: () => _copy('مدل دستگاه', device.username),
                   ),
           ),
-          const Divider(height: AppMetrics.space3),
+          const SizedBox(height: AppMetrics.space4),
+          Wrap(
+            spacing: AppMetrics.space2,
+            runSpacing: AppMetrics.space2,
+            children: <Widget>[
+              OutlinedButton.icon(
+                icon: const Icon(
+                  Icons.copy_all_rounded,
+                  size: AppMetrics.iconSm,
+                ),
+                label: const Text('کپی مشخصات فنی این دستگاه'),
+                onPressed: withUiClick(
+                  context,
+                  () => _copy(
+                    'مشخصات فنی دستگاه',
+                    _buildDeviceReport(device, cores, liveUptime, bootAt),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final Widget permissionsCard = GlassCard(
+      key: const ValueKey<String>('device-permissions-card'),
+      padding: AppMetrics.responsiveCardPadding(context),
+      radius: AppMetrics.radiusXl,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SectionHeader(
+            icon: Icons.admin_panel_settings_rounded,
+            title: 'مجوزها و به روزرسانی',
+            subtitle: 'باتری، نصب نسخه جدید و اعلان های برنامه',
+            trailing: Pill(
+              label: device.batteryOptimized ? 'نیاز به تنظیم باتری' : 'پیکربندی بهینه',
+              color: device.batteryOptimized ? colors.warning : colors.success,
+              dense: true,
+            ),
+          ),
+          const Divider(height: AppMetrics.space5),
           InfoRow(
             icon: Icons.battery_saver_rounded,
             label: 'وضعیت بهینه سازی باتری',
@@ -488,20 +525,6 @@ class _DevicePageState extends State<DevicePage> {
                 onPressed: withUiClick(
                   context,
                   () => context.read<NativeBridge>().openVpnSystemSettings(),
-                ),
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(
-                  Icons.copy_all_rounded,
-                  size: AppMetrics.iconSm,
-                ),
-                label: const Text('کپی مشخصات فنی این دستگاه'),
-                onPressed: withUiClick(
-                  context,
-                  () => _copy(
-                    'مشخصات فنی دستگاه',
-                    _buildDeviceReport(device, cores, liveUptime, bootAt),
-                  ),
                 ),
               ),
             ],
@@ -641,7 +664,14 @@ class _DevicePageState extends State<DevicePage> {
                     padding: const EdgeInsets.only(
                       bottom: AppMetrics.space4,
                     ),
-                    child: identityCard,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        identityCard,
+                        const SizedBox(height: AppMetrics.space4),
+                        permissionsCard,
+                      ],
+                    ),
                   ),
                 ],
               ),

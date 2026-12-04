@@ -940,10 +940,17 @@ void main() {
         expect(text.contains('SectionHeader('), isTrue, reason: page);
         expect(text.contains('AppMetrics.radiusXl'), isTrue, reason: page);
       }
-      expect(
-        read('lib/ui/pages/settings_page.dart').contains('ResponsiveColumns('),
-        isTrue,
-      );
+      // Settings groups are stacked, one section per group, not nested in a
+      // shared card. Each group keeps its own title.
+      final String settingsText = read('lib/ui/pages/settings_page.dart');
+      for (final String title in <String>[
+        "title: 'انتخاب سرور'",
+        "title: 'اعلان ها و صدا'",
+        "title: 'عیب یابی'",
+      ]) {
+        expect(settingsText.contains(title), isTrue, reason: title);
+      }
+      expect(settingsText.contains('title: \'انتخاب سرور، اعلان'), isFalse);
       // پوسته اصلی باید صفحه فعال را به کل ارتفاع گسترش دهد تا صفحات کوتاه تر
       // مثل «دستگاه من» و «درباره» بالایشان فضای خالی نیفتد.
       final String shell = read('lib/ui/shell/app_shell.dart');
@@ -1055,7 +1062,7 @@ void main() {
 
     test('verification uses HTTPS and an explicit proxy, without redirects', () {
       final String text = read('lib/vpn/verified_probe.dart');
-      expect(text.contains('https://cp.cloudflare.com/generate_204'), isTrue);
+      expect(text.contains('https://cp.cloudflare.com/generate_204'), isFalse);
       expect(text.contains('https://www.gstatic.com/generate_204'), isTrue);
       expect(text.contains('findProxy'), isTrue);
       expect(text.contains('request.followRedirects = false'), isTrue);

@@ -7,7 +7,6 @@ import 'dart:io';
 class VerifiedProbe {
   const VerifiedProbe._();
   static const Map<String, String> endpoints = <String, String>{
-    'https://cp.cloudflare.com/generate_204': '',
     'https://www.gstatic.com/generate_204': '',
     'https://clients3.google.com/generate_204': '',
     'https://detectportal.firefox.com/success.txt': 'success\n',

@@ -455,7 +455,9 @@ void main() {
       final String settings =
           File('lib/ui/pages/settings_page.dart').readAsStringSync();
 
-      expect(manifest, contains('android.permission.PACKAGE_USAGE_STATS'));
+      // Usage Access is a sensitive permission that Play Protect flags on the
+      // beta build; it must not be declared in the manifest.
+      expect(manifest, isNot(contains('android.permission.PACKAGE_USAGE_STATS')));
       expect(methodHandler, contains('UsageStatsManager'));
       expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_RESUMED'));
       expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_PAUSED'));

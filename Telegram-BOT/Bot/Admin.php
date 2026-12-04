@@ -704,6 +704,11 @@ $Display = class_exists('AppGateway') && method_exists('AppGateway', 'normalizeA
 ? AppGateway::normalizeAppDisplayName($RawTarget)
 : $RawTarget;
 if ($Display === '') return null;
+// Legacy rows may still hold a package name. Show nothing rather than a package.
+if (class_exists('AppGateway') && method_exists('AppGateway', 'isPackageIdentifier')
+&& AppGateway::isPackageIdentifier($Display)) {
+return null;
+}
 $Row['_raw_target'] = $RawTarget;
 $Row['Target'] = $Display;
 return $Row;

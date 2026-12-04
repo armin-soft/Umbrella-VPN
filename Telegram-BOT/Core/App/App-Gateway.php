@@ -2735,7 +2735,9 @@ return self::normalizeSiteTarget($Clean);
 }
 
 if ($Category === 'app' || $Category === 'software' || $Category === 'mobile') {
-return self::normalizeAppDisplayName($Clean);
+$Display = self::normalizeAppDisplayName($Clean);
+// Never store a package identifier as an application name; the row is skipped.
+return self::isPackageIdentifier($Display) ? '' : $Display;
 }
 
 return '';
@@ -2896,6 +2898,13 @@ $NormalizedHost = $Tail2;
 }
 
 return substr($NormalizedHost, 0, 180);
+}
+
+/** True when a name is still a package identifier such as com.example.app. */
+public static function isPackageIdentifier(string $Name): bool {
+$Clean = trim($Name);
+if ($Clean === '') return false;
+return preg_match('/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){2,}(?::[a-z0-9_.]+)?$/i', $Clean) === 1;
 }
 
 public static function normalizeAppDisplayName(string $Raw): string {

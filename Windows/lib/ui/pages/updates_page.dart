@@ -108,7 +108,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
             eyebrow: 'به روز رسانی برنامه',
             premium: true,
             subtitle: Fa.num(
-              'نسخه نصب شده ${AppConfig.version}  •  کانال ${updates.channel.label}'
+              'نسخه نصب شده ${AppConfig.installedVersion}  •  کانال ${updates.channel.label}'
               '${updates.lastCheckedAt != null ? '  •  آخرین بررسی ${Fa.relative(updates.lastCheckedAt)}' : ''}',
             ),
             icon: Icons.system_update_rounded,
@@ -366,7 +366,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 icon: Icons.verified_rounded,
                 title: 'برنامه به روز است',
                 subtitle: Fa.num(
-                  'شما هم اکنون از آخرین نسخه (${AppConfig.version}) در کانال ${updates.channel.label} استفاده می کنید.',
+                  'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) در کانال ${updates.channel.label} استفاده می کنید.',
                 ),
                 trailing: Pill(
                   label: 'به روز',
@@ -477,7 +477,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 const SizedBox(height: AppMetrics.space3),
                 if (updates.releases.isEmpty)
                   _VersionRow(
-                    version: AppConfig.version,
+                    version: AppConfig.installedVersion,
                     date: 'نسخه فعلی',
                     noteItems: const <String>[
                       'هسته به روز شده با مصرف پردازنده کمتر و پایداری بیشتر',
@@ -577,7 +577,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
         toasts.info(
           'نسخه جدیدتری موجود نیست',
           Fa.num(
-            'شما هم اکنون از آخرین نسخه (${AppConfig.version}) استفاده می کنید.',
+            'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) استفاده می کنید.',
           ),
         );
       }

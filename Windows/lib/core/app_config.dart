@@ -12,6 +12,12 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.7';
   static const int buildNumber = 9;
+  /// برچسب پیش انتشار این build (مثلا `beta.2`). برای نسخه پایدار خالی است.
+  /// بدون این برچسب، نسخه بتا خودش را `1.0.7` می دید و بتای جدیدتر را نمی دید.
+  static const String preRelease = 'beta.2';
+  /// نسخه کامل نصب شده که با نسخه های منتشرشده مقایسه می شود.
+  static String get installedVersion =>
+      preRelease.isEmpty ? version : '$version-$preRelease';
   /// شماره نسخه برای نمایش، از همان `version` ساخته می شود تا هیچ وقت عقب نماند.
   static String get versionLabel => version;
 
@@ -147,7 +153,6 @@ class AppConfig {
     'http://connectivitycheck.gstatic.com/generate_204',
     'http://captive.apple.com/hotspot-detect.html',
     'http://captive.apple.com/generate_204',
-    'http://cp.cloudflare.com/',
   ];
   /// پورت محلی هسته (پروکسی مختلط HTTP/SOCKS). همان پورتی که
   /// مستندات هسته پیش فرض می دهد.

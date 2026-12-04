@@ -12,10 +12,9 @@ class TunnelProbe {
   const TunnelProbe._();
 
   /// نشانی اصلی سنجش؛ سبک و بدون تغییر مسیر.
-  static const String probeUrl = 'http://cp.cloudflare.com/generate_204';
+  static const String probeUrl = 'http://connectivitycheck.gstatic.com/generate_204';
 
   static const List<String> _endpoints = <String>[
-    'http://cp.cloudflare.com/generate_204',
     'http://connectivitycheck.gstatic.com/generate_204',
     'http://www.msftconnecttest.com/connecttest.txt',
   ];

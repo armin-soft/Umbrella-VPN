@@ -229,6 +229,15 @@ jobs:
             exit 1
           fi
           beta_number="$BETA_NUM"
+          # The installed app must identify itself as this beta, otherwise
+          # users on earlier betas will not be offered this release.
+          expected_pre="beta.${beta_number}"
+          android_pre=$(sed -n "s/^  static const String preRelease = '\\([^']*\\)';.*/\\1/p" Android/lib/core/app_config.dart | head -n1)
+          windows_pre=$(sed -n "s/^  static const String preRelease = '\\([^']*\\)';.*/\\1/p" Windows/lib/core/app_config.dart | head -n1)
+          if [[ "$android_pre" != "$expected_pre" || "$windows_pre" != "$expected_pre" ]]; then
+            echo "::error::AppConfig.preRelease must be '$expected_pre' on Android and Windows before publishing beta $beta_number."
+            exit 1
+          fi
 
           # Do not publish until both platform workflows for this exact commit
           # have completed successfully, including their source-draft uploads.

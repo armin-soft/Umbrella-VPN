@@ -627,7 +627,7 @@ class UpdateService {
     if (sha.isEmpty && releaseBody.isNotEmpty) {
       sha = _extractBodySha256(releaseBody, assetName: assetName);
     }
-    if (sha.isEmpty && UpdateInfo.compareVersions(version, AppConfig.version) > 0) {
+    if (sha.isEmpty && UpdateInfo.compareVersions(version, AppConfig.installedVersion) > 0) {
       sha = await _shaForRelease(tag: tag, assetName: assetName);
     }
     return UpdateInfo(

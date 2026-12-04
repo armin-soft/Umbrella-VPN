@@ -317,6 +317,8 @@ check($Norm->invoke(null, 'site', 'https://www.example.com/private/path?token=mu
 check($Norm->invoke(null, 'site', 'localhost') === '' && $Norm->invoke(null, 'site', '127.0.0.1') === '' && $Norm->invoke(null, 'site', '192.168.1.10') === '' && $Norm->invoke(null, 'site', '142.250.185.78') === '' && $Norm->invoke(null, 'site', '2606:4700::1') === '', 'loopback, private and public raw IPs are ignored');
 check($Norm->invoke(null, 'app', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe') === 'Google Chrome', 'Windows process path resolves exact application name');
 check($Norm->invoke(null, 'app', 'com.instagram.android') === 'Instagram', 'Android package name resolves exact app name');
+check(AppGateway::isPackageIdentifier('com.example.reader') && AppGateway::isPackageIdentifier('ir.eitaa.messenger:push'), 'package identifiers are detected');
+check(!AppGateway::isPackageIdentifier('WhatsApp') && !AppGateway::isPackageIdentifier('Google Chrome') && !AppGateway::isPackageIdentifier('Node.js'), 'human application names are never treated as package identifiers');
 check($Norm->invoke(null, 'app', 'in.amazon.mShop.android.shopping') === 'Amazon Mshop' && $Norm->invoke(null, 'app', '/data/app/~~abc123/com.example.reader-XyZ_1234==/base.apk') === 'Example Reader' && $Norm->invoke(null, 'app', 'base.apk') === '', 'unknown Android package IDs and APK process paths become readable labels rather than raw IDs');
 check($Norm->invoke(null, 'app', '10284') === '' && $Norm->invoke(null, 'app', 'svchost.exe') === '', 'numeric UIDs and Windows background noise excluded');
 check($Norm->invoke(null, 'app', 'sing-box.exe') === '' && $Norm->invoke(null, 'app', 'ir.umbrella.vpn') === '', 'VPN core processes excluded from app monitoring');
