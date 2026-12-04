@@ -456,7 +456,7 @@ void main() {
       );
       expect(jsonEncode(securityRules), isNot(contains('geosite-category-ads-all')));
       final List<Map<String, dynamic>> regionRules = rules
-          .where((Map<String, dynamic> r) => r['name'] == 'umbrella-bypass-iran')
+          .where((Map<String, dynamic> r) => '${r['name'] ?? ''}'.startsWith('umbrella-bypass-iran'))
           .toList();
       expect(regionRules, hasLength(3));
       expect(regionRules.every((r) => r['outbound'] == 'direct'), isTrue);
