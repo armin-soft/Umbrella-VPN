@@ -185,7 +185,7 @@ $AdminWidths = [
 'devicesMenu' => [1, 1, 1, 1, 1, 1], 'accountsMenu' => [1, 1, 1, 1],
 'serverClientsMenu' => [2, 1, 1], 'serverConfig' => [2, 1, 1, 1],
 'reportMenu' => [1, 1, 1, 1, 1], 'smsMenu' => [2, 2, 2, 1],
-'supportMenu' => [1], 'ticketAdminMenu' => [1], 'subscriptionsMenu' => [1, 1, 1], 'systemMenu' => [1, 1, 1],
+'supportMenu' => [1], 'ticketAdminMenu' => [1], 'subscriptionsMenu' => [1, 1, 1], 'systemMenu' => [1, 1, 1, 1],
 ];
 $Context = new Context();
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
