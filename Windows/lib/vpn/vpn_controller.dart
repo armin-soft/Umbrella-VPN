@@ -2651,7 +2651,7 @@ class VpnController extends ChangeNotifier {
       );
       if (prepared.links.isEmpty || shouldAbort()) return;
 
-      const int activeMixedPort = LanSharing.isValidPort(_settings.mixedPort)
+      final int activeMixedPort = LanSharing.isValidPort(_settings.mixedPort)
           ? _settings.mixedPort
           : _umbrellaPort;
       final String logPath =

@@ -914,7 +914,7 @@ void main() {
       await tester.ensureVisible(inboundMenu);
       await tester.tap(inboundMenu);
       await tester.pumpAndSettle();
-      expect(find.text('تونل کامل'), findsWidgets);
+      expect(find.text('تنظیمات تونل کامل'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       settings.dispose();
@@ -922,7 +922,7 @@ void main() {
       power.dispose();
     });
 
-    testWidgets('QuickConnectionPanel exposes only Proxy and VPN modes on Android',
+    testWidgets('QuickConnectionPanel communicates tunnel-only mode on Android',
         (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(412, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -957,9 +957,18 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('پروکسی'), findsOneWidget);
-      expect(find.text('تونل کامل'), findsWidgets);
+      expect(
+        find.byKey(const ValueKey<String>('connection-mode-tun-only')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('همه ترافیک دستگاه فقط از تونل کامل عبور می کند'),
+        findsOneWidget,
+      );
+      expect(find.text('پروکسی'), findsNothing);
       expect(find.text('پروکسی سیستم'), findsNothing);
+      expect(find.byType(SegmentedButton<dynamic>), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       settings.dispose();
@@ -2454,7 +2463,7 @@ void main() {
           ],
         },
       ).single;
-      expect(nonWebHost.host, 'docs.example.org');
+      expect(nonWebHost.host, 'example.org');
       expect(nonWebHost.destinationPort, 5228);
 
       final ActivityMonitorBuffer buffer = ActivityMonitorBuffer();
@@ -2511,6 +2520,9 @@ void main() {
     test(
       'activeConnections مسیر /connections را می خواند و فقط دامنه را برای پردازش پیش‌زمینه می فرستد',
       () async {
+        final HttpOverrides? previousOverrides = HttpOverrides.current;
+        HttpOverrides.global = null;
+        addTearDown(() => HttpOverrides.global = previousOverrides);
         final HttpServer server = await HttpServer.bind(
           InternetAddress.loopbackIPv4,
           0,

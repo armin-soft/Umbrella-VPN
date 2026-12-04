@@ -148,6 +148,9 @@ void main() {
   test(
     'activeConnections مسیر /connections را می خواند و فقط دامنه را برای پردازش پیش‌زمینه می فرستد',
     () async {
+      final HttpOverrides? previousOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = previousOverrides);
       final HttpServer server = await HttpServer.bind(
         InternetAddress.loopbackIPv4,
         0,
