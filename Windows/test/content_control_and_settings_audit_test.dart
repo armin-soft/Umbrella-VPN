@@ -374,13 +374,13 @@ void main() {
         port: 12334,
         logFile: 'core.log',
         networkSettings: const AppSettings(
-          routingRegion: RoutingRegion.ir,
           appRoutes: <AppRouteRule>[
             AppRouteRule(process: 'game.exe', action: AppRouteAction.direct),
           ],
         ),
         contentFilter: const FilterSettings(
           enabled: true,
+          bypassIran: true,
           categories: <String>['adult', 'gambling', 'ads'],
           customDomains: <String>['blocked-user.site'],
         ),
@@ -456,7 +456,7 @@ void main() {
       );
       expect(jsonEncode(securityRules), isNot(contains('geosite-category-ads-all')));
       final List<Map<String, dynamic>> regionRules = rules
-          .where((Map<String, dynamic> r) => r['name'] == 'umbrella-region-ir')
+          .where((Map<String, dynamic> r) => r['name'] == 'umbrella-bypass-iran')
           .toList();
       expect(regionRules, hasLength(3));
       expect(regionRules.every((r) => r['outbound'] == 'direct'), isTrue);

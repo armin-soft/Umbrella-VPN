@@ -896,7 +896,7 @@ void main() {
         remoteDnsStrategy: DnsDomainStrategy.ipv4Only,
         directDnsStrategy: DnsDomainStrategy.preferIpv4,
         enableFakeDns: true,
-        routingRegion: RoutingRegion.ir,
+        routingRegion: RoutingRegion.tr,
         bypassLan: true,
         resolveDestination: true,
         blockQuic: true,
@@ -924,7 +924,7 @@ void main() {
       expect(restored.allowConnectionFromLan, isTrue);
       expect(restored.lanSharingPort, 14088);
       expect(restored.lanSharingPassword, 'SafePass-42');
-      expect(restored.routingRegion, RoutingRegion.ir);
+      expect(restored.routingRegion, RoutingRegion.tr);
       expect(restored.ipv6RouteMode, Ipv6RouteMode.preferIpv6);
       expect(restored.tlsTricks, configured.tlsTricks);
       expect(restored.chain.position, ChainPosition.unblocker);
@@ -952,7 +952,7 @@ void main() {
       expect(coreJson['remote-dns-domain-strategy'], 'ipv4_only');
       expect(coreJson['direct-dns-domain-strategy'], 'prefer_ipv4');
       expect(coreJson['enable-fake-dns'], isTrue);
-      expect(coreJson['region'], 'ir');
+      expect(coreJson['region'], 'tr');
       expect(coreJson['bypass-lan'], isTrue);
       expect(coreJson['block-ads'], isTrue);
       expect(

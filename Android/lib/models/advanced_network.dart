@@ -67,14 +67,13 @@ extension Ipv6RouteModeX on Ipv6RouteMode {
 }
 
 /// منطقه مسیریابی برای عبور مستقیم ترافیک داخلی منطقه انتخاب شده.
-enum RoutingRegion { other, ir, tr, ru, cn, af, id, br }
+enum RoutingRegion { other, tr, ru, cn, af, id, br }
 
 extension RoutingRegionX on RoutingRegion {
   String get coreValue => name;
 
   String get label => switch (this) {
         RoutingRegion.other => 'سایر (همه از تونل)',
-        RoutingRegion.ir => 'ایران (سایت های داخلی مستقیم)',
         RoutingRegion.tr => 'ترکیه',
         RoutingRegion.ru => 'روسیه',
         RoutingRegion.cn => 'چین',
@@ -85,7 +84,6 @@ extension RoutingRegionX on RoutingRegion {
 
   String get shortLabel => switch (this) {
         RoutingRegion.other => 'سایر',
-        RoutingRegion.ir => 'ایران',
         RoutingRegion.tr => 'ترکیه',
         RoutingRegion.ru => 'روسیه',
         RoutingRegion.cn => 'چین',
@@ -96,7 +94,6 @@ extension RoutingRegionX on RoutingRegion {
 
   IconData get icon => switch (this) {
         RoutingRegion.other => Icons.public_rounded,
-        RoutingRegion.ir => Icons.place_rounded,
         RoutingRegion.tr ||
         RoutingRegion.ru ||
         RoutingRegion.cn ||

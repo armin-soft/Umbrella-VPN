@@ -103,7 +103,7 @@ void main() {
     }
   });
 
-  test('Android app route rules use package_name and reject invalid/self packages', () {
+  test('Android per-app route rules are retired and never compiled into core rules', () {
     const AppSettings settings = AppSettings(
       appRoutes: <AppRouteRule>[
         AppRouteRule(
@@ -114,46 +114,19 @@ void main() {
           process: 'com.example.blocked',
           action: AppRouteAction.block,
         ),
-        AppRouteRule(
-          process: 'com.example.disabled',
-          enabled: false,
-        ),
       ],
     );
-    final AppSettings reloaded = AppSettings.fromJson(
-      jsonDecode(jsonEncode(settings.toJson())) as Map<String, dynamic>,
-    );
-    expect(reloaded.appRoutes, hasLength(3));
-    expect(reloaded.appRoutes[2].enabled, isFalse);
-
     final List<dynamic> allRules =
-        (core(reloaded)['route-rule'] as Map<String, dynamic>)['rules']
+        (core(settings)['route-rule'] as Map<String, dynamic>)['rules']
             as List<dynamic>;
-    final List<dynamic> rules = allRules
-        .where((dynamic r) => r is Map && r['package_name'] != null)
-        .toList(growable: false);
-    expect(rules, hasLength(2));
+    expect(
+      allRules.where((dynamic r) => r is Map && r['package_name'] != null),
+      isEmpty,
+    );
     expect(
       allRules.any((dynamic r) => r is Map && r['name'] == 'umbrella-block-security'),
       isTrue,
     );
-    expect(rules[0]['package_name'], <String>['org.telegram.messenger']);
-    expect(rules[1]['package_name'], <String>['com.example.blocked']);
-    expect(rules[0]['outbound'], 'direct');
-    expect(rules[1]['outbound'], 'block');
-    expect(rules[0]['list_order'], 0);
-    expect(rules[1]['list_order'], 1);
-
-    for (final String bad in <String>[
-      '',
-      'singleword',
-      'org.telegram.messenger\n',
-      'ir.umbrella.vpn',
-      '../bad',
-    ]) {
-      expect(AppRouteRule(process: bad).validationError, isNotNull, reason: bad);
-    }
-    expect(const AppRouteRule(process: 'com.whatsapp').validationError, isNull);
   });
 
   test('diagnostic redaction hides WARP license, LAN password, and Clash secret', () {

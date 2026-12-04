@@ -1107,16 +1107,6 @@ class UmbrellaCore {
         }
       }
 
-      if (networkSettings != null) {
-        for (final AppRouteRule route in networkSettings.appRoutes) {
-          final Map<String, dynamic> built =
-              route.toCoreRule(combinedRules.length);
-          if (route.enabled) {
-            combinedRules.add(built);
-          }
-        }
-      }
-
       if (!isolatedProbe && includeFilterRuleSets) {
         // Phishing and malware protection remains independent from optional ad blocking.
         combinedRules.add(<String, dynamic>{

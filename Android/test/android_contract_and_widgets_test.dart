@@ -1605,9 +1605,7 @@ void main() {
 
       // Verify Android fast StartService settings omit remote .srs URLs & auto-rules,
       // while RuntimeConfig.finalize injects bundled filter-ads + geoip-ir/geosite-ir offline.
-      const AppSettings adAndIrSettings = AppSettings(
-        routingRegion: RoutingRegion.ir,
-      );
+      const AppSettings adAndIrSettings = AppSettings();
       final Map<String, dynamic> fastStartSettings = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,
@@ -1640,7 +1638,7 @@ void main() {
         ),
         includeFilterRuleSets: true,
       );
-      expect(fullHotReloadSettings['region'], 'ir');
+      expect(fullHotReloadSettings['region'], 'other');
       expect(fullHotReloadSettings['block-ads'], isTrue);
 
       final Map<String, dynamic> offlineRuntime = <String, dynamic>{

@@ -24,7 +24,6 @@ import 'package:umbrella_vpn/state/auth_controller.dart';
 import 'package:umbrella_vpn/state/security_controller.dart';
 import 'package:umbrella_vpn/state/settings_controller.dart';
 import 'package:umbrella_vpn/state/toast_controller.dart';
-import 'package:umbrella_vpn/ui/widgets/advanced_network_settings.dart';
 import 'package:umbrella_vpn/ui/widgets/content_control.dart';
 import 'package:umbrella_vpn/ui/widgets/quick_connection_panel.dart';
 import 'package:umbrella_vpn/ui/widgets/security_shield_dialog.dart';
@@ -639,84 +638,6 @@ void main() {
       settings.dispose();
       vpn.dispose();
       toasts.dispose();
-    });
-
-    testWidgets('AppRouteDialog در اندروید لیست برنامه های نصب شده را با جستجو انتخاب می کند', (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(360, 700));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      final _FakeNative native = _FakeNative()
-        ..apps = const <InstalledAppInfo>[
-          InstalledAppInfo(
-            packageName: 'org.telegram.messenger',
-            name: 'Telegram',
-          ),
-          InstalledAppInfo(
-            packageName: 'com.instagram.android',
-            name: 'Instagram',
-          ),
-          InstalledAppInfo(
-            packageName: 'com.android.settings',
-            name: 'Settings',
-            isSystem: true,
-          ),
-        ];
-
-      AppRouteRule? saved;
-      await tester.pumpWidget(
-        Provider<NativeBridge>.value(
-          value: native,
-          child: MaterialApp(
-            theme: AppTheme.dark(),
-            home: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Scaffold(
-                body: Builder(
-                  builder: (BuildContext context) => Center(
-                    child: FilledButton(
-                      onPressed: () async {
-                        saved = await showDialog<AppRouteRule>(
-                          context: context,
-                          builder: (_) => const AppRouteDialog(),
-                        );
-                      },
-                      child: const Text('باز کردن'),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.text('باز کردن'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey<String>('app-route-pick-installed')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Telegram'), findsOneWidget);
-      expect(find.text('Instagram'), findsOneWidget);
-      // برنامه های سیستمی به طور پیش فرض پنهان اند
-      expect(find.text('Settings'), findsNothing);
-
-      await tester.enterText(
-        find.byKey(const ValueKey<String>('installed-apps-search')),
-        'insta',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Instagram'), findsOneWidget);
-      expect(find.text('Telegram'), findsNothing);
-
-      await tester.tap(find.text('Instagram'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('com.instagram.android'), findsOneWidget);
-
-      await tester.tap(find.text('ذخیره قانون'));
-      await tester.pumpAndSettle();
-      expect(saved?.process, 'com.instagram.android');
     });
   });
 

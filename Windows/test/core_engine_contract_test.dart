@@ -758,7 +758,6 @@ void main() {
             lanSharingPassword: proxySecret,
             bypassLan: true,
             blockIpv6: true,
-            routingRegion: RoutingRegion.ir,
             resolveDestination: true,
             enableFakeDns: true,
             remoteDnsStrategy: DnsDomainStrategy.preferIpv4,
@@ -787,6 +786,7 @@ void main() {
           ),
           contentFilter: const FilterSettings(
             enabled: true,
+            bypassIran: true,
             categories: <String>['adult', 'gambling', 'ads'],
             customDomains: <String>[
               'https://www.My-Blocked-Site.TEST/path',

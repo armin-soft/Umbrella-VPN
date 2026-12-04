@@ -381,11 +381,6 @@ class _SettingsPageState extends State<SettingsPage>
         if (cfg.routingRegion != RoutingRegion.other) {
           return cfg.routingRegion.label;
         }
-        final int activeApps =
-            cfg.appRoutes.where((AppRouteRule r) => r.enabled).length;
-        if (activeApps > 0) {
-          return Fa.num('$activeApps برنامه');
-        }
         return 'ضد تبلیغات';
       case SettingsCategory.dns:
         return cfg.enableFakeDns ? 'دی ان اس مجازی' : null;
@@ -762,7 +757,7 @@ class _SettingsPageState extends State<SettingsPage>
           icon: Icons.apps_rounded,
           title: 'مسیریابی بر اساس برنامه',
           subtitle:
-              'تعیین کنید هر برنامه از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
+              'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
           children: <Widget>[AdvancedNetworkSettings()],
         ),
         const SizedBox(height: AppMetrics.space5),

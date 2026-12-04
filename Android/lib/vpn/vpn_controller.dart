@@ -1623,10 +1623,8 @@ class VpnController extends ChangeNotifier {
       }
     }
     final String? chainError = _settings.chain.enabled ? _settings.chain.validationError : null;
-    final String? routeError = _settings.appRoutes
-        .map((AppRouteRule rule) => rule.validationError).whereType<String>().firstOrNull;
-    if (chainError != null || routeError != null || _settings.appRoutes.length > 64) {
-      final String msg = chainError ?? routeError ?? 'حداکثر ۶۴ قانون برنامه مجاز است';
+    if (chainError != null) {
+      final String msg = chainError;
       _setStatus(VpnStatus.failed, msg);
       return ConnectOutcome(ok: false, message: msg);
     }
