@@ -814,32 +814,6 @@ class NativeBridge {
     }
   }
 
-  /// نام بسته ای که در همین لحظه در پیش زمینه Android باز است.
-  /// خالی بودن خروجی یعنی دسترسی Usage Access داده نشده یا برنامه فعال قابل تشخیص نیست.
-  Future<String> foregroundProcess() async {
-    try {
-      return await _invoke<String>('getForegroundPackage') ?? '';
-    } on Object {
-      return '';
-    }
-  }
-
-  Future<bool> hasUsageAccess() async {
-    try {
-      return await _invoke<bool>('hasUsageAccess') ?? false;
-    } on Object {
-      return false;
-    }
-  }
-
-  Future<bool> openUsageAccessSettings() async {
-    try {
-      return await _invoke<bool>('openUsageAccessSettings') ?? false;
-    } on Object {
-      return false;
-    }
-  }
-
   /// تبدیل شناسه پکیج های اندروید به نام واقعی اپلیکیشن نصب شده روی دستگاه.
   Future<Map<String, String>> resolveAppLabels(List<String> packages) async {
     if (packages.isEmpty) return const <String, String>{};

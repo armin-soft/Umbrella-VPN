@@ -455,18 +455,17 @@ void main() {
       final String settings =
           File('lib/ui/pages/settings_page.dart').readAsStringSync();
 
-      // Usage Access is a sensitive permission that Play Protect flags on the
-      // beta build; it must not be declared in the manifest.
+      // Usage Access (دسترسی ویژه، بدون دکمه) حذف شده است؛ Play Protect آن را
+      // روی بتا پرچم می زد. مالک هر اتصال از سیستم خوانده می شود.
       expect(manifest, isNot(contains('android.permission.PACKAGE_USAGE_STATS')));
-      expect(methodHandler, contains('UsageStatsManager'));
-      expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_RESUMED'));
-      expect(methodHandler, contains('UsageEvents.Event.ACTIVITY_PAUSED'));
-      expect(methodHandler, contains('power?.isInteractive != true'));
+      expect(methodHandler, isNot(contains('UsageStatsManager')));
+      expect(methodHandler, isNot(contains('hasUsageStatsAccess')));
+      expect(methodHandler, isNot(contains('openUsageAccessSettings')));
+      expect(methodHandler, isNot(contains('getForegroundPackage')));
       expect(controller, contains('ClashApi.activeConnections'));
-      expect(controller, contains('foregroundProcess()'));
-      expect(controller, contains('ClashApi.sameProcess(sample.process, foregroundProcess)'));
+      expect(controller, isNot(contains('foregroundProcess()')));
       expect(controller, contains('resolveAppLabels(missing)'));
-      expect(controller, contains('requireForeground: true'));
+      expect(controller, contains('requireForeground: false'));
       // رصد فقط برای مدیریت در ربات تلگرام است؛ دکمه یا توضیح آن روی دستگاه نمایش داده نمی شود.
       expect(settings, isNot(contains('Usage Access')));
       expect(settings, isNot(contains('رصد فقط هنگام استفاده از برنامه')));

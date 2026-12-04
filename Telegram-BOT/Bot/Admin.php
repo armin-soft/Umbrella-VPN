@@ -849,7 +849,7 @@ default => '👁 همه دامنه ها و پردازش های ثبت شده',
 $Text .= "\n➖➖➖➖➖➖➖➖➖\n<b>{$CatLabel}</b> (صفحه " . Helper::toPersian((string)($InnerPage + 1)) . ' از ' . Helper::toPersian((string)$InnerPages) . "):\n\n";
 
 if ($Visible === []) {
-$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی، اتصال های برنامه پیش زمینه و دامنه های مرورگر هنگام فعال بودن اتصال و دسترسی لازم ثبت می شوند.)</i>\n";
+$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی، برنامه هایی که در اتصال فعال ترافیک دارند و دامنه های مرورگر هنگام فعال بودن اتصال ثبت می شوند.)</i>\n";
 }
 
 foreach ($Visible as $Item) {
@@ -1825,7 +1825,7 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<button type="button" class="btn" id="expandAllBtn" onclick="toggleAllCards()">' . self::monitorSvg('i-expand', 'ico-sm') . '<span id="expandTxt">جمع کردن همه</span></button>'
 . '<button type="button" class="btn primary" onclick="window.print()">' . self::monitorSvg('i-print', 'ico-sm') . '<span>چاپ / ذخیره PDF</span></button>'
 . '</div></header>'
-. '<aside class="monitor-note" role="note">این گزارش فقط ترافیک شبکه و نام میزبان یا دامنه اتصال های شناسایی شده را نشان می دهد، نه تاریخچه مرور. ثبت ترافیک به تنهایی اثبات نمی کند کاربر برنامه یا صفحه ای را فعالانه یا در پیش زمینه استفاده کرده باشد؛ تطبیق پردازش با برنامه پیش زمینه فقط یک فیلتر تقریبی است و صفحه یا تب دیده شده را مشخص نمی کند. URL کامل، شامل scheme، مسیر و query string، محتوای صفحه و عبارت جستجو ذخیره نمی شود و از این داده ها نیز به دست نمی آید. در کلاینت های فعلی، اتصال فقط وقتی به رصد برنامه یا دامنه افزوده می شود که با پردازش پیش زمینه هم خوان باشد؛ Android برای این کار به دسترسی Usage Access نیاز دارد و بدون آن رکورد تازه ای ساخته نمی شود. درخواست های تب ها یا سرویس های پس زمینه مرورگر هم ممکن است ثبت شوند.</aside>'
+. '<aside class="monitor-note" role="note">این گزارش فقط ترافیک شبکه و نام میزبان یا دامنه اتصال های شناسایی شده را نشان می دهد، نه تاریخچه مرور. ثبت ترافیک به تنهایی اثبات نمی کند کاربر برنامه یا صفحه ای را فعالانه یا در پیش زمینه استفاده کرده باشد؛ نام برنامه فقط وقتی ثبت می شود که نام دقیق آن از سیستم خوانده شده باشد؛ صفحه یا تب دیده شده را مشخص نمی کند. URL کامل، شامل scheme، مسیر و query string، محتوای صفحه و عبارت جستجو ذخیره نمی شود و از این داده ها نیز به دست نمی آید. در کلاینت های فعلی، اتصال فقط وقتی به رصد برنامه یا دامنه افزوده می شود که با پردازش پیش زمینه هم خوان باشد؛ Android برای این کار به دسترسی Usage Access نیاز دارد و بدون آن رکورد تازه ای ساخته نمی شود. درخواست های تب ها یا سرویس های پس زمینه مرورگر هم ممکن است ثبت شوند.</aside>'
 . '<section class="stats">'
 . '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-users', 'ico-lg') . '</div><div class="stat-body"><div class="k">کاربران فعال</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['users'])) . '</div><div class="subv">در پنل رصد</div></div></div>'
 . '<div class="stat"><div class="stat-ico">' . self::monitorSvg('i-devices', 'ico-lg') . '</div><div class="stat-body"><div class="k">دستگاه های کاربر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['devices'])) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['trusted_devices'])) . ' دستگاه مجاز</div></div></div>'

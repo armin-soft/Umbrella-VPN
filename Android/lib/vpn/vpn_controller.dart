@@ -4132,23 +4132,14 @@ class VpnController extends ChangeNotifier {
         timeout: Duration(milliseconds: force ? 300 : 650),
       );
       if (samples.isNotEmpty) {
-        String foregroundProcess = '';
-        if (_native.available) {
-          foregroundProcess = await _native
-              .foregroundProcess()
-              .timeout(
-                const Duration(milliseconds: 450),
-                onTimeout: () => '',
-              );
-        }
-        final List<CoreActivitySample> foregroundSamples = samples
-            .where((CoreActivitySample sample) =>
-                foregroundProcess.isNotEmpty &&
-                ClashApi.sameProcess(sample.process, foregroundProcess))
+        // اندروید بدون دسترسی Usage Access مالک هر اتصال را از سیستم می گیرد.
+        // مثل ویندوز، فقط برنامه ای ثبت می شود که ترافیک واقعی دارد؛ دکمه ای لازم نیست.
+        final List<CoreActivitySample> activeSamples = samples
+            .where((CoreActivitySample sample) => sample.process.isNotEmpty)
             .toList(growable: false);
-        if (!force && _native.available && foregroundSamples.isNotEmpty) {
+        if (!force && _native.available && activeSamples.isNotEmpty) {
           final DateTime labelResolutionTime = DateTime.now();
-          final List<String> missing = foregroundSamples
+          final List<String> missing = activeSamples
               .map((CoreActivitySample s) => s.process)
               .where((String p) {
                 final String lower = p.toLowerCase();
@@ -4207,8 +4198,7 @@ class VpnController extends ChangeNotifier {
         ActivityMonitorBuffer.instance.recordConnections(
           samples,
           resolvedLabels: _resolvedProcessLabels,
-          foregroundProcess: foregroundProcess,
-          requireForeground: true,
+          requireForeground: false,
         );
         if (onNetworkConnectionsObserved != null) {
           unawaited(onNetworkConnectionsObserved!(samples));

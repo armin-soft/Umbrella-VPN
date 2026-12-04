@@ -3,9 +3,6 @@ package ir.umbrella.vpn
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
-import android.app.AppOpsManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -19,7 +16,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
-import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -75,9 +71,6 @@ class MethodHandler(
 ) : MethodChannel.MethodCallHandler {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val baseHttpClient = OkHttpClient()
-    private val foregroundUsageLock = Any()
-    private var foregroundUsagePackage = ""
-    private var foregroundUsageCursorMs = 0L
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -207,15 +200,6 @@ class MethodHandler(
                     title = call.argument<String>("title") ?: "",
                     body = call.argument<String>("body") ?: "",
                 )
-            }
-            "hasUsageAccess" -> result.answerNow(call.method) { hasUsageStatsAccess() }
-            "openUsageAccessSettings" -> result.answerNow(call.method) {
-                openUsageAccessSettings()
-            }
-            "getForegroundPackage" -> scope.launch {
-                result.answer(call.method) {
-                    withContext(Dispatchers.IO) { foregroundPackageNow() }
-                }
             }
             "resolveAppLabels" -> result.answerNow(call.method) {
                 handleResolveAppLabels(
@@ -885,95 +869,6 @@ class MethodHandler(
             true
         }.getOrDefault(false)
         return launched || title.isNotBlank()
-    }
-
-    private fun hasUsageStatsAccess(): Boolean {
-        val appOps = activity.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-            ?: return false
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            appOps.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                activity.packageName,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            appOps.checkOpNoThrow(
-                AppOpsManager.OPSTR_GET_USAGE_STATS,
-                Process.myUid(),
-                activity.packageName,
-            )
-        }
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
-
-    private fun openUsageAccessSettings(): Boolean = runCatching {
-        activity.startActivity(
-            Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        true
-    }.getOrDefault(false)
-
-    /**
-     * Uses only Android's foreground/resume events; no usage history is persisted.
-     * Without explicit Usage Access, or with the screen off, the monitor fails closed.
-     */
-    private fun foregroundPackageNow(): String {
-        if (!hasUsageStatsAccess()) {
-            synchronized(foregroundUsageLock) {
-                foregroundUsagePackage = ""
-                foregroundUsageCursorMs = 0L
-            }
-            return ""
-        }
-        val power = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (power?.isInteractive != true) {
-            synchronized(foregroundUsageLock) {
-                foregroundUsagePackage = ""
-                foregroundUsageCursorMs = System.currentTimeMillis()
-            }
-            return ""
-        }
-        val manager = activity.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return ""
-        val now = System.currentTimeMillis()
-        val start = synchronized(foregroundUsageLock) {
-            if (foregroundUsageCursorMs <= 0L) {
-                now - 7L * 24L * 60L * 60L * 1000L
-            } else {
-                (foregroundUsageCursorMs - 2_000L).coerceAtLeast(now - 60_000L)
-            }
-        }
-        val events = runCatching { manager.queryEvents(start, now) }.getOrNull() ?: return ""
-        val event = UsageEvents.Event()
-        synchronized(foregroundUsageLock) {
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                if (event.timeStamp <= foregroundUsageCursorMs) continue
-                val packageName = event.packageName.orEmpty()
-                if (packageName.isEmpty()) continue
-                val resumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
-                        event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-                } else {
-                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-                }
-                val paused = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
-                        event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
-                } else {
-                    event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
-                }
-                if (resumed) {
-                    foregroundUsagePackage = packageName
-                } else if (paused && foregroundUsagePackage == packageName) {
-                    foregroundUsagePackage = ""
-                }
-            }
-            foregroundUsageCursorMs = now
-            return foregroundUsagePackage.takeUnless { it == activity.packageName }.orEmpty()
-        }
     }
 
     private fun handleResolveAppLabels(packages: List<String>): Map<String, String> {
