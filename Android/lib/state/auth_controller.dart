@@ -139,9 +139,6 @@ class AuthController extends ChangeNotifier {
   bool _savingFilter = false;
   bool get savingFilter => _savingFilter;
 
-  bool _savingNightlyReport = false;
-  bool get savingNightlyReport => _savingNightlyReport;
-  bool get nightlyReportEnabled => account.nightlyReportEnabled;
   bool _disposed = false;
 
   bool _claimingOffer = false;
@@ -1353,7 +1350,6 @@ class AuthController extends ChangeNotifier {
     Account prev,
     Account next, {
     bool? emergencyEnabledOverride,
-    bool? nightlyReportEnabledOverride,
   }) {
     return next.copyWith(
       panelId: next.panelId > 0 ? next.panelId : prev.panelId,
@@ -1369,8 +1365,6 @@ class AuthController extends ChangeNotifier {
           ? next.accountBase
           : prev.accountBase,
       emergencyEnabled: emergencyEnabledOverride ?? next.emergencyEnabled,
-      nightlyReportEnabled:
-          nightlyReportEnabledOverride ?? next.nightlyReportEnabled,
     );
   }
 
@@ -1435,8 +1429,6 @@ class AuthController extends ChangeNotifier {
       final Account preserved = _mergeAccount(
         prev,
         fresh.account,
-        nightlyReportEnabledOverride:
-            _savingNightlyReport ? prev.nightlyReportEnabled : null,
       );
       final FilterSettings previousFilter = session.filter;
       final bool needsSubResync =
@@ -1510,8 +1502,6 @@ class AuthController extends ChangeNotifier {
         current.account,
         account,
         emergencyEnabledOverride: emergencyEnabled,
-        nightlyReportEnabledOverride:
-            _savingNightlyReport ? current.account.nightlyReportEnabled : null,
       );
     } else if (emergencyEnabled != null &&
         current.account.emergencyEnabled != emergencyEnabled) {
@@ -1687,70 +1677,6 @@ class AuthController extends ChangeNotifier {
       return false;
     } finally {
       _savingFilter = false;
-      notifyListeners();
-    }
-  }
-
-  /// فعال یا غیرفعال کردن گزارش شبانه مصرف با همگام سازی دوطرفه با ربات تلگرام.
-  Future<bool> setNightlyReportEnabled(bool enabled) async {
-    final SessionData? session = _session;
-    if (session == null || session.token.isEmpty || _savingNightlyReport) {
-      return false;
-    }
-    final bool previous = session.account.nightlyReportEnabled;
-    _savingNightlyReport = true;
-    _error = '';
-    _session = session.copyWith(
-      account: session.account.copyWith(nightlyReportEnabled: enabled),
-    );
-    notifyListeners();
-    try {
-      final bool confirmed = await _gateway.setNightlyReport(
-        token: session.token,
-        enabled: enabled,
-      );
-      final SessionData? current = _session;
-      if (current != null && current.token == session.token) {
-        _session = current.copyWith(
-          account: current.account.copyWith(nightlyReportEnabled: confirmed),
-        );
-        await _store.writeJson(StoreKeys.session, _session!.toJson());
-      }
-      _log.add(
-        confirmed
-            ? 'گزارش شبانه مصرف فعال شد.'
-            : 'گزارش شبانه مصرف غیرفعال شد.',
-      );
-      return true;
-    } on ApiError catch (error) {
-      await _handleBlockedApiError(error, session.token);
-      if (_session?.token != session.token) return false;
-      final SessionData? current = _session;
-      if (current != null && current.token == session.token) {
-        _session = current.copyWith(
-          account: current.account.copyWith(nightlyReportEnabled: previous),
-        );
-      }
-      if (error.code == 'device_revoked') {
-        await _handleDeviceRevoked(error.message);
-      } else {
-        _error = error.message;
-        _logError(error.message);
-      }
-      return false;
-    } catch (_) {
-      final SessionData? current = _session;
-      if (current != null && current.token == session.token) {
-        _session = current.copyWith(
-          account: current.account.copyWith(nightlyReportEnabled: previous),
-        );
-      }
-      const String fallback = 'تغییر وضعیت گزارش شبانه ناموفق بود؛ دوباره تلاش کنید.';
-      _error = fallback;
-      _logError(fallback);
-      return false;
-    } finally {
-      _savingNightlyReport = false;
       notifyListeners();
     }
   }

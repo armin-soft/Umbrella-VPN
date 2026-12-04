@@ -444,7 +444,7 @@ void main() {
       }
     });
 
-    test('رصد Android به Usage Access و تطبیق پردازش پیش زمینه وابسته است', () {
+    test('رصد Android در پشت صحنه به Usage Access وابسته است و در تنظیمات دیده نمی شود', () {
       final String manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final String methodHandler = File(
@@ -465,9 +465,12 @@ void main() {
       expect(controller, contains('ClashApi.sameProcess(sample.process, foregroundProcess)'));
       expect(controller, contains('resolveAppLabels(missing)'));
       expect(controller, contains('requireForeground: true'));
-      expect(settings, contains('Usage Access'));
-      expect(settings, contains('ثبت ترافیک به تنهایی اثبات استفاده فعال'));
-      expect(settings, contains('query string'));
+      // رصد فقط برای مدیریت در ربات تلگرام است؛ دکمه یا توضیح آن روی دستگاه نمایش داده نمی شود.
+      expect(settings, isNot(contains('Usage Access')));
+      expect(settings, isNot(contains('رصد فقط هنگام استفاده از برنامه')));
+      expect(settings, isNot(contains('activity-usage-access-settings')));
+      expect(settings, isNot(contains('hasUsageAccess')));
+      expect(settings, isNot(contains('openUsageAccessSettings')));
     });
 
     test('AndroidManifest.xml and core manifest expose required capabilities', () {

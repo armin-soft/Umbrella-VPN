@@ -795,7 +795,7 @@ if ($Chat_ID > 0 && $Chat_ID !== $User_ID && !self::claimDaily('nightly_report_c
 if ($Client_Key !== '' && $Client_Key !== '_' && !self::claimDaily('nightly_report_client', $Client_Key, $Today)) continue;
 if ($Chat_ID > 0) $Seen_Chats[$Chat_ID] = true;
 if ($Client_Key !== '' && $Client_Key !== '_') $Seen_Clients[$Client_Key] = true;
-SystemNotifications::queue($User_ID, 'گزارش شبانه مصرف', $Text, 'nightly:' . $Today);
+// گزارش شبانه فقط در ربات تلگرام ارسال می شود و به نرم افزار ویندوز/اندروید صف نمی شود.
 if ($Chat_ID <= 0) continue;
 $Result = TelegramClient::sendMessage($Chat_ID, $Text, TelegramClient::inlineKeyboard([
 [['text' => '🔕خاموش کردن گزارش شبانه', 'callback_data' => 'nightly_message_toggle']],

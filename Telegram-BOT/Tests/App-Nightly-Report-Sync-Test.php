@@ -164,6 +164,7 @@ assertSync(str_contains($UserSrc, "'Nightly_Report_App_' . \$Client_ID"), 'bot s
 assertSync(str_contains($LinkSrc, "Repository::getSetting('Nightly_Report_App_' . \$UUID"), 'bot link confirm migrates app nightly setting to user');
 assertSync(str_contains($SchedulerSrc, "Repository::getSetting('Nightly_Report_App_' . \$U_Client"), 'scheduler honors unlinked app nightly opt-out before resolving user');
 assertSync(str_contains($SchedulerSrc, "Repository::getSetting('Nightly_Report_App_' . \$Client_Key"), 'scheduler honors app nightly opt-out before dispatch');
+assertSync(!str_contains($SchedulerSrc, "SystemNotifications::queue(\$User_ID, 'گزارش شبانه مصرف'"), 'nightly report is never queued to Windows/Android app notifications');
 
 // 2. Runtime harness extracting isNightlyReportEnabled directly from App-Gateway.php.
 $Start = strpos($GatewaySrc, 'private static function isNightlyReportEnabled(');

@@ -350,7 +350,7 @@ unset(Repository::$Settings['Last_User_Usage_Report']);
 $SendNightly->invoke(null);
 }
 check(count(TelegramClient::$AllByChat[30] ?? []) === 1, 'nightly Telegram strictly 1/day even after mid-batch crash');
-check(count(SystemNotifications::$Queued[30] ?? []) === 1, 'nightly app notice strictly 1/day even after mid-batch crash');
+check(count(SystemNotifications::$Queued[30] ?? []) === 0, 'nightly report never queued as app notice, even after mid-batch crash');
 
 // 4) Channel leave/rejoin cycle repeated 5 times on same day => strictly 1/day!
 resetAll();

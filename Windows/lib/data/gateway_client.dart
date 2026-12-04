@@ -580,20 +580,6 @@ class GatewayClient {
   Future<Map<String, dynamic>> createBotMembershipLink(String token) =>
       _post('account/bot-link', <String, dynamic>{'token': token});
 
-  Future<bool> setNightlyReport({
-    required String token,
-    required bool enabled,
-  }) async {
-    final Map<String, dynamic> json = await _post(
-      'account/nightly-report',
-      <String, dynamic>{
-        'token': token,
-        'enabled': enabled,
-      },
-    );
-    return JsonX.boolean(json['nightly_report_enabled'], fallback: enabled);
-  }
-
   Future<SessionData> refresh(String token) async {
     final Map<String, dynamic> json =
         await _get('account/refresh', <String, String>{'token': token});

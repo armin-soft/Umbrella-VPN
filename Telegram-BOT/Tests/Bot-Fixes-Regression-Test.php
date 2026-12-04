@@ -475,7 +475,7 @@ ServerClient::$Live = [
 $SendNightly = new ReflectionMethod(Scheduler::class, 'sendUserUsageReportsIfDue');
 $SendNightly->invoke(null);
 check(count(TelegramClient::$SentChats) === 1, 'duplicate Chat_ID and Client_ID user rows receive strictly 1 nightly Telegram message');
-check(count(SystemNotifications::$Queued) === 1, 'duplicate Chat_ID and Client_ID user rows receive strictly 1 nightly app notice');
+check(count(SystemNotifications::$Queued) === 0, 'nightly report is never queued as app notice, even for duplicate user rows');
 
 $RepoSource = (string)file_get_contents(dirname(__DIR__) . '/Core/Storage/Repository.php');
 check(str_contains($RepoSource, "if ((string)self::getSetting(\$Key, '') !== '')"), 'Repository::claimDailyNotice pre-checks Settings before INSERT IGNORE');

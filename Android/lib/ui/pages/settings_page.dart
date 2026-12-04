@@ -141,42 +141,12 @@ class _SettingsPageState extends State<SettingsPage>
     with WidgetsBindingObserver {
   SettingsCategory? _section;
   bool _httpsCaBusy = false;
-  bool _savingNightlyReport = false;
-  bool _usageAccessGranted = false;
-  bool _checkingUsageAccess = false;
-
-  Future<void> _toggleNightlyReport(
-    AuthController auth,
-    ToastController toasts,
-    bool enabled,
-  ) async {
-    if (_savingNightlyReport) return;
-    setState(() => _savingNightlyReport = true);
-    try {
-      final bool ok = await auth.setNightlyReportEnabled(enabled);
-      if (!mounted) return;
-      if (ok) {
-        toasts.success(
-          enabled ? 'گزارش شبانه مصرف فعال شد' : 'گزارش شبانه مصرف خاموش شد',
-        );
-      } else if (auth.error.isNotEmpty) {
-        toasts.error('تغییر گزارش شبانه انجام نشد', auth.error);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _savingNightlyReport = false);
-      }
-    }
-  }
 
   @override
   void initState() {
     super.initState();
     _section = widget.initialSection;
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_refreshUsageAccess());
-    });
   }
 
   @override
@@ -193,7 +163,6 @@ class _SettingsPageState extends State<SettingsPage>
       unawaited(() async {
         final bool wasTrusted = vpn.httpsCaTrusted;
         final bool nowTrusted = await vpn.refreshHttpsCaStatus();
-        await _refreshUsageAccess();
         if (!wasTrusted &&
             nowTrusted &&
             settings.settings.httpsAdFilter &&
@@ -209,44 +178,6 @@ class _SettingsPageState extends State<SettingsPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSection != widget.initialSection) {
       _section = widget.initialSection;
-    }
-  }
-
-  Future<void> _refreshUsageAccess() async {
-    if (!mounted || _checkingUsageAccess) return;
-    _checkingUsageAccess = true;
-    try {
-      final bool granted =
-          await context.read<NativeBridge>().hasUsageAccess();
-      if (mounted && granted != _usageAccessGranted) {
-        setState(() => _usageAccessGranted = granted);
-      }
-    } on Object {
-      if (mounted && _usageAccessGranted) {
-        setState(() => _usageAccessGranted = false);
-      }
-    } finally {
-      _checkingUsageAccess = false;
-    }
-  }
-
-  Future<void> _openUsageAccessSettings(ToastController toasts) async {
-    try {
-      final bool opened =
-          await context.read<NativeBridge>().openUsageAccessSettings();
-      if (!opened && mounted) {
-        toasts.warning(
-          'باز کردن تنظیمات دسترسی ناموفق بود',
-          'دسترسی Usage Access را از تنظیمات ویژه برنامه Android فعال کنید.',
-        );
-      }
-    } on Object {
-      if (mounted) {
-        toasts.warning(
-          'تنظیمات دسترسی در دسترس نیست',
-          'این گزینه فقط در Android پشتیبانی می شود.',
-        );
-      }
     }
   }
 
@@ -565,7 +496,6 @@ class _SettingsPageState extends State<SettingsPage>
     ToastController toasts,
     AppSettings cfg,
   ) {
-    final AuthController? auth = context.maybeWatch<AuthController>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -699,22 +629,6 @@ class _SettingsPageState extends State<SettingsPage>
                 value: cfg.occasionEffects,
                 onChanged: settings.setOccasionEffects,
               ),
-              if (auth != null && auth.signedIn) ...<Widget>[
-                const Divider(height: AppMetrics.space3),
-                ToggleRow(
-                  key: const ValueKey<String>('settings-nightly-report-toggle'),
-                  icon: Icons.nightlight_round,
-                  title: 'گزارش شبانه مصرف در تلگرام',
-                  subtitle: _savingNightlyReport
-                      ? 'در حال همگام سازی با ربات تلگرام...'
-                      : auth.account.nightlyReportEnabled
-                          ? 'فعال است؛ هر شب گزارش مصرف در ربات ارسال می شود (همگام با ربات)'
-                          : 'خاموش است (تغییر این گزینه با ربات تلگرام همگام می شود)',
-                  value: auth.account.nightlyReportEnabled,
-                  onChanged: (bool next) =>
-                      _toggleNightlyReport(auth, toasts, next),
-                ),
-              ],
               const Divider(height: AppMetrics.space4),
               Wrap(
                 spacing: AppMetrics.space2,
@@ -770,45 +684,6 @@ class _SettingsPageState extends State<SettingsPage>
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppMetrics.space5),
-        _Section(
-          icon: Icons.visibility_rounded,
-          title: 'رصد فقط هنگام استفاده از برنامه',
-          subtitle: 'فیلتر اتصال های پس زمینه با دسترسی اختیاری Android',
-          children: <Widget>[
-            Text(
-              _usageAccessGranted
-                  ? 'دسترسی فعال است؛ گزارش، ترافیک و نام دامنه اتصال ها را نشان می دهد. ثبت ترافیک به تنهایی اثبات استفاده فعال یا پیش زمینه از برنامه یا صفحه نیست؛ تطبیق پردازش فقط یک فیلتر تقریبی است و صفحه یا تب دیده شده را مشخص نمی کند. درخواست های پس زمینه مرورگر هم ممکن است ثبت شوند. URL کامل (scheme، مسیر و query string)، محتوای صفحه و عبارت جستجو ذخیره نمی شود.'
-                  : 'برای حذف اتصال های پس زمینه از گزارش، Android باید اجازه Usage Access را بدهد. تا فعال شدن این اجازه، رصد برنامه و دامنه روی این دستگاه ثبت نمی شود. تاریخچه استفاده در خود برنامه ذخیره نمی شود.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                    height: 1.6,
-                  ),
-            ),
-            const SizedBox(height: AppMetrics.space3),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                key: const ValueKey<String>('activity-usage-access-settings'),
-                icon: Icon(
-                  _usageAccessGranted
-                      ? Icons.verified_user_rounded
-                      : Icons.open_in_new_rounded,
-                  size: AppMetrics.iconSm,
-                ),
-                label: Text(
-                  _usageAccessGranted
-                      ? 'بررسی دسترسی Usage Access'
-                      : 'تنظیم دسترسی Usage Access',
-                ),
-                onPressed: withUiClick(
-                  context,
-                  () => _openUsageAccessSettings(toasts),
-                ),
-              ),
-            ),
-          ],
         ),
       ],
     );

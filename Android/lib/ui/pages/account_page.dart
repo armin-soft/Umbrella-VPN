@@ -53,7 +53,6 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
   bool _syncInFlight = false;
-  bool _savingNightlyReport = false;
   bool _accountFresh = false;
   bool _wasTabActive = false;
   DateTime _now = DateTime.now();
@@ -938,7 +937,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     renewalTone: renewalTone,
                   ),
                   _buildProfileTab(
-                    auth: auth,
                     account: account,
                     name: name,
                     toasts: toasts,
@@ -1195,32 +1193,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _toggleNightlyReport(
-    AuthController auth,
-    ToastController toasts,
-    bool enabled,
-  ) async {
-    if (_savingNightlyReport) return;
-    setState(() => _savingNightlyReport = true);
-    try {
-      final bool ok = await auth.setNightlyReportEnabled(enabled);
-      if (!mounted) return;
-      if (ok) {
-        toasts.success(
-          enabled ? 'گزارش شبانه مصرف فعال شد' : 'گزارش شبانه مصرف خاموش شد',
-        );
-      } else if (auth.error.isNotEmpty) {
-        toasts.error('تغییر گزارش شبانه انجام نشد', auth.error);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _savingNightlyReport = false);
-      }
-    }
-  }
-
   Widget _buildProfileTab({
-    required AuthController auth,
     required Account account,
     required String name,
     required ToastController toasts,
@@ -1358,20 +1331,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                const Divider(height: AppMetrics.space3),
-                ToggleRow(
-                  key: const ValueKey<String>('account-nightly-report-toggle'),
-                  icon: Icons.nightlight_round,
-                  title: 'گزارش شبانه مصرف در تلگرام',
-                  subtitle: _savingNightlyReport
-                      ? 'در حال همگام سازی با ربات تلگرام...'
-                      : account.nightlyReportEnabled
-                          ? 'فعال است؛ هر شب گزارش مصرف در ربات ارسال می شود (همگام با ربات)'
-                          : 'خاموش است (تغییر این گزینه با ربات تلگرام همگام می شود)',
-                  value: account.nightlyReportEnabled,
-                  onChanged: (bool next) =>
-                      _toggleNightlyReport(auth, toasts, next),
-                ),
               ],
             ),
           ),

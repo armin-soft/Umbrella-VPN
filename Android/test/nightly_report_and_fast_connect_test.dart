@@ -171,7 +171,7 @@ void main() {
     await LocalStore.instance.remove(StoreKeys.session);
   });
 
-  group('گزارش شبانه و همگام سازی با ربات تلگرام (اندروید)', () {
+  group('گزارش شبانه فقط در ربات تلگرام است (اندروید)', () {
     test('Account نگاشت nightly_report_enabled را با پیش فرض روشن و round-trip انجام می دهد', () {
       final Account defaulted = Account.fromJson(<String, dynamic>{'uuid': uuid});
       expect(defaulted.nightlyReportEnabled, isTrue);
@@ -190,22 +190,11 @@ void main() {
       expect(Account.fromJson(encoded).nightlyReportEnabled, isFalse);
     });
 
-    test('GatewayClient و AuthController گزارش شبانه را دوطرفه با ربات همگام و ذخیره می کنند', () async {
-      bool serverNightly = true;
-      final List<Map<String, dynamic>> posted = <Map<String, dynamic>>[];
-
+    test('برنامه هیچ درخواست تغییر گزارش شبانه به سرور نمی فرستد', () async {
+      final List<String> requestedPaths = <String>[];
       final MockClient client = MockClient((http.Request request) async {
-        final String path = request.url.path;
-        if (path.endsWith('/account/nightly-report')) {
-          final Map<String, dynamic> body =
-              jsonDecode(request.body) as Map<String, dynamic>;
-          posted.add(body);
-          serverNightly = body['enabled'] == true;
-          return _jsonResponse(<String, dynamic>{
-            'nightly_report_enabled': serverNightly,
-          });
-        }
-        if (path.endsWith('/account/refresh')) {
+        requestedPaths.add(request.url.path);
+        if (request.url.path.endsWith('/account/refresh')) {
           return _jsonResponse(<String, dynamic>{
             'account': <String, dynamic>{
               'uuid': uuid,
@@ -213,24 +202,10 @@ void main() {
               'phone': '09123456789',
               'is_active': true,
               'enable': true,
-              'nightly_report_enabled': serverNightly,
+              'nightly_report_enabled': true,
             },
             'filter': const <String, dynamic>{},
             'offers': const <String, dynamic>{},
-          });
-        }
-        if (path.endsWith('/app/heartbeat')) {
-          return _jsonResponse(<String, dynamic>{
-            'ok': true,
-            'account': <String, dynamic>{
-              'uuid': uuid,
-              'name': 'کاربر',
-              'phone': '09123456789',
-              'is_active': true,
-              'enable': true,
-              'nightly_report_enabled': serverNightly,
-            },
-            'bot_linked': true,
           });
         }
         return _jsonResponse(<String, dynamic>{'ok': true});
@@ -245,79 +220,36 @@ void main() {
         ),
         client: client,
       );
-
-      expect(auth.nightlyReportEnabled, isTrue);
-      final bool offOk = await auth.setNightlyReportEnabled(false);
-      expect(offOk, isTrue);
-      expect(auth.nightlyReportEnabled, isFalse);
-      expect(posted.last['enabled'], isFalse);
-
-      // Bot changes preference to true -> refreshAccount syncs it to app.
-      serverNightly = true;
       await auth.refreshAccount(silent: true);
-      expect(auth.nightlyReportEnabled, isTrue);
-
-      // App changes to false, and restoring from disk keeps the synced state.
-      expect(await auth.setNightlyReportEnabled(false), isTrue);
-      auth.dispose();
-
-      final AuthController restored = AuthController(
-        native: _FakeNative(),
-        store: LocalStore.instance,
-        gateway: GatewayClient(
-          baseUrl: 'https://gateway.example.test',
-          enableNativeTransport: false,
-          client: client,
-        ),
+      expect(
+        requestedPaths.where((String path) => path.endsWith('/account/nightly-report')),
+        isEmpty,
       );
-      await restored.restore();
-      expect(restored.nightlyReportEnabled, isFalse);
-      restored.dispose();
-    });
-
-    test('AuthController در خطای سرور وضعیت گزارش شبانه را به حالت قبل برمی گرداند', () async {
-      final MockClient failingClient = MockClient((http.Request request) async {
-        if (request.url.path.endsWith('/account/nightly-report')) {
-          return _jsonResponse(
-            <String, dynamic>{'error': 'server_error', 'message': 'خطای آزمایشی'},
-            status: 500,
-          );
-        }
-        return _jsonResponse(<String, dynamic>{'ok': true});
-      });
-
-      final AuthController auth = await _createRestoredAuth(
-        initialAccount: const Account(
-          uuid: uuid,
-          isActive: true,
-          nightlyReportEnabled: true,
-        ),
-        client: failingClient,
-      );
-
-      final bool ok = await auth.setNightlyReportEnabled(false);
-      expect(ok, isFalse);
-      expect(auth.nightlyReportEnabled, isTrue);
-      expect(auth.error, isNotEmpty);
       auth.dispose();
     });
 
-    testWidgets('تنظیم گزارش شبانه در صفحه حساب کاربری و تنظیمات عمومی نمایش داده و همگام می شود', (WidgetTester tester) async {
+    test('کد برنامه کنترل گزارش شبانه و مسیر تغییر آن را ندارد', () {
+      const List<String> sources = <String>[
+        'lib/ui/pages/settings_page.dart',
+        'lib/ui/pages/account_page.dart',
+        'lib/state/auth_controller.dart',
+        'lib/data/gateway_client.dart',
+      ];
+      for (final String path in sources) {
+        final String source = File(path).readAsStringSync();
+        expect(source, isNot(contains('account/nightly-report')), reason: path);
+        expect(source, isNot(contains('setNightlyReport')), reason: path);
+        expect(source, isNot(contains('nightly-report-toggle')), reason: path);
+        expect(source, isNot(contains('گزارش شبانه')), reason: path);
+      }
+    });
+
+    testWidgets('گزارش شبانه در صفحه حساب کاربری و تنظیمات نمایش داده نمی شود', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1100, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      bool serverNightly = true;
       final MockClient client = MockClient((http.Request request) async {
-        final String path = request.url.path;
-        if (path.endsWith('/account/nightly-report')) {
-          final Map<String, dynamic> body =
-              jsonDecode(request.body) as Map<String, dynamic>;
-          serverNightly = body['enabled'] == true;
-          return _jsonResponse(<String, dynamic>{
-            'nightly_report_enabled': serverNightly,
-          });
-        }
-        if (path.endsWith('/account/refresh')) {
+        if (request.url.path.endsWith('/account/refresh')) {
           return _jsonResponse(<String, dynamic>{
             'account': <String, dynamic>{
               'uuid': uuid,
@@ -325,7 +257,7 @@ void main() {
               'phone': '09123456789',
               'is_active': true,
               'enable': true,
-              'nightly_report_enabled': serverNightly,
+              'nightly_report_enabled': true,
             },
             'filter': const <String, dynamic>{},
             'offers': const <String, dynamic>{},
@@ -382,7 +314,7 @@ void main() {
 
       addTearDown(cleanUp);
 
-      // 1. SettingsPage -> General category
+      // 1. صفحه تنظیمات عمومی: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -406,21 +338,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final Finder settingsToggle =
-          find.byKey(const ValueKey<String>('settings-nightly-report-toggle'));
-      expect(settingsToggle, findsOneWidget);
-      expect(tester.widget<ToggleRow>(settingsToggle).value, isTrue);
-
-      await tester.ensureVisible(settingsToggle);
-      await tester.tap(
-        find.descendant(of: settingsToggle, matching: find.byType(Switch)),
+      expect(
+        find.byKey(const ValueKey<String>('settings-nightly-report-toggle')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-      expect(auth.nightlyReportEnabled, isFalse);
-      expect(serverNightly, isFalse);
-      expect(tester.widget<ToggleRow>(settingsToggle).value, isFalse);
+      expect(find.textContaining('گزارش شبانه'), findsNothing);
 
-      // 2. AccountPage -> Profile tab reflects synced state and toggles back on
+      // 2. صفحه حساب کاربری: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -443,19 +367,11 @@ void main() {
       DefaultTabController.of(tabContext).animateTo(3);
       await tester.pumpAndSettle();
 
-      final Finder accountToggle =
-          find.byKey(const ValueKey<String>('account-nightly-report-toggle'));
-      expect(accountToggle, findsOneWidget);
-      expect(tester.widget<ToggleRow>(accountToggle).value, isFalse);
-
-      await tester.ensureVisible(accountToggle);
-      await tester.tap(
-        find.descendant(of: accountToggle, matching: find.byType(Switch)),
+      expect(
+        find.byKey(const ValueKey<String>('account-nightly-report-toggle')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-      expect(auth.nightlyReportEnabled, isTrue);
-      expect(serverNightly, isTrue);
-      expect(tester.widget<ToggleRow>(accountToggle).value, isTrue);
+      expect(find.textContaining('گزارش شبانه'), findsNothing);
       expect(tester.takeException(), isNull);
       await cleanUp();
     });

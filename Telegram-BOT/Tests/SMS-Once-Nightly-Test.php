@@ -166,13 +166,11 @@ Repository::$Users[21] = array_replace($Base, ['Telegram_ID' => 21, 'Chat_ID' =>
 ServerClient::$Live[] = array_replace($Live, ['Telegram_ID' => 21]); Repository::$Off = [21];
 $Report = new ReflectionMethod(Scheduler::class, 'sendUserUsageReportsIfDue');
 $Report->invoke(null);
-check(TelegramClient::$Sent === [1] && SystemNotifications::$Sent === [1], 'actual report pipeline sends ONLY eligible user on both transports');
-// Telegram Bot receives and stores the complete, un-shortened nightly report;
-// summarization runs exclusively in SystemNotifications::formatForWindowsApp() for Windows.
+check(TelegramClient::$Sent === [1] && SystemNotifications::$Sent === [], 'actual report pipeline sends ONLY eligible user to Telegram and never queues apps');
+// Telegram Bot receives the complete, un-shortened nightly report.
 $TgReport = TelegramClient::$Bodies[0] ?? '';
-$StoredReport = SystemNotifications::$Bodies[0] ?? '';
 check(str_contains($TgReport, 'گزارش شبانه مصرف شما') && str_contains($TgReport, 'وضعیت مصرف:') && str_contains($TgReport, 'سهمیه کل:') && str_contains($TgReport, 'مصرف شده:') && str_contains($TgReport, 'باقیمانده:') && str_contains($TgReport, 'با مدیریت هوشمند مصرف'), 'Telegram nightly report remains complete and un-shortened');
-check($StoredReport === $TgReport, 'stored bot notification retains complete un-shortened report');
+check(SystemNotifications::$Bodies === [], 'nightly report is not stored as a Windows or Android app notification');
 $ReportButtons = array_merge(...(TelegramClient::$Markups[0] ?? [[]]));
 $NightlyToggle = array_values(array_filter($ReportButtons, static fn(array $Button): bool => ($Button['callback_data'] ?? '') === 'nightly_message_toggle'));
 check(count($NightlyToggle) === 1 && str_contains((string)$NightlyToggle[0]['text'], 'خاموش کردن'), 'nightly report itself exposes the inline on/off control');
@@ -180,7 +178,7 @@ $Report->invoke(null);
 check(TelegramClient::$Sent === [1], 'daily repeat suppressed');
 unset(Repository::$Settings['Last_User_Usage_Report']); Repository::$Reads = []; Repository::$LateBlock = true;
 $Report->invoke(null);
-check(TelegramClient::$Sent === [1] && SystemNotifications::$Sent === [1], 'block during formatting checked before either transport');
+check(TelegramClient::$Sent === [1] && SystemNotifications::$Sent === [], 'block during formatting checked before Telegram delivery');
 Repository::$LateBlock = false; unset(Repository::$Settings['Last_User_Usage_Report']); ServerClient::$Live = [];
 $Report->invoke(null);
 check(TelegramClient::$Sent === [1], 'no local-only fallback when live state unavailable');
