@@ -23,7 +23,6 @@ import 'package:umbrella_vpn/state/subscription_controller.dart';
 import 'package:umbrella_vpn/state/toast_controller.dart';
 import 'package:umbrella_vpn/ui/pages/account_page.dart';
 import 'package:umbrella_vpn/ui/pages/settings_page.dart';
-import 'package:umbrella_vpn/ui/widgets/common.dart';
 import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
