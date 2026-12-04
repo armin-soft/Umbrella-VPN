@@ -595,7 +595,7 @@ void main() {
       deviceId: 'dev-win-1',
       deviceName: 'Ali-PC',
       platform: 'Windows',
-      appVersion: '1.0.6',
+      appVersion: '1.0.7',
       activity: <Map<String, dynamic>>[
         <String, dynamic>{'category': 'site', 'target': 'github.com', 'hits': 2, 'down': 1024, 'up': 256},
       ],
@@ -608,7 +608,7 @@ void main() {
       deviceId: 'dev-win-1',
       note: 'اتصال قطع شد',
       platform: 'Windows',
-      appVersion: '1.0.6',
+      appVersion: '1.0.7',
       device: <String, dynamic>{'device_name': 'Ali-PC'},
       vpnState: <String, dynamic>{'status': 'قطع'},
       errors: <Map<String, dynamic>>[

@@ -1,4 +1,4 @@
-name: Publish Combined 1.0.6 Release
+name: Publish Combined Umbrella VPN Release
 
 on:
   push:
@@ -7,15 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: 'Publish stable 1.0.6 or create a combined draft in Umbrella-VPN-Releases'
+        description: 'Publish stable 1.0.6, create a combined draft, or publish a public beta prerelease'
         required: true
         default: 'draft'
         type: choice
         options:
           - draft
+          - beta
           - release
       beta_number:
-        description: 'Beta sequence number for the draft tag (e.g. 1)'
+        description: 'Beta sequence number for the tag (e.g. 1 for 1.0.7-beta.1)'
         required: true
         default: '1'
         type: string
@@ -183,24 +184,26 @@ jobs:
           shopt -s nullglob
           python3 .github/scripts/virustotal_scan.py release-assets/*.apk release-assets/*.exe
 
-  publish-draft:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'draft' }}
+  publish-candidate:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.channel == 'draft' || inputs.channel == 'beta') }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download, verify, and draft combined 1.0.6 assets
+      - name: Download, verify, and publish combined 1.0.7 candidate
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           SOURCE_REPO: ${{ github.repository }}
           RELEASES_REPO: 'armin-soft/Umbrella-VPN-Releases'
           BETA_NUM: ${{ inputs.beta_number }}
+          CHANNEL: ${{ inputs.channel }}
+          COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ -z "${RELEASES_TOKEN:-}" ]]; then
-            echo '::error::RELEASES_TOKEN is required to create a draft in armin-soft/Umbrella-VPN-Releases.'
+            echo '::error::RELEASES_TOKEN is required to publish a candidate in armin-soft/Umbrella-VPN-Releases.'
             exit 1
           fi
 
@@ -211,14 +214,76 @@ jobs:
             exit 1
           fi
           version="$android_version"
-          beta_number=$(printf '%s' "$BETA_NUM" | tr -cd '0-9')
-          if [[ -z "$beta_number" ]]; then beta_number=1; fi
+          android_build=$(sed -n "s/.*static const int buildNumber = \\([0-9][0-9]*\\);.*/\\1/p" Android/lib/core/app_config.dart | head -n1)
+          windows_build=$(sed -n "s/.*static const int buildNumber = \\([0-9][0-9]*\\);.*/\\1/p" Windows/lib/core/app_config.dart | head -n1)
+          android_pubspec=$(sed -n 's/^version: //p' Android/pubspec.yaml | head -n1)
+          windows_pubspec=$(sed -n 's/^version: //p' Windows/pubspec.yaml | head -n1)
+          if [[ -z "$android_build" || "$android_build" != "$windows_build" || \
+                "$android_pubspec" != "${android_version}+${android_build}" || \
+                "$windows_pubspec" != "${windows_version}+${windows_build}" ]]; then
+            echo '::error::Android and Windows app versions, build numbers, and pubspec versions must all match.'
+            exit 1
+          fi
+          if [[ ! "$BETA_NUM" =~ ^[1-9][0-9]*$ ]]; then
+            echo '::error::beta_number must be a positive integer.'
+            exit 1
+          fi
+          beta_number="$BETA_NUM"
+
+          # Do not publish until both platform workflows for this exact commit
+          # have completed successfully, including their source-draft uploads.
+          deadline=$(( $(date +%s) + 2700 ))
+          while :; do
+            runs_json=$(GH_TOKEN="$GH_TOKEN" gh api \
+              "repos/$SOURCE_REPO/actions/runs?head_sha=$COMMIT&per_page=100" \
+              --jq '[.workflow_runs[] | {workflowName: .name, headSha: .head_sha, status, conclusion, createdAt: .created_at}]')
+            missing=()
+            pending=()
+            failed=()
+            for workflow in 'Android APK build' 'Windows installer draft'; do
+              run_json=$(jq -c --arg workflow "$workflow" --arg commit "$COMMIT" \
+                '[.[] | select(.workflowName == $workflow and .headSha == $commit)] | sort_by(.createdAt) | last // empty' \
+                <<<"$runs_json")
+              if [[ -z "$run_json" ]]; then
+                missing+=("$workflow")
+                continue
+              fi
+              run_status=$(jq -r '.status' <<<"$run_json")
+              run_conclusion=$(jq -r '.conclusion // ""' <<<"$run_json")
+              if [[ "$run_status" != 'completed' ]]; then
+                pending+=("$workflow")
+              elif [[ "$run_conclusion" != 'success' && "$run_conclusion" != 'neutral' ]]; then
+                failed+=("$workflow ($run_conclusion)")
+              fi
+            done
+            if (( ${#failed[@]} > 0 )); then
+              echo "::error::Required platform CI failed for $COMMIT: ${failed[*]}"
+              exit 1
+            fi
+            if (( ${#missing[@]} == 0 && ${#pending[@]} == 0 )); then
+              echo "Android and Windows CI succeeded for commit $COMMIT."
+              break
+            fi
+            if (( $(date +%s) >= deadline )); then
+              echo "::error::Timed out waiting for platform CI on $COMMIT; missing: ${missing[*]:-none}; pending: ${pending[*]:-none}"
+              exit 1
+            fi
+            echo "Waiting for platform CI; missing: ${missing[*]:-none}; pending: ${pending[*]:-none}"
+            sleep 30
+          done
           tag="${version}-beta.${beta_number}"
-          title="Umbrella VPN ${version} Beta ${beta_number} (Draft)"
+          title="Umbrella VPN ${version} Beta ${beta_number}"
+          if [[ "$CHANNEL" == 'draft' ]]; then title+=' (Draft)'; fi
           installer="UmbrellaVPN-Setup-${version}-x64.exe"
 
           rm -rf release-assets
           mkdir -p release-assets
+          windows_source=$(gh release view "v${version}-windows" --repo "$SOURCE_REPO" --json isDraft,tagName)
+          android_source=$(gh release view "v${version}-android" --repo "$SOURCE_REPO" --json isDraft,tagName)
+          jq -e --arg tag "v${version}-windows" '.tagName == $tag and .isDraft == true' \
+            <<<"$windows_source" >/dev/null
+          jq -e --arg tag "v${version}-android" '.tagName == $tag and .isDraft == true' \
+            <<<"$android_source" >/dev/null
           gh release download "v${version}-windows" --repo "$SOURCE_REPO" \
             --pattern "$installer" --dir release-assets
           gh release download "v${version}-android" --repo "$SOURCE_REPO" \
@@ -256,7 +321,7 @@ jobs:
           target_branch=$(GH_TOKEN="$RELEASES_TOKEN" gh repo view "$RELEASES_REPO" --json defaultBranchRef --jq '.defaultBranchRef.name')
           root_entries=$(GH_TOKEN="$RELEASES_TOKEN" gh api "repos/$RELEASES_REPO/contents?ref=$target_branch" --jq 'length')
           if [[ "$root_entries" != '0' ]]; then
-            echo "::error::Refusing to draft into $RELEASES_REPO: its $target_branch branch must remain release-only (found $root_entries root entries)."
+            echo "::error::Refusing to publish into $RELEASES_REPO: its $target_branch branch must remain release-only (found $root_entries root entries)."
             exit 1
           fi
 
@@ -267,7 +332,7 @@ jobs:
           - گزارش فعالیت از نمونه‌های اتصال و دامنه‌ها ساخته می‌شود؛ اتصال ثبت‌شده به‌تنهایی اثبات بازدید از صفحه نیست و درخواست‌های پس‌زمینه نیز ممکن است دیده شوند.
           - URL کامل، مسیر و query، تاریخچهٔ صفحه‌ها، محتوای صفحه و عبارت جستجو در گزارش ذخیره نمی‌شوند.
           - تطبیق برنامهٔ پیش‌زمینه تقریبی است و به دسترسی/اطلاعات فرایند فعال پلتفرم متکی است.
-          - فایل SHA256SUMS.txt هش فایل نصب ویندوز و همهٔ APKهای این draft را در بر می‌گیرد.
+          - فایل SHA256SUMS.txt هش فایل نصب ویندوز و همهٔ APKهای این انتشار را در بر می‌گیرد.
           EOF
 
           notes_file="$RUNNER_TEMP/umbrella-beta-notes.md"
@@ -285,9 +350,6 @@ jobs:
               --notes-file "$notes_file" --draft --prerelease
           fi
 
-          release_json=$(GH_TOKEN="$RELEASES_TOKEN" gh release view "$tag" --repo "$RELEASES_REPO" \
-            --json url,tagName,name,isDraft,isPrerelease,assets)
-          jq -e '.isDraft == true and .isPrerelease == true' <<<"$release_json" >/dev/null
           expected_names=$(printf '%s\n' \
             "$installer" \
             "UmbrellaVPN-${version}-universal.apk" \
@@ -295,10 +357,47 @@ jobs:
             "UmbrellaVPN-${version}-armeabi-v7a.apk" \
             "UmbrellaVPN-${version}-x86_64.apk" \
             'SHA256SUMS.txt' | sort)
+          draft_json=$(GH_TOKEN="$RELEASES_TOKEN" gh release view "$tag" --repo "$RELEASES_REPO" \
+            --json url,tagName,name,isDraft,isPrerelease,assets)
+          jq -e '.isDraft == true and .isPrerelease == true' <<<"$draft_json" >/dev/null
+          draft_names=$(jq -r '.assets[].name' <<<"$draft_json" | sort)
+          if [[ "$expected_names" != "$draft_names" ]]; then
+            echo '::error::Candidate draft assets do not match the verified Windows and Android package set; refusing to publish.'
+            printf 'Expected:\n%s\nDraft:\n%s\n' "$expected_names" "$draft_names"
+            exit 1
+          fi
+
+          if [[ "$CHANNEL" == 'beta' ]]; then
+            GH_TOKEN="$RELEASES_TOKEN" gh release edit "$tag" --repo "$RELEASES_REPO" \
+              --title "$title" --notes-file "$notes_file" --draft=false --prerelease
+          fi
+          release_json=$(GH_TOKEN="$RELEASES_TOKEN" gh release view "$tag" --repo "$RELEASES_REPO" \
+            --json url,tagName,name,isDraft,isPrerelease,assets)
+          if [[ "$CHANNEL" == 'beta' ]]; then
+            jq -e '.isDraft == false and .isPrerelease == true' <<<"$release_json" >/dev/null
+          else
+            jq -e '.isDraft == true and .isPrerelease == true' <<<"$release_json" >/dev/null
+          fi
           actual_names=$(jq -r '.assets[].name' <<<"$release_json" | sort)
           if [[ "$expected_names" != "$actual_names" ]]; then
-            echo '::error::Draft release assets do not match the verified Windows and Android package set.'
+            echo '::error::Candidate release assets do not match the verified Windows and Android package set.'
             printf 'Expected:\n%s\nActual:\n%s\n' "$expected_names" "$actual_names"
             exit 1
           fi
           jq '{url,tagName,name,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}' <<<"$release_json"
+          if [[ "$CHANNEL" == 'beta' ]]; then
+            public_release_json=$(curl --fail --silent --show-error --retry 5 --retry-all-errors \
+              --retry-delay 2 --retry-max-time 30 \
+              -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${RELEASES_REPO}/releases/tags/${tag}")
+            jq -e --arg tag "$tag" \
+              '.tag_name == $tag and .draft == false and .prerelease == true' \
+              <<<"$public_release_json" >/dev/null
+            public_names=$(jq -r '.assets[].name' <<<"$public_release_json" | sort)
+            if [[ "$expected_names" != "$public_names" ]]; then
+              echo '::error::The anonymous public Releases API does not expose the expected Android and Windows assets.'
+              printf 'Expected:\n%s\nPublic API:\n%s\n' "$expected_names" "$public_names"
+              exit 1
+            fi
+            echo "Verified public prerelease $tag through the unauthenticated GitHub Releases API."
+          fi
