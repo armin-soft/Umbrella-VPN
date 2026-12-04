@@ -7063,7 +7063,12 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال همگام سازی...', false);
 }
-$Nav = TelegramClient::inlineKeyboard([Menu::adminNav('منوی قبلی', 'منوی سیستم')]);
+// زیرمنوی نتیجه: زیر بخش مدیریت دیتابیس، با دکمه اجرای دوباره و بازگشت به همان بخش.
+$SubMenu = Menu::rows([
+[['🔁همگام سازی دوباره', 'admin_db_full_sync']],
+]);
+$SubMenu = array_merge($SubMenu, Menu::adminNav('مدیریت دیتابیس', 'منوی سیستم'));
+$Nav = TelegramClient::inlineKeyboard($SubMenu);
 
 $Fetch = self::fetchServerUserIdsForSync();
 if ($Fetch['error'] !== '') {
@@ -7085,7 +7090,6 @@ $Body = "⚠️" . $Prune['aborted'] . "\n➖➖➖➖➖➖➖➖➖\n"
 $Body = "✅همگام سازی کامل با سرور انجام شد.\n➖➖➖➖➖➖➖➖➖\n"
 . "👥حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n"
 . "🗑حساب های پاک شده (در سرور نیستند): " . Helper::toPersian((string)$Prune['removed']) . "\n"
-. "⏭بدون شناسه تلگرام (رد شد): " . Helper::toPersian((string)$Prune['skipped']) . "\n"
 . "❌خطا در پاک سازی: " . Helper::toPersian((string)$Prune['failed']) . "\n";
 }
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور') . $Body . Helper::adminFooter(), $Nav);
@@ -7116,13 +7120,14 @@ return ['error' => '', 'ids' => $Ids];
 
 /**
  * حساب هایی را که شناسه کلاینت آن ها در سرور نیست پاک می کند (همان فیلدهای مسیر حذف کاربر).
+ * حساب ها با شناسه کلاینت پاک می شوند، پس ردیف بدون شناسه تلگرام هم حذف می شود.
  * تراکنش ها و سوابق مالی دست نمی خورند.
  *
  * @param array<string,bool> $ServerIds
- * @return array{checked:int, removed:int, skipped:int, failed:int, aborted:string}
+ * @return array{checked:int, removed:int, failed:int, aborted:string}
  */
 private static function pruneLocalUsersMissingOnServer(array $ServerIds): array {
-$Result = ['checked' => 0, 'removed' => 0, 'skipped' => 0, 'failed' => 0, 'aborted' => ''];
+$Result = ['checked' => 0, 'removed' => 0, 'failed' => 0, 'aborted' => ''];
 try {
 $Local = Database::getInstance()->fetchAll(
 "SELECT `Telegram_ID`, `Client_ID` FROM `Users` WHERE `Client_ID` IS NOT NULL AND TRIM(`Client_ID`) <> '' AND TRIM(`Client_ID`) <> '_'",
@@ -7149,13 +7154,9 @@ return $Result;
 }
 
 foreach ($Orphans as $Orphan) {
-if ($Orphan['Telegram_ID'] <= 0) {
-$Result['skipped']++;
-continue;
-}
 try {
 AppAccountRevocation::revoke($Orphan['Client_ID']);
-Repository::updateUser($Orphan['Telegram_ID'], [
+Repository::clearUsersByClientId($Orphan['Client_ID'], [
 'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => null,
 'Client_Status' => '🚫حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
 'Deactivation_Message' => null, 'Channel_Client_Disabled_At' => null,

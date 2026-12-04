@@ -297,6 +297,36 @@ $Params
 }
 
 /**
+ * Same whitelist as updateUser, but keyed by client ID. Used by the full sync,
+ * whose orphan rows may have no Telegram ID to key on.
+ */
+public static function clearUsersByClientId(string $Client_ID, array $Fields): void {
+$Client_ID = trim($Client_ID);
+if ($Client_ID === '' || $Client_ID === '_') {
+return;
+}
+
+$Set = [];
+$Params = [];
+foreach ($Fields as $Column => $Value) {
+if (!in_array($Column, self::USER_COLUMNS, true)) {
+continue;
+}
+$Set[] = "`$Column` = ?";
+$Params[] = $Value;
+}
+if ($Set === []) {
+return;
+}
+
+$Params[] = $Client_ID;
+Database::getInstance()->execute(
+'UPDATE `Users` SET ' . implode(', ', $Set) . ' WHERE TRIM(`Client_ID`) = ?',
+$Params
+);
+}
+
+/**
  * Writes a datetime column with the database clock (NOW()) instead of PHP's,
  * so every timestamp in the table shares one clock and day buckets stay exact.
  */

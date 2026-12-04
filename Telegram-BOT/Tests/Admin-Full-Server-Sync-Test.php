@@ -54,7 +54,12 @@ ok(str_contains($Run, "if (\$Fetch['error'] !== '')") && str_contains($Run, 'sel
 
 // Deletion is scoped: revoke sessions, clear account fields, keep transactions.
 ok(str_contains($Prune, 'AppAccountRevocation::revoke('), 'orphan prune revokes app sessions');
-ok(str_contains($Prune, 'Repository::updateUser('), 'orphan prune clears account fields through Repository');
+ok(str_contains($Prune, 'Repository::clearUsersByClientId('), 'orphan prune clears account fields by client ID');
+ok(!str_contains($Prune, "'skipped'") && !str_contains($Prune, "Telegram_ID'] <= 0"), 'orphan prune no longer skips rows without a Telegram ID');
+$RepoSrc = (string)file_get_contents($Root . '/Core/Storage/Repository.php');
+ok(str_contains($RepoSrc, 'public static function clearUsersByClientId(') && str_contains($RepoSrc, 'WHERE TRIM(`Client_ID`) = ?'), 'repository clears users by client ID with the same column whitelist');
+ok(str_contains($Run, "'admin_db_full_sync'") && str_contains($Run, "Menu::adminNav('مدیریت دیتابیس', 'منوی سیستم')"), 'sync result is a submenu under the database section');
+ok(!str_contains($Run, 'skipped'), 'sync summary no longer reports skipped rows');
 ok(!preg_match('/DELETE\s+FROM\s+`?(Transactions|Payments|Wallet)/i', $Prune), 'orphan prune never deletes transaction or payment rows');
 
 // The upsert stays delete-free, as the existing contract requires.
