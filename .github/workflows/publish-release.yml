@@ -196,6 +196,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download and verify the public installers (no publishing)
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
