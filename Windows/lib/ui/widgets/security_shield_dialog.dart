@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/persian.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
+import '../../state/security_allowlist.dart';
 import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import 'common.dart';
@@ -387,6 +389,10 @@ class SecurityShieldDialog extends StatelessWidget {
                           const SizedBox(height: AppMetrics.space2),
                         ],
                       ],
+                      if (security != null) ...<Widget>[
+                        const SizedBox(height: AppMetrics.space3),
+                        _AllowlistSection(allowlist: security.allowlist),
+                      ],
                     ],
                   ),
                 ),
@@ -715,6 +721,166 @@ class _StatChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// بخش «مسیرهای معاف از اسکن»: کاربر فایل یا پوشه را انتخاب می کند و سپر امنیتی
+/// آن را اسکن و حذف نمی کند. هر مورد را جداگانه می توان حذف کرد.
+class _AllowlistSection extends StatelessWidget {
+  const _AllowlistSection({required this.allowlist});
+
+  final SecurityAllowlist allowlist;
+
+  static String _nameOf(String path) {
+    final List<String> parts = path
+        .split(RegExp(r'[\\/]'))
+        .where((String s) => s.isNotEmpty)
+        .toList(growable: false);
+    return parts.isEmpty ? path : parts.last;
+  }
+
+  static bool _looksLikeFile(String path) => _nameOf(path).contains('.');
+
+  Future<void> _addFiles(ToastController? toasts) async {
+    try {
+      final FilePickerResult? picked = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        dialogTitle: 'انتخاب فایل برای معاف از اسکن سپر امنیتی',
+      );
+      if (picked == null) return;
+      int added = 0;
+      for (final String? path in picked.paths) {
+        if (path != null && path.isNotEmpty && await allowlist.add(path)) {
+          added++;
+        }
+      }
+      if (added > 0) {
+        toasts?.success('معاف شد', '$added فایل از اسکن سپر امنیتی معاف شد.');
+      } else {
+        toasts?.info('تغییری نشد', 'این فایل ها از قبل معاف بوده اند.');
+      }
+    } catch (_) {
+      toasts?.warning('انتخاب فایل ناموفق بود', 'دسترسی فایل را بررسی کنید.');
+    }
+  }
+
+  Future<void> _addFolder(ToastController? toasts) async {
+    try {
+      final String? dir = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'انتخاب پوشه برای معاف از اسکن سپر امنیتی',
+      );
+      if (dir == null || dir.isEmpty) return;
+      final bool added = await allowlist.add(dir);
+      if (added) {
+        toasts?.success('پوشه معاف شد', '${_nameOf(dir)} از اسکن معاف شد.');
+      } else {
+        toasts?.info('تغییری نشد', 'این پوشه از قبل معاف است.');
+      }
+    } catch (_) {
+      toasts?.warning('انتخاب پوشه ناموفق بود', 'دسترسی پوشه را بررسی کنید.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final UmbrellaColors colors = context.colors;
+    final ToastController? toasts = context.maybeRead<ToastController>();
+    return AnimatedBuilder(
+      animation: allowlist,
+      builder: (BuildContext context, Widget? child) {
+        final List<String> items = allowlist.paths;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'مسیرهای معاف از اسکن',
+              style: TextStyle(
+                fontSize: AppMetrics.fontSmall,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppMetrics.space1),
+            Text(
+              'فایل یا پوشه ای که اینجا باشد، سپر امنیتی آن را اسکن و حذف نمی کند. '
+              'فقط مواردی که خودتان انتخاب کنید معاف می شوند.',
+              style: TextStyle(
+                fontSize: AppMetrics.fontSmall,
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppMetrics.space2),
+            Wrap(
+              spacing: AppMetrics.space2,
+              runSpacing: AppMetrics.space2,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('security-allow-file-button'),
+                  icon: const Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: AppMetrics.iconSm,
+                  ),
+                  label: const Text('افزودن فایل'),
+                  onPressed: () => _addFiles(toasts),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('security-allow-folder-button'),
+                  icon: const Icon(
+                    Icons.folder_open_rounded,
+                    size: AppMetrics.iconSm,
+                  ),
+                  label: const Text('افزودن پوشه'),
+                  onPressed: () => _addFolder(toasts),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppMetrics.space2),
+            if (items.isEmpty)
+              Text(
+                'هنوز موردی معاف نشده است.',
+                style: TextStyle(
+                  fontSize: AppMetrics.fontSmall,
+                  color: colors.textSecondary,
+                ),
+              )
+            else
+              for (final String path in items) ...<Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      _looksLikeFile(path)
+                          ? Icons.insert_drive_file_outlined
+                          : Icons.folder_outlined,
+                      size: AppMetrics.iconSm,
+                      color: colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppMetrics.space2),
+                    Expanded(
+                      child: Tooltip(
+                        message: path,
+                        child: Text(
+                          _nameOf(path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppMetrics.fontSmall,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'حذف از معاف ها',
+                      icon: const Icon(Icons.close_rounded, size: AppMetrics.iconSm),
+                      onPressed: () => allowlist.remove(path),
+                    ),
+                  ],
+                ),
+              ],
+          ],
+        );
+      },
     );
   }
 }

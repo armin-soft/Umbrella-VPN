@@ -11,6 +11,7 @@ import '../platform/native.dart';
 import '../platform/services.dart';
 import '../vpn/clash_api.dart';
 import 'auth_controller.dart';
+import 'security_allowlist.dart';
 
 /// سپر امنیتی همیشه فعال آمبرلا:
 /// پروسه ها، برنامه های نصب شده، رجیستری، فایل های دانلودی/تصاویر و لینک های باز شده را می پاید؛
@@ -22,11 +23,18 @@ class SecurityScannerController extends ChangeNotifier {
     AuthController? auth,
     this.isVpnActive,
     this.autoDeleteMaliciousDownloads = true,
+    SecurityAllowlist? allowlist,
   })  : _native = native,
-        _auth = auth;
+        _auth = auth,
+        _allowlist = allowlist ?? SecurityAllowlist();
 
   final NativeBridge _native;
   final AuthController? _auth;
+
+  final SecurityAllowlist _allowlist;
+
+  /// فهرست فایل ها و پوشه هایی که کاربر از اسکن معاف کرده است.
+  SecurityAllowlist get allowlist => _allowlist;
 
   /// حذف خودکار فایل های بدافزار و تصاویر آلوده هنگام کشف در پوشه دانلودها.
   final bool autoDeleteMaliciousDownloads;
@@ -232,6 +240,13 @@ class SecurityScannerController extends ChangeNotifier {
     SecurityScanResult rawResult, {
     required bool updateLastResult,
   }) async {
+    // موارد معاف کاربر پیش از هر حذف یا هشدار کنار گذاشته می شوند.
+    await _allowlist.ready;
+    rawResult = rawResult.copyWith(
+      threats: rawResult.threats
+          .where((SecurityThreat t) => !_allowlist.allows(t))
+          .toList(growable: false),
+    );
     final List<SecurityThreat> remaining = <SecurityThreat>[];
     final List<NeutralizedSecurityEvent> newlyDeleted =
         <NeutralizedSecurityEvent>[];

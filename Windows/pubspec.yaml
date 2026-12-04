@@ -1,7 +1,7 @@
 name: umbrella_vpn
 description: "فیلترشکن آمبرلا - کلاینت ویندوز با تونل کامل و هسته های چندگانه"
 publish_to: "none"
-version: 1.0.7+13
+version: 1.0.7+14
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -16,6 +16,7 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.3.3
   path_provider: ^2.1.5
+  file_picker: ^8.1.2
   window_manager: ^0.4.3
   url_launcher: ^6.3.1
   yaml: ^3.1.2
