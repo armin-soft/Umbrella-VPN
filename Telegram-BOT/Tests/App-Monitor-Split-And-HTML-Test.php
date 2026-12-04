@@ -299,13 +299,13 @@ check(str_contains(TelegramClient::$LastText, 'هدیه مرادی'), 'userMonit
 check(str_contains(TelegramClient::$LastText, '🌐 2 سایت | 💻 2 نرم افزار | 📱 2 اپلیکیشن'), 'userMonitorList displays accurate separate counts for site, software, and mobile apps');
 
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
-$AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:software';
+$AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:app';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'Visual Studio Code') && str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'Instagram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'software filter shows Windows software only');
+check(str_contains(TelegramClient::$LastText, 'Visual Studio Code') && str_contains(TelegramClient::$LastText, 'Telegram') && str_contains(TelegramClient::$LastText, 'Instagram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'app and software filter shows Windows software and Android apps together');
 
 $AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:mobile';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'Instagram') && str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'Visual Studio Code') && !str_contains(TelegramClient::$LastText, 'youtube.com'), 'mobile filter shows Android apps only');
+check(str_contains(TelegramClient::$LastText, 'Instagram') && str_contains(TelegramClient::$LastText, 'Visual Studio Code') && !str_contains(TelegramClient::$LastText, 'youtube.com'), 'legacy mobile filter callback maps to the combined app and software tab');
 
 $AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:site';
 $Route->invoke(null, $AdminCtx);

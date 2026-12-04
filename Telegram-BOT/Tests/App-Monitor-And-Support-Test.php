@@ -380,17 +380,17 @@ check(str_contains(TelegramClient::$LastText, 'github.com') && str_contains(Tele
 check(str_contains(TelegramClient::$LastText, 'Laptop &lt;Win&gt;'), 'userMonitorView HTML-escapes client device names');
 
 $ViewAllCbs = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? [])), 'callback_data');
-check(in_array('admin_monitor_tab:t:101:0:software', $ViewAllCbs, true) && in_array('admin_monitor_tab:t:101:0:mobile', $ViewAllCbs, true), 'userMonitorView provides separate software and mobile app filter tabs');
+check(in_array('admin_monitor_tab:t:101:0:app', $ViewAllCbs, true) && !in_array('admin_monitor_tab:t:101:0:software', $ViewAllCbs, true) && !in_array('admin_monitor_tab:t:101:0:mobile', $ViewAllCbs, true), 'userMonitorView provides one combined app and software tab without the separate mobile tab');
 check(in_array('admin_monitor_html:t:101', $ViewAllCbs, true), 'userMonitorView provides per-user HTML export callback');
 
 // Verify distinct software vs mobile filtering and HTML export
-$AdminCtx->CallbackData = 'admin_monitor_tab:t:101:0:software';
+$AdminCtx->CallbackData = 'admin_monitor_tab:t:101:0:app';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'software tab isolates desktop software from websites');
+check(str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'app and software tab isolates applications from websites');
 
 $AdminCtx->CallbackData = 'admin_monitor_tab:d:8:0:mobile';
 $Route->invoke(null, $AdminCtx);
-check(str_contains(TelegramClient::$LastText, 'Google Chrome') && !str_contains(TelegramClient::$LastText, 'Telegram'), 'mobile tab isolates Android apps cleanly');
+check(str_contains(TelegramClient::$LastText, 'Google Chrome') && str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'legacy mobile tab callback maps to the combined app and software tab');
 
 TelegramClient::$LastDocument = [];
 $AdminCtx->CallbackData = 'admin_monitor_html:all';

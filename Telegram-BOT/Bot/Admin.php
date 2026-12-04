@@ -714,6 +714,15 @@ $Row['Target'] = $Display;
 return $Row;
 }
 
+/** فیلتر رصد کاربر: تب «اپلیکیشن و نرم افزار» جای تب های قبلی را گرفته است؛ فیلترهای قدیمی به همان تب نگاشت می شوند. */
+private static function normalizeMonitorCategory(string $Category): string
+{
+    if (in_array($Category, ['software', 'mobile', 'app'], true)) {
+        return 'app';
+    }
+    return in_array($Category, ['all', 'site'], true) ? $Category : 'all';
+}
+
 /** جزئیات رصد یک کاربر: دستگاه ها + سایت ها + نرم افزارها و اپلیکیشن ها. */
 public static function userMonitorView(Context $Context, string $TargetKey, int $ListPage = 0, string $Category = 'all', int $InnerPage = 0, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
@@ -722,7 +731,7 @@ if (class_exists('Scheduler') && method_exists('Scheduler', 'purgeUserActivityIf
 Scheduler::purgeUserActivityIfDue();
 }
 
-$Category = in_array($Category, ['all', 'site', 'software', 'mobile', 'app'], true) ? $Category : 'all';
+$Category = self::normalizeMonitorCategory($Category);
 $ListPage = max(0, $ListPage);
 $InnerPage = max(0, $InnerPage);
 $Db = Database::getInstance();
@@ -887,8 +896,7 @@ Menu::button(($Category === 'all' ? '✅' : '') . '👁همه (' . Helper::toPer
 Menu::button(($Category === 'site' ? '✅' : '') . '🌐سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
 ],
 [
-Menu::button(($Category === 'software' ? '✅' : '') . '💻نرم افزارها (' . Helper::toPersian((string)$Counts['software']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':software'),
-Menu::button(($Category === 'mobile' ? '✅' : '') . '📱اپلیکیشن ها (' . Helper::toPersian((string)$Counts['mobile']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':mobile'),
+Menu::button(($Category === 'app' ? '✅' : '') . '💻📱اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
 ],
 ];
 
@@ -963,7 +971,7 @@ self::userMonitorList($Context, 0, '🧹کل تاریخچه رصد کاربرا�
 public static function userMonitorClearUserAsk(Context $Context, string $TargetKey, int $ListPage = 0, string $Category = 'all'): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::ensureAppSchemaReady();
-$Category = in_array($Category, ['all', 'site', 'software', 'mobile', 'app'], true) ? $Category : 'all';
+$Category = self::normalizeMonitorCategory($Category);
 $ListPage = max(0, $ListPage);
 $Target = self::resolveMonitorTarget($TargetKey);
 $ActConds = (array)$Target['act_conds'];
@@ -1012,7 +1020,7 @@ TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, 
 public static function userMonitorClearUserConfirm(Context $Context, string $TargetKey, int $ListPage = 0, string $Category = 'all'): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::ensureAppSchemaReady();
-$Category = in_array($Category, ['all', 'site', 'software', 'mobile', 'app'], true) ? $Category : 'all';
+$Category = self::normalizeMonitorCategory($Category);
 $ListPage = max(0, $ListPage);
 $Target = self::resolveMonitorTarget($TargetKey);
 $ActConds = (array)$Target['act_conds'];
