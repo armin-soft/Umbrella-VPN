@@ -509,21 +509,21 @@ void main() {
     expect(relaunched.showBanner, isTrue);
     relaunched.dispose();
 
-    // وقتی آخرین نسخه بروز است، نیازی به دکمه دانلود و نصب مجدد نیست و حذف شده است.
+    // وقتی آخرین نسخه پایدار قدیمی تر از نسخه نصب شده (بتا) است، پیشنهاد بروزرسانی نمی شود.
     final MockClient idleHttp = MockClient(
       (http.Request _) async => http.Response.bytes(
         utf8.encode(jsonEncode(<Map<String, dynamic>>[
           <String, dynamic>{
-            'tag_name': AppConfig.version,
+            'tag_name': '1.0.6',
             'prerelease': false,
             'draft': false,
             'published_at': '2026-11-25T12:00:00Z',
             'body': '- آخرین نسخه رسمی منتشرشده',
             'assets': <Map<String, dynamic>>[
               <String, dynamic>{
-                'name': 'UmbrellaVPN-Setup-${AppConfig.version}-x64.exe',
+                'name': 'UmbrellaVPN-Setup-1.0.6-x64.exe',
                 'browser_download_url':
-                    'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/${AppConfig.version}/UmbrellaVPN-Setup-${AppConfig.version}-x64.exe',
+                    'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/1.0.6/UmbrellaVPN-Setup-1.0.6-x64.exe',
                 'size': 40000000,
                 'digest': 'sha256:$sampleHash',
               },
