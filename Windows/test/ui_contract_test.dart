@@ -1538,7 +1538,8 @@ void main() {
       expect(vpn.contains('TunnelProbe.openLink(\n        port,\n        proxyUser: _probeProxyUser,'), isTrue);
 
       final String sysOps = read('packages/umbrella_native/windows/system_ops.cpp');
-      expect(sysOps.contains('server_status != ERROR_SUCCESS'), isTrue);
+      expect(sysOps.contains('server_type == REG_SZ'), isTrue);
+      expect(sysOps.contains('wcsstr(server, L"127.0.0.1:") != nullptr'), isTrue);
       expect(sysOps.contains('disable_status != ERROR_SUCCESS'), isTrue);
       expect(sysOps.contains('if (hidden) {\n    flags |= CREATE_NO_WINDOW;\n  }'), isTrue);
       expect(sysOps.contains('std::find(buffer, buffer + max_chars'), isTrue);

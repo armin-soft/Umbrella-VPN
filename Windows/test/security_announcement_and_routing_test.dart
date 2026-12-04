@@ -3076,7 +3076,13 @@ void main() {
       final String advSrc = File('lib/ui/widgets/advanced_network_settings.dart').readAsStringSync();
       expect(authSrc.contains('Fa.toEn(base.trim())'), isTrue);
       expect(parsersSrc.contains(r'Fa.num(host)'), isFalse);
-      expect(vpnSrc.contains(r"'نشانی پروکسی: 127.0.0.1:${plan.proxyPort}'"), isTrue);
+      expect(
+        vpnSrc.contains(
+          'if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0)',
+        ),
+        isTrue,
+      );
+      expect(vpnSrc.contains('اتصال فقط با تونل کامل مجاز است'), isTrue);
       expect(advSrc.contains('Fa.num(settings.appRoutes[i].process)'), isFalse);
     });
 
