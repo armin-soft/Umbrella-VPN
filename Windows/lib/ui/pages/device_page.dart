@@ -15,25 +15,22 @@ import '../../vpn/vpn_controller.dart';
 import '../shell/app_shell.dart';
 import '../widgets/common.dart';
 
-enum _DeviceSection { overview, hardware, network, identity }
+enum _DeviceSection { hardware, network, identity }
 
 extension _DeviceSectionX on _DeviceSection {
   String get title => switch (this) {
-        _DeviceSection.overview => 'نمای کلی',
         _DeviceSection.hardware => 'سخت افزار',
         _DeviceSection.network => 'شبکه',
         _DeviceSection.identity => 'هویت و امنیت',
       };
 
   String get detail => switch (this) {
-        _DeviceSection.overview => 'شاخص های وضعیت رایانه',
         _DeviceSection.hardware => 'پردازنده، حافظه و سیستم عامل',
         _DeviceSection.network => 'کارت شبکه و نشانی های فعال',
         _DeviceSection.identity => 'شناسه دستگاه و مجوز اجرایی',
       };
 
   IconData get icon => switch (this) {
-        _DeviceSection.overview => Icons.dashboard_rounded,
         _DeviceSection.hardware => Icons.memory_rounded,
         _DeviceSection.network => Icons.lan_rounded,
         _DeviceSection.identity => Icons.phonelink_lock_rounded,
@@ -232,7 +229,6 @@ class _DevicePageState extends State<DevicePage> {
 
     final int cores =
         device.cpuCores > 0 ? device.cpuCores : Platform.numberOfProcessors;
-    final int build = device.resolvedOsBuild;
     final bool hasLocalIp = device.localIp.isNotEmpty;
     final bool hasMac = device.mac.isNotEmpty;
     final bool hasRam = device.ramTotalMb > 0;
@@ -261,47 +257,6 @@ class _DevicePageState extends State<DevicePage> {
         : (vpn.realIp.isNotEmpty
             ? _technicalAddress(vpn.realIp)
             : (hasLocalIp ? 'متصل به اینترنت' : 'در حال بررسی شبکه'));
-
-    final List<Widget> summaryTiles = <Widget>[
-      _DeviceMetricTile(
-        icon: Icons.window_rounded,
-        accent: colors.primary,
-        label: 'سیستم عامل',
-        value: device.osTitleFa,
-        caption: build > 0
-            ? 'ساخت ${Fa.grouped(build)} • ${device.archLabelFa}'
-            : device.archLabelFa,
-      ),
-      _DeviceMetricTile(
-        icon: Icons.developer_board_rounded,
-        accent: colors.info,
-        label: 'پردازنده مرکزی',
-        value: '${Fa.num(cores)} هسته منطقی',
-        caption: device.cpuLabelFa,
-      ),
-      _DeviceMetricTile(
-        icon: Icons.memory_rounded,
-        accent: ramTone,
-        label: 'حافظه رم سیستم',
-        value: hasRam
-            ? '${Fa.decimal(ramPct, fraction: 0)} درصد فعال'
-            : 'در حال پایش',
-        caption: hasRam
-            ? '${Fa.decimal(device.ramUsedGb, fraction: 1)} از ${Fa.decimal(device.ramTotalGb, fraction: 1)} گیگابایت'
-            : 'حافظه اصلی ویندوز',
-      ),
-      _DeviceMetricTile(
-        icon: Icons.timer_outlined,
-        accent: colors.success,
-        label: 'کارکرد پیوسته سیستم',
-        value: liveUptime > Duration.zero
-            ? Fa.spanFa(liveUptime, includeMinutes: liveUptime.inDays == 0)
-            : 'فعال و آماده',
-        caption: bootAt != null
-            ? 'روشن شده: ${Fa.tehranDate(bootAt)} ساعت ${Fa.tehranClock(bootAt, seconds: false)}'
-            : 'زمان سنج سیستم عامل',
-      ),
-    ];
 
     final Widget memoryCard = _MemoryAndStorageCard(
       device: device,
@@ -645,85 +600,6 @@ class _DevicePageState extends State<DevicePage> {
                 children: <Widget>[
                   SingleChildScrollView(
                     key: const PageStorageKey<String>(
-                      'device-section-content-overview',
-                    ),
-                    padding: const EdgeInsets.only(
-                      bottom: AppMetrics.space4,
-                    ),
-                    child: LayoutBuilder(
-                      builder: (BuildContext context,
-                          BoxConstraints constraints) {
-                        final double scale = MediaQuery.textScalerOf(context)
-                            .scale(1)
-                            .clamp(1.0, 2.0)
-                            .toDouble();
-                        final double width = constraints.maxWidth / scale;
-                        if (width >= AppMetrics.breakpointColumns) {
-                          return IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                for (int i = 0; i < summaryTiles.length; i++)
-                                  ...<Widget>[
-                                    if (i > 0)
-                                      const SizedBox(
-                                        width: AppMetrics.space3,
-                                      ),
-                                    Expanded(child: summaryTiles[i]),
-                                  ],
-                              ],
-                            ),
-                          );
-                        }
-                        if (width >= AppMetrics.breakpointCompact) {
-                          return Column(
-                            children: <Widget>[
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    Expanded(child: summaryTiles[0]),
-                                    const SizedBox(
-                                      width: AppMetrics.space3,
-                                    ),
-                                    Expanded(child: summaryTiles[1]),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppMetrics.space3),
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    Expanded(child: summaryTiles[2]),
-                                    const SizedBox(
-                                      width: AppMetrics.space3,
-                                    ),
-                                    Expanded(child: summaryTiles[3]),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            for (int i = 0; i < summaryTiles.length; i++)
-                              ...<Widget>[
-                                if (i > 0)
-                                  const SizedBox(height: AppMetrics.space3),
-                                summaryTiles[i],
-                              ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  SingleChildScrollView(
-                    key: const PageStorageKey<String>(
                       'device-section-content-hardware',
                     ),
                     padding: const EdgeInsets.only(
@@ -752,73 +628,6 @@ class _DevicePageState extends State<DevicePage> {
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// کارت شاخص سریع ویژه مشخصات دستگاه.
-class _DeviceMetricTile extends StatelessWidget {
-  const _DeviceMetricTile({
-    required this.icon,
-    required this.accent,
-    required this.label,
-    required this.value,
-    required this.caption,
-  });
-
-  final IconData icon;
-  final Color accent;
-  final String label;
-  final String value;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    return GlassCard(
-      padding: const EdgeInsets.all(AppMetrics.space4),
-      radius: AppMetrics.radiusXl,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              IconSquare(
-                icon: icon,
-                color: accent,
-                size: AppMetrics.iconBoxMd,
-                radius: AppMetrics.radiusMd,
-              ),
-              const SizedBox(width: AppMetrics.space2),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppMetrics.space3),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: AppMetrics.space1),
-          Text(
-            caption,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
           ),
         ],
       ),

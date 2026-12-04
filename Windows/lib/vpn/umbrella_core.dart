@@ -1258,7 +1258,7 @@ class UmbrellaCore {
     // ۱) کنترل محتوا (بالاترین اولویت — حتی دامنه داخلی هم اگر مسدود شده رد می شود)
     // ۲) مسیریابی بر اساس برنامه (در همه حالت های سرویس روی ویندوز فعال است)
     // ۳) حفاظت دائمی از فیشینگ/بدافزار؛ تبلیغات و ردیاب ها فقط با دسته ads
-    // ۴) مسیریابی مستقیم منطقه انتخابی (مانند `.ir` + `geoip-ir` + `geosite-ir`)
+    // ۴) عبور مستقیم سایت های داخلی فقط وقتی کلید «سایت های ایرانی» روشن باشد
     // قانون `bypass-lan` (`ip_is_private`) نیز در `RuntimeConfig.finalize` حفظ می شود.
     final List<Map<String, dynamic>> combinedRules = <Map<String, dynamic>>[];
     if (!isolatedProbe) {
@@ -1352,28 +1352,7 @@ class UmbrellaCore {
         }
       }
 
-      if (networkSettings != null) {
-        final RoutingRegion region = networkSettings.routingRegion;
-        if (region != RoutingRegion.other) {
-          final String code = region.coreValue;
-          combinedRules.add(<String, dynamic>{
-            'list_order': combinedRules.length,
-            'enabled': true,
-            'name': 'umbrella-region-$code',
-            'outbound': 'direct',
-            'domain_suffix': <String>['.$code'],
-          });
-          for (final String url in regionalRuleSetUrls(code)) {
-            combinedRules.add(<String, dynamic>{
-              'list_order': combinedRules.length,
-              'enabled': true,
-              'name': 'umbrella-region-$code',
-              'outbound': 'direct',
-              'rule_set': <String>[url],
-            });
-          }
-        }
-      }
+
     }
     final int validLanPort = networkSettings != null &&
             LanSharing.isValidPort(
@@ -1451,7 +1430,7 @@ class UmbrellaCore {
       'enable-fake-dns':
           !isolatedProbe && (networkSettings?.enableFakeDns ?? false),
       // ── مسیر و انتخاب سرور ────────────────────────────────────────────
-      'region': (networkSettings?.routingRegion ?? RoutingRegion.other).coreValue,
+      'region': RoutingRegion.other.coreValue,
       ...(networkSettings?.chain ?? const ChainSettings()).toCoreOptions(),
       if (combinedRules.isNotEmpty)
         'route-rule': <String, dynamic>{

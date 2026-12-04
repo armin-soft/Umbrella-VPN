@@ -65,7 +65,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.battery:
         return 'کاهش مصرف پس زمینه هنگام استفاده از باتری';
       case SettingsCategory.routing:
-        return 'منطقه مسیریابی، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+        return 'آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم و دی ان اس مجازی';
       case SettingsCategory.inbound:
@@ -82,7 +82,7 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.battery:
         return 'مدیریت مصرف برنامه هنگام کار با باتری دستگاه';
       case SettingsCategory.routing:
-        return 'منطقه مسیریابی، قوانین توکار، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+        return 'قوانین توکار، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم، شیوه انتخاب نشانی و دی ان اس مجازی';
       case SettingsCategory.inbound:
@@ -377,9 +377,6 @@ class _SettingsPageState extends State<SettingsPage>
         );
         if (hasActiveRules) {
           return 'کنترل محتوا';
-        }
-        if (cfg.routingRegion != RoutingRegion.other) {
-          return cfg.routingRegion.label;
         }
         return 'ضد تبلیغات';
       case SettingsCategory.dns:
@@ -682,29 +679,10 @@ class _SettingsPageState extends State<SettingsPage>
       children: <Widget>[
         _Section(
           icon: Icons.route_rounded,
-          title: 'منطقه و قوانین مسیریابی',
+          title: 'قوانین مسیریابی',
           subtitle:
-              'عبور مستقیم ترافیک داخلی منطقه انتخابی، شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
+              'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
-            AnchoredSelectField<RoutingRegion>(
-              label: 'منطقه',
-              leadingIcon: Icons.public_rounded,
-              value: cfg.routingRegion,
-              options: <SelectOption<RoutingRegion>>[
-                for (final RoutingRegion r in RoutingRegion.values)
-                  SelectOption<RoutingRegion>(
-                    value: r,
-                    label: r.label,
-                    icon: r.icon,
-                    subtitle: r == RoutingRegion.other
-                        ? 'عبور تمام ترافیک از مسیر انتخابی'
-                        : 'اتصال مستقیم سایت ها و نشانی های داخلی ${r.shortLabel}',
-                  ),
-              ],
-              onChanged: (RoutingRegion picked) =>
-                  _applyRuntime(vpn, () => settings.setRoutingRegion(picked)),
-            ),
-            const SizedBox(height: AppMetrics.space3),
             AnchoredSelectField<Ipv6RouteMode>(
               label: 'حالت مسیریابی آی پی نسخه ۶',
               leadingIcon: Icons.language_rounded,

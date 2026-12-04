@@ -66,7 +66,7 @@ extension Ipv6RouteModeX on Ipv6RouteMode {
       };
 }
 
-/// منطقه مسیریابی برای عبور مستقیم ترافیک داخلی منطقه انتخاب شده.
+/// فهرست منطقه های قدیمی. منوی انتخاب منطقه حذف شده و هسته همیشه از حالت «همه» (other) استفاده می کند.
 enum RoutingRegion { other, tr, ru, cn, af, id, br }
 
 extension RoutingRegionX on RoutingRegion {

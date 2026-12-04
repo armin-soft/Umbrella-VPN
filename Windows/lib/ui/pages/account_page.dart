@@ -1250,12 +1250,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 ),
                 const Divider(height: AppMetrics.space2),
                 InfoRow(
-                  icon: Icons.category_rounded,
-                  label: 'نوع بسته فعال',
-                  value: account.packageDurationLabel,
-                ),
-                const Divider(height: AppMetrics.space2),
-                InfoRow(
                   icon: Icons.fingerprint_rounded,
                   label: 'شناسه یکتای حساب',
                   value: account.uuid.trim().isEmpty

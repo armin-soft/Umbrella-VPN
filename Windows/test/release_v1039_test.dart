@@ -952,7 +952,7 @@ void main() {
       expect(coreJson['remote-dns-domain-strategy'], 'ipv4_only');
       expect(coreJson['direct-dns-domain-strategy'], 'prefer_ipv4');
       expect(coreJson['enable-fake-dns'], isTrue);
-      expect(coreJson['region'], 'tr');
+      expect(coreJson['region'], 'other');
       expect(coreJson['bypass-lan'], isTrue);
       expect(coreJson['block-ads'], isTrue);
       expect(

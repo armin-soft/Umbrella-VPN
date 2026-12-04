@@ -184,7 +184,7 @@ void main() {
         textDirection: TextDirection.rtl, child: Scaffold(body: AppRouteDialog()),
       )));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '*.exe');
+      expect(find.byType(TextField), findsNothing);
       await tester.tap(find.text('ذخیره قانون'));
       await tester.pumpAndSettle();
       expect(

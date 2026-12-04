@@ -90,7 +90,7 @@ void main() {
       expect(find.byType(TabBarView), findsOneWidget);
       expect(
         find.byKey(
-          const PageStorageKey<String>('device-section-content-overview'),
+          const PageStorageKey<String>('device-section-content-hardware'),
         ),
         findsOneWidget,
       );
@@ -115,7 +115,7 @@ void main() {
               .getTopLeft(
                 find.byKey(
                   const PageStorageKey<String>(
-                    'device-section-content-overview',
+                    'device-section-content-hardware',
                   ),
                 ),
               )
@@ -129,23 +129,16 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await selectTab(1);
-      expect(
-        find.byKey(
-          const PageStorageKey<String>('device-section-content-hardware'),
-        ),
-        findsOneWidget,
-      );
       expect(find.text('حافظه رم و فضای ذخیره سازی'), findsOneWidget);
       expect(find.text('سخت افزار، نمایشگر و سیستم عامل'), findsOneWidget);
-      await selectTab(2);
+      await selectTab(1);
       expect(
         find.byKey(const ValueKey<String>('device-network-card')),
         findsOneWidget,
       );
       expect(find.text('نوع کارت شبکه فعال'), findsOneWidget);
       expect(find.text('192.168.1.20'), findsOneWidget);
-      await selectTab(3);
+      await selectTab(2);
       expect(
         find.byKey(const ValueKey<String>('device-identity-card')),
         findsOneWidget,

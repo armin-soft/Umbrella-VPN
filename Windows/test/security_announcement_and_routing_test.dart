@@ -593,7 +593,7 @@ void main() {
       toasts.dispose();
     });
 
-    testWidgets('AppRouteDialog لیست برنامه های نصب شده و انتخاب فایل را پشتیبانی می کند', (WidgetTester tester) async {
+    testWidgets('AppRouteDialog فقط از فهرست برنامه های نصب شده انتخاب می کند', (WidgetTester tester) async {
       final _FakeNative native = _FakeNative()
         ..apps = const <InstalledAppInfo>[
           InstalledAppInfo(
@@ -651,14 +651,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('chrome.exe'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey<String>('app-route-browse-exe')));
-      await tester.pumpAndSettle();
-      expect(find.text(r'C:\Games\Launcher.exe'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byKey(const ValueKey<String>('app-route-browse-exe')), findsNothing);
 
       await tester.tap(find.text('ذخیره قانون'));
       await tester.pumpAndSettle();
-      expect(saved?.process, r'C:\Games\Launcher.exe');
+      expect(saved?.process, 'chrome.exe');
     });
   });
 
