@@ -11,10 +11,10 @@ class AppConfig {
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.7';
-  static const int buildNumber = 10;
-  /// برچسب پیش انتشار این build (مثلا `beta.3`). برای نسخه پایدار خالی است.
+  static const int buildNumber = 11;
+  /// برچسب پیش انتشار این build (مثلا `beta.4`). برای نسخه پایدار خالی است.
   /// بدون این برچسب، نسخه بتا خودش را `1.0.7` می دید و بتای جدیدتر را نمی دید.
-  static const String preRelease = 'beta.3';
+  static const String preRelease = 'beta.4';
   /// نسخه کامل نصب شده که با نسخه های منتشرشده مقایسه می شود.
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
