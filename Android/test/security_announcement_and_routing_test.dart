@@ -2106,7 +2106,8 @@ void main() {
         final String settingsPageDart = File(
           'lib/ui/pages/settings_page.dart',
         ).readAsStringSync();
-        expect(settingsPageDart, contains('کارت کنترل محتوا'));
+        // اشاره تکراری به کارت کنترل محتوا از تنظیمات حذف شد؛ کنترل فقط در صفحه اتصال است.
+        expect(settingsPageDart, isNot(contains('کارت کنترل محتوا')));
         expect(settingsPageDart, isNot(contains('همیشه فعال')));
 
         final Map<String, dynamic> capturedHeartbeat = <String, dynamic>{};

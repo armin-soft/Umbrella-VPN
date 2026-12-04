@@ -2028,7 +2028,8 @@ void main() {
           'lib/ui/pages/settings_page.dart',
         ).readAsStringSync();
         expect(settingsUi, isNot(contains('settings.setBlockAds(')));
-        expect(settingsUi, contains('کارت کنترل محتوا'));
+        // اشاره تکراری به کارت کنترل محتوا از تنظیمات حذف شد؛ کنترل فقط در صفحه اتصال است.
+        expect(settingsUi, isNot(contains('کارت کنترل محتوا')));
         expect(settingsUi, isNot(contains('همیشه فعال')));
 
         final Map<String, dynamic> coreNoFilter = UmbrellaCore.settingsJson(
