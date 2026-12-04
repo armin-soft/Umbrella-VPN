@@ -131,7 +131,7 @@ void main() {
     test('scan results drop allowed threats before any removal happens', () {
       final String source = File('lib/state/security_controller.dart')
           .readAsStringSync()
-          .replaceAll('\n', '\n');
+          .replaceAll('\r\n', '\n');
       final int evaluate = source.indexOf('_evaluateScanResult(\n');
       expect(evaluate, greaterThan(0));
       final String body = source.substring(evaluate);
@@ -146,7 +146,7 @@ void main() {
       final String dialog =
           File('lib/ui/widgets/security_shield_dialog.dart')
               .readAsStringSync()
-              .replaceAll('\n', '\n');
+              .replaceAll('\r\n', '\n');
       expect(dialog, contains('FilePicker.platform.pickFiles('));
       expect(dialog, contains('allowMultiple: true'));
       expect(dialog, contains('FilePicker.platform.getDirectoryPath('));
