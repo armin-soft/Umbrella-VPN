@@ -332,6 +332,31 @@ class SecurityShieldDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
+                      if (security != null) ...<Widget>[
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: AnimatedBuilder(
+                          animation: security.allowlist,
+                          builder: (BuildContext context, Widget? child) {
+                            final int count = security.allowlist.paths.length;
+                            return OutlinedButton.icon(
+                              key: const ValueKey<String>('security-allowlist-button'),
+                              icon: const Icon(
+                                Icons.shield_outlined,
+                                size: AppMetrics.iconSm,
+                              ),
+                              label: Text(
+                                count == 0
+                                    ? 'معاف از اسکن'
+                                    : 'معاف از اسکن ($count)',
+                              ),
+                              onPressed: () => _showAllowlist(context, security.allowlist),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppMetrics.space2),
+                      ],
                       if (danger) ...<Widget>[
                         for (final SecurityThreat item in report.threats) ...<Widget>[
                           _ThreatCard(
@@ -494,26 +519,6 @@ class SecurityShieldDialog extends StatelessWidget {
                                 }
                               }
                             },
-                    ),
-                  if (security != null)
-                    AnimatedBuilder(
-                      animation: security.allowlist,
-                      builder: (BuildContext context, Widget? child) {
-                        final int count = security.allowlist.paths.length;
-                        return OutlinedButton.icon(
-                          key: const ValueKey<String>('security-allowlist-button'),
-                          icon: const Icon(
-                            Icons.shield_outlined,
-                            size: AppMetrics.iconSm,
-                          ),
-                          label: Text(
-                            count == 0
-                                ? 'معاف از اسکن'
-                                : 'معاف از اسکن ($count)',
-                          ),
-                          onPressed: () => _showAllowlist(context, security.allowlist),
-                        );
-                      },
                     ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
