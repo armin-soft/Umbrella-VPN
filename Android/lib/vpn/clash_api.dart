@@ -1790,8 +1790,18 @@ class ClashApi {
     return firstId.isNotEmpty && firstId == secondId;
   }
 
+  /// هسته آمبرلا (مثل sing-box) بعد از مسیر یا نام بسته، نام کاربر یا شناسه
+  /// کاربر را داخل پرانتز اضافه می کند: «com.app (com.app)» یا «C:\\x\\app.exe (User)».
+  /// این پرانتز فقط برچسب است و نام واقعی را خراب می کند، پس قبل از پاک سازی حذف می شود.
+  static final RegExp _trailingOwnerSuffix = RegExp(r'\s*\([^()]*\)\s*$');
+
+  static String _stripOwnerSuffix(String raw) {
+    final String stripped = raw.replaceFirst(_trailingOwnerSuffix, '').trim();
+    return stripped.isEmpty ? raw.trim() : stripped;
+  }
+
   static String _cleanObservedProcess(String raw) {
-    String p = raw.trim();
+    String p = _stripOwnerSuffix(raw);
     if (p.isEmpty) return '';
     if (p.contains('\\') || p.contains('/')) {
       final String packageFromPath = _androidPackageFromPath(p);
