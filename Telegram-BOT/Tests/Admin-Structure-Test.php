@@ -177,7 +177,7 @@ $Menus = [
 'supportMenu' => ['admin_support_menu', 'مدیریت', []],
 'ticketAdminMenu' => ['مدیریت تیکت ها', 'مدیریت', []],
 'subscriptionsMenu' => ['admin_subscriptions_menu', 'مدیریت', ['cfg_pricing', 'cfg_links']],
-'systemMenu' => ['منوی سیستم', 'مدیریت', ['پشتیبان گیری دیتابیس', 'تنظیم مجدد دیتابیس']],
+'systemMenu' => ['منوی سیستم', 'مدیریت', ['پشتیبان گیری دیتابیس', 'admin_db_full_sync', 'تنظیم مجدد دیتابیس']],
 ];
 $AdminWidths = [
 'menu' => array_fill(0, 14, 1),
