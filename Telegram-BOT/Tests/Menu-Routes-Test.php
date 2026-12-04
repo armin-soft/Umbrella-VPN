@@ -38,9 +38,12 @@ foreach ($Match_Match[1] as $Key) {
 $Routes[$Key] = true;
 }
 
-/** مسیرهای پیشوندی مثل cfg_set: و ticket_view: و «خرید اشتراک …». */
+/** مسیرهای پیشوندی ثابت و routeهای پارامتردار که با preg_match در Dispatcher تعریف شده اند. */
 preg_match_all("/str_starts_with\(\\\$Data,\s*'([^']+)'\)/u", $Dispatcher, $Prefix_Match);
 $Prefixes = $Prefix_Match[1];
+// Also recognize parameterized regex routes such as /^admin_user:...$/D.
+preg_match_all("~preg_match\\('/\\^([a-z][a-z0-9_]*):~u", $Dispatcher, $Regex_Prefix_Match);
+$Prefixes = array_merge($Prefixes, $Regex_Prefix_Match[1]);
 
 /**
  * مقادیری که Dispatcher در ابتدای routeCallbackInner و پیش از جدول مسیرها

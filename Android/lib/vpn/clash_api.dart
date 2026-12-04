@@ -1946,7 +1946,6 @@ class ClashApi {
         'vn',
         'ar',
         'cl',
-        'co',
         'client',
         'apps',
         'google',
