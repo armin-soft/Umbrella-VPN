@@ -7,7 +7,7 @@ void main() {
     test('the stable build identifies itself without a pre-release label', () {
       expect(AppConfig.preRelease, isEmpty);
       expect(AppConfig.installedVersion, AppConfig.version);
-      expect(AppConfig.version, '1.0.7');
+      expect(AppConfig.version, '1.0.8');
     });
 
     test('the stable 1.0.7 release is newer than every 1.0.7 beta', () {

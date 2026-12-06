@@ -369,7 +369,7 @@ Future<void> main(List<String> arguments) async {
     };
     await OccasionService.instance.load();
 
-    SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
+    SupportAutoReporter.attach(auth: auth);
 
     runApp(
       MultiProvider(

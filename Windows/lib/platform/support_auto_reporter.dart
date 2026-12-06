@@ -2,38 +2,27 @@ import 'dart:async';
 import 'dart:io';
 
 import '../core/app_config.dart';
-import '../models/models.dart';
 import '../state/auth_controller.dart';
-import '../ui/pages/logs_page.dart';
-import '../vpn/vpn_controller.dart';
-import 'native.dart';
 
 /// گزارش خودکار خطاهای پیش بینی نشده برای ربات مدیریت، بدون نیاز به کلیک کاربر.
 ///
-/// همان محتوای «ارسال به پشتیبانی» را می فرستد. هر نوع خطا حداکثر هر ۱۰ دقیقه
-/// یک بار ارسال می شود و خطاهای خیلی زود (قبل از آماده شدن برنامه) صف می شوند.
+/// فقط نوع خطا، نسخه برنامه، پلتفرم و شناسه حساب و دستگاه ارسال می شود.
+/// پیام متنی خطا، مشخصات سخت افزاری، IP، وضعیت تونل، شماره تلفن و گزارش های اخیر
+/// در گزارش خودکار فرستاده نمی شوند؛ برای ارسال کامل، کاربر باید از «ارسال به پشتیبانی» استفاده کند.
+/// هر نوع خطا حداکثر هر ۱۰ دقیقه یک بار ارسال می شود و خطاهای خیلی زود صف می شوند.
 class SupportAutoReporter {
   SupportAutoReporter._();
 
   static const Duration minGapPerKind = Duration(minutes: 10);
   static const int maxQueued = 3;
-  static const int maxReasonLength = 300;
 
   static AuthController? _auth;
-  static VpnController? _vpn;
-  static NativeBridge? _native;
   static final Map<String, DateTime> _lastSent = <String, DateTime>{};
   static final List<String> _queued = <String>[];
 
   /// پس از ساخته شدن کنترلرها صدا زده می شود تا خطاهای صف شده هم ارسال شوند.
-  static void attach({
-    required AuthController auth,
-    required VpnController vpn,
-    required NativeBridge native,
-  }) {
+  static void attach({required AuthController auth}) {
     _auth = auth;
-    _vpn = vpn;
-    _native = native;
     final List<String> pending = List<String>.of(_queued);
     _queued.clear();
     for (final String reason in pending) {
@@ -42,7 +31,7 @@ class SupportAutoReporter {
   }
 
   static void reportUnexpected(Object error, {required String source}) {
-    final String reason = '$source: ${_short(error)}';
+    final String reason = '$source: ${error.runtimeType}';
     if (_auth == null) {
       if (_queued.length < maxQueued) _queued.add(reason);
       return;
@@ -56,41 +45,20 @@ class SupportAutoReporter {
     unawaited(_send(reason));
   }
 
-  static String _short(Object error) {
-    final String text = error.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
-    return text.length > maxReasonLength
-        ? text.substring(0, maxReasonLength)
-        : text;
-  }
-
   static Future<void> _send(String reason) async {
     final AuthController? auth = _auth;
-    final VpnController? vpn = _vpn;
-    final NativeBridge? native = _native;
-    if (auth == null || vpn == null) return;
+    if (auth == null || auth.deviceId.isEmpty) return;
     try {
-      DeviceProfile profile = auth.device;
-      if (native != null) {
-        try {
-          final DeviceProfile live = await native.deviceInfo();
-          if (live.hostname.isNotEmpty || live.os.isNotEmpty) profile = live;
-        } catch (_) {}
-      }
-      final payload = LogsPage.buildSupportPayload(profile: profile, vpn: vpn);
-      final String deviceId = auth.deviceId.isNotEmpty
-          ? auth.deviceId
-          : (profile.machineId.isNotEmpty ? profile.machineId : profile.deviceName);
       await auth.gateway.sendSupportReport(
         token: auth.session?.token ?? '',
-        deviceId: deviceId,
-        phone: auth.phone,
+        deviceId: auth.deviceId,
         note: 'گزارش خودکار خطا ($reason)',
         platform: Platform.isAndroid ? 'Android' : 'Windows',
         appVersion: AppConfig.version,
-        device: payload.device,
-        vpnState: payload.vpnState,
-        errors: payload.errors,
-        recentLogs: payload.recentLogs,
+        device: const <String, dynamic>{},
+        vpnState: const <String, dynamic>{},
+        errors: const <Map<String, dynamic>>[],
+        recentLogs: '',
       );
     } catch (_) {
       // بهترین تلاش است؛ شکست گزارش نباید خطای تازه ای بسازد.
