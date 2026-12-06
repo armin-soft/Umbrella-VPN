@@ -235,7 +235,50 @@ jobs:
           shopt -s nullglob
           python3 .github/scripts/virustotal_scan.py scan-assets/*.apk scan-assets/*.exe
 
+  virustotal-candidate:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.channel == 'draft' || inputs.channel == 'beta' || inputs.channel == 'stable') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the source-draft APKs and Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(awk -F"'" '/static const String version/{print $2; exit}' Android/lib/core/app_config.dart)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected app version: $version"
+            exit 1
+          fi
+          installer="UmbrellaVPN-Setup-${version}-x64.exe"
+          rm -rf candidate-assets
+          mkdir -p candidate-assets
+          gh release download "v${version}-windows" --repo "$SOURCE_REPO" \
+            --pattern "$installer" --dir candidate-assets
+          gh release download "v${version}-android" --repo "$SOURCE_REPO" \
+            --pattern '*.apk' --dir candidate-assets
+          test -s "candidate-assets/$installer"
+          apk_count=$(find candidate-assets -maxdepth 1 -type f -name '*.apk' | wc -l)
+          if [[ "$apk_count" -lt 4 ]]; then
+            echo "::error::Expected 4 APKs for ${version}, found $apk_count."
+            exit 1
+          fi
+          ls -la candidate-assets
+
+      - name: Scan the candidate on VirusTotal (APK detections block publishing)
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          VT_FAIL_APK_DETECTIONS: '1'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          python3 .github/scripts/virustotal_scan.py candidate-assets/*.apk candidate-assets/*.exe
+
   publish-candidate:
+    needs: virustotal-candidate
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.channel == 'draft' || inputs.channel == 'beta' || inputs.channel == 'stable') }}
     runs-on: ubuntu-latest
     timeout-minutes: 55

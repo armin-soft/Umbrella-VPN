@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -219,8 +220,31 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
     }
 
 
+def _apk_gate_failures(rows: list[dict[str, str]]) -> list[str]:
+    """Return APK rows that have a detection or no verified clean verdict.
+
+    Used only when VT_FAIL_APK_DETECTIONS=1 (publish gate). Windows installers
+    are reported but never block, because an unverified heuristic on an .exe
+    is not treated the same as a detection on an APK.
+    """
+    failures: list[str] = []
+    for row in rows:
+        if not row["name"].lower().endswith(".apk"):
+            continue
+        match = re.match(r"^(\d+) / (\d+)$", row["status"])
+        if not match:
+            failures.append(f"{row['name']}: no verified VirusTotal verdict ({row['status']})")
+        elif int(match.group(1)) > 0:
+            failures.append(f"{row['name']}: {row['status']} detections")
+    return failures
+
+
 def main(argv: list[str]) -> int:
+    gate = os.environ.get("VT_FAIL_APK_DETECTIONS", "").strip() == "1"
     api_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
+    if gate and not api_key:
+        print("::error::VIRUSTOTAL_API_KEY is required for the publish gate.")
+        return 1
     if not api_key:
         print("::notice::VIRUSTOTAL_API_KEY secret is not set; skipping VirusTotal upload.")
         _write_summary("## VirusTotal Scan\n\nSkipped because `VIRUSTOTAL_API_KEY` secret is not configured.")
@@ -271,6 +295,14 @@ def main(argv: list[str]) -> int:
             f"| `{row['name']}` | {row['size']} | `{row['sha256']}` | **{row['status']}** | [View Report]({row['url']}) |"
         )
     _write_summary("\n".join(lines))
+    if gate:
+        failures = _apk_gate_failures(rows)
+        if failures:
+            for item in failures:
+                print(f"::error title=VirusTotal gate::{item}")
+            print("::error::Publish blocked: APK VirusTotal gate did not pass.")
+            return 1
+        print("VirusTotal gate passed: no APK detections.")
     return 0
 
 
