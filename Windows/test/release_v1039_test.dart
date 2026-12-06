@@ -727,7 +727,7 @@ void main() {
     });
   });
 
-  group('نسخه ۱.۰.۷ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
+  group('نسخه ۱.۰.۸ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
     test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.8 است', () {
       expect(AppConfig.version, '1.0.8');
       expect(AppConfig.versionLabel, '1.0.8');
@@ -1104,7 +1104,7 @@ void main() {
         r'مسیر C:\Users\Ali123\Downloads\bad2.exe و /sdcard/Download/2026/app1.apk',
       );
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
-      expect(AppConfig.versionPhrase, contains('۱٫۰٫۷'));
+      expect(AppConfig.versionPhrase, contains('۱٫۰٫۸'));
 
       // ۳. تمام برچسب های نمایشی مدل ها فارسی خالص، بدون لاتین، بدون رقم لاتین و بدون نیم فاصله اند.
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
