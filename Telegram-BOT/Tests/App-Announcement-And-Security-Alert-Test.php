@@ -245,9 +245,9 @@ if (str_contains($Q, 'DELETE FROM `App_Promo_Media`')) {
 if ($P === []) {
 self::$PromoMedia = [];
 } else {
-$Keep = (string)$P[0];
+$Keep = array_map('strval', $P);
 foreach (array_keys(self::$PromoMedia) as $K) {
-if ($K !== $Keep) unset(self::$PromoMedia[$K]);
+if (!in_array($K, $Keep, true)) unset(self::$PromoMedia[$K]);
 }
 }
 return;
@@ -415,6 +415,27 @@ $AdminCtx->CallbackData = 'admin_promo_edit:image';
 $Route->invoke(null, $AdminCtx);
 AdminFlow::handleInput($AdminCtx, 'admin:promo_image', 'https://cdn.example.com/sale.jpg');
 check(BotConfig::getPromoAnnouncement()['image_url'] === 'https://cdn.example.com/sale.jpg', 'promo image accepts direct HTTPS URL');
+
+// چند اعلان تبلیغاتی: ساخت، انتخاب، نمایش همزمان در فهرست اپلیکیشن ها و حذف
+$FirstPromoId = (string)BotConfig::getPromoAnnouncement()['id'];
+$PromoCountBefore = count(BotConfig::listPromoAnnouncements());
+$AdminCtx->CallbackData = 'admin_promo_new';
+$Route->invoke(null, $AdminCtx);
+$SecondPromoId = (string)BotConfig::getPromoAnnouncement()['id'];
+check(count(BotConfig::listPromoAnnouncements()) === $PromoCountBefore + 1 && $SecondPromoId !== $FirstPromoId, 'admin can create another promo announcement');
+check(BotConfig::getPromoAnnouncement()['enabled'] === false, 'new promo starts disabled');
+BotConfig::setPromoAnnouncementBody('پیشنهاد دوم برای تست');
+BotConfig::setPromoAnnouncementEnabled(true);
+$AdminCtx->CallbackData = 'admin_promo_select:' . $FirstPromoId;
+$Route->invoke(null, $AdminCtx);
+check(BotConfig::getPromoAnnouncement()['id'] === $FirstPromoId, 'admin can select an older promo announcement');
+$PromoItems = (new ReflectionMethod(AppGateway::class, 'promoAnnouncementPayload'))->invoke(null);
+check(count($PromoItems['items'] ?? []) === 2 && ($PromoItems['items'][1]['id'] ?? '') === $SecondPromoId, 'app payload lists every enabled promo announcement');
+$AdminCtx->CallbackData = 'admin_promo_select:' . $SecondPromoId;
+$Route->invoke(null, $AdminCtx);
+$AdminCtx->CallbackData = 'admin_promo_delete';
+$Route->invoke(null, $AdminCtx);
+check(count(BotConfig::listPromoAnnouncements()) === $PromoCountBefore && BotConfig::getPromoAnnouncement()['id'] === $FirstPromoId, 'admin can delete one promo and selection stays valid');
 
 // Restore default promo disabled state before remaining guest/alert tests
 $GuestCtxPromo = new Context(false);

@@ -3532,8 +3532,17 @@ return [
 
 private static function promoAnnouncementPayload(): array {
 if (class_exists('BotConfig') && method_exists('BotConfig', 'getPromoAnnouncement')) {
-$Promo = BotConfig::getPromoAnnouncement();
+// اپلیکیشن های قدیمی فقط فیلدهای سطح بالا را می خوانند: نخستین مورد روشن.
+// اپلیکیشن های جدید فهرست «items» را می خوانند و همه اعلان های روشن را پشت سر هم نشان می دهند.
+$Enabled = BotConfig::enabledPromoAnnouncements();
+$Promo = $Enabled[0] ?? BotConfig::getPromoAnnouncement();
+$Items = [];
+foreach ($Enabled as $Item) {
+unset($Item['image_file_id']);
+$Items[] = $Item;
+}
 unset($Promo['image_file_id']);
+$Promo['items'] = $Items;
 return $Promo;
 }
 return [

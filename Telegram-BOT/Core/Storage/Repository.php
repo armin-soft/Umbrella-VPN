@@ -537,6 +537,7 @@ ON DUPLICATE KEY UPDATE `Value` = VALUES(`Value`)',
 
 private static function isOpaqueSettingKey(string $Key): bool {
 return $Key === 'App_Gateway_Secret'
+|| $Key === 'App_Promo_List'
 || str_ends_with($Key, '_Secret')
 || str_ends_with($Key, '_Token')
 || str_starts_with($Key, 'DailyNotice_');

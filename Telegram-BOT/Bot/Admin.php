@@ -3694,7 +3694,8 @@ try { TelegramClient::answerCallbackQuery($Context->CallbackId, '📢تنظیم�
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Ann = BotConfig::getAppAnnouncement();
 $Promo = BotConfig::getPromoAnnouncement();
-$Promo_Status = $Promo['enabled'] ? '🟢فعال' : '🔴غیرفعال';
+$Promo_Enabled_Count = count(BotConfig::enabledPromoAnnouncements());
+$Promo_Status = $Promo_Enabled_Count > 0 ? '🟢' . Helper::toPersian((string)$Promo_Enabled_Count) . ' اعلان فعال' : '🔴غیرفعال';
 $Status = $Ann['enabled'] ? '🟢فعال' : '🔴غیرفعال';
 $Interval_Label = BotConfig::formatAnnouncementIntervalLabel((int)$Ann['interval_hours']);
 $Starts_At = (int)$Ann['starts_at'];
@@ -3979,7 +3980,84 @@ TelegramClient::inlineKeyboard(Menu::adminNav('اعلان داخل برنامه'
 );
 }
 
+/** فهرست همه اعلان های تبلیغاتی؛ هر مورد با یک دکمه قابل ویرایش است. */
 public static function promoAnnouncementMenu(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, '📣فهرست اعلان های تبلیغاتی...', false); } catch (Throwable) {}
+}
+
+Repository::updateUserSession($Context->UserId, ['Flow' => null]);
+$List = BotConfig::listPromoAnnouncements();
+$Selected_Id = (string)BotConfig::getPromoAnnouncement()['id'];
+$Lines = [];
+$Rows = [];
+foreach ($List as $Index => $Item) {
+$Num = Helper::toPersian((string)($Index + 1));
+$Status = $Item['enabled'] ? '🟢' : '🔴';
+$Mark = $Item['id'] === $Selected_Id ? '👉 ' : '';
+$Lines[] = $Mark . $Num . '. ' . $Status . ' *' . $Item['title'] . '*';
+$Rows[] = [[$Status . ' ' . $Num . '. ' . mb_substr((string)$Item['title'], 0, 28), 'admin_promo_select:' . $Item['id']]];
+}
+
+$Text = self::header($Context, 'اعلان تبلیغاتی')
+. Menu::section('📣', 'فهرست اعلان های تبلیغاتی (' . Helper::toPersian((string)count($List)) . ' مورد)', $Lines === [] ? ['❌هنوز اعلانی ساخته نشده است.'] : $Lines)
+. "\nℹ️هر اعلان روشن طبق زمان بندی خودش به صورت پنجره، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود.\n"
+. "👈برای ویرایش هر اعلان، روی همان دکمه بزنید.\n"
+. Helper::adminFooter();
+
+$Markup = array_merge(
+Menu::rows(array_merge($Rows, [[['➕ساخت اعلان تبلیغاتی جدید', 'admin_promo_new']]])),
+[Menu::back('منوی قبلی', 'admin_app_announcement'), Menu::adminHome()]
+);
+self::logMenuProblems('promo_announcement_list', $Markup);
+self::renderCfgScreen($Context, $Text, $Markup);
+}
+
+public static function promoAnnouncementNew(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Id = BotConfig::createPromoAnnouncement();
+Repository::logAdminAction($Context->UserId, 'app_promo_create', null, 'id=' . $Id);
+self::promoAnnouncementEditorMenu($Context);
+}
+
+public static function promoAnnouncementSelect(Context $Context, string $Id): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+if (!BotConfig::selectPromoAnnouncement($Id)) {
+self::promoAnnouncementMenu($Context);
+return;
+}
+Repository::logAdminAction($Context->UserId, 'app_promo_select', null, 'id=' . trim($Id));
+self::promoAnnouncementEditorMenu($Context);
+}
+
+public static function promoAnnouncementDeleteAsk(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Promo = BotConfig::getPromoAnnouncement();
+$Text = self::header($Context, 'حذف اعلان تبلیغاتی')
+. Menu::section('🗑', 'تایید حذف', [
+'عنوان: *' . $Promo['title'] . '*',
+'با حذف این اعلان، تصویر و تنظیمات آن از بین می رود و دیگر به اپلیکیشن ها ارسال نمی شود.',
+])
+. Helper::adminFooter();
+$Markup = Menu::rows([
+[['✅بله، حذف شود', 'admin_promo_delete'], ['↩️انصراف', 'admin_promo_editor']],
+]);
+self::logMenuProblems('promo_announcement_delete', $Markup);
+self::renderCfgScreen($Context, $Text, $Markup);
+}
+
+public static function promoAnnouncementDelete(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Id = (string)BotConfig::getPromoAnnouncement()['id'];
+if (BotConfig::deletePromoAnnouncement($Id)) {
+Repository::logAdminAction($Context->UserId, 'app_promo_delete', null, 'id=' . $Id);
+}
+self::promoAnnouncementMenu($Context);
+}
+
+public static function promoAnnouncementEditorMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
@@ -4023,7 +4101,7 @@ $Text = self::header($Context, 'اعلان تبلیغاتی')
 'زمان بندی تکرار: *' . $Interval_Label . '*',
 'شروع نمایش: *' . $Start_Label . '*',
 ])
-. "\nℹ️پس از فعالسازی، این اعلان به صورت پنجره، نوار بار داخل نرم افزار ویندوز و اپلیکیشن اندروید و همچنین نوار اعلان سیستم نمایش داده می شود."
+. "\nℹ️پس از فعالسازی، این اعلان به صورت پنجره روی صفحه، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود."
 . Helper::adminFooter();
 
 $Toggle_Label = $Promo['enabled'] ? '🔴خاموش کردن تبلیغ' : '🟢روشن کردن تبلیغ';
@@ -4034,9 +4112,9 @@ Menu::rows([
 [['✏️تغییر عنوان', 'admin_promo_edit:title'], ['📝متن تبلیغ', 'admin_promo_edit:body']],
 [['🔘تغییر متن دکمه', 'admin_promo_edit:btn_text'], ['🔗تغییر لینک تبلیغ', 'admin_promo_edit:btn_url']],
 [['⏱زمان بندی و تکرار', 'admin_promo_schedule'], ['👁پیش نمایش تبلیغ', 'admin_promo_preview']],
-[['♻️بازگردانی پیش فرض', 'admin_promo_reset']],
+[['♻️بازگردانی پیش فرض', 'admin_promo_reset'], ['🗑حذف این اعلان', 'admin_promo_delete_ask']],
 ]),
-[Menu::back('منوی قبلی', 'admin_app_announcement'), Menu::adminHome()]
+[Menu::back('منوی قبلی', 'admin_promo_announcement'), Menu::adminHome()]
 );
 self::logMenuProblems('promo_announcement', $Markup);
 self::renderCfgScreen($Context, $Text, $Markup);
@@ -4057,7 +4135,7 @@ true
 );
 } catch (Throwable) {}
 }
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 return;
 }
 
@@ -4074,7 +4152,7 @@ false
 } catch (Throwable) {}
 }
 
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 }
 
 public static function promoAnnouncementRepublish(Context $Context): void {
@@ -4092,7 +4170,7 @@ false
 } catch (Throwable) {}
 }
 
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 }
 
 public static function promoAnnouncementClearImage(Context $Context): void {
@@ -4106,7 +4184,7 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, '🗑عکس تبلیغ
 } catch (Throwable) {}
 }
 
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 }
 
 public static function promoAnnouncementReset(Context $Context): void {
@@ -4120,7 +4198,7 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, '♻️اعلان تب
 } catch (Throwable) {}
 }
 
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 }
 
 public static function promoAnnouncementPreview(Context $Context): void {
@@ -4139,7 +4217,7 @@ $Rows = [];
 if ($Url !== '') {
 $Rows[] = [['text' => (string)$Promo['button_text'], 'url' => $Url]];
 }
-$Rows[] = Menu::back('منوی قبلی', 'admin_promo_announcement');
+$Rows[] = Menu::back('منوی قبلی', 'admin_promo_editor');
 $Markup = TelegramClient::inlineKeyboard($Rows);
 $Caption = implode("\n", $Lines) . Helper::adminFooter();
 
@@ -4215,7 +4293,7 @@ Menu::rows([
 [['⌨️بازه تکرار دلخواه', 'admin_promo_edit:interval'], ['🕒تنظیم زمان شروع', 'admin_promo_edit:starts_at']],
 [['🚀شروع فوری از الان', 'admin_promo_start_now']],
 ]),
-[Menu::back('منوی قبلی', 'admin_promo_announcement'), Menu::adminHome()]
+[Menu::back('منوی قبلی', 'admin_promo_editor'), Menu::adminHome()]
 );
 self::logMenuProblems('promo_announcement_schedule', $Markup);
 self::renderCfgScreen($Context, $Text, $Markup);
@@ -4264,27 +4342,27 @@ $CurBody = trim((string)($Promo['body'] ?? '')) ?: 'خالی';
 $Meta = match($Field) {
 'image' => [
 'flow' => 'admin:promo_image',
-'back' => 'admin_promo_announcement',
+'back' => 'admin_promo_editor',
 'prompt' => "🖼عکس تبلیغاتی جدید را مستقیماً در همین چت ارسال کنید (یا لینک مستقیم عکس با `https://` بفرستید):\n🧾وضعیت فعلی: <code>{$CurImgDesc}</code>\n💡برای حذف عکس فعلی، کلمه `حذف` را بفرستید.",
 ],
 'title' => [
 'flow' => 'admin:promo_title',
-'back' => 'admin_promo_announcement',
+'back' => 'admin_promo_editor',
 'prompt' => "✏️عنوان جدید اعلان تبلیغاتی را بفرستید:\n🧾عنوان فعلی: <code>{$Promo['title']}</code>\n💡حداکثر ۱۴۰ کاراکتر.",
 ],
 'body' => [
 'flow' => 'admin:promo_body',
-'back' => 'admin_promo_announcement',
+'back' => 'admin_promo_editor',
 'prompt' => "📝متن جدید تبلیغ را بفرستید:\n🧾متن فعلی:\n<code>{$CurBody}</code>\n💡می توانید چند خط بنویسید (حداکثر ۱۲۰۰ کاراکتر).",
 ],
 'btn_text' => [
 'flow' => 'admin:promo_btn_text',
-'back' => 'admin_promo_announcement',
+'back' => 'admin_promo_editor',
 'prompt' => "🔘متن دکمه تبلیغ را بفرستید:\n🧾مقدار فعلی: <code>{$Promo['button_text']}</code>\n💡مثلاً: «مشاهده جزئیات»، «خرید با تخفیف» یا «ورود به لینک».",
 ],
 'btn_url' => [
 'flow' => 'admin:promo_btn_url',
-'back' => 'admin_promo_announcement',
+'back' => 'admin_promo_editor',
 'prompt' => "🔗لینک مقصد تبلیغ را بفرستید:\n🧾لینک فعلی: <code>{$CurUrl}</code>\n💡آدرس `https://...`، آیدی با `@` یا لینک `t.me/...` بفرستید (یا برای حذف لینک کلمه `حذف` را بنویسید).",
 ],
 'interval' => [
@@ -4301,7 +4379,7 @@ default => null,
 };
 
 if ($Meta === null) {
-self::promoAnnouncementMenu($Context);
+self::promoAnnouncementEditorMenu($Context);
 return;
 }
 
@@ -4317,7 +4395,7 @@ Menu::adminNav('بازگشت', $Meta['back'])
 private static function promoAnnouncementSaveInput(Context $Context, string $Field, string $Text): void {
 $Raw = trim($Text);
 $Is_Schedule = ($Field === 'interval' || $Field === 'starts_at');
-$Back_Target = $Is_Schedule ? 'admin_promo_schedule' : 'admin_promo_announcement';
+$Back_Target = $Is_Schedule ? 'admin_promo_schedule' : 'admin_promo_editor';
 $Audit_Meta = mb_substr($Raw, 0, 120);
 
 try {

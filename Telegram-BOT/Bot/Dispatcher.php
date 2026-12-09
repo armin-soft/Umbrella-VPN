@@ -67,6 +67,10 @@ private const ROUTES = [
 'admin_promo_start_now' => [AdminFlow::class, 'promoAnnouncementStartNow'],
 'admin_promo_clear_image' => [AdminFlow::class, 'promoAnnouncementClearImage'],
 'admin_promo_preview' => [AdminFlow::class, 'promoAnnouncementPreview'],
+'admin_promo_editor' => [AdminFlow::class, 'promoAnnouncementEditorMenu'],
+'admin_promo_new' => [AdminFlow::class, 'promoAnnouncementNew'],
+'admin_promo_delete_ask' => [AdminFlow::class, 'promoAnnouncementDeleteAsk'],
+'admin_promo_delete' => [AdminFlow::class, 'promoAnnouncementDelete'],
 'آمار کلی' => [AdminFlow::class, 'globalStats'],
 'تنظیمات' => [AdminFlow::class, 'menu'],
 'اعتبار حساب کاربری' => [AdminFlow::class, 'creditMenu'],
@@ -543,6 +547,11 @@ return;
 
 if (str_starts_with($Data, 'admin_ann_interval:')) {
 AdminFlow::appAnnouncementSetInterval($Context, max(0, (int)substr($Data, strlen('admin_ann_interval:'))));
+return;
+}
+
+if (str_starts_with($Data, 'admin_promo_select:')) {
+AdminFlow::promoAnnouncementSelect($Context, substr($Data, strlen('admin_promo_select:')));
 return;
 }
 
