@@ -644,7 +644,7 @@ return true;
 }
 
 private static function touchPromoAnnouncementUpdatedAt(): void {
-// زمان به‌روزرسانی هر مورد هنگام تغییر آن در mutateSelectedPromo ثبت می شود.
+// زمان بهروزرسانی هر مورد هنگام تغییر آن در mutateSelectedPromo ثبت می شود.
 }
 
 public static function setPromoAnnouncementEnabled(bool $Enabled): void {
