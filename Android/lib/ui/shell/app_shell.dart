@@ -190,17 +190,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// اعلانی که نان تست آن کلیک شده، از روی نشانی دکمه اش پیدا می شود.
-  PromoAnnouncement? _promoForActionUrl(AuthController auth, String url) {
-    final String wanted = url.trim();
-    for (final PromoAnnouncement promo in auth.promoQueue) {
-      if (promo.buttonUrl.trim() == wanted) {
-        return promo;
-      }
-    }
-    return null;
-  }
-
   DateTime? _lastAutoSyncAt;
 
   void _triggerAutoSync({bool force = false, bool accountOnly = false}) {
