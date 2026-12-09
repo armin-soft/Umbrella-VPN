@@ -374,10 +374,11 @@ class AuthController extends ChangeNotifier {
   PromoAnnouncement _promoAnnouncement = PromoAnnouncement.empty;
   PromoAnnouncement get promoAnnouncement => _promoAnnouncement;
 
-  Uint8List? _promoImageBytes;
-  Uint8List? get promoImageBytes => _promoImageBytes;
-  String _promoImageUrlLoaded = '';
-  Future<Uint8List?>? _promoImageFetch;
+  /// تصویر هر اعلان با نشانی اش ذخیره می شود؛ هر اعلان تصویر خودش را دارد.
+  final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
+  final Map<String, Future<Uint8List?>> _promoImageFetches =
+      <String, Future<Uint8List?>>{};
+  Uint8List? get promoImageBytes => promoImageBytesFor(_promoAnnouncement);
 
   bool _cancellingSignIn = false;
   Timer? _pollTimer;
@@ -544,6 +545,9 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// اعلان های روشن فعلی به ترتیب دریافت از ربات.
+  List<PromoAnnouncement> get promoQueue => _promoAnnouncement.queue;
+
   Future<bool> _applyPromoAnnouncement(
     PromoAnnouncement? incoming, {
     bool notify = true,
@@ -551,19 +555,23 @@ class AuthController extends ChangeNotifier {
   }) async {
     if (incoming == null) return false;
     final bool changed = !_promoAnnouncement.sameContentAs(incoming);
-    if (incoming.imageUrl.trim() != _promoImageUrlLoaded) {
-      _promoImageBytes = null;
-      _promoImageUrlLoaded = '';
-      _promoImageFetch = null;
-    }
     _promoAnnouncement = incoming;
+    final Set<String> liveUrls = <String>{
+      for (final PromoAnnouncement item in incoming.queue)
+        if (item.hasImage) item.imageUrl.trim(),
+    };
+    _promoImageCache.removeWhere(
+      (String url, Uint8List _) => !liveUrls.contains(url),
+    );
     final Map<String, dynamic> state = Map<String, dynamic>.from(
       _store.readJson(StoreKeys.promoAnnouncementState),
     );
     state['cached'] = incoming.toJson();
     await _store.writeJson(StoreKeys.promoAnnouncementState, state);
-    if (incoming.isActive && incoming.hasImage) {
-      unawaited(loadPromoImageBytes());
+    for (final PromoAnnouncement item in incoming.queue) {
+      if (item.hasImage) {
+        unawaited(loadPromoImageBytesFor(item).catchError((Object _) => null));
+      }
     }
     if (changed) {
       onPromoAnnouncementUpdated?.call(incoming);
@@ -571,91 +579,94 @@ class AuthController extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (triggerSystemBar && incoming.isActive) {
+    if (triggerSystemBar && incoming.queue.isNotEmpty) {
       unawaited(_notifyPromoSystemBarIfDue());
     }
     return changed;
   }
 
-  Future<Uint8List?> loadPromoImageBytes({bool force = false}) async {
-    final String url = _promoAnnouncement.imageUrl.trim();
+  /// تصویر ذخیره شده یک اعلان مشخص (اگر قبلاً دریافت شده باشد).
+  Uint8List? promoImageBytesFor(PromoAnnouncement promo) =>
+      _promoImageCache[promo.imageUrl.trim()];
+
+  /// دریافت تصویر یک اعلان مشخص؛ هر نشانی یک بار دریافت و در حافظه نگه داشته می شود.
+  Future<Uint8List?> loadPromoImageBytesFor(
+    PromoAnnouncement promo, {
+    bool force = false,
+  }) async {
+    final String url = promo.imageUrl.trim();
     if (url.isEmpty) {
-      _promoImageBytes = null;
-      _promoImageUrlLoaded = '';
       return null;
     }
-    if (!force && _promoImageBytes != null && _promoImageUrlLoaded == url) {
-      return _promoImageBytes;
+    if (!force && _promoImageCache.containsKey(url)) {
+      return _promoImageCache[url];
     }
-    if (_promoImageFetch != null && !force && _promoImageUrlLoaded == url) {
-      return _promoImageFetch!;
+    final Future<Uint8List?>? running = _promoImageFetches[url];
+    if (!force && running != null) {
+      return running;
     }
-    _promoImageUrlLoaded = url;
     final Future<Uint8List?> task = _gateway.fetchPromoImage(url);
-    _promoImageFetch = task;
+    _promoImageFetches[url] = task;
     try {
       final Uint8List? bytes = await task;
-      if (_promoAnnouncement.imageUrl.trim() == url && bytes != null) {
-        _promoImageBytes = bytes;
+      if (bytes != null) {
+        _promoImageCache[url] = bytes;
         notifyListeners();
       }
       return bytes;
     } finally {
-      if (identical(_promoImageFetch, task)) {
-        _promoImageFetch = null;
+      if (identical(_promoImageFetches[url], task)) {
+        _promoImageFetches.remove(url);
       }
     }
   }
 
-  /// بررسی نمایش نوار بار تبلیغاتی داخل صفحه (با رعایت زمان بندی تکرار و نسخه).
-  bool shouldShowPromoBanner({DateTime? now}) {
-    final PromoAnnouncement promo = _promoAnnouncement;
-    if (!promo.isActive) {
-      return false;
-    }
+  Future<Uint8List?> loadPromoImageBytes({bool force = false}) =>
+      loadPromoImageBytesFor(_promoAnnouncement, force: force);
+
+  /// نوار بار هر اعلان: با بستن دستی، همان نسخه از اعلان پنهان می ماند.
+  bool shouldShowPromoBanner({DateTime? now, PromoAnnouncement? promo}) =>
+      _promoBannerDue(
+        promo ?? _promoAnnouncement,
+        (now ?? DateTime.now()).toUtc(),
+      );
+
+  /// همه اعلان های روشنی که نوارشان باید الان دیده شود.
+  List<PromoAnnouncement> promoBannerQueue({DateTime? now}) {
     final DateTime current = (now ?? DateTime.now()).toUtc();
-    if (promo.isScheduledInFutureAt(current)) {
-      return false;
-    }
-    final Map<String, dynamic> state =
-        _store.readJson(StoreKeys.promoAnnouncementState);
-    final int dismissedVersion = JsonX.integer(state['banner_dismissed_version']);
-    final int dismissedAtMs = JsonX.integer(state['banner_dismissed_at_ms']);
-    if (dismissedAtMs <= 0 || dismissedVersion != promo.version) {
-      return true;
-    }
-    if (dismissedAtMs > current.millisecondsSinceEpoch) {
-      return true;
-    }
-    if (promo.intervalHours <= 0) {
-      return false;
-    }
-    final int requiredMs = promo.intervalHours * 3600 * 1000;
-    return (current.millisecondsSinceEpoch - dismissedAtMs) >= requiredMs;
+    return promoQueue
+        .where((PromoAnnouncement promo) => _promoBannerDue(promo, current))
+        .toList(growable: false);
   }
 
-  Future<void> dismissPromoBanner({DateTime? now}) async {
+  bool _promoBannerDue(PromoAnnouncement promo, DateTime current) {
+    if (!promo.isActive || promo.isScheduledInFutureAt(current)) {
+      return false;
+    }
+    final Map<String, dynamic> state = _store.readJson(promo.stateKey);
+    final int dismissedVersion =
+        JsonX.integer(state['banner_dismissed_version']);
+    final int dismissedAtMs = JsonX.integer(state['banner_dismissed_at_ms']);
+    return !(dismissedAtMs > 0 && dismissedVersion == promo.version);
+  }
+
+  Future<void> dismissPromoBanner({DateTime? now, PromoAnnouncement? promo}) async {
+    final PromoAnnouncement target = promo ?? _promoAnnouncement;
     final Map<String, dynamic> state = Map<String, dynamic>.from(
-      _store.readJson(StoreKeys.promoAnnouncementState),
+      _store.readJson(target.stateKey),
     );
-    state['banner_dismissed_version'] = _promoAnnouncement.version;
+    state['banner_dismissed_version'] = target.version;
     state['banner_dismissed_at_ms'] =
         (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
-    await _store.writeJson(StoreKeys.promoAnnouncementState, state);
+    await _store.writeJson(target.stateKey, state);
     notifyListeners();
   }
 
-  Future<bool> shouldNotifyPromoSystemBar({DateTime? now}) async {
-    final PromoAnnouncement promo = _promoAnnouncement;
-    if (!promo.isActive) {
+  bool _promoBalloonDue(PromoAnnouncement promo, DateTime current) {
+    if (!promo.isActive || promo.isScheduledInFutureAt(current)) {
       return false;
     }
-    final DateTime current = (now ?? DateTime.now()).toUtc();
-    if (promo.isScheduledInFutureAt(current)) {
-      return false;
-    }
-    final Map<String, dynamic> state =
-        _store.readJson(StoreKeys.promoAnnouncementState);
+    final Map<String, dynamic> state = _store.readJson(promo.stateKey);
     final int notifiedVersion = JsonX.integer(state['bar_notified_version']);
     final int notifiedAtMs = JsonX.integer(state['bar_notified_at_ms']);
     if (notifiedAtMs <= 0 || notifiedVersion != promo.version) {
@@ -671,28 +682,46 @@ class AuthController extends ChangeNotifier {
     return (current.millisecondsSinceEpoch - notifiedAtMs) >= requiredMs;
   }
 
+  Future<bool> shouldNotifyPromoSystemBar({
+    DateTime? now,
+    PromoAnnouncement? promo,
+  }) async {
+    final DateTime current = (now ?? DateTime.now()).toUtc();
+    return _promoBalloonDue(promo ?? _promoAnnouncement, current);
+  }
+
+  /// نخستین اعلانی که موعد نان تست یا اعلان سیستم دارد؛ بقیه در نوبت های بعد.
+  PromoAnnouncement? _nextPromoBalloon(DateTime current) {
+    for (final PromoAnnouncement item in promoQueue) {
+      if (_promoBalloonDue(item, current)) {
+        return item;
+      }
+    }
+    return null;
+  }
+
   Future<void> _notifyPromoSystemBarIfDue({DateTime? now}) async {
     try {
       final TrayService? tray = _tray;
       if (!notificationsEnabled || tray == null) {
         return;
       }
-      if (!await shouldNotifyPromoSystemBar(now: now)) {
+      final DateTime current = (now ?? DateTime.now()).toUtc();
+      final PromoAnnouncement? due = _nextPromoBalloon(current);
+      if (due == null) {
         return;
       }
-      final PromoAnnouncement promo = _promoAnnouncement;
       final Map<String, dynamic> state = Map<String, dynamic>.from(
-        _store.readJson(StoreKeys.promoAnnouncementState),
+        _store.readJson(due.stateKey),
       );
-      state['bar_notified_version'] = promo.version;
-      state['bar_notified_at_ms'] =
-          (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
-      await _store.writeJson(StoreKeys.promoAnnouncementState, state);
+      state['bar_notified_version'] = due.version;
+      state['bar_notified_at_ms'] = current.millisecondsSinceEpoch;
+      await _store.writeJson(due.stateKey, state);
 
       await tray.promoBalloon(
-        title: promo.title,
-        body: promo.body,
-        actionUrl: promo.buttonUrl,
+        title: due.title,
+        body: due.body,
+        actionUrl: due.buttonUrl,
       );
     } catch (_) {
       // خطای نوار اعلان سیستم نباید همگام سازی را متوقف کند.

@@ -2561,9 +2561,11 @@ void main() {
       final DateTime now = DateTime.now().toUtc();
       await auth.dismissPromoBanner(now: now);
       expect(auth.shouldShowPromoBanner(now: now), isFalse);
+      expect(auth.promoBannerQueue(now: now), isEmpty);
+      // بستن دستی تا انتشار نسخه تازه پایدار است؛ دیگر پس از مدتی برنمی گردد.
       expect(
         auth.shouldShowPromoBanner(now: now.add(const Duration(hours: 25))),
-        isTrue,
+        isFalse,
       );
     });
 

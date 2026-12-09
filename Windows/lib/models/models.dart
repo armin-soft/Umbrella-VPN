@@ -1964,6 +1964,8 @@ class PromoAnnouncement {
     this.intervalHours = 24,
     this.startsAt = 0,
     this.updatedAt = 0,
+    this.id = '',
+    this.items = const <PromoAnnouncement>[],
   });
 
   final bool enabled;
@@ -1976,7 +1978,12 @@ class PromoAnnouncement {
   final int intervalHours;
   final int startsAt;
   final int updatedAt;
+  /// شناسه پایدار هر اعلان در ربات؛ اعلان های قدیمی شناسه ندارند.
+  final String id;
+  /// همه اعلان های روشن (فقط در پیام های جدید ربات)؛ خالی یعنی فقط همین مورد.
+  final List<PromoAnnouncement> items;
 
+  static const String stateKeyPrefix = 'app.promo_announcement.state.v1';
   static const String defaultTitle = 'پیشنهاد ویژه آمبرلا';
   static const String defaultButtonText = 'مشاهده جزئیات';
 
@@ -1989,6 +1996,19 @@ class PromoAnnouncement {
   bool get hasContent =>
       body.trim().isNotEmpty || hasImage || title.trim() != defaultTitle;
   bool get isActive => enabled && hasContent;
+
+  /// وضعیت نمایش هر اعلان جدا نگه داشته می شود تا چند اعلان مستقل باشند.
+  String get stateKey => id.isEmpty ? stateKeyPrefix : '$stateKeyPrefix.$id';
+
+  /// اعلان های روشنی که باید یکی یکی بررسی شوند.
+  List<PromoAnnouncement> get queue {
+    if (items.isEmpty) {
+      return isActive ? <PromoAnnouncement>[this] : const <PromoAnnouncement>[];
+    }
+    return items
+        .where((PromoAnnouncement item) => item.isActive)
+        .toList(growable: false);
+  }
 
   bool isScheduledInFutureAt(DateTime now) =>
       startsAt > 0 && now.toUtc().millisecondsSinceEpoch < startsAt * 1000;
@@ -2025,7 +2045,19 @@ class PromoAnnouncement {
       buttonText == other.buttonText &&
       buttonUrl == other.buttonUrl &&
       intervalHours == other.intervalHours &&
-      startsAt == other.startsAt;
+      startsAt == other.startsAt &&
+      id == other.id &&
+      _sameItems(other.items);
+
+  bool _sameItems(List<PromoAnnouncement> other) {
+    if (items.length != other.length) return false;
+    for (int i = 0; i < items.length; i++) {
+      if (items[i].id != other[i].id || !items[i].sameContentAs(other[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'enabled': enabled,
@@ -2038,6 +2070,10 @@ class PromoAnnouncement {
         'interval_hours': intervalHours,
         'starts_at': startsAt,
         'updated_at': updatedAt,
+        'id': id,
+        'items': items
+            .map((PromoAnnouncement item) => item.toJson())
+            .toList(growable: false),
       };
 
   factory PromoAnnouncement.fromJson(Map<String, dynamic> json) {
@@ -2062,6 +2098,11 @@ class PromoAnnouncement {
       intervalHours: interval < 0 ? 0 : (interval > 8760 ? 8760 : interval),
       startsAt: JsonX.integer(json['starts_at']),
       updatedAt: JsonX.integer(json['updated_at']),
+      id: JsonX.text(json['id']).trim(),
+      items: JsonX.asList(json['items'])
+          .whereType<Map>()
+          .map((Map item) => PromoAnnouncement.fromJson(JsonX.asMap(item)))
+          .toList(growable: false),
     );
   }
 }

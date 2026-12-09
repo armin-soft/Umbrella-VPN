@@ -302,8 +302,7 @@ class _ConnectPageState extends State<ConnectPage> {
     final String shownIp = _deviceIp(vpn);
     final String flagCode = _flagForIp(vpn, connected, shownIp);
     final String countryName = CountryNames.fa(flagCode);
-    final PromoAnnouncement promo = auth.promoAnnouncement;
-    final bool hasPromoBanner = auth.shouldShowPromoBanner();
+    final List<PromoAnnouncement> promoBanners = auth.promoBannerQueue();
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -466,19 +465,19 @@ class _ConnectPageState extends State<ConnectPage> {
                             enabled: settings.settings.occasionEffects,
                           ),
                         ),
-                      if (hasPromoBanner)
+                      for (final PromoAnnouncement promo in promoBanners)
                         Padding(
                           padding:
                               const EdgeInsets.only(top: AppMetrics.space3),
                           child: PromoBannerBar(
                             promo: promo,
-                            imageBytes: auth.promoImageBytes,
+                            imageBytes: auth.promoImageBytesFor(promo),
                             onOpen: () => unawaited(
                               PromoAnnouncementPrompt.show(
                                 context,
                                 promo: promo,
-                                initialImageBytes: auth.promoImageBytes,
-                                loadImage: auth.loadPromoImageBytes,
+                                initialImageBytes: auth.promoImageBytesFor(promo),
+                                loadImage: () => auth.loadPromoImageBytesFor(promo),
                               ),
                             ),
                             onAction: promo.buttonUrl.trim().isNotEmpty
@@ -489,7 +488,7 @@ class _ConnectPageState extends State<ConnectPage> {
                                     )
                                 : null,
                             onDismiss: () =>
-                                unawaited(auth.dismissPromoBanner()),
+                                unawaited(auth.dismissPromoBanner(promo: promo)),
                           ),
                         ),
                     ],

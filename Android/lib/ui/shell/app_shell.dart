@@ -159,16 +159,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           mounted &&
           _appVisible &&
           !widget.windowService.isHiddenToTray &&
-          auth != null &&
-          auth.promoAnnouncement.isActive) {
+          auth != null) {
         final ModalRoute<dynamic>? currentRoute = ModalRoute.of(context);
         if (currentRoute == null || currentRoute.isCurrent) {
-          await PromoAnnouncementPrompt.showIfDue(
-            context,
-            promo: auth.promoAnnouncement,
-            initialImageBytes: auth.promoImageBytes,
-            loadImage: auth.loadPromoImageBytes,
-          );
+          await _showDuePromoAnnouncements(context, auth);
         }
       }
     } catch (_) {
@@ -176,6 +170,35 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     } finally {
       _telegramPromptOpen = false;
     }
+  }
+
+  /// نمایش پی در پی همه اعلان های تبلیغاتی که موعدشان رسیده است.
+  Future<void> _showDuePromoAnnouncements(
+    BuildContext context,
+    AuthController auth,
+  ) async {
+    for (final PromoAnnouncement promo in auth.promoQueue) {
+      if (!mounted || !context.mounted) {
+        return;
+      }
+      await PromoAnnouncementPrompt.showIfDue(
+        context,
+        promo: promo,
+        initialImageBytes: auth.promoImageBytesFor(promo),
+        loadImage: () => auth.loadPromoImageBytesFor(promo),
+      );
+    }
+  }
+
+  /// اعلانی که نان تست آن کلیک شده، از روی نشانی دکمه اش پیدا می شود.
+  PromoAnnouncement? _promoForActionUrl(AuthController auth, String url) {
+    final String wanted = url.trim();
+    for (final PromoAnnouncement promo in auth.promoQueue) {
+      if (promo.buttonUrl.trim() == wanted) {
+        return promo;
+      }
+    }
+    return null;
   }
 
   DateTime? _lastAutoSyncAt;

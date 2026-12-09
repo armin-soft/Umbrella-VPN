@@ -305,8 +305,7 @@ class _ConnectPageState extends State<ConnectPage> {
     final bool hasAccessBanner = !account.canConnect;
     final bool hasSecurityBlock = security?.hasThreats ?? false;
     final bool hasOccasionBanner = OccasionService.instance.active != null;
-    final PromoAnnouncement promo = auth.promoAnnouncement;
-    final bool hasPromoBanner = auth.shouldShowPromoBanner();
+    final List<PromoAnnouncement> promoBanners = auth.promoBannerQueue();
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints outer) {
@@ -523,19 +522,21 @@ class _ConnectPageState extends State<ConnectPage> {
                   enabled: settings.settings.occasionEffects,
                 ),
               ),
-            if (hasPromoBanner && !landscapeSplit)
+            for (final PromoAnnouncement promo in landscapeSplit
+                ? const <PromoAnnouncement>[]
+                : promoBanners)
               Padding(
                 padding: const EdgeInsets.only(top: AppMetrics.space2),
                 child: PromoBannerBar(
                   promo: promo,
-                  imageBytes: auth.promoImageBytes,
+                  imageBytes: auth.promoImageBytesFor(promo),
                   dense: phoneSized,
                   onOpen: () => unawaited(
                     PromoAnnouncementPrompt.show(
                       context,
                       promo: promo,
-                      initialImageBytes: auth.promoImageBytes,
-                      loadImage: auth.loadPromoImageBytes,
+                      initialImageBytes: auth.promoImageBytesFor(promo),
+                      loadImage: () => auth.loadPromoImageBytesFor(promo),
                     ),
                   ),
                   onAction: promo.buttonUrl.trim().isNotEmpty
@@ -545,7 +546,7 @@ class _ConnectPageState extends State<ConnectPage> {
                             ),
                           )
                       : null,
-                  onDismiss: () => unawaited(auth.dismissPromoBanner()),
+                  onDismiss: () => unawaited(auth.dismissPromoBanner(promo: promo)),
                 ),
               ),
           ],

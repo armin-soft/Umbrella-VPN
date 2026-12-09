@@ -968,17 +968,22 @@ class PromoBannerBar extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: AppMetrics.space1),
-              IconButton(
-                key: const Key('promo_banner_dismiss_button'),
-                tooltip: 'بستن اعلان',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-                onPressed: withUiClick(context, onDismiss),
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: AppMetrics.iconSm,
-                  color: colors.textSecondary,
+              Material(
+                color: colors.textSecondary
+                    .withValues(alpha: isDark ? 0.22 : 0.14),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  key: const Key('promo_banner_dismiss_button'),
+                  tooltip: 'بستن اعلان',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  padding: EdgeInsets.zero,
+                  onPressed: withUiClick(context, onDismiss),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: AppMetrics.iconMd,
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -1065,17 +1070,19 @@ class PromoAnnouncementPrompt {
     DateTime? at,
     LocalStore? store,
     int? promoVersion,
+    String? stateKey,
   }) async {
     final LocalStore target = store ?? LocalStore.instance;
+    final String key = stateKey ?? StoreKeys.promoAnnouncementState;
     final int epochMs = (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
     final Map<String, dynamic> state = Map<String, dynamic>.from(
-      target.readJson(StoreKeys.promoAnnouncementState),
+      target.readJson(key),
     );
     if (promoVersion != null) {
       state['dialog_shown_version'] = promoVersion;
     }
     state['dialog_shown_at_ms'] = epochMs;
-    await target.writeJson(StoreKeys.promoAnnouncementState, state);
+    await target.writeJson(key, state);
   }
 
   /// بررسی موعد نمایش خودکار گفت و گوی اعلان تبلیغاتی بر پایه تنظیمات ربات.
@@ -1093,7 +1100,7 @@ class PromoAnnouncementPrompt {
     }
     final LocalStore target = store ?? LocalStore.instance;
     final Map<String, dynamic> state = Map<String, dynamic>.from(
-      target.readJson(StoreKeys.promoAnnouncementState),
+      target.readJson(promo.stateKey),
     );
     final int shownVersion = JsonX.integer(state['dialog_shown_version']);
     final int shownAtMs = JsonX.integer(state['dialog_shown_at_ms']);
@@ -1102,7 +1109,7 @@ class PromoAnnouncementPrompt {
     }
     if (shownAtMs > current.millisecondsSinceEpoch) {
       state['dialog_shown_at_ms'] = current.millisecondsSinceEpoch;
-      await target.writeJson(StoreKeys.promoAnnouncementState, state);
+      await target.writeJson(promo.stateKey, state);
       return false;
     }
     if (promo.intervalHours <= 0) {
@@ -1127,6 +1134,7 @@ class PromoAnnouncementPrompt {
       at: now,
       store: store,
       promoVersion: promo.version,
+      stateKey: promo.stateKey,
     );
     if (!context.mounted) {
       return false;
