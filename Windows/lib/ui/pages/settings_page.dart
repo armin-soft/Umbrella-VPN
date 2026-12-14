@@ -1679,6 +1679,7 @@ class _CategoryNavTile extends StatelessWidget {
             ),
             if (badge != null) ...<Widget>[
               Flexible(
+                flex: 0,
                 child: Pill(
                   label: badge!,
                   icon: Icons.check_circle_rounded,
