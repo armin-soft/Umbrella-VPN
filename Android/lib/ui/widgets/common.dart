@@ -616,55 +616,71 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        if (icon != null) ...<Widget>[
-          IconSquare(
-            icon: icon!,
-            color: accent ?? colors.primary,
-            size: AppMetrics.iconBoxLg,
-            radius: AppMetrics.radiusMd,
-          ),
-          const SizedBox(width: AppMetrics.space3),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                Fa.num(title),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppMetrics.space1),
+    final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // در عرض کم یا متن بزرگ، نشان/کلید زیر عنوان می آید تا سرریز نشود.
+        final bool stackTrailing = trailing != null && constraints.maxWidth / scale < 300;
+        final Widget titleRow = Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            IconSquare(
+              icon: icon!,
+              color: accent ?? colors.primary,
+              size: AppMetrics.iconBoxLg,
+              radius: AppMetrics.radiusMd,
+            ),
+            const SizedBox(width: AppMetrics.space3),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 Text(
-                  Fa.num(subtitle!),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                        height: 1.5,
+                  Fa.num(title),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w800,
                       ),
                 ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppMetrics.space1),
+                  Text(
+                    Fa.num(subtitle!),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.textSecondary,
+                          height: 1.5,
+                        ),
+                  ),
+                ],
               ],
-            ],
-          ),
-        ),
-        if (trailing != null) ...<Widget>[
-          const SizedBox(width: AppMetrics.space3),
-          Flexible(
-            flex: 0,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: trailing!,
             ),
           ),
+          if (!stackTrailing && trailing != null) ...<Widget>[
+            const SizedBox(width: AppMetrics.space3),
+            Flexible(
+              flex: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: trailing!,
+              ),
+            ),
+          ],
         ],
-      ],
+      );
+        if (!stackTrailing) return titleRow;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            titleRow,
+            const SizedBox(height: AppMetrics.space2),
+            Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
+          ],
+        );
+      },
     );
   }
 }

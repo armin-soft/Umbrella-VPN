@@ -1551,7 +1551,19 @@ class _CategoryNavTile extends StatelessWidget {
           horizontal: AppMetrics.space5,
           vertical: AppMetrics.space4,
         ),
-        child: Row(
+        child: LayoutBuilder(
+          builder: (BuildContext ctx, BoxConstraints c) {
+            final double textScale = MediaQuery.textScalerOf(ctx).scale(1).clamp(1.0, 2.0).toDouble();
+            final bool stackBadge = badge != null && c.maxWidth / textScale < 300;
+            final Widget? badgeWidget = badge == null
+                ? null
+                : Pill(
+                    label: badge!,
+                    icon: Icons.check_circle_rounded,
+                    color: accent,
+                    dense: true,
+                  );
+            final Widget titleRow = Row(
           children: <Widget>[
             IconSquare(
               icon: category.icon,
@@ -1582,19 +1594,8 @@ class _CategoryNavTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (badge != null) ...<Widget>[
-              Flexible(
-                flex: 0,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Pill(
-                    label: badge!,
-                    icon: Icons.check_circle_rounded,
-                    color: accent,
-                    dense: true,
-                  ),
-                ),
-              ),
+            if (!stackBadge && badge != null) ...<Widget>[
+              badgeWidget!,
               const SizedBox(width: AppMetrics.space2),
             ],
             Icon(
@@ -1603,6 +1604,17 @@ class _CategoryNavTile extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ],
+            );
+            if (!stackBadge) return titleRow;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                titleRow,
+                const SizedBox(height: AppMetrics.space2),
+                Align(alignment: AlignmentDirectional.centerStart, child: badgeWidget!),
+              ],
+            );
+          },
         ),
       ),
     );
