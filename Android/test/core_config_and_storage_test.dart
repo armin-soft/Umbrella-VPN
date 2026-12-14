@@ -13,9 +13,9 @@ void main() {
 
   group('AppConfig Android invariants', () {
     test('pins expected package ID, ports, and TUN defaults', () {
-      expect(AppConfig.version, '1.0.8');
+      expect(AppConfig.version, '1.0.9');
       expect(AppConfig.versionLabel, AppConfig.version);
-      expect(AppConfig.buildNumber, 17);
+      expect(AppConfig.buildNumber, 18);
       expect(AppConfig.androidPackageId, 'ir.umbrella.vpn');
       expect(AppConfig.tunAdapterHint, 'tun0');
       expect(AppConfig.coreGrpcPort, 17078);
