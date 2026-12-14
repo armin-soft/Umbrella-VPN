@@ -13,6 +13,7 @@ const List<Size> _sizes = <Size>[
   Size(768, 1024),
   Size(1024, 768),
   Size(1280, 800),
+  Size(1440, 900),
   Size(1920, 1080),
   Size(640, 360),
 ];

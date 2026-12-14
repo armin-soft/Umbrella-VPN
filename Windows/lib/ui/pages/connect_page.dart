@@ -1052,7 +1052,8 @@ class _UpdateBanner extends StatelessWidget {
             IconButton(
               key: const ValueKey<String>('connect-update-dismiss-button'),
               tooltip: 'بستن',
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: withUiClick(
                 context,
                 updates.dismissBanner,

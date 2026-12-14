@@ -28,7 +28,7 @@
 | `Android/lib/ui/widgets/telegram_channel_dialog.dart` | `PromoBannerBar` بازنویسی شد: دکمهٔ بستن ۴۴px؛ دکمهٔ اقدام حداقل ۴۴px ارتفاع؛ `VisualDensity.standard` به‌جای `compact`؛ زیر ۳۰۰px عرض، دکمهٔ اقدام زیر متن می‌آید (`LayoutBuilder`) | اهداف لمسی ۴۴px؛ جلوگیری از فشرده‌شدن متن تا عرض صفر در ۳۲۰px با متن ۲۰۰٪ |
 | `Windows/lib/ui/widgets/telegram_channel_dialog.dart` | همین تغییر (کلاس `PromoBannerBar` در دو پلتفرم بایت‌به‌بایت یکسان است) | هم‌سانی دو پلتفرم |
 | `Android/test/security_announcement_and_routing_test.dart`، `Windows/test/...` | لمس بعد از بستن بنر روی متن عنوان انجام می‌شود، نه مرکز بنر | مرکز بنر با بزرگ‌شدن دکمه‌ها روی دکمهٔ اقدام می‌افتد؛ این تغییر فقط محل لمس تست را عوض می‌کند |
-| `Android/test/responsive_promo_layout_test.dart` (جدید)، `Windows/...` | ۹ اندازه × ۲ مقیاس متن؛ بررسی سرریز و هدف لمسی ۴۴px | تست واکنش‌گرایی |
+| `Android/test/responsive_promo_layout_test.dart` (جدید)، `Windows/...` | ۱۰ اندازه (۳۲۰ تا ۱۹۲۰ و افقی ۶۴۰×۳۶۰) × ۲ مقیاس متن؛ بررسی سرریز و هدف لمسی ۴۴px | تست واکنش‌گرایی |
 | `Android/test/RESPONSIVE_TESTS.md`، `Windows/test/RESPONSIVE_TESTS.md` (جدید) | دستور اجرای تست | درخواست پرامپت |
 
 **تغییر برگشت‌داده‌شده:** محدودکردن متن با `maxLines` و `TextOverflow.ellipsis` (در `a25de21`). قرارداد تست `android_contract_and_widgets_test.dart` (حدود خط ۲۲۰۹) استفاده از `TextOverflow` و `overflow:` را در `lib/ui` ممنوع کرده است. در کامیت `cc8bd2b` این دو حذف شدند و قرارداد دیگر شکست نمی‌خورد.
@@ -55,6 +55,14 @@
 | ویندوز | غیرقابل‌تست محلی | همین |
 | ربات PHP | پاس (محلی، PHP 8.5 WASM) | ۵۳ فایل تست و لینت ۹۵ فایل بدون خطا (ربات تغییر نکرده است) |
 
+### ممیزی عرض‌های ثابت و Row ها (بند ۴ پرامپت)
+- `width:` عددی در `ui/pages` و `ui/widgets`: فقط دو مورد غیرحاشیه‌ای (`common.dart` خط ۲۴۸ و ۲۷۰) که قطعه‌های تزئینی پس‌زمینه هستند، خارج از صفحه قرار دارند، `IgnorePointer` و `ExcludeSemantics` دارند. اصلاح لازم نیست.
+- اهداف لمسی کوچک (تنها واقعی):
+  - دکمهٔ بستن بنر به‌روزرسانی (`connect-update-dismiss-button`) ۲۸px بود؛ حالا ۴۴px (هر دو پلتفرم).
+  - `VisualDensity.compact` روی دکمه‌های بنر به‌روزرسانی در صفحهٔ اتصال (Android ۳ مورد، Windows ۱ مورد)؛ حالا `standard` با حداقل ۴۴px.
+  - لینک‌های جزئیات در صفحهٔ گزارش‌ها (`logs_page.dart`، هر دو پلتفرم) با `shrinkWrap` و `Size.zero`؛ حالا حداقل ۴۴px.
+- `Row` های بدون `Expanded`/`Flexible` که `Text` دارند (۲۵ مورد با جستجوی ایستا): بررسی شد؛ بیشتر ردیف‌های آیکون + برچسب کوتاه هستند که داخل والد محدود متن را wrap می‌کنند. تغییری لازم نشد. بررسی بصری یا روی دستگاه انجام نشده است.
+
 ## ۶. دستورات
 - اندروید: `cd Android && flutter pub get && flutter test test/responsive_promo_layout_test.dart`
 - ویندوز: `cd Windows && flutter pub get && flutter test test/responsive_promo_layout_test.dart`
@@ -64,3 +72,11 @@
 ## ۷. حدود و کارهای باقی‌مانده
 - صفحه‌های اصلی (اتصال، تنظیمات، دستگاه، ورود) فقط به‌صورت استاتیک بررسی شدند و تست سرریز آن‌ها هنوز اضافه نشده است. فایل‌های تست با `NativeBridge` و کنترلرهای ساختگی موجود در `android_contract_and_widgets_test.dart` قابل گسترش هستند.
 - بررسی بصری روی دستگاه یا مرورگر انجام نشده است.
+
+## ۸. دورهای اصلاح (حداکثر ۵)
+| دور | کامیت‌ها | علت | نتیجه CI |
+|---|---|---|---|
+| ۱ | `a25de21`، `0d09364` | `maxLines`/`ellipsis` و `compact` | اندروید: قرارداد `TextOverflow` و ۴۴px؛ ویندوز: قرارداد `TextOverflow` |
+| ۲ | `cc8bd2b`، `c6c2893`، `dfee195` | حذف `TextOverflow`؛ چیدمان زیر ۳۰۰px؛ لمس تست ۲۵۹۴ روی عنوان | `cc8bd2b`: قرارداد عبور کرد؛ سرریز ۳۲۰–۴۳۰px و تست ۲۵۹۴ همچنان شکست خوردند (این‌ها در `c6c2893` اصلاح شدند) |
+| ۳ | کامیت بعدی (ممیزی) | اهداف لمسی ۲۸ و ۴۰px؛ `shrinkWrap`؛ اندازهٔ ۱۴۴۰px در تست | در انتظار CI |
+

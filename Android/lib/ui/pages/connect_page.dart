@@ -1220,7 +1220,8 @@ class _SecurityBlockBanner extends StatelessWidget {
                 horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
                 vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
               ),
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
+              minimumSize: const Size(64, 44),
             ),
             icon: const Icon(
               Icons.cleaning_services_rounded,
@@ -1338,7 +1339,8 @@ class _UpdateBanner extends StatelessWidget {
                 horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
                 vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
               ),
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
+              minimumSize: const Size(64, 44),
             ),
             onPressed: withUiClick(context, updates.cancelDownload),
             child: const Text('لغو'),
@@ -1352,7 +1354,8 @@ class _UpdateBanner extends StatelessWidget {
                 horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
                 vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
               ),
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
+              minimumSize: const Size(64, 44),
             ),
             onPressed: updates.installing
                 ? null
@@ -1373,8 +1376,8 @@ class _UpdateBanner extends StatelessWidget {
             key: const ValueKey<String>('connect-update-dismiss-button'),
             tooltip: 'بستن',
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             onPressed: withUiClick(
               context,
               updates.dismissBanner,

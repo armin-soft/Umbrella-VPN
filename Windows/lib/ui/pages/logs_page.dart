@@ -556,10 +556,7 @@ class _LogsPageState extends State<LogsPage> {
                                                 horizontal: AppMetrics.space2,
                                                 vertical: AppMetrics.space1,
                                               ),
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
+                                              minimumSize: const Size(64, 44),
                                               foregroundColor: tone,
                                             ),
                                           ),
@@ -662,8 +659,7 @@ class _DetailPanel extends StatelessWidget {
                 ),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space2, vertical: AppMetrics.space1),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(64, 44),
                   foregroundColor: colors.info,
                 ),
               ),
