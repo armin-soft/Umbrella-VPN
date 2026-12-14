@@ -952,7 +952,7 @@ class PromoBannerBar extends StatelessWidget {
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
                       elevation: 0,
-                      visualDensity: VisualDensity.compact,
+                      visualDensity: VisualDensity.standard,
                       padding: EdgeInsets.symmetric(
                         horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
                         vertical: AppMetrics.space1,
@@ -985,7 +985,7 @@ class PromoBannerBar extends StatelessWidget {
                 child: IconButton(
                   key: const Key('promo_banner_dismiss_button'),
                   tooltip: 'بستن اعلان',
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: VisualDensity.standard,
                   constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                   padding: EdgeInsets.zero,
                   onPressed: withUiClick(context, onDismiss),
