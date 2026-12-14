@@ -627,8 +627,7 @@ class _LogsPageState extends State<LogsPage> {
                   color: colors.textSecondary,
                 ),
           ),
-        ],
-        ));
+        ], ), baseHeight: 720);
       }),
     );
   }

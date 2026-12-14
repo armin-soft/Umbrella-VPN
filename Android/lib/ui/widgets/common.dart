@@ -58,9 +58,16 @@ ValueChanged<T>? withUiClickValue<T>(
 /// کارت شیشه ای پایه همه بخش ها.
 /// اگر ارتفاع در دسترس از حداقل لازم کمتر باشد، محتوا با ارتفاع حداقلی
 /// ساخته و کل صفحه قابل پیمایش می شود تا هیچ بخشی بریده یا سرریز نشود.
-Widget heightFloorScroll(BuildContext context, BoxConstraints outer, Widget child) {
-  final double minHeight =
-      560 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+Widget heightFloorScroll(
+  BuildContext context,
+  BoxConstraints outer,
+  Widget child, {
+  double baseHeight = 560,
+  bool onlyWhenScaled = false,
+}) {
+  final double textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+  if (onlyWhenScaled && textScale <= 1.0) return child;
+  final double minHeight = baseHeight * textScale;
   if (outer.maxHeight >= minHeight) return child;
   return SingleChildScrollView(
     child: SizedBox(height: minHeight, child: child),
