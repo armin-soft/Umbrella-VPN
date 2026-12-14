@@ -70,12 +70,16 @@ void main() {
 
         await tester.pumpWidget(
           _host(
-            PromoBannerBar(
-              promo: _longPromo,
-              dense: size.width < 600,
-              onOpen: () {},
-              onAction: () {},
-              onDismiss: () {},
+            // صفحهٔ اتصال بنر را داخل SingleChildScrollView نشان می دهد؛
+            // بلندشدن در متن بزرگ با اسکرول جواب داده می شود و برش نمی شود.
+            SingleChildScrollView(
+              child: PromoBannerBar(
+                promo: _longPromo,
+                dense: size.width < 600,
+                onOpen: () {},
+                onAction: () {},
+                onDismiss: () {},
+              ),
             ),
             scale,
           ),
