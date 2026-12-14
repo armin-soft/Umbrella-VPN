@@ -4201,6 +4201,7 @@ void main() {
               if (problem != null) {
                 problems.add('${page.runtimeType}: $problem');
               }
+              problems.addAll(_rowOverflowReport(tester, '${page.runtimeType}'));
             }
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump(const Duration(seconds: 10));
@@ -4217,6 +4218,32 @@ void main() {
       }
     }
   });
+}
+
+/// تشخیص سرریز ردیف های افقی با زنجیرهٔ والدین، برای گزارش دقیق در CI.
+List<String> _rowOverflowReport(WidgetTester tester, String pageName) {
+  final List<String> out = <String>[];
+  for (final Element e in find.byType(Row).evaluate()) {
+    final dynamic box = e.renderObject;
+    if (box == null || box.hasSize != true) continue;
+    final double width = (box.size.width as num).toDouble();
+    double maxRight = 0;
+    box.visitChildren((dynamic c) {
+      final double cw = (c.size.width as num).toDouble();
+      final double dx = ((c.parentData as dynamic).offset.dx as num).toDouble();
+      if (dx + cw > maxRight) maxRight = dx + cw;
+    });
+    if (maxRight > width + 1) {
+      final List<String> chain = <String>[];
+      e.visitAncestorElements((Element a) {
+        chain.add(a.widget.runtimeType.toString());
+        return chain.length < 7;
+      });
+      out.add('ROW $pageName w=${width.toStringAsFixed(0)} '
+          'over=${(maxRight - width).toStringAsFixed(0)} <- ${chain.join(' < ')}');
+    }
+  }
+  return out;
 }
 
 class _ImmediateConnectNative extends _TestCoreNative {
