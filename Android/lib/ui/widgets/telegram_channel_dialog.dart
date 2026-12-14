@@ -909,8 +909,6 @@ class PromoBannerBar extends StatelessWidget {
                     Text(
                       titleText,
                       softWrap: true,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: (dense
                               ? theme.textTheme.labelLarge
                               : theme.textTheme.titleSmall)
@@ -924,8 +922,6 @@ class PromoBannerBar extends StatelessWidget {
                       Text(
                         bodyText,
                         softWrap: true,
-                        maxLines: dense ? 2 : 3,
-                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.textSecondary,
                           fontSize: dense ? AppMetrics.fontMicro : null,

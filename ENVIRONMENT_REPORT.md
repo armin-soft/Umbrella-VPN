@@ -25,8 +25,10 @@
 ## ۴. تغییرات این اجرا
 | فایل | تغییر | دلیل |
 |---|---|---|
-| `Android/lib/ui/widgets/telegram_channel_dialog.dart` | عنوان: حداکثر ۲ خط با ellipsis؛ توضیح: حداکثر ۲ (فشرده) یا ۳ خط؛ دکمهٔ بستن از ۳۶ به ۴۴px؛ دکمهٔ اقدام به ارتفاع ۴۴px | جلوگیری از بلندشدن نامحدود نوار در متن بزرگ؛ اهداف لمسی ۴۴px |
+| `Android/lib/ui/widgets/telegram_channel_dialog.dart` | دکمهٔ بستن از ۳۶ به ۴۴px؛ دکمهٔ اقدام به ارتفاع ۴۴px؛ `VisualDensity.standard` به‌جای `compact` | اهداف لمسی ۴۴px. `compact` اندازه را به ۴۰px می‌برد (تست واکنش‌گرایی این را نشان داد) |
 | `Windows/lib/ui/widgets/telegram_channel_dialog.dart` | همین تغییر | هم‌سانی دو پلتفرم |
+
+تغییر امتحان‌شده و برگشت‌داده‌شده: محدودکردن متن با `maxLines` و `TextOverflow.ellipsis`. قرارداد تست `android_contract_and_widgets_test.dart` (حدود خط ۲۲۰۹) برش متن در `lib/ui` را ممنوع کرده است. پس متن کامل wrap می‌شود و بلندشدن نوار در متن بزرگ پذیرفته شده است.
 | `Android/test/responsive_promo_layout_test.dart` (جدید) | تست در ۹ اندازه × ۲ مقیاس متن برای نوار و گفت‌وگوی اعلان | بررسی سرریز و هدف لمسی |
 | `Windows/test/responsive_promo_layout_test.dart` (جدید) | همین تست | هم‌سانی |
 | `Android/test/RESPONSIVE_TESTS.md`، `Windows/test/RESPONSIVE_TESTS.md` | دستور اجرای تست | درخواست پرامپت |
