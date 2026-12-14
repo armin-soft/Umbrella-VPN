@@ -2589,7 +2589,14 @@ void main() {
       await tester.pump();
       expect(dismissed, isTrue);
 
-      await tester.tap(find.byKey(const Key('promo_banner_bar')));
+      // لمس روی متن عنوان (داخل InkWell بنر و دور از دکمه‌ها) تا مرکز بنر
+      // روی دکمهٔ اقدام نیفتد.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('promo_banner_bar')),
+          matching: find.text('فروش ویژه تابستانه آمبرلا با پهنای باند نامحدود'),
+        ),
+      );
       await tester.pump();
       expect(opened, isTrue);
 

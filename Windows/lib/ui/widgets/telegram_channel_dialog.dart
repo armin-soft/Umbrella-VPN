@@ -866,6 +866,86 @@ class PromoBannerBar extends StatelessWidget {
       promo.hasButton ? promo.buttonText.trim() : 'مشاهده',
     );
     final double thumbSize = dense ? 40 : 48;
+    final bool showAction = promo.hasButton && onAction != null;
+
+    final Widget actionButton = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: dense ? 104 : 132),
+      child: FilledButton(
+        key: const Key('promo_banner_action_button'),
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          elevation: 0,
+          visualDensity: VisualDensity.standard,
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
+            vertical: AppMetrics.space1,
+          ),
+          minimumSize: const Size(0, 44),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+          ),
+        ),
+        onPressed: withUiClick(context, onAction),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            actionText,
+            softWrap: false,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Widget dismissButton = Material(
+      color: colors.textSecondary.withValues(alpha: isDark ? 0.22 : 0.14),
+      shape: const CircleBorder(),
+      child: IconButton(
+        key: const Key('promo_banner_dismiss_button'),
+        tooltip: 'بستن اعلان',
+        visualDensity: VisualDensity.standard,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: EdgeInsets.zero,
+        onPressed: withUiClick(context, onDismiss),
+        icon: Icon(
+          Icons.close_rounded,
+          size: AppMetrics.iconMd,
+          color: colors.textPrimary,
+        ),
+      ),
+    );
+
+    final Widget textBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          titleText,
+          softWrap: true,
+          style: (dense ? theme.textTheme.labelLarge : theme.textTheme.titleSmall)
+              ?.copyWith(
+            color: colors.textPrimary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        if (bodyText.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppMetrics.space1),
+          Text(
+            bodyText,
+            softWrap: true,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+              fontSize: dense ? AppMetrics.fontMicro : null,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ],
+    );
 
     return Material(
       key: const Key('promo_banner_bar'),
@@ -898,101 +978,54 @@ class PromoBannerBar extends StatelessWidget {
               color: colors.primary.withValues(alpha: 0.42),
             ),
           ),
-          child: Row(
-            children: <Widget>[
-              _PromoThumbnail(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              // در عرض کم (۳۲۰px و کمتر با متن بزرگ) دکمهٔ اقدام زیر متن
+              // می‌آید تا عنوان و توضیح عرض کافی داشته باشند.
+              final bool stacked = showAction && box.maxWidth < 300;
+              final Widget thumb = _PromoThumbnail(
                 bytes: imageBytes,
                 size: thumbSize,
                 colors: colors,
                 isTelegram: promo.isTelegramLink,
-              ),
-              SizedBox(width: dense ? AppMetrics.space2 : AppMetrics.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              );
+              final double gap = dense ? AppMetrics.space2 : AppMetrics.space3;
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
-                      titleText,
-                      softWrap: true,
-                      style: (dense
-                              ? theme.textTheme.labelLarge
-                              : theme.textTheme.titleSmall)
-                          ?.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        thumb,
+                        SizedBox(width: gap),
+                        Expanded(child: textBlock),
+                        const SizedBox(width: AppMetrics.space1),
+                        dismissButton,
+                      ],
                     ),
-                    if (bodyText.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppMetrics.space1),
-                      Text(
-                        bodyText,
-                        softWrap: true,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.textSecondary,
-                          fontSize: dense ? AppMetrics.fontMicro : null,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: AppMetrics.space2),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: actionButton,
+                    ),
                   ],
-                ),
-              ),
-              if (promo.hasButton && onAction != null) ...<Widget>[
-                const SizedBox(width: AppMetrics.space2),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: dense ? 104 : 132),
-                  child: FilledButton(
-                    key: const Key('promo_banner_action_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                      elevation: 0,
-                      visualDensity: VisualDensity.standard,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                        vertical: AppMetrics.space1,
-                      ),
-                      minimumSize: const Size(0, 44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                      ),
-                    ),
-                    onPressed: withUiClick(context, onAction),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        actionText,
-                        softWrap: false,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(width: AppMetrics.space1),
-              Material(
-                color: colors.textSecondary
-                    .withValues(alpha: isDark ? 0.22 : 0.14),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  key: const Key('promo_banner_dismiss_button'),
-                  tooltip: 'بستن اعلان',
-                  visualDensity: VisualDensity.standard,
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  padding: EdgeInsets.zero,
-                  onPressed: withUiClick(context, onDismiss),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: AppMetrics.iconMd,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  thumb,
+                  SizedBox(width: gap),
+                  Expanded(child: textBlock),
+                  if (showAction) ...<Widget>[
+                    const SizedBox(width: AppMetrics.space2),
+                    actionButton,
+                  ],
+                  const SizedBox(width: AppMetrics.space1),
+                  dismissButton,
+                ],
+              );
+            },
           ),
         ),
       ),
