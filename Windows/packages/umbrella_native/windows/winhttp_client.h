@@ -25,15 +25,8 @@ struct WinHttpResponseData {
   std::string error;
 };
 
-/// Performs an HTTPS/HTTP request through Windows native WinHTTP + Schannel.
-///
-/// Works across all 64-bit Windows 10 and Windows 11 builds, uses the OS trust
-/// store (including automatic AuthRoot / AIA intermediate retrieval), enables
-/// fast IPv6-to-IPv4 fallback, and negotiates TLS 1.3 or TLS 1.2 cleanly.
 WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec);
 
-/// Resets the WinHTTP proxy configuration directly via Win32 API without
-/// spawning an external netsh.exe process.
 bool ResetWinHttpProxyFast();
 
 }  // namespace umbrella

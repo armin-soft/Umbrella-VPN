@@ -8,12 +8,6 @@ import '../core/utils.dart';
 import '../models/models.dart';
 import '../platform/services.dart';
 
-/// محل نگاه داشتن هسته و ابزار یافتن و آماده کردن آن.
-///
-/// تنها هسته این نسخه موتور هسته است و همراه خود نسخه نصب می شود (پوشه
-/// `cores\umbrella` کنار فایل اجرایی)؛ برنامه هیچ چیزی را از اینترنت دانلود
-/// نمی کند. اگر هسته در نسخه نصب نباشد، همان پیام روشن فارسی نمایش داده می شود
-/// و کاربر باید برنامه را دوباره نصب کند.
 class CoreProvisioner {
 
   static List<CoreInfo> _catalog = <CoreInfo>[];
@@ -41,7 +35,6 @@ class CoreProvisioner {
 
   Map<String, String> get localRuleSetPaths => _localRuleSetPaths;
 
-  /// پوشه هسته ها در محل نصب برنامه.
   String get binDir => '$bundledDir${Platform.pathSeparator}bin';
 
   String get appDir {
@@ -52,7 +45,6 @@ class CoreProvisioner {
   String get bundledDir => '$appDir${Platform.pathSeparator}cores';
 
   Future<void> init() async {
-    // پوشه داده برنامه: %APPDATA%\Umbrella (بدون تودرتویی و بدون نام فارسی).
     final String appData = Platform.environment['APPDATA'] ?? '';
     if (appData.isNotEmpty) {
       _dataDir = '$appData${Platform.pathSeparator}Umbrella';
@@ -65,7 +57,6 @@ class CoreProvisioner {
         recursive: true,
       );
     } on FileSystemException {
-      // پوشه داده از قبل ساخته شده یا دسترسی نیست؛ اجرای برنامه ادامه می یابد.
     }
     await ensureDataRuleSets(
       extraDataDir: '$_dataDir${Platform.pathSeparator}run${Platform.pathSeparator}data',
@@ -120,7 +111,6 @@ class CoreProvisioner {
                 }
               } catch (_) {}
             } else {
-              // اگر asset در محیط تست در دسترس نبود، فایل سالم موجود را حفظ می کنیم.
               try {
                 if (await out.exists() && await out.length() >= 32) {
                   if (dirPath == primaryDir || !resolved.containsKey(tag)) {
@@ -160,11 +150,7 @@ class CoreProvisioner {
     return null;
   }
 
-  /// مسیر هسته در صورت وجود. هسته ها همراه نسخه نصب می شوند و از همان پوشه
-  /// نصب اجرا می شوند؛ هیچ کپی یا نصبی لازم نیست.
   Future<String?> locateBinary(String binary) async {
-    // لانچرها (UmbrellaCli/Admin/CoreEngine) کنار خود برنامه می آیند؛ بخش
-    // کتابخانه هسته در cores\umbrella می ماند. هر دو جا بررسی می شود.
     final List<String> candidates = <String>[
       '$appDir${Platform.pathSeparator}$binary',
       '$bundledDir${Platform.pathSeparator}$binary',
@@ -201,7 +187,6 @@ class CoreProvisioner {
     return missing;
   }
 
-  /// هسته از همان پوشه نصب استفاده می شود؛ اگر نبود پیام روشن ثبت می شود.
   Future<bool> provision(CoreInfo core) async {
     final String? found = await locateBinary(core.binary);
     if (found != null) {

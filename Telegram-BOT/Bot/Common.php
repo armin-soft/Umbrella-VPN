@@ -183,10 +183,6 @@ return null;
 }
 }
 
-/**
- * Persist exact Tehran activation and expiration timestamps for a panel UUID
- * because Hiddify only returns date-only YYYY-MM-DD in `start_date`.
- */
 public static function recordSubscriptionTiming(string $Uuid, int $Started_At, int $Days, string $Start_Date_Override = ''): array {
 $Uuid = trim($Uuid);
 if ($Uuid === '' || $Uuid === '_' || $Started_At <= 0 || $Days <= 0) {
@@ -219,10 +215,6 @@ return [];
 }
 }
 
-/**
- * Resolve exact start and expiration timestamps from panel fields while preserving
- * exact activation hour/minute for 1-day/24h and multi-day plans across syncs.
- */
 public static function resolveServerSubscriptionTiming(array $Row, ?array $Local_User = null): array {
 $Start_Raw = trim((string)($Row['start_date'] ?? ''));
 $Start_Date = substr($Start_Raw, 0, 10);
@@ -271,7 +263,6 @@ if (!$Midnight_Start instanceof DateTimeImmutable || (is_array($Date_Errors) && 
 return [];
 }
 
-// 1. Persisted per-UUID clock timing from activation/renewal/creation.
 if ($Uuid !== '' && class_exists('Repository') && method_exists('Repository', 'getSetting')) {
 $Raw_Saved = trim((string)Repository::getSetting('Sub_Timing_' . $Uuid, ''));
 if ($Raw_Saved !== '') {
@@ -304,7 +295,6 @@ return [
 }
 }
 
-// 2. Recover exact hour/minute from existing local Users.Expiration_Time_Stamp when dates align.
 $Candidate_User = $Local_User;
 if ($Candidate_User === null && $Uuid !== '' && class_exists('Repository') && method_exists('Repository', 'getUserByClientId')) {
 $Candidate_User = Repository::getUserByClientId($Uuid);
@@ -334,8 +324,6 @@ return [
 }
 }
 
-// 3. Brand-new subscription whose panel start_date is today in Tehran without a stored clock yet:
-// anchor to the current Tehran time and persist so hourly syncs keep the full 24h*Days duration.
 $Now_Tehran = new DateTimeImmutable('now', $Zone);
 if ($Start_Date === $Now_Tehran->format('Y-m-d')) {
 $End_Now = $Now_Tehran->modify('+' . $Days . ' days');
@@ -353,7 +341,6 @@ return [
 }
 }
 
-// 4. Historical date-only fallback for past start dates with no tracked activation time.
 $End = $Midnight_Start->modify('+' . $Days . ' days');
 if (!$End instanceof DateTimeImmutable) return [];
 return [
@@ -369,7 +356,6 @@ return [];
 }
 }
 
-/** Convert the panel's start date and package length into the authoritative expiry fields. */
 public static function subscriptionFieldsFromServer(array $Row, ?array $Local_User = null): array {
 $Timing = self::resolveServerSubscriptionTiming($Row, $Local_User);
 if ($Timing === [] || (int)($Timing['package_days'] ?? 0) <= 0) {
@@ -393,7 +379,6 @@ return [];
 }
 }
 
-/** Fetch the current panel record and synchronize profile, status, quota, keys, and dates. */
 public static function syncSubscriptionFromServer(array $User, ?array $Server_Row = null): array {
 $User_ID = (int)($User['Telegram_ID'] ?? 0);
 $Client = trim((string)($User['Client_ID'] ?? ''));
@@ -637,7 +622,6 @@ public static function greet(Context $Context, string $Section = 'منوی خد�
 return Helper::userGreeting($Context, $Section);
 }
 
-
 public static function robotOff(Context $Context, string $Section = 'منوی خدمات ربات'): void {
 $Channel_Url = BotConfig::getChannelUrl();
 
@@ -667,17 +651,10 @@ public static function offlineText(Context $Context, string $Section = 'منوی
 return Helper::userGreeting($Context, $Section) . "🪫📴با عرض پوزش ربات در دسترس نمی باشد.\n\n⚠️علت:🤖🔴ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter();
 }
 
-/**
- * دکمه خانه کاربر.
- *
- * منوها از Menu::userHome() استفاده می کنند؛ این تابع برای فراخوان های قدیمی
- * باقی مانده و همان دکمه را برمی گرداند.
- */
 public static function mainButton(): array {
 return Menu::userHome();
 }
 
-/** یک دکمه دلخواه؛ برای دکمه هایی که برچسبشان ثابت نیست. */
 public static function backTo(string $Label, string $Call): array {
 return [Menu::button($Label, $Call)];
 }

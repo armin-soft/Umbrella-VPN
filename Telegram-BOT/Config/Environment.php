@@ -68,34 +68,21 @@ return self::get('DB_PASSWORD', self::get('MYSQL_PASSWORD', ''));
 }
 
 public static function getOtpPatternCode(): string {
-// الگوی «کد تایید» در IPPanel (text: «سلام کد تایید شما %Code% می باشد.
-// سرور آمبرلا - آرمین سافت»). قابل تغییر با IPPANEL_OTP_PATTERN در .env
 return self::get('IPPANEL_OTP_PATTERN', 'x7fhdaesmlj7vfi');
 }
 
-/** Shared secret the desktop app's gateway calls must present. */
-/**
- * Optional operator override for the gateway signing key. Leave it out of
- * `.env`: `AppSecret::get()` generates one and keeps it in `Settings`, so the
- * app works with no manual secret at all. When this returns a value it takes
- * precedence over the stored key (and the diag route asks for it as ?key=).
- */
 public static function getAppGatewaySecret(): string {
 return self::get('APP_GATEWAY_SECRET');
 }
 
-/** Maximum sign-in SMS the gateway may send per hour, globally (0 = unlimited). */
 public static function getAppOtpMaxHourly(): int {
 return max(0, self::getInt('APP_OTP_MAX_HOURLY', 500));
 }
 
-/** Lifetime of one sign-in challenge, in seconds. */
 public static function getSignInTtl(): int {
 return max(60, self::getInt('APP_SIGNIN_TTL', 300));
 }
 
-
-/** Seconds a number has to wait before another code is sent. */
 public static function getOtpCooldown(): int {
 return max(30, self::getInt('APP_OTP_COOLDOWN', 120));
 }
@@ -104,11 +91,6 @@ public static function getBotToken(): string {
 return self::get('BOT_TOKEN');
 }
 
-/**
- * Optional fallback for the bot's @username. The real value is read from
- * Telegram once (`BotIdentity::username()`) and cached in `Settings`, so
- * `BOT_USERNAME` does not have to be in `.env` at all.
- */
 public static function getBotUsername(): string {
 $Username = self::get('BOT_USERNAME');
 return ltrim($Username, '@');
@@ -123,7 +105,6 @@ $Url = trim(self::get('CHANNEL_URL'));
 return $Url !== '' ? $Url : 'https://t.me/UmbrellaVPN_Channel';
 }
 
-
 public static function getChannelGraceSeconds(): int {
 return max(60, self::getInt('CHANNEL_GRACE_SECONDS', 300));
 }
@@ -131,7 +112,6 @@ return max(60, self::getInt('CHANNEL_GRACE_SECONDS', 300));
 public static function getSupportUrl(): string {
 return self::get('SUPPORT_URL');
 }
-
 
 public static function getUmbrellaBaseUrl(): string {
 return self::get('UMBRELLA_BASE_URL');
@@ -224,12 +204,9 @@ return self::get('DATE_TIME_API_URL', 'https://api.armin-soft.ir/Date-Time/');
 }
 
 public static function getDateTimeApiLicense(): string {
-// Ships with the project's own license so the date-time service answers out
-// of the box; DATE_TIME_API_LICENSE in .env overrides it when needed.
 return self::get('DATE_TIME_API_LICENSE', 'd5LAyJxbYst0egh2qNCdc6kWq0gdckmj');
 }
 
-/** Fallback for the switch the admin owns from «⚙️ تنظیمات ربات». */
 public static function showEmergencyConfig(): bool {
 $Val = strtolower(self::get('SHOW_EMERGENCY_CONFIG', 'false'));
 return $Val === 'true' || $Val === '1';
@@ -240,7 +217,6 @@ $Url = self::get('EMERGENCY_CONFIG_URL');
 return $Url !== '' ? $Url : 'https://raw.githubusercontent.com/armin-soft/Umbrella-VPN-Config/refs/heads/main/Emergency-Configuration.txt';
 }
 
-/** Fallback for the Nowruz gift menu toggle controlled in «⚙️ تنظیمات ربات». */
 public static function showNowruzMenu(): bool {
 $Val = strtolower(self::get('SHOW_NOWRUZ_MENU', 'false'));
 return $Val === 'true' || $Val === '1';

@@ -24,7 +24,6 @@ class ToastMessage {
   final Duration duration;
 }
 
-/// اعلان های شناور بالای وسط صفحه: رنگ، آیکون و متن مناسب هر پیام.
 class ToastController extends ChangeNotifier {
   ToastController({this.sound});
   final SoundService? sound;
@@ -42,8 +41,6 @@ class ToastController extends ChangeNotifier {
     Duration duration = const Duration(seconds: 4),
   }) {
     if (kind == ToastKind.error || kind == ToastKind.warning) {
-      // The message may contain server responses, user input or payment data.
-      // Classify the visible action without recording its arbitrary content.
       final String area = title.contains('پرداخت') || title.contains('کیف پول') || title.contains('خرید') || title.contains('سفارش')
           ? 'پرداخت و کیف پول'
           : title.contains('تنظیم') || title.contains('محتوا') || title.contains('مسیر مستقیم')

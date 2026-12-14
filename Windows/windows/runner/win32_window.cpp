@@ -12,11 +12,8 @@
 
 namespace {
 
-// Scaling helpers ---------------------------------------------------------
 
 void ApplySystemTitleBarTheme(HWND hwnd) {
-  // Match Windows AppsUseLightTheme on initial HWND creation; WindowService
-  // then keeps DWMWA_USE_IMMERSIVE_DARK_MODE synced to Dark, Light, or System.
   DWORD light_mode = 0;
   DWORD data_size = sizeof(light_mode);
   const LSTATUS status = RegGetValueW(
@@ -77,8 +74,6 @@ bool Win32Window::Create(const std::wstring& title, const Point& origin,
   window_handle_ = handle;
   ApplySystemTitleBarTheme(window_handle_);
 
-  // The Flutter view is created once the HWND exists, so the client area is
-  // already valid when the controller measures it.
   if (!OnCreate()) {
     DestroyWindow(handle);
     window_handle_ = nullptr;
@@ -195,7 +190,6 @@ LRESULT Win32Window::MessageHandler(HWND window, UINT const message,
       return 0;
     }
     case WM_GETMINMAXINFO: {
-      // A sane minimum size for the dashboard layout.
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
       info->ptMinTrackSize.x = 1080;
       info->ptMinTrackSize.y = 700;

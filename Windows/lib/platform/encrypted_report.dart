@@ -6,8 +6,6 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Password-protected export of the current app log only. No raw profile,
-/// crash files or other directories are gathered. It is never uploaded.
 class EncryptedReport {
   const EncryptedReport._();
   static const int iterations = 210000;
@@ -24,8 +22,6 @@ class EncryptedReport {
   static Future<String> encrypt(String text, String password) async {
     _validatePassword(password);
     if (utf8.encode(text).length > maxBytes) throw const FormatException('حجم گزارش بیش از حد مجاز است.');
-    // PBKDF2 runs in a worker isolate so opening or saving a report does not
-    // block the UI. The password and plaintext are never written to disk.
     return Isolate.run(() => _encrypt(text, password));
   }
 
@@ -46,7 +42,6 @@ class EncryptedReport {
     });
   }
 
-  /// Strict version and resource checks before the KDF/decryption.
   static Future<String> decrypt(String document, String password) async {
     _validatePassword(password);
     if (document.length > maxBytes * 2) throw const FormatException('گزارش بیش از حد بزرگ است.');

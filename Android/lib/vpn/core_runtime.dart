@@ -8,13 +8,6 @@ import 'package:flutter/foundation.dart';
 import '../platform/native.dart';
 import 'runtime_config.dart';
 
-/// اعتبارسنجی و آماده سازی پیکربندی برای موتور اندروید (`hiddify-core.aar`).
-///
-/// در اندروید خود هسته داخل سرویس بومی اجرا می شود (`Mobile.setup` + `StartService`)
-/// و نیازی به اجرای زیرفرایند جداگانه نیست؛ این کلاس پیش از ارسال پیکربندی به
-/// سرویس بومی، لینک ها را از طریق gRPC `Parse` به JSON ساختاریافته تبدیل می کند
-/// و پیکربندی نهایی `runtime-android.json` را برای بوت تک مرحله ای (`enableRawConfig`)
-/// کش می کند.
 class CoreRuntime {
   const CoreRuntime._();
 
@@ -105,8 +98,6 @@ class CoreRuntime {
         return null;
       }
 
-      // Ensure every local `.srs` rule_set referenced in the cached config
-      // still exists on disk before launching with `enableRawConfig: true`.
       final Object? route = decoded['route'];
       if (route is Map && route['rule_set'] is List) {
         for (final dynamic item in route['rule_set'] as List<dynamic>) {

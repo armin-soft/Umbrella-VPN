@@ -793,18 +793,14 @@ void main() {
         isNotNull,
       );
 
-      // فناوری های تشخیص لینک ۲۰۲۶:
-      // ۱. دیکدر Punycode (RFC 3492) و هموگراف سیریلیک (مثلاً pаypal.com = xn--pypal-4ve.com)
       expect(
         MaliciousLinkGuard.inspectUrl('https://xn--pypal-4ve.com/signin'),
         isNotNull,
       );
-      // ۲. ترکیب الفبای لاتین و سیریلیک (Mixed-Script Homoglyph)
       expect(
         MaliciousLinkGuard.inspectUrl('https://te\u0406egram.org/login'),
         isNotNull,
       );
-      // ۳. آی پی مبهم (Decimal / Hex / Octal)
       expect(
         MaliciousLinkGuard.inspectUrl('http://3232235826/login'),
         isNotNull,
@@ -817,12 +813,10 @@ void main() {
         MaliciousLinkGuard.inspectUrl('http://0177.0.0.1/gate'),
         isNotNull,
       );
-      // ۴. فریب @ Userinfo
       expect(
         MaliciousLinkGuard.inspectUrl('https://telegram.org@evil.com/auth'),
         isNotNull,
       );
-      // ۵. جعل برند در زیردامنه، Combosquatting و Typosquatting
       expect(
         MaliciousLinkGuard.inspectUrl('https://telegram.org.verify-gift.xyz/claim'),
         isNotNull,
@@ -835,7 +829,6 @@ void main() {
         MaliciousLinkGuard.inspectUrl('https://telegrma.com/login'),
         isNotNull,
       );
-      // ۶. بازرسی بازگشتی Open Redirect و Base64 Payload
       expect(
         MaliciousLinkGuard.inspectUrl(
           'https://www.google.com/url?q=https://grabify.link/track',
@@ -848,7 +841,6 @@ void main() {
         ),
         isNotNull,
       );
-      // ۷. معافیت کامل دامین های رسمی و CDN های معتبر بدون خطای مثبت
       for (final String legitimateHost in const <String>[
         'store-images.s-microsoft.com',
         'c.s-microsoft.com',
@@ -916,7 +908,6 @@ void main() {
         ),
         isNull,
       );
-      // ۸. ادامه تشخیص دقیق تایپواسکواتینگ و جعل برند واقعی
       expect(MaliciousLinkGuard.inspectHost('micro-soft.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('paypa1.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('microsoft-verify.com'), isNotNull);
@@ -925,7 +916,6 @@ void main() {
       expect(MaliciousLinkGuard.inspectHost('snapp-gift.top'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('cafebazaar-crack.com'), isNotNull);
       expect(MaliciousLinkGuard.inspectHost('tapsi-verify.xyz'), isNotNull);
-      // ۹. حساسیت به حروف بزرگ/کوچک برای سرآیند Base64 باینری (جلوگیری از تشخیص کاذب)
       expect(
         MaliciousLinkGuard.inspectUrl('https://example.com/?token=abcd_uesdb_xyz'),
         isNull,
@@ -1348,7 +1338,6 @@ void main() {
         expect(launchedUri!.path, '/blocked');
         expect(vpn.contentBlockUiPort, greaterThan(0));
 
-        // درخواست favicon نباید HTML صفحه مسدودی را دوباره رندر کند و font-display باید block باشد.
         Future<({int statusCode, String head, String body})> rawLoopbackGet(
           Uri uri,
         ) async {
@@ -2027,7 +2016,6 @@ void main() {
         final String settingsPageDart = File(
           'lib/ui/pages/settings_page.dart',
         ).readAsStringSync();
-        // اشاره تکراری به کارت کنترل محتوا از تنظیمات حذف شد؛ کنترل فقط در صفحه اتصال است.
         expect(settingsPageDart, isNot(contains('کارت کنترل محتوا')));
         expect(settingsPageDart, isNot(contains('همیشه فعال')));
 
@@ -2106,7 +2094,6 @@ void main() {
           categories: <String>['adult', 'gambling', 'ads'],
         );
 
-        // ۱. بزرگسالان ایرانی و بین المللی بدون false-positive
         for (final String h in const <String>[
           'shahvani.com',
           'shahvani.online',
@@ -2141,7 +2128,6 @@ void main() {
           );
         }
 
-        // ۲. شرط بندی ایرانی و آینه ها/فورواردهای ۲۰۲۶ بدون false-positive
         for (final String h in const <String>[
           'takbet.com',
           'takbetaddress.com',
@@ -2181,7 +2167,6 @@ void main() {
           );
         }
 
-        // ۳. ضدتبلیغات یوتیوب و ایرانی ۲۰۲۶ بدون مسدودی دامنه های اصلی پخش ویدیو
         for (final String adHost in const <String>[
           'ads.youtube.com',
           'adservice.google.com',
@@ -2225,8 +2210,6 @@ void main() {
           expect(UmbrellaCore.matchesAdFilterHost(ytCore), isFalse);
         }
 
-        // Google's normal user-facing sites, APIs, and storage remain untouched;
-        // only their dedicated advertising/measurement hosts are blocked above.
         for (final String googleSite in const <String>[
           'google.com',
           'www.google.com',
@@ -2255,7 +2238,6 @@ void main() {
           );
         }
 
-        // ۴. تزریق domain_regex و مسدودی Mozilla DoH canary در RuntimeConfig.finalize
         final Map<String, dynamic> settings = UmbrellaCore.settingsJson(
           tun: true,
           systemProxy: false,
@@ -2324,7 +2306,6 @@ void main() {
               '${r['domain_regex']}'.contains('adservice')),
           isTrue,
         );
-        // adult/gambling DNS reject باید در حالت صفحه مسدودی فعال برداشته شود تا صفحه مسدودی باز شود.
         expect(
           dnsRules.any((dynamic r) =>
               r is Map &&
@@ -2333,7 +2314,6 @@ void main() {
           isFalse,
         );
 
-        // ۵. مسدودی پیش از باز شدن پیوندهای کوتاه شده ایرانی منتهی به سایت شرط بندی بدون ثبت بدافزار
         int threatEvents = 0;
         int contentEvents = 0;
         final void Function(MaliciousLinkMatch)? prevThreat =
@@ -2519,7 +2499,6 @@ void main() {
       expect(native.promoBalloons.single.actionUrl, 'https://armin-soft.ir/spring');
       expect(native.promoBalloons.single.imageBytes, equals(validPng));
 
-      // همگام سازی تکراری نباید دوباره نوتیفیکیشن سیستم را ارسال کند.
       await auth.syncAnnouncement();
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(native.promoBalloons, hasLength(1));
@@ -2528,7 +2507,6 @@ void main() {
       await auth.dismissPromoBanner(now: now);
       expect(auth.shouldShowPromoBanner(now: now), isFalse);
       expect(auth.promoBannerQueue(now: now), isEmpty);
-      // بستن دستی تا انتشار نسخه تازه پایدار است؛ دیگر پس از مدتی برنمی گردد.
       expect(
         auth.shouldShowPromoBanner(now: now.add(const Duration(hours: 25))),
         isFalse,
@@ -2589,8 +2567,6 @@ void main() {
       await tester.pump();
       expect(dismissed, isTrue);
 
-      // لمس روی متن عنوان (داخل InkWell بنر و دور از دکمه‌ها) تا مرکز بنر
-      // روی دکمهٔ اقدام نیفتد.
       await tester.tap(
         find.descendant(
           of: find.byKey(const Key('promo_banner_bar')),
@@ -2638,7 +2614,6 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // حالت ۱: تم روشن + تصویر + لینک وب غیرتلگرامی (بدون انیمیشن حلقه ای برای pumpAndSettle)
       const PromoAnnouncement webPromo = PromoAnnouncement(
         enabled: true,
         version: 14,
@@ -2708,7 +2683,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(await lightDialogResult, isFalse);
 
-      // حالت ۲: تم تاریک + بدون تصویر و بدون لینک دکمه (انیمیشن فعال + نشان پیش فرض کانال)
       const PromoAnnouncement darkPromo = PromoAnnouncement(
         enabled: true,
         version: 15,
@@ -2823,7 +2797,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(await firstShow, isTrue);
 
-      // پیش از پایان ۲۴ ساعت دوباره نمایش داده نمی شود.
       expect(
         await PromoAnnouncementPrompt.isPromoDue(
           activePromo,
@@ -2841,7 +2814,6 @@ void main() {
         isFalse,
       );
 
-      // با گذشت زمان یا انتشار نسخه جدید دوباره سررسید می شود.
       expect(
         await PromoAnnouncementPrompt.isPromoDue(
           activePromo,

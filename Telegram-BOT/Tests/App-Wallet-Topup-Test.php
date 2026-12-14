@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Behavioral test of the production wallet checkout against isolated dependencies.
 final class BotConfig {}
 final class Repository {
 public static array $session = []; public static bool $locked = false; public static float $balance = 1250.5;

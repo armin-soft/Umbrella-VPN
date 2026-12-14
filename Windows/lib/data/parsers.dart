@@ -5,7 +5,6 @@ import 'package:yaml/yaml.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
 
-/// نتیجه خواندن یک اشتراک.
 class ParseReport {
   ParseReport({
     List<VpnNode>? nodes,
@@ -26,8 +25,6 @@ class ParseReport {
   }
 }
 
-/// خواندن همه قالب های اشتراک: ایکس ری (لینک های استاندارد)، کلش متا (YAML)،
-/// وایرگارد (INI)، آمنزیا و میرو (JSON).
 class SubscriptionParser {
   const SubscriptionParser._();
 
@@ -43,8 +40,6 @@ class SubscriptionParser {
       case SubscriptionFormat.xray:
         return _parseXray(trimmed, source.id);
       case SubscriptionFormat.clash:
-        // فایل کلش YAML است و full-singbox.json / mihomo هم JSON؛ هر سه با
-        // یک تشخیص خوانده می شوند.
         if (trimmed.startsWith('{')) {
           final ParseReport singbox = parseSingBox(trimmed, source.id);
           if (singbox.nodes.isNotEmpty) {
@@ -61,9 +56,6 @@ class SubscriptionParser {
     }
   }
 
-  /// خواندن اشتراکی که سرور می دهد. قالب از روی خود پاسخ تشخیص داده می شود
-  /// (لینک های استاندارد، کلش متا، وایرگارد، آمنزیا یا میرو) تا کاربر هیچ
-  /// انتخابی نکند و هیچ نشانی دستی وارد نشود.
   static ParseReport parseAuto(String body, String sourceId) {
     final String trimmed = body.trim();
     if (trimmed.isEmpty) {
@@ -111,7 +103,6 @@ class SubscriptionParser {
     return merged;
   }
 
-  // ── ایکس ری / وی۲ری ─────────────────────────────────────────────────
 
   static bool looksLikeHtml(String raw) {
     final String head = raw.trimLeft().toLowerCase();
@@ -131,9 +122,6 @@ class SubscriptionParser {
         text = decoded;
       }
     } else {
-      // در برخی پاسخ های `/sub/` خطوط توضیحات ابتدایی (مثل `#profile-web-page-url: https://...`)
-      // دارای `://` هستند ولی خود لینک های سرور در خط های بعدی به صورت Base64
-      // کدگذاری شده اند؛ خطوط غیرتوضیحی را هم بررسی و رمزگشایی می کنیم.
       final List<String> activeLines = const LineSplitter()
           .convert(text)
           .map((String line) => line.trim())
@@ -151,7 +139,6 @@ class SubscriptionParser {
       }
     }
 
-    // بعضی سرورها JSON هم برمی گردانند.
     if (text.trimLeft().startsWith('{') || text.trimLeft().startsWith('[')) {
       final Object? json = _tryJson(text);
       final List<String> uris = <String>[];
@@ -193,9 +180,6 @@ class SubscriptionParser {
     return report;
   }
 
-  /// ردیف اطلاعاتی پنل در ابتدای `/sub/` (با `sni=fake_ip_for_sub_link`) سرور
-  /// واقعی نیست؛ بی سر و صدا رد می شود تا نه وارد فهرست سرورها شود و نه خطای
-  /// ساختگی در گزارش تجزیه ثبت کند.
   static bool _isInfoPlaceholderUri(String uri) =>
       uri.toLowerCase().contains('fake_ip_for_sub_link');
 
@@ -302,8 +286,6 @@ class SubscriptionParser {
     if (direct != null && direct.host.isNotEmpty) {
       return direct;
     }
-    // بعضی لینک های هیستریا بازه پورت را در بخش میزبان می نویسند
-    // (`host:443,61001-62000?sni=...`)؛ پورت اول جدا و بازه به `mport` منتقل می شود.
     final RegExpMatch? hopped = RegExp(
       r'^([^/?#]*@)?(\[[^\]]+\]|[^:/?#]+):(\d+),([0-9,-]+)(.*)$',
     ).firstMatch(decoded);
@@ -558,8 +540,6 @@ class SubscriptionParser {
       final String head = payload.substring(0, at);
       final String tail = payload.substring(at);
       if (head.contains(':')) {
-        // اگر کلید SS2022 به صورت متنی و دارای کاراکتر `/` باشد، کدگذاری می شود
-        // تا `Uri.tryParse` بخش میزبان را با مسیر اشتباه نگیرد.
         final String rawUser = _decode(head);
         return '${_encodeSsUserInfo(rawUser)}$tail';
       }
@@ -569,7 +549,6 @@ class SubscriptionParser {
       }
       return payload;
     }
-    // ss://base64(method:password@host:port)
     final int queryStart = payload.indexOf('?');
     final String body =
         queryStart >= 0 ? payload.substring(0, queryStart) : payload;
@@ -682,13 +661,7 @@ class SubscriptionParser {
     }
   }
 
-  // ── کلش متا ────────────────────────────────────────────────────────
 
-  /// خواندن فایل سینگ باکس (`full-singbox.json`).
-  ///
-  /// این فایل همان کلیدهای `outbounds` (و گاهی `endpoints`) را دارد؛ هر خروجی
-  /// با `server` معتبر به یک سرور تبدیل می شود و بقیه (direct/block/dns)
-  /// کنار گذاشته می شوند.
   static ParseReport parseSingBox(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     final Object? root = _tryJson(body.trim());
@@ -720,7 +693,6 @@ class SubscriptionParser {
         continue;
       }
       index++;
-      // همان خواننده کلش، چون نام کلیدها یکی است.
       final Map<String, dynamic> proxy = <String, dynamic>{
         ...raw,
         'name': JsonX.text(raw['tag'], 'سینگ باکس ${Fa.num(index)}'),
@@ -739,7 +711,6 @@ class SubscriptionParser {
     return report;
   }
 
-  /// یک خروجی سینگ باکس را به سرور تبدیل می کند (همان قواعد کلش).
   static ParseReport _parseProxyMap(
     Map<String, dynamic> proxy,
     String sourceId,
@@ -871,8 +842,6 @@ class SubscriptionParser {
               ? jsonEncode(entry.value)
               : entry.value,
       };
-      // نام فیلدهای کلش با نام فیلدهای لینک استاندارد یکی نیست؛ اینجا یکسان
-      // می شوند تا سازنده پیکربندی هسته برای همه منابع یکسان کار کند.
       final String clashUuid = JsonX.text(proxy['uuid'] ?? proxy['id']);
       if (clashUuid.isNotEmpty) {
         params['id'] = clashUuid;
@@ -896,7 +865,6 @@ class SubscriptionParser {
         params['host'] = JsonX.text(JsonX.asMap(ws['headers'])['Host']);
         params['network'] = 'ws';
       }
-      // Preserve the pinned core's XHTTP options when the panel supplies Clash.
       final dynamic xhttpOptions = proxy['xhttp-opts'] ?? proxy['splithttp-opts'];
       if (xhttpOptions is Map) {
         final Map<String, dynamic> xhttp = JsonX.asMap(xhttpOptions);
@@ -925,10 +893,6 @@ class SubscriptionParser {
         );
         params['security'] = 'reality';
       }
-      // اثر انگشت مرورگر (uTLS). ریلیتی بدون آن دست نمی دهد: سرور انتظار
-      // دست دادن کروم را دارد و دست دادن پیش فرض Go را رد می کند. تا ۱٫۰٫۱۱
-      // این فیلد از فایل کلش خوانده نمی شد، پس گره های ریلیتی خود پنل هم با
-      // اینکه لینکشان درست بود، از مسیر کلش سالم به هسته نمی رسیدند.
       final String fingerprint = JsonX.text(
         proxy['client-fingerprint'] ??
             proxy['client_fingerprint'] ??
@@ -938,8 +902,6 @@ class SubscriptionParser {
       if (fingerprint.isNotEmpty) {
         params['fp'] = fingerprint;
       }
-      // ALPN روی ریلیتی و TLS معمولی اثر دارد؛ `h2` و `http/1.1` یکسان
-      // نیستند و سرور فقط یکی را می پذیرد.
       if (proxy['alpn'] is List) {
         final String alpn = JsonX.asList(proxy['alpn'])
             .map((Object? item) => JsonX.text(item))
@@ -1015,7 +977,6 @@ class SubscriptionParser {
     }
   }
 
-  // ── وایرگارد ───────────────────────────────────────────────────────
 
   static ParseReport _parseWireguard(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
@@ -1043,8 +1004,6 @@ class SubscriptionParser {
   static List<String> _extractConfigs(String body) {
     final List<String> configs = <String>[];
     final String trimmed = body.trim();
-    // پیکربندی وایرگارد خودش با [Interface] شروع می شود؛ این متن INI است و
-    // نباید با JSON اشتباه گرفته شود.
     final bool looksIni = trimmed.toLowerCase().startsWith('[interface]');
     if (!looksIni && (trimmed.startsWith('{') || trimmed.startsWith('['))) {
       final Object? json = _tryJson(trimmed);
@@ -1190,7 +1149,6 @@ class SubscriptionParser {
       'allowedIps': ini['peer.allowedips'] ?? '0.0.0.0/0, ::/0',
     };
 
-    // پارامترهای مبهم سازی آمنزیا اگر وجود داشته باشند.
     const List<String> obfuscation = <String>[
       'jc',
       'jmin',
@@ -1230,7 +1188,6 @@ class SubscriptionParser {
     );
   }
 
-  // ── آمنزیا ─────────────────────────────────────────────────────────
 
   static ParseReport _parseAmnezia(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
@@ -1266,7 +1223,6 @@ class SubscriptionParser {
     return report;
   }
 
-  // ── میرو ───────────────────────────────────────────────────────────
 
   static ParseReport _parseMieru(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
@@ -1393,7 +1349,6 @@ class SubscriptionParser {
   }
 }
 
-/// ابزار Base64 تحمل پذیر: padding، حالت URL-safe و خروجی UTF-8.
 class B64 {
   const B64._();
 
@@ -1430,7 +1385,6 @@ class B64 {
   static String encode(String value) => base64Encode(utf8.encode(value));
 }
 
-/// فراداده اشتراک خوانده شده از سرآیندهای HTTP یا خطوط توضیحات ابتدایی.
 class SubscriptionMetadata {
   const SubscriptionMetadata({
     this.title = '',
@@ -1447,8 +1401,6 @@ class SubscriptionMetadata {
   final DateTime? expireAt;
 }
 
-/// استخراج عنوان و اطلاعات مصرف اشتراک با تحمل خطاهای رایج پنل ها
-/// (Base64 بدون padding، RFC 5987 در Content-Disposition و جداکننده های تکراری).
 class SubscriptionHeaders {
   const SubscriptionHeaders._();
 

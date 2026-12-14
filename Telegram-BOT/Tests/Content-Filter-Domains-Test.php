@@ -1,18 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/**
- * آزمون جامع کنترل محتوا و دامنه های سفارشی (افزودن، حذف، نرمال سازی، همگام سازی و منوهای ربات).
- *
- * اجرا:  php Telegram-BOT/Tests/Content-Filter-Domains-Test.php
- */
 
 $Root = dirname(__DIR__);
 
-// شبیه ساز حافظه ای Database تا AppFilter واقعی بدون MySQL به صورت کامل و اتمی اجرا شود.
 final class Database {
 private static ?self $Instance = null;
-/** @var array<string, array<string, mixed>> */
 public array $Rows = [];
 
 public static function getInstance(): self {
@@ -52,7 +45,6 @@ default => $Default,
 }
 }
 
-// بارگذاری خود کلاس واقعی AppFilter بدون فراخوانی Database.php واقعی.
 $Filter_Source = (string)file_get_contents($Root . '/Core/App/App-Filter.php');
 $Filter_Source = preg_replace('/^<\?php\s*declare\(strict_types=1\);\s*/', '', $Filter_Source) ?? $Filter_Source;
 $Filter_Source = preg_replace('/require_once\s+[^;]+;/', '', $Filter_Source) ?? $Filter_Source;
@@ -73,7 +65,6 @@ $Check(AppFilter::load('_')['enabled'] === false, 'placeholder account UUID retu
 AppFilter::save('_', ['enabled' => true, 'categories' => ['adult'], 'custom_domains' => ['ignored.example']]);
 $Check(!isset(Database::getInstance()->Rows['_']), 'placeholder account UUID cannot create a filter row');
 
-// ۱. نرمال سازی دامنه ها و نشانی های وب.
 $Check(AppFilter::normalizeDomain('Example.COM') === 'example.com', 'lowercases root domain');
 $Check(AppFilter::normalizeDomain('https://www.Instagram.com/reel/123?x=1#top') === 'instagram.com', 'strips scheme, www, path, query, fragment');
 $Check(AppFilter::normalizeDomain('http://sub.bad-site.org:8080/page') === 'sub.bad-site.org', 'keeps subdomain and strips port');
@@ -83,7 +74,6 @@ $Check(AppFilter::normalizeDomain('١xbet.com') === '1xbet.com', 'converts Arabi
 $Check(AppFilter::normalizeDomain('"tiktok.com"') === 'tiktok.com', 'strips surrounding quotes');
 $Check(AppFilter::normalizeDomain('xn--mgbh0fb.xn--mgba3a4f16a') === 'xn--mgbh0fb.xn--mgba3a4f16a', 'preserves valid punycode domain');
 
-// ۲. رد ورودی های نامعتبر و دامنه های محافظت شده.
 foreach ([
 '',
 '   ',
@@ -108,13 +98,11 @@ foreach ([
 $Check(AppFilter::normalizeDomain($Invalid) === null, "rejects invalid/protected input: {$Invalid}");
 }
 
-// ۳. تجزیه ورودی چندتایی (افزودن + حذف با پیشوند - + ویرگول فارسی + خط جدید).
 $Parsed = AppFilter::parseDomainsInput("https://www.site-a.com/x، site-b.org\n-old-site.net ; not_a_domain 127.0.0.1");
 $Check($Parsed['add'] === ['site-a.com', 'site-b.org'], 'parses bulk add list cleanly');
 $Check($Parsed['remove'] === ['old-site.net'], 'parses -domain removal entries cleanly');
 $Check(count($Parsed['invalid']) === 2, 'reports invalid items separately');
 
-// ۴. چرخه کامل افزودن، تکرار، حذف با توکن، حذف با متن و پاک سازی کامل.
 $UUID = 'user-uuid-filter-test';
 $Initial = AppFilter::load($UUID);
 $Check($Initial['enabled'] === false && $Initial['custom_domains'] === [], 'starts empty and disabled');
@@ -127,7 +115,6 @@ $Check($Step1['settings']['custom_domains'] === ['alpha.com', 'beta.org'], 'pers
 $Check($Step1['settings']['updated_by'] === 'bot', 'records bot as source');
 $Check(str_contains(AppFilter::summary($Step1['settings']), 'دامنه های سفارشی: ۲ مورد'), 'summary shows custom domain count');
 
-// حذف تکی با توکن دکمه اینلاین تلگرام.
 $Alpha_Token = AppFilter::domainToken('alpha.com');
 $Check(strlen($Alpha_Token) === 12 && strlen('app_fdom_del:' . $Alpha_Token . ':99') <= 64, 'callback_data stays well under 64 bytes');
 $Del = AppFilter::removeDomainByToken($UUID, $Alpha_Token, 'bot');
@@ -135,13 +122,11 @@ $Check($Del['removed'] === 'alpha.com', 'removes exact domain matching token');
 $Check($Del['settings']['custom_domains'] === ['beta.org'], 'keeps remaining custom domain');
 $Check($Del['settings']['enabled'] === true, 'stays enabled while beta.org remains');
 
-// حذف آخرین دامنه بدون دسته فعال -> خاموش شدن خودکار کنترل محتوا.
 $Del2 = AppFilter::removeDomainByToken($UUID, AppFilter::domainToken('beta.org'), 'bot');
 $Check($Del2['removed'] === 'beta.org', 'removes last custom domain');
 $Check($Del2['settings']['custom_domains'] === [], 'custom domain list is empty');
 $Check($Del2['settings']['enabled'] === false, 'auto-disables when no categories and no custom domains remain');
 
-// همگام سازی دوطرفه با برنامه ویندوز (save از app و clearDomains در حضور دسته فعال).
 $From_App = AppFilter::save($UUID, [
 'enabled' => true,
 'categories' => ['adult', 'ads'],
@@ -156,12 +141,10 @@ $Check($Cleared['custom_domains'] === [], 'clearDomains empties custom domains')
 $Check($Cleared['categories'] === ['adult', 'ads'], 'clearDomains preserves active categories');
 $Check($Cleared['enabled'] === true, 'clearDomains stays enabled because categories are active');
 
-// خاموش کردن همه دسته ها در نبود دامنه سفارشی -> خاموش شدن خودکار.
 AppFilter::toggle($UUID, 'adult', 'bot');
 $After_Last_Toggle = AppFilter::toggle($UUID, 'ads', 'bot');
 $Check($After_Last_Toggle['categories'] === [] && $After_Last_Toggle['enabled'] === false, 'toggling off last category auto-disables filter');
 
-// بررسی سقف MAX_CUSTOM_DOMAINS.
 $Many = [];
 for ($I = 1; $I <= AppFilter::MAX_CUSTOM_DOMAINS + 5; $I++) {
 $Many[] = "site{$I}.example.com";
@@ -170,7 +153,6 @@ $Capped = AppFilter::applyDomainChanges($UUID, $Many, [], 'bot');
 $Check(count($Capped['settings']['custom_domains']) === AppFilter::MAX_CUSTOM_DOMAINS, 'enforces MAX_CUSTOM_DOMAINS cap');
 $Check(count($Capped['skipped_limit']) === 5, 'reports overflow count in skipped_limit');
 
-// ۵. بررسی اتصال کامل مسیرهای ربات در App-Link.php و Dispatcher.php.
 $App_Link = (string)file_get_contents($Root . '/Bot/App-Link.php');
 $Dispatcher = (string)file_get_contents($Root . '/Bot/Dispatcher.php');
 foreach (['filterDomainsMenu', 'filterDomainsStart', 'filterDomainsInput', 'filterDomainDelete', 'filterDomainsClearAsk', 'filterDomainsClearConfirm'] as $Method) {

@@ -16,8 +16,6 @@
 namespace umbrella {
 namespace {
 
-// SMBIOS enclosure type distinguishes laptops from desktops with a UPS.
-// Unknown or inaccessible firmware is deliberately not treated as a laptop.
 int LaptopChassis() {
   constexpr DWORD kRawSmbios = 0x52534d42;  // 'RSMB'
   const UINT size = GetSystemFirmwareTable(kRawSmbios, 0, nullptr, 0);
@@ -122,8 +120,6 @@ void RunOffUiThread(
   }).detach();
 }
 
-/// جریان رویدادهای سینی سیستم؛ بدون وابستگی به کلاس های کمکی نسخه های
-/// مختلف پلاگین، فقط از پایه استاندارد StreamHandler استفاده می کند.
 class TrayStreamHandler
     : public flutter::StreamHandler<flutter::EncodableValue> {
  public:
@@ -265,7 +261,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
   }
   if (method == "powerStatus") {
     RunOffUiThread(reply_guard_, std::move(result), []() {
-      // Cache hardware classification; only the power status is polled.
       static const int laptop = LaptopChassis();
       SYSTEM_POWER_STATUS power = {};
       const bool success = GetSystemPowerStatus(&power) != 0;
@@ -621,9 +616,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
       EmitTrayEvent(event);
     });
     if (created) {
-      // The tray must never appear as the generic Windows application icon.
-      // Load our own icon immediately; Dart calls `trayIcon` right after, but
-      // an empty path there must not leave IDI_APPLICATION behind.
       tray_.SetIconFromFile(std::string());
     }
     result->Success(flutter::EncodableValue(created));

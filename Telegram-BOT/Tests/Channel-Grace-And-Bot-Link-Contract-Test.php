@@ -1,7 +1,5 @@
 <?php
 declare(strict_types=1);
-// Behavioral tests for 5-minute channel leave/restore grace, pending deep-link auto-resume,
-// IP/CIDR bypass parsing, and emoji-free App_Notifications storage & delivery.
 
 $Count = 0;
 function check(bool $Ok, string $Message): void {
@@ -57,15 +55,12 @@ check(
     'UserFlow resumes AppBotLink::resumePendingIfAny automatically after user verifies channel membership'
 );
 
-// Verify SystemNotifications strips decorative emojis cleanly while keeping Persian & newlines.
 $SysSrc = (string)file_get_contents(__DIR__ . '/../Core/App/System-Notifications.php');
 check(
     str_contains($SysSrc, 'public static function stripEmojis(string $Text): string'),
     'SystemNotifications exposes stripEmojis sanitizer'
 );
 eval(preg_replace('/^require_once .*;\s*$/m', '', str_replace('<?php', '', preg_replace('/^declare\(strict_types=1\);\s*/m', '', $SysSrc))));
-// Wait: SystemNotifications depends on Repository/Database/TelegramClient if queue() is called;
-// test stripEmojis + formatForWindowsApp pure logic directly.
 final class Helper {
     public static function digitsToPersian(string $Text): string { return $Text; }
     public static function stripZwnj(string $Text): string { return str_replace("\u{200C}", ' ', $Text); }
@@ -93,7 +88,6 @@ check(
     'formatForWindowsApp produces clean emoji-free title and body'
 );
 
-// Verify AppBypass supports both domain suffixes and public IP/CIDR targets while rejecting private IPs.
 $AppBypassSrc = (string)file_get_contents(__DIR__ . '/../Core/App/App-Bypass.php');
 check(
     str_contains($AppBypassSrc, 'public static function normalizeTarget(') &&

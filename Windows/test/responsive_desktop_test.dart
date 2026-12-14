@@ -129,7 +129,6 @@ void main() {
     expect(WindowService.fitWindowToWorkArea(const Size(1280, 820), null).initial, const Size(1280, 820));
   });
 
-  // اندازه‌های دسکتاپ: کمینهٔ پنجرهٔ ویندوز (۱۰۸۰×۷۰۰)، نمایشگرهای رایج ۱۳۶۶ تا ۲۵۶۰ و متن ۲۰۰٪.
   for (final size in <Size>[
     const Size(800, 480),
     const Size(1080, 700),
@@ -240,7 +239,6 @@ void main() {
             expect(orb.size, greaterThanOrEqualTo(240));
             final image = find.descendant(of: find.byType(StatusOrb), matching: find.byType(Image)).first;
             expect(tester.widget<Image>(image).width, closeTo(orb.size * .84, .01));
-            // In RTL, omitting anchorPoint would select this hinge's right pane.
             final Finder settingsButton = find.byKey(
               const ValueKey<String>('connection-settings-button'),
             );

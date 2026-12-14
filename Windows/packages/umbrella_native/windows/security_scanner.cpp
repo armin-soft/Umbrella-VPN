@@ -149,12 +149,10 @@ bool IsSystemNoiseProcess(const std::string& lower_name) {
   return false;
 }
 
-/// Extracts an executable path from commands like `"C:\Foo\bar.exe",0` or `"C:\Foo\bar.exe" --arg`.
 std::string ExtractExePathFromCommand(const std::string& raw) {
   std::string s = Trim(raw);
   if (s.empty()) return std::string();
 
-  // Strip surrounding quotes and look for .exe.
   if (s.front() == '"') {
     size_t close = s.find('"', 1);
     if (close != std::string::npos) {
@@ -495,7 +493,6 @@ bool IsProtectedWindowsSystemPath(const std::string& path_utf8) {
   const std::string p = NormalizeWinPathLower(path_utf8);
   const std::string win_dir = WindowsDirPrefixLower();
   if (!win_dir.empty() && p.rfind(win_dir, 0) == 0) {
-    // Allow user-writable Temp directory to be checked normally unless file itself is locked/non-removable.
     if (p.rfind(win_dir + "temp\\", 0) == 0 ||
         p.rfind(win_dir + "system32\\tasks\\", 0) == 0) {
       return p.rfind(win_dir + "system32\\tasks\\microsoft\\", 0) == 0;
@@ -562,7 +559,6 @@ bool CanCurrentUserDeleteFileW(const std::wstring& path) {
     return true;
   }
   const DWORD err = GetLastError();
-  // ERROR_SHARING_VIOLATION means a running process holds the file open, not OS non-removability.
   if (err == ERROR_ACCESS_DENIED || err == ERROR_WRITE_PROTECT) {
     return false;
   }
@@ -616,7 +612,6 @@ bool ContainsIdentifierToken(const std::string& haystack_lower,
   return false;
 }
 
-/// Optional live Windows Antimalware Scan Interface (AMSI) check via dynamic loading.
 class AmsiScanner {
  public:
   AmsiScanner() = default;
@@ -651,7 +646,6 @@ class AmsiScanner {
     HRESULT hr = scan_fn_(ctx_, data.data(), read_bytes, path.c_str(), session_, &result);
     if (FAILED(hr)) return false;
     if (out_result) *out_result = result;
-    // AMSI_RESULT_DETECTED == 32768
     return result >= 32768;
   }
 
@@ -881,7 +875,6 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
     return res;
   }
 
-  // Parse PE sections & check for section-level high-entropy packing and bound overlays.
   uint64_t pe_end_offset = 0;
   bool high_entropy_code_section = false;
   if (HasPeHeaderAt(buf, 0)) {
@@ -942,7 +935,6 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
     }
   }
 
-  // Check PE overlay (>16KB trailing data after last section) for bound second PE/archive/payload.
   if (pe_end_offset > 0 && total_file_size > pe_end_offset + 16384ULL) {
     const uint64_t overlay_len = total_file_size - pe_end_offset;
     const size_t overlay_cap = static_cast<size_t>(
@@ -997,7 +989,6 @@ PeHeuristicResult AnalyzeFileHeuristics(const std::wstring& path) {
     }
   }
 
-  // Extract UTF-16LE strings (.NET RATs like XWorm, AsyncRAT, AgentTesla store C2/API strings as UTF-16LE).
   std::string utf16_view;
   utf16_view.reserve(read_bytes / 4);
   for (DWORD i = 0; i + 1 < read_bytes; i += 2) {
@@ -1337,13 +1328,11 @@ std::string ReadRemoteProcessCommandLine(DWORD pid) {
         pbi.PebBaseAddress != 0) {
       ULONGLONG proc_params = 0;
       SIZE_T bytes_read = 0;
-      // On x64 Windows PEB, ProcessParameters pointer sits at offset 0x20.
       if (ReadProcessMemory(
               proc, reinterpret_cast<LPCVOID>(pbi.PebBaseAddress + 0x20),
               &proc_params, sizeof(proc_params), &bytes_read) &&
           proc_params != 0) {
         NtUnicodeString64 cmd_us = {};
-        // In RTL_USER_PROCESS_PARAMETERS (x64), CommandLine UNICODE_STRING sits at offset 0x70.
         if (ReadProcessMemory(proc, reinterpret_cast<LPCVOID>(proc_params + 0x70),
                               &cmd_us, sizeof(cmd_us), &bytes_read) &&
             cmd_us.Length > 0 && cmd_us.Buffer != 0) {
@@ -2022,7 +2011,6 @@ bool IsOfficialPngChunk(const char t[4]) {
   for (const char* item : kPublic) {
     if (std::memcmp(t, item, 4) == 0) return true;
   }
-  // Standard PNG rule: uppercase 2nd letter = critical/public chunk, lowercase = private.
   return !(t[1] >= 'a' && t[1] <= 'z');
 }
 
@@ -2054,7 +2042,6 @@ bool InspectImagePolyglotW(const std::wstring& path,
     return false;
   }
 
-  // 1. PNG Chunk Structure & Post-IEND Appended Payload Detection
   if (EndsWithCi(lower_fn, ".png") && hread >= 8 &&
       hdr[0] == 0x89 && hdr[1] == 0x50 && hdr[2] == 0x4E && hdr[3] == 0x47 &&
       hdr[4] == 0x0D && hdr[5] == 0x0A && hdr[6] == 0x1A && hdr[7] == 0x0A) {
@@ -2131,7 +2118,6 @@ bool InspectImagePolyglotW(const std::wstring& path,
     return false;
   }
 
-  // 2. JPEG Marker Structure Traversal (skips EXIF thumbnails) + Post-EOI Appended Payload
   if ((EndsWithCi(lower_fn, ".jpg") || EndsWithCi(lower_fn, ".jpeg")) &&
       hread >= 3 && hdr[0] == 0xFF && hdr[1] == 0xD8 && hdr[2] == 0xFF) {
     uint64_t pos = 2;
@@ -2230,7 +2216,6 @@ bool InspectImagePolyglotW(const std::wstring& path,
     return false;
   }
 
-  // 3. BMP Header Declared-Size Mismatch (Appended Binder)
   if (EndsWithCi(lower_fn, ".bmp") && hread >= 6 &&
       hdr[0] == 'B' && hdr[1] == 'M') {
     const uint32_t declared =
@@ -2259,7 +2244,6 @@ bool InspectImagePolyglotW(const std::wstring& path,
     }
   }
 
-  // 4. GIF87a/89a Trailer Appended Payload Detection
   if (EndsWithCi(lower_fn, ".gif") && hread >= 6 &&
       hdr[0] == 'G' && hdr[1] == 'I' && hdr[2] == 'F' && hdr[3] == '8') {
     const uint64_t tail_window = std::min<uint64_t>(fsize, 1024ULL * 1024ULL);
@@ -2297,7 +2281,6 @@ bool InspectImagePolyglotW(const std::wstring& path,
     }
   }
 
-  // 5. WebP RIFF Container Size Mismatch (Appended Binder)
   if (EndsWithCi(lower_fn, ".webp") && hread >= 12 &&
       hdr[0] == 'R' && hdr[1] == 'I' && hdr[2] == 'F' && hdr[3] == 'F' &&
       hdr[8] == 'W' && hdr[9] == 'E' && hdr[10] == 'B' && hdr[11] == 'P') {
@@ -2397,7 +2380,6 @@ bool HasPdfNameToken(const std::vector<BYTE>& haystack, const char* name,
       if (!IsPdfDelimiterByte(prev) && prev != ':' && prev != '.') {
         continue;
       }
-      // Skip URL path segments such as https://site.com/js/app.js
       if (prev != '/' && i >= 3) {
         const size_t back_start = (i >= 16) ? (i - 16) : 0;
         bool url_ctx = false;
@@ -2682,7 +2664,6 @@ bool InspectZipBufferForPayloads(const std::vector<BYTE>& buf,
   };
   bool cd_parsed = false;
 
-  // 1. Prefer Central Directory (uncompressed metadata via EOCD PK\x05\x06) in tail_buf or buf.
   const std::vector<BYTE>& eocd_src =
       (tail_buf != nullptr && tail_buf->size() >= 22) ? *tail_buf : buf;
   if (eocd_src.size() >= 22) {
@@ -2743,8 +2724,6 @@ bool InspectZipBufferForPayloads(const std::vector<BYTE>& buf,
     }
   }
 
-  // 2. Validated Local File Headers (PK\x03\x04) for uncompressed stored payload inspection
-  //    or embedded ZIP polyglots without Central Directory.
   size_t i = 0;
   while (i + 30 < buf.size()) {
     if (buf[i] == 'P' && buf[i + 1] == 'K' &&
@@ -3002,7 +2981,6 @@ bool DeleteTargetFile(const std::string& path_utf8) {
   if (IsNonRemovableSystemFileW(wide, ToLowerAscii(path_utf8))) return false;
   SetFileAttributesW(wide.c_str(), FILE_ATTRIBUTE_NORMAL);
   if (DeleteFileW(wide.c_str())) return true;
-  // Schedule removal on reboot if file handle was held by Windows Explorer.
   if (MoveFileExW(wide.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT)) {
     return true;
   }
@@ -3186,13 +3164,11 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
   GetWindowsDirectoryW(win_dir_w, MAX_PATH);
   const std::string win_dir = ToLowerAscii(ToUtf8(win_dir_w));
 
-  // 1. Running processes inspection (cached PE version metadata; skip Windows system binaries)
   const auto processes = SnapshotProcesses(!quick, win_dir, true);
   report.scanned_processes = static_cast<int>(processes.size());
   for (const auto& proc : processes) {
     if (IsUmbrellaSafeBinary(proc.path.empty() ? proc.name : proc.path)) continue;
 
-    // Live 2026 Fileless / ClickFix LOLBin execution monitor (command-line inspection via PEB)
     if (IsLolbinProcessName(proc.lower_name) &&
         IsSuspiciousLolbinCommandLine(proc.lower_name, proc.cmdline)) {
       SecurityThreatEntry item;
@@ -3212,7 +3188,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       continue;
     }
 
-    // Detect masquerading system binary running outside Windows directory
     if ((proc.lower_name == "svchost.exe" || proc.lower_name == "csrss.exe" ||
          proc.lower_name == "lsass.exe" || proc.lower_name == "smss.exe" ||
          proc.lower_name == "services.exe" || proc.lower_name == "winlogon.exe") &&
@@ -3292,7 +3267,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       continue;
     }
 
-    // Live binary + AMSI inspection for active non-system unsigned processes outside Program Files
     if (!quick && !proc.path.empty() && !win_dir.empty() && !proc_signed) {
       const bool in_windows = proc_plower.rfind(win_dir, 0) == 0;
       const bool in_program_files =
@@ -3367,7 +3341,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
   }
 
   if (!quick) {
-  // 2. Installed programs (Registry Uninstall)
   std::vector<RegistryAppRecord> reg_apps;
   EnumerateUninstallRoot(
       HKEY_LOCAL_MACHINE,
@@ -3423,7 +3396,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     }
   }
 
-  // 3. Persistence Run / RunOnce Registry entries
   for (const auto& run : EnumerateRunKeys()) {
     const std::wstring run_wexe = ToWide(run.exe_path);
     const bool protected_run =
@@ -3451,7 +3423,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       continue;
     }
 
-    // Suspicious obfuscated PowerShell / script autostart persistence
     const std::string cmd_lower = ToLowerAscii(run.command);
     if (!IsUmbrellaSafeBinary(run.command) &&
         !protected_run &&
@@ -3481,7 +3452,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     }
   }
 
-  // 3B. ClickFix RunMRU forensic persistence & suspicious user Scheduled Tasks
   {
     HKEY mru_key = nullptr;
     const wchar_t* mru_path =
@@ -3577,7 +3547,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
         if (!CanCurrentUserDeleteFileW(tf.path)) continue;
         std::vector<BYTE> tbytes;
         if (!ReadFileSampleBytes(tf.path, 256 * 1024, &tbytes)) continue;
-        // Task XMLs may be UTF-16LE or UTF-8; compact ASCII view catches both.
         std::string compact;
         compact.reserve(tbytes.size());
         for (BYTE b : tbytes) {
@@ -3621,8 +3590,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
     }
   }
 
-  // 4. High-risk user directories scan (recursive bounded traversal across ALL extensions:
-  //    executables, scripts, archives, images, audio, video, documents, and disguised files)
   std::unordered_set<std::string> visited_paths;
   for (const auto& dir_spec : CandidateScanDirectories(quick)) {
     std::vector<ScannedFileEntry> files;
@@ -3718,7 +3685,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
                                   EndsWithCi(lower_fn, ".csv");
 
       const auto scan_file_clean = [&]() -> bool {
-        // A. Unicode RLO / Double-Extension masquerade detection (e.g., photo.jpg.exe)
         if (HasRloSpoofCharW(fname_w) || HasDoubleMasqueradeExtension(lower_fn)) {
           const std::string sha = ComputeFileSha256(wfull);
           SecurityThreatEntry item;
@@ -3738,7 +3704,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return false;
         }
 
-        // B. Malicious Windows shortcut (.lnk) inspection
         if (EndsWithCi(lower_fn, ".lnk")) {
           std::string lnk_reason;
           if (InspectShortcutThreat(wfull, &lnk_reason)) {
@@ -3761,7 +3726,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // C. Downloaded images & polyglot / disguised malware detection
         if (is_image) {
           std::vector<BYTE> header_bytes;
           if (!ReadFileSampleBytes(wfull, 65536, &header_bytes)) {
@@ -3945,7 +3909,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // D. Downloaded audio/video media polyglot & disguised binary detection
         if (is_media) {
           std::vector<BYTE> media_bytes;
           const bool sampled = (fsize > 768ULL * 1024ULL)
@@ -3980,7 +3943,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // E. Downloaded .url shortcuts, HTML, PDF, Office docs, and archives inspection
         if (is_link_or_doc) {
           std::vector<BYTE> doc_bytes;
           if (ReadFileSampleBytes(wfull, 4 * 1024 * 1024, &doc_bytes)) {
@@ -4043,7 +4005,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
               }
               return true;
             } else {
-              // Inspect genuine ZIP / Office OpenXML entries + disguised PE/ELF/DEX/PDF payloads.
               const bool looks_like_zip =
                   doc_bytes.size() >= 4 && doc_bytes[0] == 'P' &&
                   doc_bytes[1] == 'K' &&
@@ -4122,7 +4083,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // F. Unknown / extensionless files vs benign data/code/asset files
         if (!is_exec) {
           const bool is_disguised_data_ext =
               EndsWithCi(lower_fn, ".json") || EndsWithCi(lower_fn, ".xml") ||
@@ -4213,7 +4173,6 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
           return true;
         }
 
-        // G. Executables & script installers in Downloads / Temp / Desktop
         const bool file_signed = VerifyTrustedWindowsSignature(wfull);
         const std::string product = ReadVersionStringW(wfull, L"ProductName");
         const std::string company = ReadVersionStringW(wfull, L"CompanyName");
@@ -4422,7 +4381,6 @@ RemediationOutcome SecurityScanner::RemediateThreat(
   }
   InvalidateCleanFileCache(target.path);
 
-  // Re-verify if the threat key is still present after remediation
   const SecurityScanReport verify = ScanDeviceSecurity();
   bool still_present = false;
   for (const auto& item : verify.threats) {

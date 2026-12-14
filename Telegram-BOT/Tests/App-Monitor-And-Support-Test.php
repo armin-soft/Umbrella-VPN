@@ -1,10 +1,5 @@
 <?php
 declare(strict_types=1);
-// Behavioral + contract test for:
-// 1. App_User_Activity schema + AppGateway activity normalization & storage
-// 2. AdminFlow::userMonitorList + AdminFlow::userMonitorView + Dispatcher routes
-// 3. AppGateway::supportReport payload resolution + HTML escaping + rate-limit guards
-// 4. AppGateway::notifications manual admin-test delivery vs automated suppression
 
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
@@ -297,20 +292,17 @@ $Checks++;
 if (!$Cond) throw new RuntimeException('FAIL: ' . $Msg);
 }
 
-// 1. Schema presence in both Schema-App.php and Schema.SQL
 $SchemaApp = (string)file_get_contents(dirname(__DIR__) . '/Core/Database/Schema-App.php');
 $SchemaSql = (string)file_get_contents(dirname(__DIR__) . '/Database/Schema.SQL');
 check(str_contains($SchemaApp, "'App_User_Activity' =>"), 'Schema-App defines App_User_Activity');
 check(str_contains($SchemaSql, 'CREATE TABLE IF NOT EXISTS `App_User_Activity`'), 'Schema.SQL defines App_User_Activity');
 
-// 2. AppGateway routes & admin manual-only notification gating
 $GatewayCode = (string)file_get_contents(dirname(__DIR__) . '/Core/App/App-Gateway.php');
 check(str_contains($GatewayCode, "if (\$Route === 'app/activity')"), 'AppGateway exposes app/activity route');
 check(str_contains($GatewayCode, "if (\$Route === 'app/support-report')"), 'AppGateway exposes app/support-report route');
 check(str_contains($GatewayCode, "\$LevelCondition = \$AdminOnlyManual ? \" AND `Level` = 'manual'\" : '';"), 'Admin sessions only receive manual test pushes while automated notifications stay suppressed');
 check(str_contains($GatewayCode, "'activity_monitor'") && str_contains($GatewayCode, "'support_report'"), 'AppGateway ping advertises activity_monitor and support_report');
 
-// 3. Activity target normalization & storage (sites & exact Windows/Android app names only, no IPs, no UIDs, no screens)
 $Norm = new ReflectionMethod(AppGateway::class, 'normalizeActivityTarget');
 check($Norm->invoke(null, 'site', 'https://www.YouTube.com:443/') === 'youtube.com', 'site normalization strips scheme, www, port and lowercases');
 check($Norm->invoke(null, 'site', 'https://www.example.com/private/path?token=must-not-be-stored') === 'example.com', 'server stores only the host from a full URL and discards path and query');
@@ -344,13 +336,11 @@ $Stored = $StoreAct->invoke(null, 'dev-1', 'uuid-1', 101, [
 ]);
 check($Stored === 2 && count(Database::$Activities) === 2, 'storeActivity saves site and exact app names while filtering IPs, UIDs, screens and core noise');
 
-// Upsert increments hits/bytes rather than duplicating rows
 $StoreAct->invoke(null, 'dev-1', 'uuid-1', 101, [
 'activity' => [['category' => 'site', 'target' => 'github.com', 'hits' => 3, 'down' => 1024, 'up' => 256]],
 ]);
 check(count(Database::$Activities) === 2 && Database::$Activities[0]['Hits'] === 5 && Database::$Activities[0]['Bytes_Down'] === 3072, 'activity upsert aggregates repeated visits per device');
 
-// 4. Support sender resolution even when session/token is absent or guest
 Repository::$Users[101] = ['Telegram_ID' => 101, 'Full_Name' => 'سارا محمدی', 'Phone' => '09121112233', 'Client_ID' => 'uuid-1', 'Subscription' => 'یک ماهه'];
 Database::$Devices = [
 ['ID' => 7, 'Device_ID' => 'dev-1', 'Device_Name' => 'Laptop <Win>', 'Platform' => 'Windows', 'App_Version' => '1.0.5', 'Phone' => '09121112233', 'Telegram_ID' => 101, 'User_UUID' => 'uuid-1', 'Is_Trusted' => 1, 'Last_Seen_At' => time(), 'Last_IP' => '203.0.113.5'],
@@ -362,7 +352,6 @@ $ResolveSender = new ReflectionMethod(AppGateway::class, 'resolveSupportSender')
 $Resolved = $ResolveSender->invoke(null, '', 'dev-1', '');
 check($Resolved['telegram_id'] === 101 && ($Resolved['user']['Full_Name'] ?? '') === 'سارا محمدی', 'support sender resolves user profile from Device_ID when logged out');
 
-// 5. AdminFlow userMonitorList + userMonitorView + Dispatcher callback routing
 $AdminCtx = new Context(true);
 AdminFlow::userMonitorList($AdminCtx, 0);
 check(str_contains(TelegramClient::$LastText, 'سارا محمدی') && str_contains(TelegramClient::$LastText, 'Galaxy A54'), 'userMonitorList shows both Telegram-linked and app-only users');
@@ -383,7 +372,6 @@ $ViewAllCbs = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_k
 check(in_array('admin_monitor_tab:t:101:0:app', $ViewAllCbs, true) && !in_array('admin_monitor_tab:t:101:0:software', $ViewAllCbs, true) && !in_array('admin_monitor_tab:t:101:0:mobile', $ViewAllCbs, true), 'userMonitorView provides one combined app and software tab without the separate mobile tab');
 check(in_array('admin_monitor_html:t:101', $ViewAllCbs, true), 'userMonitorView provides per-user HTML export callback');
 
-// Verify distinct software vs mobile filtering and HTML export
 $AdminCtx->CallbackData = 'admin_monitor_tab:t:101:0:app';
 $Route->invoke(null, $AdminCtx);
 check(str_contains(TelegramClient::$LastText, 'Telegram') && !str_contains(TelegramClient::$LastText, 'github.com'), 'app and software tab isolates applications from websites');
@@ -399,13 +387,11 @@ check(!empty(TelegramClient::$LastDocument['content']) && str_contains(TelegramC
 check(str_contains(TelegramClient::$LastDocument['content'], 'Laptop &lt;Win&gt;') && !is_file(TelegramClient::$LastDocument['path']), 'HTML export escapes device names and deletes temp file after send');
 check(str_contains(TelegramClient::$LastDocument['content'], 'name="viewport"') && str_contains(TelegramClient::$LastDocument['content'], 'monitor-note') && str_contains(TelegramClient::$LastDocument['content'], 'ثبت ترافیک به تنهایی اثبات نمی کند') && str_contains(TelegramClient::$LastDocument['content'], 'scheme، مسیر و query string') && str_contains(TelegramClient::$LastDocument['content'], 'Usage Access') && str_contains(TelegramClient::$LastDocument['content'], '@media(max-width:960px)'), 'HTML report includes mobile layout and states that traffic is not proof of active use and never includes full URLs');
 
-// App-only registered user displays Full_Name stored on App_Devices when Telegram is unlinked
 Database::$Devices[1]['Full_Name'] = 'زهرا کریمی';
 AdminFlow::userMonitorList($AdminCtx, 0);
 check(str_contains(TelegramClient::$LastText, 'زهرا کریمی'), 'userMonitorList displays Full_Name for app-registered user without Telegram');
 Database::$Devices[1]['Full_Name'] = '';
 
-// Restore target view before legacy category checks
 $AdminCtx->CallbackData = 'admin_monitor_view:t:101:0:all:0';
 $Route->invoke(null, $AdminCtx);
 
@@ -420,7 +406,6 @@ check(in_array('admin_monitor_clr:d:8:0:app', $ViewCallbacks, true), 'user monit
 check(!in_array('admin_monitor_view:d:8:0:screen:0', $ViewCallbacks, true), 'screen filter button is removed from user monitor view');
 check(in_array('admin_monitor_clrall:0', $MonitorCallbacks, true), 'user monitor list exposes clear-all-history button');
 
-// 6. Clearing single-user and all-user monitoring history via confirmation flow
 $AdminCtx->CallbackData = 'admin_monitor_clr:t:101:0:all';
 $Route->invoke(null, $AdminCtx);
 $ConfirmUserCallbacks = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? [])), 'callback_data');
@@ -456,7 +441,6 @@ $AdminCtx->CallbackData = 'admin_monitor_clrall:0';
 $Route->invoke(null, $AdminCtx);
 check(str_contains(TelegramClient::$LastAlert, 'وجود ندارد'), 'clear-all warns when history is already empty');
 
-// Multi-page userMonitorView: zero duplicate callbacks on page 0, page 1, and page 2
 for ($I = 1; $I <= 25; $I++) {
 Database::$Activities[] = [
 'Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101,
@@ -494,7 +478,6 @@ check(str_contains(TelegramClient::$LastText, 'youtube.com') && !str_contains(Te
 check(substr_count(TelegramClient::$LastText, 'youtube.com') === 1 && str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 1 نرم افزار'), 'userMonitorView merges duplicate normalized subdomains per device');
 Database::$Activities = [];
 
-// 7. 24-hour automatic activity reset check
 Database::$Activities[] = ['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'example.com', 'Hits' => 2, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()];
 Repository::setSetting('Last_User_Activity_Reset_At', (string)(time() - 86405));
 Scheduler::purgeUserActivityIfDue();
@@ -503,14 +486,12 @@ check((int)Repository::getSetting('Last_User_Activity_Reset_At', '0') >= time() 
 $SchedulerCode = (string)file_get_contents(dirname(__DIR__) . '/Bot/Scheduler.php');
 check(str_contains($SchedulerCode, 'self::purgeUserActivityIfDue();'), 'Scheduler::run invokes purgeUserActivityIfDue');
 
-// 8. No forbidden English VPN wording in monitored admin/app notices + TIMESTAMP datetime writes + Full_Name schema
 $AdminSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
 $AppLinkSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/App-Link.php');
 check(!str_contains($AdminSrc, 'اتصال VPN') && !str_contains($AppLinkSrc, 'خارج از VPN') && !str_contains($GatewayCode, 'اتصال VPN'), 'Persian VPN notices avoid raw English VPN wording');
 check(str_contains($SchemaApp, '`Full_Name` VARCHAR(190) NULL') && str_contains($SchemaSql, '`Full_Name` VARCHAR(190) NULL'), 'App_Devices schema defines Full_Name column');
 check(str_contains($GatewayCode, 'private static function tehranNow(): string') && !str_contains($GatewayCode, "[time(), \$Telegram_Id"), 'AppGateway uses formatted datetime strings for TIMESTAMP columns instead of raw Unix integer timestamps');
 
-// 9. Monitor clear flows also count software and mobile categories
 Database::$Activities = [
 ['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'software', 'Target' => 'Telegram Desktop', 'Hits' => 1, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()],
 ['Device_ID' => 'dev-2', 'User_UUID' => 'uuid-2', 'Telegram_ID' => 102, 'Category' => 'mobile', 'Target' => 'Instagram', 'Hits' => 1, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()],

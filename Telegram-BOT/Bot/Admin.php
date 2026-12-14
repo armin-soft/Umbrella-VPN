@@ -22,11 +22,6 @@ require_once __DIR__ . '/../Core/App/App-Device-Limit.php';
 require_once __DIR__ . '/../Core/App/App-Two-Step.php';
 
 final class AdminFlow {
-/**
- * The values that used to live only in `.env` and are now owned by the admin
- * panel, one entry per text flow. `hint` is what the prompt shows, `screen` is
- * where the «بازگشت» button leads, and `type` picks the validation.
- */
 private const CFG_KEYS = [
 'Plan_Price_1' => ['label' => 'قیمت پلن ۱ ماهه', 'type' => 'price', 'screen' => 'pricing', 'hint' => 'عدد به تومان، مثلا ۴۰۰۰۰۰'],
 'Plan_Price_2' => ['label' => 'قیمت پلن ۲ ماهه', 'type' => 'price', 'screen' => 'pricing', 'hint' => 'عدد به تومان، مثلا ۷۰۰۰۰۰'],
@@ -45,12 +40,10 @@ private const CFG_KEYS = [
 private function __construct() {
 }
 
-/** منوی اصلی مدیریت تک ستونه؛ هر دسته یا میانبر در یک ردیف مستقل. */
 public static function menu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
 $Robot_On = Common::isRobotOn();
-// شمارش ها نباید منوی مدیریت را بشکنند: اگر دیتابیس پاسخ نداد، صفر نشان داده می شود.
 try {
 $Waiting_Tickets = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Tickets` WHERE `Status` IN ('open','pending')", [], 0);
 $Active_Users = (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users` WHERE `Is_Blocked` = 0', [], 0);
@@ -98,7 +91,6 @@ TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeybo
 }
 }
 
-/** نمایش دسته و لغو حالت دریافت ورودی قبلی هنگام بازگشت. */
 private static function categoryMenu(Context $Context, string $Title, array $Rows, string $Parent): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -210,7 +202,6 @@ if ($Phone !== '' && !isset($Map['phone'][$Phone])) $Map['phone'][$Phone] = $Nam
 return $Map;
 }
 
-/** رصد کاربران: فهرست کاربران حاضر در نرم افزار/اپلیکیشن به ترتیب آخرین فعالیت. */
 public static function userMonitorList(Context $Context, int $Page = 0, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::ensureAppSchemaReady();
@@ -662,8 +653,6 @@ $MatchedAnyActive = true;
 break;
 }
 }
-// ServerClient::liveUsers() omits accounts without telegram_id; only reject an
-// unmatched UUID when we have the full panel list or the user has a Telegram ID.
 if (!$MatchedAnyActive && ($HasFullPanelList || $MatchedAnyPanelRow || $TgId > 0)) {
 return false;
 }
@@ -704,7 +693,6 @@ $Display = class_exists('AppGateway') && method_exists('AppGateway', 'normalizeA
 ? AppGateway::normalizeAppDisplayName($RawTarget)
 : $RawTarget;
 if ($Display === '') return null;
-// Legacy rows may still hold a package name. Show nothing rather than a package.
 if (class_exists('AppGateway') && method_exists('AppGateway', 'isPackageIdentifier')
 && AppGateway::isPackageIdentifier($Display)) {
 return null;
@@ -714,7 +702,6 @@ $Row['Target'] = $Display;
 return $Row;
 }
 
-/** فیلتر رصد کاربر: تب «اپلیکیشن و نرم افزار» جای تب های قبلی را گرفته است؛ فیلترهای قدیمی به همان تب نگاشت می شوند. */
 private static function normalizeMonitorCategory(string $Category): string
 {
     if (in_array($Category, ['software', 'mobile', 'app'], true)) {
@@ -723,7 +710,6 @@ private static function normalizeMonitorCategory(string $Category): string
     return in_array($Category, ['all', 'site'], true) ? $Category : 'all';
 }
 
-/** جزئیات رصد یک کاربر: دستگاه ها + سایت ها + نرم افزارها و اپلیکیشن ها. */
 public static function userMonitorView(Context $Context, string $TargetKey, int $ListPage = 0, string $Category = 'all', int $InnerPage = 0, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::ensureAppSchemaReady();
@@ -845,7 +831,7 @@ $Text .= Helper::toPersian((string)($Idx + 1)) . '. ' . $TrustIcon . ' ' . $DevE
 . self::listText((string)($Dev['Device_Name'] ?? 'دستگاه'))
 . ($Plat !== '' ? ' (' . self::listText($Plat) . ')' : '')
 . (!empty($Dev['App_Version']) ? ' | نسخه ' . self::listText(Helper::toPersian((string)$Dev['App_Version'])) : '')
-. "\n   🌐 آی پی: <code>" . self::listText(Helper::toPersian((string)($Dev['Last_IP'] ?? ''))) . '</code> | 🕓 ' . self::listText($LastDev) . "\n";
+. "\n 🌐 آی پی: <code>" . self::listText(Helper::toPersian((string)($Dev['Last_IP'] ?? ''))) . '</code> | 🕓 ' . self::listText($LastDev) . "\n";
 }
 
 $CatLabel = match ($Category) {
@@ -884,7 +870,7 @@ if ($DevName !== '' && count($DeviceRows) > 1) {
 $Line .= ' | ' . self::listText($DevName);
 }
 if ($WhenText !== '') {
-$Line .= "\n   🕒 " . self::listText($WhenText);
+$Line .= "\n 🕒 " . self::listText($WhenText);
 }
 $Text .= $Line . "\n";
 }
@@ -1072,7 +1058,6 @@ $Clean = Helper::stripZwnj($Clean);
 return htmlspecialchars($Clean, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** بارگذاری فونت رسمی Vazirmatn و لوگوی برند برای فایل HTML آفلاین و یکپارچه. */
 private static function monitorBrandAssets(): array {
 static $Cache = null;
 if ($Cache !== null) {
@@ -1205,7 +1190,6 @@ return '<svg aria-hidden="true" focusable="false" style="position:absolute;width
 . '</defs></svg>';
 }
 
-/** ساخت گزارش کامل HTML برای رصد کل کاربران یا یک کاربر مشخص. */
 public static function renderMonitorHtmlReport(string $Scope = 'all'): array {
 self::ensureAppSchemaReady();
 if (class_exists('Scheduler') && method_exists('Scheduler', 'purgeUserActivityIfDue')) {
@@ -1896,7 +1880,6 @@ return [
 ];
 }
 
-/** تولید و ارسال فایل HTML رصد کاربران یا یک کاربر در تلگرام. */
 public static function userMonitorExportHtml(Context $Context, string $Scope = 'all'): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Scope = ($Scope === 'all' || preg_match('/^(t:[1-9][0-9]*|d:[1-9][0-9]*)$/D', $Scope) === 1) ? $Scope : 'all';
@@ -1967,7 +1950,6 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'مدیریت حساب کاربری', $Rows, 'مدیریت');
 }
 
-/** Global content policy editor for every app account. */
 public static function globalContentFilterMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -2004,7 +1986,6 @@ self::logMenuProblems('global_content_filter', $Rows);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-/** Toggle the global master switch or one globally enforced category. */
 public static function globalContentFilterToggle(Context $Context, string $Key): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Current = AppFilter::loadGlobal();
@@ -2033,7 +2014,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::globalContentFilterMenu($Context);
 }
 
-/** Paginated list of administrator-wide blocked domains. */
 public static function globalContentFilterDomainsMenu(Context $Context, int $Page = 0, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
@@ -2135,7 +2115,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::globalContentFilterDomainsMenu($Context, 0, '🧹تمام دامنه های سراسری پاک شدند.');
 }
 
-/** سازگاری با دکمه قدیمی پشتیبانی؛ بدون صفحه واسطه به تیکت ها می رود. */
 public static function supportMenu(Context $Context): void {
 self::ticketAdminMenu($Context);
 }
@@ -2149,7 +2128,6 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'مدیریت تعرفه و اشتراک', $Rows, 'مدیریت');
 }
 
-/** بررسی سلامت کیبورد و ثبت خطاها در لاگ؛ چیزی به کاربر نشان داده نمی شود. */
 private static function logMenuProblems(string $Screen, array $Rows): void {
 $Problems = Menu::problems($Rows);
 
@@ -2158,25 +2136,20 @@ error_log('[Umbrella-Bot][Menu-' . $Screen . '] ' . implode(' | ', $Problems));
 }
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function usersMenu(Context $Context): void {
 self::menu($Context);
 }
 
-/** مدیریت یکپارچه فهرست دستگاه های فعال برنامه و لغو مجوز ورود. */
 public static function appDevicesMenu(Context $Context, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Database = Database::getInstance();
 if (class_exists('AppSchema') && method_exists('AppSchema', 'deduplicateTrustedDevices')) {
 try { AppSchema::deduplicateTrustedDevices($Database); } catch (Throwable) {}
 }
-// سه دستگاه در هر صفحه: اطلاعات کامل و نام های بلند در محدودیت پیام تلگرام جا می شوند.
 $Page_Size = 3;
 $Total = (int)$Database->scalar('SELECT COUNT(*) FROM `App_Devices` WHERE `Is_Trusted` = 1', [], 0);
 $Page_Count = max(1, (int)ceil($Total / $Page_Size));
 $Page = max(0, min($Page, $Page_Count - 1));
-// نام و منشن از یک رکورد واحد می آیند. شناسه تلگرام اولویت دارد؛
-// شماره فقط وقتی شناسه نداریم و دقیقاً یک کاربر منطبق است استفاده می شود.
 $Rows = $Database->fetchAll(
 'SELECT `D`.`ID`, `D`.`Device_ID`, `D`.`Device_Name`, `D`.`Full_Name` AS `Device_Full_Name`, `D`.`User_UUID`, `D`.`Platform`, `D`.`Phone`, `D`.`Telegram_ID`, `D`.`Is_Trusted`, `D`.`First_Seen_At`, `D`.`Last_Seen_At`, `D`.`Last_IP`, `D`.`App_Version`, '
 . 'COALESCE('
@@ -2206,7 +2179,6 @@ $Text = Helper::adminGreeting($Context, 'مدیریت دستگاه های برن
 '🔐دکمه شماره دار هر دستگاه، مجوز ورود همان دستگاه را لغو می کند.',
 'ℹ️فهرست فقط شامل دستگاه های فعال و مجاز است؛ زمان آخرین فعالیت، زمان ثبت شده سرور است.',
 ]);
-// داده های دریافتی از دستگاه نباید قالب پیام یا لینک های آن را تغییر دهند.
 $Plain = static function (string $Value, int $Limit = 64): string {
 $Value = trim((string)preg_replace('/[\s\p{C}]+/u', ' ', $Value));
 $Value = mb_substr($Value, 0, $Limit);
@@ -2265,7 +2237,6 @@ self::logMenuProblems('app-devices', $Buttons);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text . Helper::adminFooter(), TelegramClient::inlineKeyboard($Buttons));
 }
 
-/** Separate destructive action; confirmation is bound to a snapshot watermark. */
 public static function deleteAllDevicesMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Db = Database::getInstance();
@@ -2287,7 +2258,6 @@ Menu::back('انصراف', 'admin_devices_delete_cancel:' . $Token), Menu::admin
 ]));
 }
 
-/** Preview either one row or this page's bounded batch; never delete on first tap. */
 public static function deleteDevicesPrompt(Context $Context, int $Id = 0, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Page = max(0, $Page);
@@ -2386,7 +2356,6 @@ Menu::back('لیست کاربران', 'admin_users_page:' . max(0, $Page)), Menu
 ]));
 }
 
-/** Finds the app UUID attached to a Telegram account without guessing between conflicting device rows. */
 private static function appUuidForUser(int $Telegram_Id, array $User): string {
 $Uuid = trim((string)($User['Client_ID'] ?? ''));
 if ($Uuid !== '' && $Uuid !== '_') return $Uuid;
@@ -2410,8 +2379,6 @@ private static function userAppOwnerWhere(int $Telegram_Id, string $Uuid): array
 $Parts = ['`Telegram_ID` = ?'];
 $Params = [$Telegram_Id];
 if ($Uuid !== '' && $Uuid !== '_') {
-// A UUID is only a fallback for legacy device rows without a Telegram owner;
-// never show or change a device whose Telegram_ID names a different person.
 $Parts[] = '((`Telegram_ID` IS NULL OR `Telegram_ID` = 0) AND `User_UUID` = ?)';
 $Params[] = $Uuid;
 }
@@ -2438,7 +2405,6 @@ TelegramClient::inlineKeyboard([Menu::back('تنظیمات برنامه کارب
 );
 }
 
-/** چهار قابلیت «دستگاه من» را برای یک حساب از طرف مدیر تنظیم می کند. */
 public static function userAppSettingsMenu(Context $Context, int $Id, int $List_Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
@@ -2484,7 +2450,6 @@ self::logMenuProblems('user-app-settings', $Rows);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-/** Personal content-filter editor for the selected user; global rules stay separate. */
 public static function userAppFilterMenu(Context $Context, int $Id, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
@@ -2714,7 +2679,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::userAppFilterDomainsMenu($Context, $Id, 0, '🧹تمام دامنه های سفارشی حذف شدند.');
 }
 
-/** Per-user direct-routing policy, shared with the signed-in app. */
 public static function userAppBypassMenu(Context $Context, int $Id, int $Page = 0, string $Notice = ''): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
@@ -2893,7 +2857,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::userAppBypassMenu($Context, $Id, 0, '🧹تمام مقصدهای سفارشی حذف شدند.');
 }
 
-/** Admin may set the user's Telegram confirmation preference; the global switch still takes precedence. */
 public static function userAppTwoStepToggle(Context $Context, int $Id, int $List_Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
@@ -2910,7 +2873,6 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, $Message);
 self::userAppSettingsMenu($Context, $Id, max(0, $List_Page));
 }
 
-/** Per-user list of trusted and revoked devices, with owner-scoped grant/revoke controls. */
 public static function userAppDevicesMenu(Context $Context, int $Id, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $User = $Id > 0 ? Repository::getUser($Id) : null;
@@ -3022,7 +2984,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::userAppDevicesMenu($Context, $Id, max(0, $Page));
 }
 
-/** تغییر مجوز یک دستگاه؛ شناسه کامل به کاربر نمایش داده نمی شود. */
 public static function toggleAppDevice(Context $Context, string $Device_Prefix, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Prefix = preg_replace('/[^A-Za-z0-9_-]/', '', $Device_Prefix) ?? '';
@@ -3065,7 +3026,6 @@ if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context-
 self::appDevicesMenu($Context, $Page);
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function systemMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -3250,10 +3210,6 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::menu($Context);
 }
 
-/**
- * تنظیمات کانفیگ اضطراری که از پنل مدیریت می شوند. مقادیر فایل تنظیمات
- * همچنان به عنوان مقدار پیش فرض حفظ می شوند.
- */
 public static function configMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -3319,13 +3275,11 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '✅کانفی
 self::configMenu($Context);
 }
 
-/** Retire an input flow already open in an older bot message. */
 private static function retireEmergencyUrlInput(Context $Context): void {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 self::configMenu($Context);
 }
 
-/** Subscription prices and the limits of the custom plan. */
 public static function pricingMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -3373,7 +3327,6 @@ self::logMenuProblems('pricing', $Markup);
 self::renderCfgScreen($Context, $Text, $Markup);
 }
 
-/** Support link, channel link and channel id. */
 public static function linksMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -3408,7 +3361,6 @@ self::logMenuProblems('links', $Markup);
 self::renderCfgScreen($Context, $Text, $Markup);
 }
 
-/** Asks for the new value of one CFG_KEYS entry. */
 public static function cfgStart(Context $Context, string $Key): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Key = trim($Key);
@@ -3547,7 +3499,6 @@ Repository::logAdminAction($Context->UserId, 'cfg_' . $Key, null, 'value=' . mb_
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅«{$Meta['label']}» ثبت شد:\n<code>{$Stored}</code>" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('تنظیمات', $Meta['screen'] === 'pricing' ? 'cfg_pricing' : 'cfg_links')));
 }
 
-/** The value in use for one CFG_KEYS entry, formatted for a prompt. */
 private static function cfgCurrent(string $Key): string {
 switch ($Key) {
 case 'Plan_Price_1': case 'Plan_Price_2': case 'Plan_Price_3': case 'Plan_Price_6': case 'Plan_Price_12':
@@ -3566,7 +3517,6 @@ default: return '—';
 }
 }
 
-/** Edits the current message when a callback came from it, else sends a new one. */
 private static function renderCfgScreen(Context $Context, string $Text, array $Markup): void {
 $Markup = TelegramClient::inlineKeyboard($Markup);
 
@@ -3581,7 +3531,6 @@ return;
 TelegramClient::sendMessage($Context->ChatId, $Text, $Markup);
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function reportMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -3673,7 +3622,6 @@ if ($Buffer !== '') $Chunks[] = $Buffer;
 return $Chunks === [] ? [$Text] : $Chunks;
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function smsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -3980,7 +3928,6 @@ TelegramClient::inlineKeyboard(Menu::adminNav('اعلان داخل برنامه'
 );
 }
 
-/** فهرست همه اعلان های تبلیغاتی؛ هر مورد با یک دکمه قابل ویرایش است. */
 public static function promoAnnouncementMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -4609,7 +4556,6 @@ Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function serverConfig(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -4620,17 +4566,14 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'مدیریت سرور', $Rows, 'مدیریت');
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function serverHealthMenu(Context $Context): void {
 self::serverConfig($Context);
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function serverSyncMenu(Context $Context): void {
 self::serverConfig($Context);
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function serverClientsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -4640,7 +4583,6 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'مدیریت کلاینت', $Rows, 'مدیریت');
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function databaseMenu(Context $Context): void {
 self::systemMenu($Context);
 }
@@ -4658,7 +4600,6 @@ $Port = (int)($Config['port'] ?? 3306);
 $Dbname = (string)($Config['database'] ?? '');
 $User = (string)($Config['user'] ?? '');
 $Pass = (string)($Config['password'] ?? '');
-// Temporary directory outside the web root so a dump can never be downloaded.
 $Backup_Dir = sys_get_temp_dir() . '/umbrella_backups';
 
 if (!is_dir($Backup_Dir)) {
@@ -4893,7 +4834,6 @@ TelegramClient::sendMessage($Context->ChatId, "🔽ادامه رتبه بندی:
 }
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function serverNotifyMenu(Context $Context): void {
 self::smsMenu($Context);
 }
@@ -4956,8 +4896,6 @@ $Diff_Seconds = time() - $Last_Ts;
 
 if ($Diff_Seconds < 0) continue;
 if ($Diff_Seconds < ($Threshold_Days * 86400)) continue;
-// A block can happen while the live panel is being queried; discard that
-// account before it enters the preview batch as well as filtering the query.
 $Fresh_User = Repository::getUser($User_ID);
 if (!is_array($Fresh_User) || $Fresh_User === [] || (int)($Fresh_User['Is_Blocked'] ?? 1) !== 0) continue;
 $Users_List[] = [
@@ -5299,7 +5237,6 @@ Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function creditMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -5309,7 +5246,6 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'مدیریت اعتبار', $Rows, 'مدیریت');
 }
 
-/** دسته مدیریت یا مسیر سازگار با دکمه های قدیمی. */
 public static function crimes(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
@@ -5376,7 +5312,6 @@ Menu::rows([
 )));
 }
 
-
 public static function startInput(Context $Context, string $State, string $Prompt): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => $State]);
@@ -5399,8 +5334,6 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:notify_broadcast_text', 'Broadcast_Mode' => $Mode]);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . $Prompt . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک همگانی', 'ارسال پیامک همگانی اول')));
 }
-
-
 
 public static function toggleRobot(Context $Context, bool $On): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
@@ -5445,7 +5378,6 @@ $Flow === 'admin:app_push_text' => self::appPushText($Context, $Text),
 $Flow === 'admin:expire_uid' => self::manualExpire($Context, trim($Text)),
 $Flow === 'admin:version_number' => self::versionNumber($Context, trim($Text)),
 $Flow === 'admin:version_changes' => self::versionChanges($Context, $Text),
-// Old conversations are safely retired without saving a URL.
 $Flow === 'admin:emergency_url' => self::retireEmergencyUrlInput($Context),
 str_starts_with($Flow, 'admin:cfg:') => self::cfgSave($Context, substr($Flow, strlen('admin:cfg:')), $Text),
 $Flow === 'admin:ticket_reply_text' => self::ticketAdminReplySend($Context, trim($Text)),
@@ -5473,12 +5405,6 @@ Menu::adminHome(),
 ]));
 }
 
-/**
- * پیدا کردن کاربر از شناسه یا شماره موبایل.
- *
- * `$BackTo` مقصد دکمه بازگشت به منوی قبل است. `$Back_Label` فقط برای سازگاری با
- * فراخوانی های قدیمی نگه داشته شده و دیگر استفاده نمی شود.
- */
 private static function resolveTarget(Context $Context, string $Target_Input, string $BackTo = 'مدیریت', string $Back_Label = 'منوی مدیریت'): ?array {
 unset($Back_Label);
 $Target_Input = trim($Target_Input);
@@ -6063,10 +5989,6 @@ $Delete_Response = ServerClient::deleteUser($Client_ID);
 $Delete_Status = (int)($Delete_Response['StatusCode'] ?? 0);
 $Panel_Already_Missing = $Delete_Status === 404;
 
-// A 404 is an idempotent delete: the remote account is already absent, so
-// still clear its local bot profile and revoke any app sessions. Other
-// non-2xx responses (including transport failures with status 0) must not
-// discard local data while the panel's state is uncertain.
 if (!$Panel_Already_Missing && ($Delete_Status < 200 || $Delete_Status >= 300)) {
 $Delete_Error = trim((string)($Delete_Response['Body'] ?? ''));
 if ($Delete_Error === '') $Delete_Error = trim((string)($Delete_Response['Error'] ?? ''));
@@ -6172,7 +6094,6 @@ private static function notifyUser(Context $Context, string $Message): void {
 self::sendSingleMessage($Context, $Message, 'اطلاع رسانی اول');
 }
 
-/** چهار روش مشترک برای پیام تکی، همگانی، اطلاع رسانی و گزارش کاربران غیرفعال. */
 private static function deliveryMenu(Context $Context, string $Scope, string $Title): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -6205,7 +6126,6 @@ private static function deliveryModeLabel(string $Mode): string {
 return match ($Mode) { 'telegram' => 'تلگرام', 'sms' => 'پیامک', 'app' => 'نرم افزار/ اپلیکیشن', 'all' => 'همه موارد', 'both' => 'تلگرام و پیامک', default => 'نامعتبر' };
 }
 
-/** شکست یک روش، ارسال روش های دیگر را متوقف نمی کند. برنامه فقط صف می شود. */
 private static function deliverMessage(array $User, string $Message, string $Mode, int $AdminId): array {
 $Result = [];
 $UserId = (int)($User['Telegram_ID'] ?? 0);
@@ -6343,13 +6263,6 @@ public static function singleSmsMenu(Context $Context): void {
 self::deliveryMenu($Context, 'single', 'ارسال پیامک تکی');
 }
 
-/**
- * Pushes a message to the desktop app of one user, or to every device.
- *
- * The app polls `app/notifications` with its device token, so a row in
- * `App_Notifications` is what makes the message appear — the bot never has to
- * reach the device directly.
- */
 public static function appPushStart(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -6361,7 +6274,6 @@ Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
 }
 
-/** Second step: the admin sends the actual text. */
 public static function appPushTarget(Context $Context, string $Input): void {
 if (!$Context->isAdmin()) { return; }
 
@@ -6408,7 +6320,6 @@ TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع
 . '📝 حالا متن پیام را بفرستید؛ برای دستگاه های کاربر ' . $Label . ' ارسال می شود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
 }
 
-/** Third step: stores (and queues) the message. */
 public static function appPushText(Context $Context, string $Text): void {
 if (!$Context->isAdmin()) { return; }
 
@@ -6437,13 +6348,6 @@ TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع
 . $Notice . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
 }
 
-/**
- * Writes the notification rows and returns how many devices it targets.
- *
- * Rows are always per device: `Delivered_At` is stamped when a device picks
- * its own message up, so a shared row (Device_ID NULL) would vanish for every
- * later device after the first one polled it.
- */
 private static function ensureAppSchemaReady(): void {
 static $Checked = false;
 if ($Checked) return;
@@ -6467,7 +6371,6 @@ if ($Configured > 0) $Ids[] = $Configured;
 return array_values(array_unique($Ids));
 }
 
-/** Panel UUIDs tied to admin Telegram accounts, including devices not yet backfilled. */
 private static function administratorClientUuids(array $Admin_Ids): array {
 $Uuids = [];
 foreach ($Admin_Ids as $Id) {
@@ -6562,7 +6465,6 @@ $Database->execute('INSERT INTO `App_Notifications` (`User_UUID`, `Device_ID`, `
 try { Repository::logAdminAction($Admin_ID, 'app_push_user_deferred', $Target_Telegram_ID > 0 ? $Target_Telegram_ID : null, null); } catch (Throwable) {}
 return 1;
 }
-// هیچ مقصدی برای این کاربر وجود ندارد؛ پیام خصوصی نباید همگانی شود.
 return 0;
 }
 
@@ -6583,7 +6485,6 @@ try { Repository::logAdminAction($Admin_ID, 'app_push_all_devices', null, mb_sub
 return count($Rows);
 }
 
-/** «📣تلگرام + برنامه همزمان» — one text, Telegram and the app. */
 public static function notifyAllStart(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -6598,7 +6499,6 @@ Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
 }
 
-/** Sends one message to every Telegram user and every trusted app device. */
 public static function broadcastTelegramAndApp(Context $Context, string $Text): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -6661,7 +6561,6 @@ Menu::adminNav('تلگرام و برنامه', 'notify_all_start')
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع به تلگرام و برنامه') . "📣ارسال همزمان انجام شد.\n{$Summary}" . Helper::adminFooter(), TelegramClient::inlineKeyboard($Markup));
 }
 
-/** «📱مجوز دستگاه کاربران» — ask which account. */
 public static function deviceLimitMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -6678,7 +6577,6 @@ Menu::back('منوی قبلی', 'admin_devices_menu'), Menu::adminHome(),
 ]));
 }
 
-/** «🛡تأیید دومرحله ای» — کنترل سراسری تایید دومرحله ای برنامه از پنل مدیریت. */
 public static function twoStepMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -6724,7 +6622,6 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, $Message, false);
 self::twoStepMenu($Context);
 }
 
-/** Second step: show the current state and let the admin pick the new cap. */
 public static function deviceLimitTarget(Context $Context, string $Input): void {
 if (!$Context->isAdmin()) { return; }
 
@@ -6780,7 +6677,6 @@ Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:device_limit_p
 TelegramClient::sendMessage($Context->ChatId, $Text . "\n🔢یک عدد از ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
 }
 
-/** دومین گام، وقتی مدیر تعداد را تایپ می کند (به جای انتخاب از دکمه ها). */
 private static function deviceLimitPickInput(Context $Context, string $Text): void {
 $Session = Repository::getUserSession($Context->UserId);
 $Telegram_Id = (int)($Session['Temp_UID'] ?? 0);
@@ -6791,7 +6687,6 @@ self::deviceLimitMenu($Context);
 return;
 }
 
-// Accept both Persian and ASCII digits; never silently clamp an invalid value.
 if (!preg_match('/^[0-9]{1,2}$/D', $Number) || (int)$Number < 1 || (int)$Number > 99) {
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "⚠️فقط عددی بین ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
 return;
@@ -6800,7 +6695,6 @@ return;
 self::deviceLimitSet($Context, (int)$Number);
 }
 
-/** Third step: persist the choice. */
 public static function deviceLimitSet(Context $Context, int $Max): void {
 if (!$Context->isAdmin()) { return; }
 
@@ -7122,7 +7016,6 @@ Menu::adminHome(),
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-/** همگام سازی کامل دیتابیس ربات با سرور: تایید قبل از اجرا. */
 public static function askFullServerSync(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
@@ -7143,13 +7036,11 @@ $Rows = array_merge($Rows, Menu::adminNav('منوی قبلی', 'منوی سیس�
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-/** همگام سازی کامل: ابتدا افزودن و بروزرسانی از سرور (بدون حذف)، سپس پاک سازی حساب های نامعتبر محلی. */
 public static function runFullServerSync(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال همگام سازی...', false);
 }
-// زیرمنوی نتیجه: زیر بخش مدیریت دیتابیس، با دکمه اجرای دوباره و بازگشت به همان بخش.
 $SubMenu = Menu::rows([
 [['🔁همگام سازی دوباره', 'admin_db_full_sync']],
 ]);
@@ -7164,10 +7055,8 @@ TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام
 return;
 }
 
-// مرحله ۱: افزودن و بروزرسانی کاربران سرور. این تابع هیچ حذفی انجام نمی دهد.
 self::autoUpdateAllUsers($Context);
 
-// مرحله ۲: پاک سازی حساب های محلی که دیگر در سرور نیستند.
 $Prune = self::pruneLocalUsersMissingOnServer($Fetch['ids']);
 if ($Prune['aborted'] !== '') {
 $Body = "⚠️" . $Prune['aborted'] . "\n➖➖➖➖➖➖➖➖➖\n"
@@ -7181,7 +7070,6 @@ $Body = "✅همگام سازی کامل با سرور انجام شد.\n➖➖�
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور') . $Body . Helper::adminFooter(), $Nav);
 }
 
-/** @return array{error:string, ids:array<string,bool>} */
 private static function fetchServerUserIdsForSync(): array {
 $Response = ServerClient::listUsers(3, 30);
 $Status = (int)($Response['StatusCode'] ?? 0);
@@ -7204,14 +7092,6 @@ return ['error' => 'هیچ شناسه کلاینتی در فهرست سرور ن
 return ['error' => '', 'ids' => $Ids];
 }
 
-/**
- * حساب هایی را که شناسه کلاینت آن ها در سرور نیست پاک می کند (همان فیلدهای مسیر حذف کاربر).
- * حساب ها با شناسه کلاینت پاک می شوند، پس ردیف بدون شناسه تلگرام هم حذف می شود.
- * تراکنش ها و سوابق مالی دست نمی خورند.
- *
- * @param array<string,bool> $ServerIds
- * @return array{checked:int, removed:int, failed:int, aborted:string}
- */
 private static function pruneLocalUsersMissingOnServer(array $ServerIds): array {
 $Result = ['checked' => 0, 'removed' => 0, 'failed' => 0, 'aborted' => ''];
 try {
@@ -7233,7 +7113,6 @@ $Orphans[] = ['Telegram_ID' => (int)($Row['Telegram_ID'] ?? 0), 'Client_ID' => $
 }
 if ($Orphans === []) return $Result;
 
-// ایمنی: اگر بیش از نیمی از حساب ها در سرور نباشند، فهرست سرور احتمالاً ناقص است.
 if (count($Orphans) * 2 > max(1, $Result['checked'])) {
 $Result['aborted'] = 'بیش از نیمی از حساب های ربات در فهرست سرور نبودند؛ برای ایمنی هیچ حسابی پاک نشد.';
 return $Result;
@@ -8025,8 +7904,6 @@ if ($Server_Last_Online !== ''
 && $Server_Last_Online !== '0001-01-01 00:00:00'
 && $Server_Last_Online !== '0000-00-00 00:00:00') {
 try {
-// The panel's documented last_online format is timezone-less SQL datetime;
-// parse it as Tehran unless an explicit RFC3339/UTC offset is present.
 $Lo_Stamp = Helper::parseServerTimeSafe($Server_Last_Online);
 if ($Lo_Stamp > 0) {
 $Lo_Tehran = (new DateTimeImmutable('@' . $Lo_Stamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
@@ -8214,8 +8091,6 @@ $Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده ه�
 . "➖➖➖➖➖➖➖➖➖\n"
 . "✅*تمام مقادیر در دیتابیس ذخیره شدند.*";
 
-// The 4096-character limit would cut the footer off mid-way, so the body is
-// trimmed first and the standard footer is added after it.
 $Detail_Text = mb_substr($Detail_Text, 0, 3800) . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Detail_Text, TelegramClient::inlineKeyboard($Single_Action_Nav));
 
@@ -8333,7 +8208,6 @@ self::logMenuProblems('tickets', $Buttons);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Buttons));
 }
 
-/** سازگاری با دکمه های قدیمی: هدایت به صفحه یکپارچه مدیریت تیکت ها. */
 public static function ticketAdminList(Context $Context): void {
 self::ticketAdminMenu($Context);
 }

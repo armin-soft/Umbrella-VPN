@@ -368,7 +368,6 @@ void main() {
           },
         ],
       };
-      // در کانال پایدار نسخه بتا نادیده گرفته می شود، اما در کانال بتا پذیرفته می شود.
       expect(
         UpdateService.parseGithubRelease(
           betaPayload,
@@ -629,7 +628,6 @@ void main() {
         expect(malformedDigest, isNull);
         expect(digestlessRequests, 0);
 
-        // نشانی غیرامن http باید پیش از شبکه رد شود.
         final File? insecure = await okService.download(
           UpdateInfo(
             version: '1.0.40',
@@ -642,7 +640,6 @@ void main() {
         );
         expect(insecure, isNull);
 
-        // چک سام نامعتبر باید رد و فایل پاک شود.
         final File? badFile = await okService.download(
           UpdateInfo(
             version: '1.0.40',
@@ -656,7 +653,6 @@ void main() {
         );
         expect(badFile, isNull);
 
-        // لغو دانلود جریانی باید فوری عمل کند.
         bool cancelFlag = false;
         final UpdateService cancelService = UpdateService(
           client: _StreamingMockClient((_) async {
@@ -824,7 +820,6 @@ void main() {
       final String auth =
           File('lib/state/auth_controller.dart').readAsStringSync();
 
-      // هیچ منو یا دکمه همگام سازی و بروزرسانی دستی باقی نمانده است.
       expect(account.contains('همگام سازی با تلگرام'), isFalse);
       expect(account.contains('اتصال و سینک حساب'), isFalse);
       expect(account.contains('_refreshFromServer'), isFalse);
@@ -842,7 +837,6 @@ void main() {
       expect(connect.contains('به روز رسانی آی پی'), isFalse);
       expect(connect.contains('Icons.refresh_rounded'), isFalse);
 
-      // چرخه همگام سازی کاملاً خودکار در تمام بخش ها فعال است.
       expect(auth.contains('Future<void> autoSync('), isTrue);
       expect(shell.contains('_triggerAutoSync'), isTrue);
       expect(account.contains('_autoSyncTimer'), isTrue);
@@ -852,7 +846,6 @@ void main() {
     });
 
     test('QuickConnectionPanel، اشتراک گذاری LAN با QR و تنظیمات شش بخشی کامل کار می کنند', () {
-      // ۱. ساخت رمز، لینک SOCKS5، لینک تلگرام و داده QR اشتراک گذاری LAN
       final String generated = LanSharing.generateSecret();
       expect(RegExp(r'^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$').hasMatch(generated), isTrue);
       expect(LanSharing.isValidPassword(''), isTrue);
@@ -883,7 +876,6 @@ void main() {
       expect(tg.contains('port=12338'), isTrue);
       expect(tg.contains('pass=MySecret-99'), isTrue);
 
-      // ۲. ذخیره، بازیابی و خروجی JSON تمام گزینه های ۶ بخش به موتور 5.9.11
       final AppSettings configured = const AppSettings().copyWith(
         mixedPort: 14080,
         localProxyInVpn: false,
@@ -978,7 +970,6 @@ void main() {
       expect(tls['enable-padding'], isTrue);
       expect(tls['padding-size'], '1100-1400');
 
-      // سنجش پینگ ایزوله هرگز پورت اشتراک LAN یا رمز یا FakeDNS را باز نمی کند.
       final Map<String, dynamic> probeJson = UmbrellaCore.settingsJson(
         tun: false,
         systemProxy: false,
@@ -991,7 +982,6 @@ void main() {
       expect(probeJson['local-proxy-auth'], isFalse);
       expect(probeJson['enable-fake-dns'], isFalse);
 
-      // ۳. امنیت بیشتر و رفع فیلتر پروکسی دوحالته (mutually exclusive) هستند.
       final ChainSettings extra =
           restored.chain.activateExtraSecurity(ChainTransport.psiphon);
       expect(extra.position, ChainPosition.extraSecurity);
@@ -999,7 +989,6 @@ void main() {
       expect(extra.validationError, isNull);
       expect(extra.deactivate().position, ChainPosition.off);
 
-      // ۴. بررسی وجود دیالوگ QR و شش دسته صفحه تنظیمات
       final String qrDialog =
           File('lib/ui/widgets/lan_sharing_dialog.dart').readAsStringSync();
       expect(qrDialog.contains('QrImageView('), isTrue);
@@ -1010,7 +999,6 @@ void main() {
     });
 
     test('تمامی متون برنامه فارسی، بدون نیم فاصله و با ارقام فارسی هستند', () {
-      // ۱. هیچ نویسه نیم فاصله (U+200C) در کل کد برنامه و پلاگین بومی وجود ندارد.
       final List<FileSystemEntity> sourceFiles = <FileSystemEntity>[
         ...Directory('lib').listSync(recursive: true),
         ...Directory('packages/umbrella_native/windows')
@@ -1033,7 +1021,6 @@ void main() {
         );
       }
 
-      // ۲. Fa.num ارقام لاتین و عربی را به فارسی تبدیل و نیم فاصله را حذف می کند.
       expect(Fa.num('1234567890'), '۱۲۳۴۵۶۷۸۹۰');
       expect(Fa.num('٠١٢٣٤٥٦٧٨٩'), '۰۱۲۳۴۵۶۷۸۹');
       expect(Fa.num('می\u200Cشود 2026'), 'می شود ۲۰۲۶');
@@ -1106,7 +1093,6 @@ void main() {
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
       expect(AppConfig.versionPhrase, contains('۱٫۰٫۸'));
 
-      // ۳. تمام برچسب های نمایشی مدل ها فارسی خالص، بدون لاتین، بدون رقم لاتین و بدون نیم فاصله اند.
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
       final List<String> allLabels = <String>[
         for (final DnsDomainStrategy s in DnsDomainStrategy.values) s.label,
@@ -1152,7 +1138,6 @@ void main() {
         );
       }
 
-      // ۴. بازه های عددی با ارقام فارسی اعتبارسنجی می شوند و به هسته ASCII می دهند.
       expect(TlsTricksSettings.isValidRange('۱۰-۱۰۰'), isTrue);
       final Map<String, dynamic> tlsCore = const TlsTricksSettings(
         enableFragment: true,
@@ -1165,12 +1150,10 @@ void main() {
       expect(tlsCore['fragment-sleep'], '30-150');
       expect(tlsCore['padding-size'], '1100-1400');
 
-      // ۵. رمز اشتراک LAN فقط از ارقام ساخته می شود تا نمایش فارسی و کپی ASCII داشته باشد.
       final String generated = LanSharing.generateSecret();
       expect(RegExp(r'^\d{4}-\d{4}$').hasMatch(generated), isTrue);
       expect(RegExp(r'^[۰-۹]{4}-[۰-۹]{4}$').hasMatch(Fa.num(generated)), isTrue);
 
-      // ۶. پنل اتصال حالت ثابت TUN را نشان می دهد و انتخابگر حالت ندارد.
       final String quickPanel =
           File('lib/ui/widgets/quick_connection_panel.dart').readAsStringSync();
       expect(quickPanel.contains('_expanded'), isFalse);
@@ -1197,7 +1180,6 @@ void main() {
       expect(lanDialog.contains('MenuAnchor('), isTrue);
       expect(lanDialog.contains('_DialogModeSwitch'), isFalse);
 
-      // ۷. همه حالت ها و منوهای شبکه آیکون اختصاصی دارند.
       for (final DnsDomainStrategy s in DnsDomainStrategy.values) {
         expect(s.icon.codePoint, greaterThan(0));
       }
@@ -1257,7 +1239,6 @@ void main() {
       );
       expect(iss, contains('ClearLoopbackProxy'));
 
-      // تمام آیکون های کوچک ویزارد نصب باید ۳۲ بیتی BGRA با گوشه های کاملا شفاف باشند.
       for (final (String file, int expectedSize) in <(String, int)>[
         ('installer/wizard-small.bmp', 55),
         ('installer/wizard-small-150.bmp', 83),
@@ -1288,7 +1269,6 @@ void main() {
         expect(alphaAt(w ~/ 2, h ~/ 2), 255, reason: '$file center');
       }
 
-      // نسخه Runner.rc و THIRD-PARTY-NOTICES و سربرگ اصلی صفحه درباره.
       final String runnerRc =
           File('windows/runner/Runner.rc').readAsStringSync();
       expect(runnerRc, contains('FILEVERSION 1,0,8,0'));

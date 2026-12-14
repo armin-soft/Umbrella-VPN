@@ -13,17 +13,11 @@ import '../../core/utils.dart';
 import '../../models/models.dart';
 import 'common.dart';
 
-/// مدیریت زمان بندی و نمایش گفت و گوی اعلان پویا / دعوت به کانال رسمی تلگرام آمبرلا.
-///
-/// به صورت پویا از پنل ادمین ربات تلگرام قابل تنظیم است و در صورت عدم تغییر
-/// یا آفلاین بودن، از اعلان پیش فرض دعوت به کانال رسمی با چرخه ۷ روزه استفاده می کند.
 class TelegramChannelPrompt {
   const TelegramChannelPrompt._();
 
-  /// فاصله بین هر دو نمایش پیاپی اعلان عضویت در کانال تلگرام.
   static const Duration repeatInterval = Duration(days: 7);
 
-  /// زمان آخرین نمایش ذخیره شده در انبار محلی (یا `null` اگر هنوز نمایش نشده).
   static DateTime? readLastShown({LocalStore? store}) {
     final LocalStore target = store ?? LocalStore.instance;
     final String? raw = target.read(StoreKeys.telegramChannelPromptAt)?.trim();
@@ -37,7 +31,6 @@ class TelegramChannelPrompt {
     return DateTime.fromMillisecondsSinceEpoch(epochMs, isUtc: true);
   }
 
-  /// ثبت زمان نمایش اعلان در انبار محلی (رشته ۶۴ بیتی بر پایه ساعت جهانی).
   static Future<void> markShown({
     DateTime? at,
     LocalStore? store,
@@ -56,7 +49,6 @@ class TelegramChannelPrompt {
     }
   }
 
-  /// بررسی موعد نمایش بر پایه تنظیمات پویای اعلان دریافت شده از ربات تلگرام.
   static Future<bool> isAnnouncementDue(
     AppAnnouncement announcement, {
     DateTime? now,
@@ -103,7 +95,6 @@ class TelegramChannelPrompt {
     return (current.millisecondsSinceEpoch - shownAtMs) >= requiredMs;
   }
 
-  /// باز کردن نشانی دکمه اعلان پویا (تلگرام مستقیم یا مرورگر پیش فرض).
   static Future<bool> openActionUrl(
     String rawUrl, {
     Future<bool> Function(Uri uri)? canLaunch,
@@ -144,8 +135,6 @@ class TelegramChannelPrompt {
     }
   }
 
-  /// اگر ساعت سیستم به عقب برگشته باشد، مبدا ذخیره شده را به زمان جاری اصلاح
-  /// می کند تا چرخه هفت روزه هرگز قفل نشود.
   static Future<DateTime?> normalizeClockSkewIfNeeded({
     DateTime? now,
     LocalStore? store,
@@ -162,7 +151,6 @@ class TelegramChannelPrompt {
     return lastShown;
   }
 
-  /// آیا اکنون زمان نمایش اعلان عضویت در کانال فرارسیده است؟
   static bool isDue({required DateTime? lastShownAt, DateTime? now}) {
     if (lastShownAt == null) {
       return true;
@@ -175,8 +163,6 @@ class TelegramChannelPrompt {
     return current.difference(baseline) >= repeatInterval;
   }
 
-  /// باز کردن کانال رسمی تلگرام: ابتدا در اپلیکیشن تلگرام اندروید و در غیر
-  /// این صورت در مرورگر پیش فرض سیستم.
   static Future<bool> openChannel({
     Future<bool> Function(Uri uri)? canLaunch,
     Future<bool> Function(Uri uri, LaunchMode mode)? launch,
@@ -195,7 +181,6 @@ class TelegramChannelPrompt {
         }
       }
     } catch (_) {
-      // اگر باز کردن مستقیم اپلیکیشن تلگرام ممکن نبود، از لینک وب باز می شود.
     }
 
     try {
@@ -205,7 +190,6 @@ class TelegramChannelPrompt {
     }
   }
 
-  /// نمایش گفت و گوی اعلان/عضویت و ثبت هم زمان تاریخ نمایش.
   static Future<bool> show(
     BuildContext context, {
     DateTime? now,
@@ -269,7 +253,6 @@ class TelegramChannelPrompt {
     return joined ?? false;
   }
 
-  /// بررسی موعد نمایش بر پایه اعلان پویای دریافتی از سرور (مدیریت شده در ربات).
   static Future<bool> showAnnouncementIfDue(
     BuildContext context, {
     required AppAnnouncement announcement,
@@ -288,7 +271,6 @@ class TelegramChannelPrompt {
     );
   }
 
-  /// بررسی موعد ۷ روزه یا زمان بندی اعلان پویای ربات و نمایش خودکار گفت و گو.
   static Future<bool> showIfDue(
     BuildContext context, {
     DateTime? now,
@@ -330,7 +312,6 @@ class TelegramChannelPrompt {
   }
 }
 
-/// گفت و گوی دعوت به کانال رسمی تلگرام / اعلان پویای آمبرلا با پالت رنگی اختصاصی.
 class TelegramChannelDialog extends StatefulWidget {
   const TelegramChannelDialog({
     super.key,
@@ -340,7 +321,6 @@ class TelegramChannelDialog extends StatefulWidget {
     this.animate = true,
   });
 
-  /// گرادیان سربرگ کارت بر پایه پالت فعال آمبرلا (روشن یا تاریک).
   static List<Color> headerGradientFor(
     UmbrellaColors colors,
     Brightness brightness,
@@ -799,7 +779,6 @@ class _TelegramHeader extends StatelessWidget {
   }
 }
 
-/// حلقه های هم مرکز نرم پشت آیکون کانال با حرکت تنفسی ملایم.
 class _TelegramRingsPainter extends CustomPainter {
   const _TelegramRingsPainter({
     required this.phase,
@@ -828,7 +807,6 @@ class _TelegramRingsPainter extends CustomPainter {
   }
 }
 
-/// نوار فشرده و قابل بستن برای نمایش اعلان تبلیغاتی در صفحه اصلی اتصال.
 class PromoBannerBar extends StatelessWidget {
   const PromoBannerBar({
     super.key,
@@ -861,7 +839,6 @@ class PromoBannerBar extends StatelessWidget {
     );
     final double thumbSize = dense ? 40 : 48;
     final bool showAction = promo.hasButton && onAction != null;
-    // متن بزرگ (بیش از ۱۳۰٪) دکمه را زیر متن می برد؛ این آستانهٔ متن است، نه breakpoint صفحه.
     final bool largeText = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
 
     final Widget actionButton = ConstrainedBox(
@@ -976,8 +953,6 @@ class PromoBannerBar extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
-              // در عرض کم یا با متن بزرگ، دکمهٔ اقدام زیر متن قرار می گیرد
-              // تا عنوان و توضیح عرض کافی داشته باشند (بازچینی برای WCAG 1.4.4).
               final bool stacked =
                   showAction && (box.maxWidth < 300 || largeText);
               final Widget thumb = _PromoThumbnail(
@@ -1097,11 +1072,9 @@ class _PromoThumbnail extends StatelessWidget {
   }
 }
 
-/// مدیریت زمان بندی و نمایش گفت و گوی اعلان تبلیغاتی هم شکل کارت کانال رسمی.
 class PromoAnnouncementPrompt {
   const PromoAnnouncementPrompt._();
 
-  /// ثبت زمان آخرین نمایش گفت و گوی اعلان تبلیغاتی در انبار محلی.
   static Future<void> markShown({
     DateTime? at,
     LocalStore? store,
@@ -1121,7 +1094,6 @@ class PromoAnnouncementPrompt {
     await target.writeJson(key, state);
   }
 
-  /// بررسی موعد نمایش خودکار گفت و گوی اعلان تبلیغاتی بر پایه تنظیمات ربات.
   static Future<bool> isPromoDue(
     PromoAnnouncement promo, {
     DateTime? now,
@@ -1155,7 +1127,6 @@ class PromoAnnouncementPrompt {
     return (current.millisecondsSinceEpoch - shownAtMs) >= requiredMs;
   }
 
-  /// نمایش گفت و گوی کامل اعلان تبلیغاتی همراه با ثبت زمان نمایش.
   static Future<bool> show(
     BuildContext context, {
     required PromoAnnouncement promo,
@@ -1224,7 +1195,6 @@ class PromoAnnouncementPrompt {
     return acted ?? false;
   }
 
-  /// بررسی موعد نمایش و باز کردن خودکار گفت و گوی اعلان تبلیغاتی.
   static Future<bool> showIfDue(
     BuildContext context, {
     required PromoAnnouncement promo,

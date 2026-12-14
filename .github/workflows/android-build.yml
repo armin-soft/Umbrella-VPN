@@ -225,8 +225,6 @@ jobs:
             } > android/key.properties
             echo 'Release signing configured from secrets.'
           else
-            # Never fall back to Android Debug keystore on release artifacts because
-            # Play Protect and mobile AV engines flag CN=Android Debug APKs.
             gen_pass=$(openssl rand -hex 20)
             rm -f android/app/umbrella-release.jks
             keytool -genkeypair -v \

@@ -129,19 +129,16 @@ void main() {
     test('در اولین اجرا بلافاصله نمایش داده می شود و سپس فقط پس از ۷ روز کامل تکرار می شود', () async {
       final DateTime t0 = DateTime.utc(2026, 11, 17, 12, 0, 0);
 
-      // نخستین اجرا: هیچ سابقه ای ذخیره نشده -> باید نمایش داده شود.
       expect(TelegramChannelPrompt.readLastShown(), isNull);
       expect(
         TelegramChannelPrompt.isDue(lastShownAt: null, now: t0),
         isTrue,
       );
 
-      // ثبت اولین نمایش.
       await TelegramChannelPrompt.markShown(at: t0);
       final DateTime? saved = TelegramChannelPrompt.readLastShown();
       expect(saved, t0);
 
-      // پیش از ۷ روز کامل: نباید نمایش داده شود.
       for (final Duration delta in <Duration>[
         Duration.zero,
         const Duration(minutes: 5),
@@ -157,7 +154,6 @@ void main() {
         );
       }
 
-      // راس ۷ روز و پس از آن: باید نمایش داده شود.
       final DateTime t1 = t0.add(const Duration(days: 7));
       expect(
         TelegramChannelPrompt.isDue(lastShownAt: saved, now: t1),
@@ -171,7 +167,6 @@ void main() {
         isTrue,
       );
 
-      // ثبت نمایش دوم و بررسی چرخه ۷ روزه بعدی.
       await TelegramChannelPrompt.markShown(at: t1);
       final DateTime? saved2 = TelegramChannelPrompt.readLastShown();
       expect(
@@ -207,7 +202,6 @@ void main() {
         isTrue,
       );
 
-      // مقدار خراب در انبار محلی مثل اولین اجرا رفتار می کند.
       await LocalStore.instance.write(
         StoreKeys.telegramChannelPromptAt,
         'corrupted',
@@ -291,7 +285,6 @@ void main() {
         expect(find.byIcon(Icons.telegram), findsNWidgets(2));
         expect(find.byIcon(Icons.auto_awesome), findsNWidgets(4));
 
-        // بررسی تطابق کامل رنگ کارت، کادر، سربرگ، نشان و دکمه با پالت آمبرلا.
         final Dialog dialog = tester.widget<Dialog>(find.byType(Dialog));
         expect(dialog.backgroundColor, expectedColors.surface);
         expect(dialog.shadowColor, expectedColors.shadow);
@@ -335,15 +328,12 @@ void main() {
         );
         expect(titleText.style?.color, expectedColors.textPrimary);
 
-        // بررسی جهت چپ به راست نشان آیدی کانال.
         final Text handleText = tester.widget<Text>(
           find.text('@UmbrellaVPN_Channel'),
         );
         expect(handleText.textDirection, TextDirection.ltr);
         expect(handleText.style?.color, expectedColors.onPrimary);
 
-        // دکمه اصلی از رنگ برند آمبرلا استفاده می کند و در چیدمان راست به چپ
-        // آیکون تلگرام در سمت راست متن قرار دارد.
         final Finder joinBtn = find.byKey(
           const Key('telegram_channel_join_button'),
         );
@@ -369,7 +359,6 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      // آزادسازی کامل کنترلر انیمیشن بدون هیچ تیکر بازمانده.
       await tester.pumpWidget(const SizedBox.shrink());
       expect(tester.takeException(), isNull);
     });
@@ -385,7 +374,6 @@ void main() {
         ),
       );
 
-      // ۱. اولین نمایش: باز می شود و با زدن «بعداً» بسته می شود بدون باز کردن لینک.
       final Future<bool> firstShow = TelegramChannelPrompt.showIfDue(
         tester.element(find.byKey(hostKey)),
         now: day0,
@@ -404,7 +392,6 @@ void main() {
       expect(find.byType(TelegramChannelDialog), findsNothing);
       expect(joinCalls, 0);
 
-      // ۲. سه روز بعد: نباید دوباره نمایش داده شود.
       final bool day3Shown = await TelegramChannelPrompt.showIfDue(
         tester.element(find.byKey(hostKey)),
         now: day0.add(const Duration(days: 3)),
@@ -418,7 +405,6 @@ void main() {
       expect(day3Shown, isFalse);
       expect(find.byType(TelegramChannelDialog), findsNothing);
 
-      // ۳. هفت روز بعد: دوباره نمایش داده می شود و با زدن «عضویت در کانال» لینک را باز می کند.
       final DateTime day7 = day0.add(const Duration(days: 7));
       final Future<bool> day7Show = TelegramChannelPrompt.showIfDue(
         tester.element(find.byKey(hostKey)),
@@ -438,7 +424,6 @@ void main() {
       expect(find.byType(TelegramChannelDialog), findsNothing);
       expect(joinCalls, 1);
 
-      // ۴. تا ۷ روز پس از نمایش دوم دوباره باز نمی شود؛ در روز چهاردهم باز می شود.
       final bool day13Shown = await TelegramChannelPrompt.showIfDue(
         tester.element(find.byKey(hostKey)),
         now: day7.add(const Duration(days: 6, hours: 23)),
@@ -460,7 +445,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TelegramChannelDialog), findsOneWidget);
 
-      // کلیک روی نشان @UmbrellaVPN_Channel نیز کانال را باز می کند.
       await tester.tap(find.byKey(const Key('telegram_channel_handle_badge')));
       await tester.pumpAndSettle();
       expect(find.byType(TelegramChannelDialog), findsNothing);
@@ -480,7 +464,6 @@ void main() {
         expect(content, contains('darkTheme:'), reason: path);
       }
 
-      // هیچ فایل صفحه ای در lib/ui/pages نباید Color(0x...) ثابت داشته باشد.
       final Directory pagesDir = Directory('lib/ui/pages');
       for (final FileSystemEntity entity in pagesDir.listSync()) {
         if (entity is! File || !entity.path.endsWith('.dart')) {
@@ -494,7 +477,6 @@ void main() {
         );
       }
 
-      // همگام سازی قاب بومی ویندوز با تم روشن، تاریک و هماهنگ با سیستم.
       expect(
         File('lib/app.dart').readAsStringSync(),
         contains('windowService.syncBrightness'),
@@ -544,7 +526,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1500));
 
-      // شروع در حالت تاریک و تغییر فوری به حالت روشن با دکمه نوار بالا.
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
         UmbrellaColors.dark.background,
@@ -558,7 +539,6 @@ void main() {
         UmbrellaColors.light.background,
       );
 
-      // بازگشت فوری به حالت تاریک و بررسی حالت هماهنگ با ویندوز.
       await tester.tap(find.byIcon(Icons.dark_mode_rounded));
       await tester.pump();
       expect(settings.settings.theme, ThemePreference.dark);
@@ -572,16 +552,13 @@ void main() {
 
   group('اتصال خودکار در شروع برنامه (پیش فرض خاموش و بازنشانی امن)', () {
     test('پیش فرض خاموش است، مقدار قدیمی ذخیره شده را یک بار خاموش می کند و انتخاب تازه کاربر را نگه می دارد', () async {
-      // ۱. پیش فرض نصب تازه: خاموش.
       expect(const AppSettings().autoConnect, isFalse);
 
-      // ۲. تنظیمات قدیمی ذخیره شده در ویندوز بدون نسخه ترجیح: به خاموش بازمی گردد.
       final AppSettings migratedLegacy = AppSettings.fromJson(<String, dynamic>{
         'autoConnect': true,
       });
       expect(migratedLegacy.autoConnect, isFalse);
 
-      // ۳. انتخاب صریح کاربر در نسخه ۱.۰.۰ به درستی ذخیره و بازیابی می شود.
       final SettingsController controller = _makeSettings();
       addTearDown(controller.dispose);
       await controller.load();
@@ -599,7 +576,6 @@ void main() {
       await reloadedOff.load();
       expect(reloadedOff.settings.autoConnect, isFalse);
 
-      // ۴. نگهبان canAutoConnect و لغو تایمر تلاش مجدد در کنترلر اتصال وجود دارد.
       final String vpnSrc =
           File('lib/vpn/vpn_controller.dart').readAsStringSync();
       expect(vpnSrc, contains('canAutoConnect'));

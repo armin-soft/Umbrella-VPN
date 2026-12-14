@@ -9,9 +9,6 @@
 
 namespace umbrella {
 
-// A minimal Shell_NotifyIcon wrapper: one tray icon, a right click menu in
-// Persian and balloon notifications. It owns a hidden window that receives the
-// callback messages, so the Flutter runner loop can dispatch them.
 class TrayIcon {
  public:
   using EventCallback = std::function<void(const std::string&)>;
@@ -39,9 +36,6 @@ class TrayIcon {
 
   HWND window_ = nullptr;
   HICON icon_ = nullptr;
-  // 32x32 frame of the same .ico; NIIF_USER requires exactly this size, while
-  // the tray wants the small frame. Loading one image for both left the
-  // balloon blank (or cropped) in some Windows builds.
   HICON balloon_icon_ = nullptr;
   NOTIFYICONDATAW data_ = {};
   bool icon_added_ = false;

@@ -7,7 +7,6 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
 
-/// اعلان های شناور بالای وسط صفحه با رنگ و آیکون مناسب.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({super.key, required this.controller});
 
@@ -170,7 +169,6 @@ class _ToastCard extends StatelessWidget {
   }
 }
 
-/// نوار بالای اندروید: لوگو، وضعیت زنده و دکمه های اعلان و تغییر تم.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -364,7 +362,6 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// دکمه گرد و مدرن نوار بالا (اعلان و تم) با عدد نشان.
 class _HeaderIconButton extends StatefulWidget {
   const _HeaderIconButton({
     required this.icon,
@@ -475,7 +472,6 @@ class NavDestination {
   final IconData activeIcon;
 }
 
-/// نوار کنار (سمت راست) با فهرست بخش ها.
 class SideNav extends StatelessWidget {
   const SideNav({
     super.key,
@@ -646,8 +642,6 @@ class SideNav extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppMetrics.space3),
-                    // پایین منوی کناری فقط شماره نسخه می آید، به شکل ساده
-                    // `1.0.18` — بدون کلمه «نسخه» و بدون نام سازنده.
                     if (compact)
                       Center(
                         child: Tooltip(
@@ -712,10 +706,8 @@ class _NavItem extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// در پنجره باریک فقط آیکون نشان داده می شود و متن در Tooltip می آید.
   final bool compact;
   final bool showDot;
-
 
   @override
   State<_NavItem> createState() => _NavItemState();

@@ -14,7 +14,6 @@ final class Repository {
 final class HttpClient {
     public static array $Urls = [];
     public static array $Payload = [];
-    /** @var callable|null */
     public static $Resolver = null;
     public static function get(string $url, array $headers = [], int $timeout = 10): array {
         self::$Urls[] = $url;
@@ -151,7 +150,6 @@ checkReleaseCatalog(count($android['stable']['assets'] ?? []) === 4
 checkReleaseCatalog($macos === ['stable' => null, 'beta' => null], 'unsupported desktop platforms remain unavailable');
 checkReleaseCatalog(ReleaseCatalog::forPlatform('linux') === ['stable' => null, 'beta' => null], 'unsupported platform remains empty');
 
-// Scenario 2: Fallback to armin-soft/Umbrella-VPN when Umbrella-VPN-Releases is empty.
 $CatalogProp = new ReflectionProperty(ReleaseCatalog::class, 'Catalog');
 $CatalogProp->setValue(null, null);
 Repository::$Settings = [];
@@ -187,7 +185,6 @@ checkReleaseCatalog(($fbWindows['stable']['assets'][0]['name'] ?? '') === 'Umbre
     && ($fbAndroid['stable']['assets'][0]['name'] ?? '') === 'UmbrellaVPN-1.0.0-universal.apk',
     'fallback fills both Windows and Android installers cleanly');
 
-// Scenario 3: Reloading from Repository cache preserves asset URLs.
 $CatalogProp->setValue(null, null);
 HttpClient::$Urls = [];
 $cachedAndroid = ReleaseCatalog::forPlatform('android');

@@ -1,10 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Behavioral tests for:
-// 1. BotConfig app announcement defaults, validation, scheduling & republish version
-// 2. AdminFlow app announcement screens & Dispatcher routing
-// 3. AppSchema App_Security_Alerts & AppGateway::securityAlert non-spam deduplication
 
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
@@ -315,13 +311,11 @@ throw new RuntimeException($Message);
 $Passed++;
 }
 
-// 1. Schema DDL checks
 $SchemaApp = (string)file_get_contents(dirname(__DIR__) . '/Core/Database/Schema-App.php');
 $SchemaSql = (string)file_get_contents(dirname(__DIR__) . '/Database/Schema.SQL');
 check(str_contains($SchemaApp, "'App_Security_Alerts'") && str_contains($SchemaSql, 'CREATE TABLE IF NOT EXISTS `App_Security_Alerts`'), 'App_Security_Alerts exists in Schema-App.php and Schema.SQL');
 check(str_contains($SchemaApp, "'App_Promo_Media'") && str_contains($SchemaSql, 'CREATE TABLE IF NOT EXISTS `App_Promo_Media`'), 'App_Promo_Media exists in Schema-App.php and Schema.SQL');
 
-// 2. BotConfig announcement defaults, setters, validation & schedule parsing
 $DefaultAnn = BotConfig::getAppAnnouncement();
 check($DefaultAnn['enabled'] === true && $DefaultAnn['version'] === 1, 'announcement defaults enabled=true, version=1');
 check($DefaultAnn['interval_hours'] === 168 && $DefaultAnn['button_url'] === 'https://t.me/UmbrellaVPN_Channel', 'default interval is 168h and url falls back to channel url');
@@ -346,7 +340,6 @@ check($JalaliTs > 1790000000, 'parses Jalali date & time to valid Unix timestamp
 $V2 = BotConfig::republishAppAnnouncement();
 check($V2 === 2, 'republish increments version');
 
-// 3. AdminFlow screens & Dispatcher routing
 $AdminCtx = new Context(true);
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
 $AdminCtx->CallbackData = 'admin_app_announcement';
@@ -355,7 +348,6 @@ check(str_contains(TelegramClient::$LastText, 'پنجره اطلاع رسانی 
 $Btns = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? [[]])), 'callback_data');
 check(in_array('admin_ann_toggle', $Btns, true) && in_array('admin_ann_republish', $Btns, true) && in_array('admin_ann_schedule', $Btns, true) && in_array('admin_promo_announcement', $Btns, true), 'announcement menu exposes toggle, republish, schedule, and promotional announcement button');
 
-// 3b. Promotional announcement workflow (image, text, link, repeat schedule, preview, gateway payload)
 $DefaultPromo = BotConfig::getPromoAnnouncement();
 check($DefaultPromo['enabled'] === false && $DefaultPromo['version'] === 1, 'promo announcement starts disabled at v1');
 
@@ -416,7 +408,6 @@ $Route->invoke(null, $AdminCtx);
 AdminFlow::handleInput($AdminCtx, 'admin:promo_image', 'https://cdn.example.com/sale.jpg');
 check(BotConfig::getPromoAnnouncement()['image_url'] === 'https://cdn.example.com/sale.jpg', 'promo image accepts direct HTTPS URL');
 
-// چند اعلان تبلیغاتی: ساخت، انتخاب، نمایش همزمان در فهرست اپلیکیشن ها و حذف
 $FirstPromoId = (string)BotConfig::getPromoAnnouncement()['id'];
 $PromoCountBefore = count(BotConfig::listPromoAnnouncements());
 $AdminCtx->CallbackData = 'admin_promo_new';
@@ -437,7 +428,6 @@ $AdminCtx->CallbackData = 'admin_promo_delete';
 $Route->invoke(null, $AdminCtx);
 check(count(BotConfig::listPromoAnnouncements()) === $PromoCountBefore && BotConfig::getPromoAnnouncement()['id'] === $FirstPromoId, 'admin can delete one promo and selection stays valid');
 
-// Restore default promo disabled state before remaining guest/alert tests
 $GuestCtxPromo = new Context(false);
 $GuestCtxPromo->CallbackData = 'admin_promo_republish';
 $Route->invoke(null, $GuestCtxPromo);
@@ -466,7 +456,6 @@ $PrevVer = BotConfig::getAppAnnouncement()['version'];
 $Route->invoke(null, $GuestCtx);
 check(BotConfig::getAppAnnouncement()['version'] === $PrevVer, 'non-admin cannot trigger republish');
 
-// 4. AppGateway::securityAlert anti-spam & Telegram warning delivery
 $DeviceId = str_repeat('a', 32);
 $Token = 'tok-security-1';
 $TokenHash = hash('sha256', $Token);
@@ -495,7 +484,6 @@ Repository::$Users[555] = [
 
 $ProcessAlert = new ReflectionMethod(AppGateway::class, 'processSecurityAlert');
 
-// If Telegram send fails, Last_Notified_At must remain 0 so it retries next time
 TelegramClient::$FailNextReadable = true;
 $ResFail = $ProcessAlert->invoke(null, [
 'token' => $Token,
@@ -507,7 +495,6 @@ $ResFail = $ProcessAlert->invoke(null, [
 check($ResFail['stored'] === 1 && $ResFail['notified'] === false, 'failed Telegram send does not claim notified=true');
 check((int)(Database::$Alerts[$DeviceId . '|vpn:psiphon']['Last_Notified_At'] ?? -1) === 0, 'failed Telegram send leaves Last_Notified_At=0');
 
-// Next call delivers single Telegram alert and updates Last_Notified_At
 $Res1 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
@@ -521,7 +508,6 @@ check(count(TelegramClient::$SentReadable) === 1, 'exactly one non-spam Telegram
 check(str_contains(TelegramClient::$SentReadable[0][1], 'Psiphon') && str_contains(TelegramClient::$SentReadable[0][1], 'JumpJump VPN'), 'Telegram message includes detected threats');
 check((int)Database::$Alerts[$DeviceId . '|vpn:psiphon']['Last_Notified_At'] > 0, 'Last_Notified_At stamped after successful delivery');
 
-// Repeated scan with same active threats must NOT send duplicate Telegram spam
 $Res2 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
@@ -534,7 +520,6 @@ check($Res2['stored'] === 2 && $Res2['new_threats'] === 0 && $Res2['notified'] =
 check(count(TelegramClient::$SentReadable) === 1, 'still only one Telegram message sent');
 check((int)Database::$Alerts[$DeviceId . '|vpn:psiphon']['Hit_Count'] === 3, 'Hit_Count incremented cleanly');
 
-// Resolve one threat via sync_all omitting it, then re-detect it => triggers fresh alert
 $Res3 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
@@ -555,7 +540,6 @@ $Res4 = $ProcessAlert->invoke(null, [
 ]);
 check($Res4['new_threats'] === 1 && $Res4['notified'] === true && count(TelegramClient::$SentReadable) === 2, 'reappearing resolved threat notifies user again');
 
-// Neutralized (auto-deleted download / blocked trojan link) triggers immediate user Telegram alert & stays resolved
 $Res5 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
@@ -604,12 +588,10 @@ check((int)($SavedShield['scanned_files'] ?? 0) === 84, 'storeSecurityDeviceStat
 $LastMsg = TelegramClient::$SentReadable[2][1] ?? '';
 check(str_contains($LastMsg, 'aks.jpg') && str_contains($LastMsg, 'grabify.link') && str_contains($LastMsg, 'مسدودسازی لینک') && str_contains($LastMsg, 'حذف خودکار'), 'user Telegram alert includes neutralized file, blocked_url link, and auto-delete status');
 
-// Also inspect announcementPayload directly
 $AnnPayloadMethod = new ReflectionMethod(AppGateway::class, 'announcementPayload');
 $Payload = $AnnPayloadMethod->invoke(null);
 check(($Payload['title'] ?? '') === 'اعلان ویژه آمبرلا' && ($Payload['interval_hours'] ?? 0) === 24, 'AppGateway::announcementPayload reflects updated BotConfig');
 
-// Overflow (>8) neutralized alerts format remaining count using Persian digits
 $BulkNeutralized = [];
 for ($i = 1; $i <= 10; $i++) {
 $BulkNeutralized[] = [

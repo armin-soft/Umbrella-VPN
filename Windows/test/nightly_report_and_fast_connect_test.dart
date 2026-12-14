@@ -312,7 +312,6 @@ void main() {
 
       addTearDown(cleanUp);
 
-      // 1. صفحه تنظیمات عمومی: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -341,7 +340,6 @@ void main() {
       );
       expect(find.textContaining('گزارش شبانه'), findsNothing);
 
-      // 2. صفحه حساب کاربری: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [

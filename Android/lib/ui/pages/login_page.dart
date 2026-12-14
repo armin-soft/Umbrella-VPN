@@ -19,8 +19,6 @@ import '../widgets/gateway_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/shell_widgets.dart';
 
-/// صفحه ورود: شماره موبایل، نام و نام خانوادگی برای کاربر جدید، کد پیامکی و
-/// تایید دستگاه در تلگرام.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 

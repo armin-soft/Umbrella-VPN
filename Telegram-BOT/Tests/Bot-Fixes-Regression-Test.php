@@ -351,9 +351,6 @@ loadProd('Core/SMS/IPPanel.php');
 loadProd('Bot/Scheduler.php');
 loadProd('Core/App/App-Gateway.php', true);
 
-// ---------------------------------------------------------------------------
-// 1. Global Admin 2FA control + AppFlow synchronization
-// ---------------------------------------------------------------------------
 check(AppTwoStep::globalEnabled() === true, 'global 2FA defaults to enabled');
 check(AppTwoStep::enabled(10) === true, 'effective 2FA is enabled by default');
 
@@ -366,7 +363,6 @@ $AdminBtns = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_ke
 check(in_array('admin_2fa_off', $AdminBtns, true), 'admin 2FA menu offers disable button when active');
 check(Menu::problems(TelegramClient::$LastMarkup['inline_keyboard'] ?? []) === [], 'admin 2FA menu keyboard is valid');
 
-// Non-admin cannot toggle global 2FA
 $User = new Context(false);
 $User->UserId = 10;
 $User->ChatId = 10;
@@ -374,7 +370,6 @@ $User->CallbackData = 'admin_2fa_off';
 $Route->invoke(null, $User);
 check(AppTwoStep::globalEnabled() === true, 'non-admin cannot disable global 2FA');
 
-// Admin turns 2FA globally off
 $Admin->CallbackData = 'admin_2fa_off';
 $Route->invoke(null, $Admin);
 check(AppTwoStep::globalEnabled() === false, 'admin disables global 2FA');
@@ -382,7 +377,6 @@ check(AppTwoStep::enabled(10) === false, 'effective 2FA becomes false for all us
 $AdminBtns = array_column(array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? [])), 'callback_data');
 check(in_array('admin_2fa_on', $AdminBtns, true), 'admin 2FA menu offers enable button when disabled');
 
-// User opens app_2fa while globally disabled
 Repository::$Users[10] = ['Telegram_ID' => 10, 'Phone' => '09123456789'];
 $User->CallbackData = 'app_2fa';
 $Route->invoke(null, $User);
@@ -393,21 +387,16 @@ $User->CallbackData = 'app_2fa_on';
 $Route->invoke(null, $User);
 check(AppTwoStep::enabled(10) === false, 'user callback cannot bypass global admin 2FA disable');
 
-// Admin turns 2FA back on: user's per-account preference remains intact
 $Admin->CallbackData = 'admin_2fa_on';
 $Route->invoke(null, $Admin);
 check(AppTwoStep::globalEnabled() === true && AppTwoStep::enabled(10) === true, 'admin re-enabling global 2FA restores effective 2FA');
 
-// ---------------------------------------------------------------------------
-// 2. IPPanel formatSender + sendPattern (+983000505 retry & webservice fallback)
-// ---------------------------------------------------------------------------
 $FormatSender = new ReflectionMethod(IppanelClient::class, 'formatSender');
 check($FormatSender->invoke(null, '3000') === '3000', '4-digit bare short mask preserved');
 check($FormatSender->invoke(null, '3000505') === '+983000505', '7-digit virtual sender gets +98 E.164 prefix');
 check($FormatSender->invoke(null, '50004000') === '+9850004000', '8-digit virtual sender gets +98 E.164 prefix');
 check($FormatSender->invoke(null, '+983000505') === '+983000505', 'E.164 sender preserved');
 
-// Scenario A: configured sender 50004000 gets 400-2, retry +983000505 succeeds
 Environment::$SmsSender = '50004000';
 Environment::$OtpSender = '';
 HttpClient::$Calls = [];
@@ -425,7 +414,6 @@ check(count(HttpClient::$Calls) === 2, 'exactly two attempts made (configured se
 check(HttpClient::$Calls[0]['payload']['from_number'] === '+9850004000', 'first attempt uses E.164 formatted configured sender');
 check(HttpClient::$Calls[1]['payload']['from_number'] === '+983000505', 'second attempt retries IPPanel shared pattern sender +983000505');
 
-// Scenario B: both pattern attempts get 400-2 => fallback to webservice without leaking OTP code
 $ErrLogFile = tempnam(sys_get_temp_dir(), 'ippanel_err_');
 $PrevErrLog = ini_set('error_log', $ErrLogFile ?: '');
 Repository::$SmsLogs = [];
@@ -449,9 +437,6 @@ foreach (Repository::$SmsLogs as $LogEntry) {
 check(!str_contains((string)$LogEntry['message'], $SecretOtp), 'OTP code never written to SMS_Logs');
 }
 
-// ---------------------------------------------------------------------------
-// 3. Nightly Report: duplicate Users rows sharing Chat_ID or Client_ID never double-send
-// ---------------------------------------------------------------------------
 Repository::$Settings = [];
 TelegramClient::$SentChats = [];
 SystemNotifications::$Queued = [];
@@ -480,9 +465,6 @@ check(count(SystemNotifications::$Queued) === 0, 'nightly report is never queued
 $RepoSource = (string)file_get_contents(dirname(__DIR__) . '/Core/Storage/Repository.php');
 check(str_contains($RepoSource, "if ((string)self::getSetting(\$Key, '') !== '')"), 'Repository::claimDailyNotice pre-checks Settings before INSERT IGNORE');
 
-// ---------------------------------------------------------------------------
-// 4. AppGateway::signOut releases device trust via session Token even when challenge is empty
-// ---------------------------------------------------------------------------
 $Token = 'raw-session-token-abc';
 $TokenHash = hash('sha256', $Token);
 Database::$Sessions = [
@@ -506,16 +488,11 @@ check(Database::$Devices[0]['Is_Trusted'] === 0, 'signOut untrusts App_Devices r
 $AfterLimit = AppDeviceLimit::check('09123456789', 'dev-reinstalled-phone');
 check($AfterLimit['allowed'] === true && $AfterLimit['used'] === 0, 'reinstalled/new device can sign in after previous device signs out');
 
-// Check Dart auth controllers preserve challenge before clearing state
 foreach (['Android/lib/state/auth_controller.dart', 'Windows/lib/state/auth_controller.dart'] as $DartRel) {
 $Dart = (string)file_get_contents(dirname(__DIR__, 2) . '/' . $DartRel);
 check(str_contains($Dart, 'final String challenge = _challenge;') && str_contains($Dart, 'challenge: challenge'), $DartRel . ' captures challenge before clearing it during signOut');
 }
 
-// ---------------------------------------------------------------------------
-// 5. Dispatcher channel-guard exemption, Subscription refund & custom price,
-//    atomic AppGateway claim & Menu guard, App-Link Flow cleanup, Schema.SQL sync
-// ---------------------------------------------------------------------------
 $DispatcherSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Dispatcher.php');
 check(
     str_contains($DispatcherSrc, "str_starts_with(\$Callback, 'app_approve:')") &&
@@ -548,9 +525,6 @@ foreach (['App_Cancelled_Payments', 'App_Device_Limits', 'App_Bypass_Settings', 
     check(str_contains($SchemaSqlSrc, $ColOrTable), "Schema.SQL includes {$ColOrTable}");
 }
 
-// ---------------------------------------------------------------------------
-// 6. Admin creditStep strict numeric validation & AutoRenew log recording
-// ---------------------------------------------------------------------------
 $CreditStep = new ReflectionMethod(AdminFlow::class, 'creditStep');
 Repository::$Users[77] = ['Telegram_ID' => 77, 'Chat_ID' => 77, 'First_Name' => 'Test', 'Full_Name' => 'کاربر تست', 'Balance' => 100.0];
 foreach (['50.000.000', '12.3.4', 'abc', '-500', ''] as $BadAmount) {
@@ -570,9 +544,6 @@ check(str_contains($AutoRenewSrc, "Repository::addSubscriptionLog(\$User_ID, 're
 check(str_contains($AutoRenewSrc, "'current_usage_GB' => 0"), 'Auto-Renew resets current_usage_GB on panel renewal');
 check(str_contains($SubSrc, "'current_usage_GB' => 0"), 'SubscriptionFlow::renewSubscription resets current_usage_GB on panel renewal');
 
-// ---------------------------------------------------------------------------
-// 7. claimSubscription releases cron lock on every exit path (try/finally outside exit)
-// ---------------------------------------------------------------------------
 $ClaimStart = strpos($GatewaySrc, 'private static function claimSubscription(');
 $ClaimEnd = $ClaimStart === false ? false : strpos($GatewaySrc, 'private static function claimSubscriptionLocked(', $ClaimStart);
 $ClaimBody = ($ClaimStart !== false && $ClaimEnd !== false)
@@ -613,9 +584,6 @@ try {
 check(str_contains($ClaimOut, '"account_blocked"'), 'blocked user claim returned account_blocked JSON error');
 check(Repository::$Locks === [], 'claimSubscription releases app_claim lock even when failing early');
 
-// ---------------------------------------------------------------------------
-// 8. Admin processUpdatePair online detection & User::hasActiveMenuSubscription spaced status
-// ---------------------------------------------------------------------------
 $AdminSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
 check(
     str_contains($AdminSrc, '$Lo_Stamp = Helper::parseServerTimeSafe($Server_Last_Online);')

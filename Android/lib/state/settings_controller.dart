@@ -8,7 +8,6 @@ import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 
-/// تنظیمات برنامه: بارگذاری، ذخیره و اعمال فوری روی ویندوز و ظاهر.
 class SettingsController extends ChangeNotifier {
   SettingsController({
     required NativeBridge native,
@@ -27,7 +26,6 @@ class SettingsController extends ChangeNotifier {
   Timer? _debugRevertTimer;
   DateTime? _debugLogExpiresAt;
 
-  /// مهلت باقی مانده سطح گزارش عیب یابی (`debug` / `trace`) به صورت خودکار پس از ۱۰ دقیقه منقضی می شود.
   DateTime? get debugLogExpiresAt => _debugLogExpiresAt;
 
   bool get diagnosticActive =>
@@ -40,8 +38,6 @@ class SettingsController extends ChangeNotifier {
     return left.isNegative ? Duration.zero : left;
   }
 
-  /// فراخوانی خودکار هنگام پایان مهلت ۱۰ دقیقه ای سطح گزارش `debug` تا اتصال
-  /// فعال بدون دخالت کاربر به سطح سبک `warn` بازگردد.
   VoidCallback? onDebugLogExpired;
 
   AppSettings _settings = const AppSettings();
@@ -64,7 +60,6 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
-  /// روشنایی نهایی برنامه با توجه به حالت انتخابی کاربر و تم فعلی ویندوز.
   Brightness resolveBrightness(Brightness platformBrightness) {
     switch (_settings.theme) {
       case ThemePreference.dark:
@@ -114,8 +109,6 @@ class SettingsController extends ChangeNotifier {
     if (previous.logLevel != next.logLevel) {
       _syncDebugRevertTimer(next.logLevel);
     }
-    // Apply appearance immediately; serialize and coalesce disk writes so rapid
-    // back-to-back theme clicks neither block rendering nor persist stale state.
     notifyListeners();
     final int seq = ++_saveSeq;
     final Future<void> save = _pendingSave.then((_) async {
@@ -187,7 +180,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(autoConnect: value));
   }
 
-  /// آزادسازی خودکار پورت های ثابت هسته پیش از اتصال.
   Future<void> setFreeCorePorts(bool value) async {
     await update(_settings.copyWith(freeCorePorts: value));
   }
@@ -196,10 +188,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(killSwitch: value));
   }
 
-  /// Removes overlapping connection-mode keys left by previous releases and
-  /// rewrites the only supported policy (full-device TUN) to local storage.
-  /// The legacy `serviceMode`, `corePreference`, `tunMode=false`, and
-  /// `modeChoiceExplicit` values are ignored by AppSettings.fromJson.
   Future<void> migrateConnectionMode() async {
     final Map<String, dynamic> stored =
         LocalStore.instance.readJson(StoreKeys.settings);
@@ -214,9 +202,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings, applyNative: false);
   }
 
-  /// پنجره CLI هسته هنگام اتصال باز شود یا نه.
-  ///
-  /// پیش فرض خاموش است؛ فقط برای عیب یابی با انتخاب کاربر باز می شود.
   Future<void> setShowCli(bool value) async {
     await update(_settings.copyWith(showCli: value));
   }

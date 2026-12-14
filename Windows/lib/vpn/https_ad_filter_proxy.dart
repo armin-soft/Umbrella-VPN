@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart';
 
 import 'local_ca.dart';
 
-/// آمار لحظه ای موتور فیلتر عمیق HTTPS (مشابه آمارهای AdGuard).
 class HttpsFilterStats {
   const HttpsFilterStats({
     this.interceptedConnections = 0,
@@ -25,13 +24,9 @@ class HttpsFilterStats {
   final int injectedHtmlPages;
 }
 
-/// موتور جراحی JSON یوتیوب (معادل `$replace=` و `json-prune` / `trusted-rpfr`
-/// در uBlock Origin و Brave Shields).
 class YouTubeJsonPruner {
   const YouTubeJsonPruner._();
 
-  /// کلیدهایی که وجودشان مستقیماً به تبلیغات پیش/حین/پس از ویدیو یا بنرهای
-  /// تبلیغاتی یوتیوب مربوط است و باید در هر عمقی از ساختار حذف شوند.
   static const Set<String> adObjectKeys = <String>{
     'adPlacements',
     'playerAds',
@@ -68,8 +63,6 @@ class YouTubeJsonPruner {
     'adPlaybackContext',
   };
 
-  /// کلیدهایی که یک کارت کامل فید/جستجو/ستون کناری را فقط در صورتی تبلیغ
-  /// معرفی می کنند که درون ساختار کارت حضور داشته باشند.
   static const Set<String> adCardMarkerKeys = <String>{
     'adSlotRenderer',
     'promotedSparklesWebRenderer',
@@ -87,8 +80,6 @@ class YouTubeJsonPruner {
     'brandVideoSingletonRenderer',
   };
 
-  /// بررسی و پاکسازی یک متن JSON؛ اگر تغییری اعمال شده باشد رشته JSON
-  /// پاکسازی شده را برمی گرداند و در غیر این صورت `null`.
   static String? pruneJsonString(String rawJson) {
     final String trimmed = rawJson.trimLeft();
     if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
@@ -106,8 +97,6 @@ class YouTubeJsonPruner {
     }
   }
 
-  /// پاکسازی درجا و بازگشتی آبجکت دیکدشده یوتیوب. خروجی `true` نشان دهنده
-  /// اعمال حداقل یک حذف تبلیغاتی است.
   static bool pruneInPlace(Object? node) {
     bool changed = false;
     if (node is Map) {
@@ -154,7 +143,6 @@ class YouTubeJsonPruner {
         return true;
       }
     }
-    // کارت های richItemRenderer / itemSectionRenderer در فید ۲۰۲۶ یوتیوب
     for (final String wrapper in const <String>[
       'richItemRenderer',
       'content',
@@ -175,8 +163,6 @@ class YouTubeJsonPruner {
   }
 }
 
-/// موتور پاکسازی HTML، Cosmetic CSS و Scriptlet Injection (الهام گرفته از
-/// Brave `adblock-resources`، `uAssets` و `MasterKia/PersianBlocker`).
 class HtmlAdFilterEngine {
   const HtmlAdFilterEngine._();
 
@@ -193,8 +179,6 @@ class HtmlAdFilterEngine {
     return isYouTubePageHost(h) || h == 'youtubei.googleapis.com';
   }
 
-  /// قوانین URL مسیرمحور (Path-based) که در سطح شبکه (DNS/SNI) قابل تشخیص
-  /// نیستند ولی روی تونل HTTPS به سادگی خنثی می شوند.
   static ({int statusCode, String contentType, String body})? matchBlockedPath(
     String rawHost,
     String pathAndQuery,
@@ -218,7 +202,6 @@ class HtmlAdFilterEngine {
       }
     }
 
-    // اسکریپت ها و مسیرهای تبلیغاتی First-Party / CNAME Cloaking در وب ایران و جهان
     if (pq.contains('yektanet.js') ||
         pq.contains('/yektanet/') ||
         pq.contains('yn-banner') ||
@@ -319,8 +302,6 @@ ad-slot-renderer {
 }
 ''';
 
-  /// اسکریپت لت دفاعی یوتیوب (پاکسازی آبجکت های SPA، قلاب `fetch` و `XHR`
-  /// روی `/youtubei/v1/` و عبور سریع از هر فریم باقیمانده تبلیغ).
   static const String _youtubeScriptlet = r'''
 (function(){
   if (window.__umbrellaYtGuard) return;
@@ -422,8 +403,6 @@ ad-slot-renderer {
 })();
 ''';
 
-  /// اعمال تمام تغییرات HTML (پاکسازی JSON تعبیه شده یوتیوب + تزریق CSS/Scriptlet)
-  /// به همراه همگام سازی خودکار CSP nonce.
   static ({String html, String? nonceToAllow}) filterHtml({
     required String host,
     required String rawHtml,
@@ -478,8 +457,6 @@ ad-slot-renderer {
     );
   }
 
-  /// تنظیم خودکار `Content-Security-Policy` به گونه ای که nonce تزریقی مجاز شود
-  /// بدون اینکه امنیت کلی CSP سایت ضعیف گردد.
   static String? patchCspHeader(String? csp, String nonce) {
     if (csp == null || csp.trim().isEmpty) {
       return null;
@@ -565,8 +542,6 @@ ad-slot-renderer {
     return '$fragment$html';
   }
 
-  /// اسکنر متوازن براکت برای استخراج و پاکسازی ایمن JSON تعبیه شده یوتیوب
-  /// مانند `var ytInitialPlayerResponse = {...};` درون صفحات HTML.
   static String? _pruneEmbeddedJsonVar(String html, String symbol) {
     final RegExp pattern = RegExp(
       '(?:var\\s+|let\\s+|const\\s+|window\\[[\'"]|window\\.)'
@@ -584,7 +559,6 @@ ad-slot-renderer {
     final String? pruned = YouTubeJsonPruner.pruneJsonString(rawObj);
     if (pruned == null) return null;
 
-    // جلوگیری از بسته شدن تگ `<script>` هنگام حضور `</script>` در متن JSON.
     final String scriptSafe = pruned.replaceAll('</', r'<\/');
     return '${html.substring(0, objStart)}$scriptSafe${html.substring(objEnd)}';
   }
@@ -621,13 +595,6 @@ ad-slot-renderer {
   }
 }
 
-/// پراکسی محلی فیلترینگ عمیق HTTPS (سبک AdGuard Desktop/Android).
-///
-/// این سرور با دریافت درخواست های `CONNECT host:443` از `sing-box`، فقط برای
-/// دامنه های مجاز و غیرامنیتی (به جز بانک ها، درگاه ها و اپ های دارای
-/// Certificate Pinning) یک تونل TLS محلی با گواهی امضاشده توسط [LocalCaManager]
-/// ایجاد می کند، محتوای HTTP/1.1 بالادست را از مسیر اختصاصی `egressPort` (برای
-/// جلوگیری کامل از حلقه مسیریابی) دریافت و در لحظه جراحی می نماید.
 class HttpsAdFilterProxy {
   HttpsAdFilterProxy({
     required this.caManager,
@@ -651,16 +618,13 @@ class HttpsAdFilterProxy {
   @visibleForTesting
   final SecurityContext? upstreamSecurityContext;
 
-  /// دامنه های پیش فرض در حالت «هوشمند» (یوتیوب و وب سایت های پرتبلیغ).
   static const List<String> smartTargetDomains = <String>[
-    // یوتیوب (صفحات HTML و متادیتای API؛ استریم خام googlevideo مستثنی است)
     'youtube.com',
     'www.youtube.com',
     'm.youtube.com',
     'music.youtube.com',
     'youtube-nocookie.com',
     'youtubei.googleapis.com',
-    // وب سایت های فارسی و بین المللی نیازمند حذف کادر خالی و Cosmetic CSS
     'varzesh3.com',
     'tarafdari.com',
     'zoomit.ir',
@@ -695,12 +659,7 @@ class HttpsAdFilterProxy {
     'wikihow.com',
   ];
 
-  /// دامنه هایی که به علت امنیت بانکی، احراز هویت یا Certificate Pinning
-  /// هرگز نباید تحت بازگشایی TLS قرار گیرند (حتی در حالت Broad Mode).
   static const List<String> neverInterceptSuffixes = <String>[
-    // دامنه های تأیید انسانی (reCAPTCHA / hCaptcha / Cloudflare Turnstile /
-    // Arkose / GeeTest / DataDome) و میزبان های Google که خود challenge را
-    // خودش حل کند و TLS/صفحه آن بدون MITM یا دستکاری باقی بماند.
     'google.com',
     'gstatic.com',
     'recaptcha.net',
@@ -713,7 +672,6 @@ class HttpsAdFilterProxy {
     'gsensebot.com',
     'datadome.co',
     'captcha-delivery.com',
-    // بانک ها، شاپرک، درگاه های پرداخت و سامانه های حاکمیتی ایران
     'shaparak.ir',
     'bmi.ir',
     'bankmellat.ir',
@@ -748,11 +706,9 @@ class HttpsAdFilterProxy {
     'payping.ir',
     'pay.ir',
     'my.gov.ir',
-    // استریم ویدیوی یوتیوب (بدون تبلیغ متنی، برای حداکثر سرعت 4K دست نخورده)
     'googlevideo.com',
     'ytimg.com',
     'ggpht.com',
-    // پیام رسان ها و سرویس های دارای Certificate Pinning
     'accounts.google.com',
     'play.googleapis.com',
     'android.clients.google.com',
@@ -784,8 +740,6 @@ class HttpsAdFilterProxy {
       <int, Completer<Socket>>{};
   final Map<int, Socket> _earlyBridgeAccepts = <int, Socket>{};
 
-  /// یادگیری خودکار هاست هایی که در حالت Broad دچار شکست Pinning شدند تا از
-  /// درخواست بعدی مستقیماً به صورت شفاف pass-through شوند.
   final Set<String> _autoPinBypassHosts = <String>{};
 
   int _interceptedConnections = 0;
@@ -1005,7 +959,6 @@ class HttpsAdFilterProxy {
         return;
       }
 
-      // در صورت Bypass بودن دامنه (بانکی/پین شده/غیر۴۴۳): عبور مستقیم بدون بازگشایی TLS
       if (!shouldInterceptTls(host, port)) {
         _bypassedConnections++;
         _notifyStats();
@@ -1036,7 +989,6 @@ class HttpsAdFilterProxy {
         return;
       }
 
-      // بازگشایی TLS MITM با گواهی پویای صادرشده از CA محلی
       _interceptedConnections++;
       _notifyStats();
 
@@ -1053,7 +1005,6 @@ class HttpsAdFilterProxy {
         pair.tunnelSide.add(earlyTlsBytes);
       }
 
-      // اتصال دوطرفه بین کلاینت و سر خام پل TLS
       bool bridgeClosed = false;
       void closeBridge() {
         if (bridgeClosed) return;
@@ -1197,7 +1148,6 @@ class HttpsAdFilterProxy {
           continue;
         }
 
-        // اگر WebSocket یا Upgrade است، اتصال خام را دوطرفه تونل می کنیم.
         final bool isUpgrade =
             reqHead.firstHeader('upgrade')?.isNotEmpty == true;
         final bool canFilterContent = !isUpgrade && method != 'HEAD';
@@ -1209,7 +1159,6 @@ class HttpsAdFilterProxy {
           if (lk == 'proxy-connection') continue;
           if (canFilterContent && lk == 'accept-encoding') {
             sawAcceptEncoding = true;
-            // محدود کردن به gzip/deflate تا جراحی متن بدون نیاز به brotli همیشه کار کند.
             outReqHeaders.add(
               const MapEntry<String, String>('Accept-Encoding', 'gzip, deflate'),
             );
@@ -1283,7 +1232,6 @@ class HttpsAdFilterProxy {
             return;
           }
 
-          // خواندن پاسخ بالادست (با رد کردن احتمالی پاسخ های 1xx مثل 100 Continue)
           while (true) {
             resHead = await upstreamReader!
                 .readHeaders(maxBytes: 65536)
@@ -1369,7 +1317,6 @@ class HttpsAdFilterProxy {
           continue;
         }
 
-        // بافر کردن بدنه با سقف امن ۱۶ مگابایت برای جراحی HTML/JSON
         final ({Uint8List bytes, bool complete, bool wasChunked, bool readToEof})
             buffered = await _readBufferedBody(
           upstreamReader!,
@@ -1377,7 +1324,6 @@ class HttpsAdFilterProxy {
           maxBytes: 16 * 1024 * 1024,
         );
         if (!buffered.complete) {
-          // اگر پاسخ از سقف حافظه بزرگ تر یا ناقص بود، بدون تغییر ارسال یا بسته می شود.
           if (buffered.wasChunked) {
             final StringBuffer sb = StringBuffer()
               ..write('${resHead.startLine}\r\n');
@@ -1413,7 +1359,6 @@ class HttpsAdFilterProxy {
         );
 
         if (processed == null) {
-          // بدون تغییر (دقیقاً همان بایت های اصلی)
           _writeUnmodifiedResponse(
             tlsClient,
             resHead,
@@ -1440,7 +1385,6 @@ class HttpsAdFilterProxy {
         }
       }
     } catch (_) {
-      // خطاهای قطع شدن اتصال از سمت کلاینت/بالادست بی سر و صدا بسته می شوند.
     } finally {
       await closeUpstream();
       await clientReader.close();
@@ -1501,7 +1445,6 @@ class HttpsAdFilterProxy {
         }
       }
     } catch (_) {
-      // در صورت خطای decode هرگز پاسخ کاربر را خراب نمی کنیم و خام می فرستیم.
     }
     return null;
   }
@@ -1545,7 +1488,6 @@ class HttpsAdFilterProxy {
       }
       return;
     }
-    // تبدیل امن پاسخ chunked بافرشده به Content-Length مشخص روی loopback
     final StringBuffer sb = StringBuffer()..write('${resHead.startLine}\r\n');
     for (final MapEntry<String, String> h in resHead.headers) {
       final String lk = h.key.toLowerCase();
@@ -1588,9 +1530,6 @@ class HttpsAdFilterProxy {
     }
   }
 
-  /// اتصال TCP بالادست: از طریق پورت `egressPort` (ورودی اختصاصی SOCKS5 روی
-  /// `sing-box` با احراز هویت سشن) تا ترافیک عیناً از تونل VPN عبور کند و
-  /// به هیچ وجه وارد حلقه بازگشتی `umbrella-https-filter` نشود.
   Future<Socket> _dialUpstreamTcp(String host, int port) async {
     if (egressPort <= 0) {
       final Socket s =
@@ -1642,7 +1581,6 @@ class HttpsAdFilterProxy {
         throw SocketException('SOCKS5 method rejected: ${greet[1]}');
       }
 
-      // SOCKS5 CONNECT with domain name (ATYP = 0x03)
       final List<int> hostBytes = utf8.encode(host);
       if (hostBytes.isEmpty || hostBytes.length > 255) {
         throw const FormatException('Invalid SOCKS5 host length');
@@ -1678,7 +1616,6 @@ class HttpsAdFilterProxy {
       }
       await socksReader.readExact(2); // bound port
 
-      // ارسال هر بایت اضافه (early server data) و وصل به tlsServerSide تازه
       final Uint8List leftover = socksReader.takeLeftover();
       if (leftover.isNotEmpty) {
         pair.tunnelSide.add(leftover);
@@ -2111,7 +2048,6 @@ class _HttpStreamReader {
         return (bytes: out.takeBytes(), complete: false);
       }
       if (chunkSize == 0) {
-        // خواندن trailerها تا خط خالی
         while (true) {
           final String? tr = await _readLineCrlf();
           if (tr == null || tr.isEmpty) break;
@@ -2126,7 +2062,6 @@ class _HttpStreamReader {
         return (bytes: out.takeBytes(), complete: false);
       }
       out.add(data);
-      // مصرف CRLF پایان هر chunk
       await _readLineCrlf();
     }
   }

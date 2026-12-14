@@ -558,7 +558,6 @@ void main() {
       expect(httpsRouteIdx, greaterThan(adsRejectIdx));
       expect(iranDirectIdx, greaterThan(httpsRouteIdx));
 
-      // تایید ضد-حلقه: ورودی umbrella-egress-in هرگز در قوانین فیلتر نیست
       final Map<String, dynamic> broadRouteRule =
           rules[httpsRouteIdx] as Map<String, dynamic>;
       expect(broadRouteRule['type'], 'logical');
@@ -622,7 +621,6 @@ void main() {
       final LocalCaManager ca = LocalCaManager(storageDir: tmp.path);
       await ca.ensureInitialized();
 
-      // سرور Mock 1: www.youtube.com
       final ({String leafCertPem, String chainPem, String keyPem}) ytCert =
           await ca.issueLeafPemForHost('www.youtube.com');
       final SecurityContext ytCtx = SecurityContext(withTrustedRoots: false)
@@ -672,7 +670,6 @@ void main() {
         await req.response.close();
       });
 
-      // سرور Mock 2: shaparak.ir (تضمین عبور مستقیم بدون MITM حتی در حالت Broad)
       final ({String leafCertPem, String chainPem, String keyPem}) bankCert =
           await ca.issueLeafPemForHost('shaparak.ir');
       final SecurityContext bankCtx = SecurityContext(withTrustedRoots: false)
@@ -723,7 +720,6 @@ void main() {
         ..findProxy = (_) => 'PROXY 127.0.0.1:${proxy.proxyPort}';
       addTearDown(() => client.close(force: true));
 
-      // ۱. صفحه HTML یوتیوب -> تزریق اسکریپت لت و CSS + پاکسازی adPlacements + همگام سازی CSP
       final HttpClientRequest watchReq =
           await client.getUrl(Uri.parse('https://www.youtube.com/watch?v=1'));
       final HttpClientResponse watchRes = await watchReq.close();
@@ -736,7 +732,6 @@ void main() {
         contains("'nonce-abc123'"),
       );
 
-      // ۲. پاسخ gzip JSON از API یوتیوب
       final HttpClientRequest playerReq = await client.getUrl(
         Uri.parse('https://www.youtube.com/youtubei/v1/player'),
       );
@@ -746,14 +741,12 @@ void main() {
       expect(playerBody, isNot(contains('playerAds')));
       expect(playerBody, contains('vid42'));
 
-      // ۳. مسیر مسدودشده /pagead -> پاسخ فوری 204
       final HttpClientRequest adReq = await client.getUrl(
         Uri.parse('https://www.youtube.com/pagead/viewthroughconversion/123'),
       );
       final HttpClientResponse adRes = await adReq.close();
       expect(adRes.statusCode, 204);
 
-      // ۴. دامنه بانکی shaparak.ir -> عبور شفاف (Bypass بدون MITM) حتی در حالت Broad
       final HttpClientRequest bankReq =
           await client.getUrl(Uri.parse('https://shaparak.ir/pay'));
       final HttpClientResponse bankRes = await bankReq.close();

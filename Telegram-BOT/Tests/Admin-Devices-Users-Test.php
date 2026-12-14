@@ -139,7 +139,6 @@ DeviceDeletion::confirm(99, 99, $Token);
 check(isset(Database::$Devices[0]) && !isset(Database::$Devices[1]) && !isset(Database::$Devices[2]) && !isset(Database::$Devices[3]), 'page deletion deletes active devices on page 0 while preserving inactive rows');
 seed(); AdminFlow::deleteDevicesPrompt($Admin, 0, 1);
 $Token = substr(calls()[0], strlen('admin_devices_delete_confirm:'));
-// Change sorting/list contents after preview; confirmation must use original IDs 4,5,6.
 Database::$Devices[8] = ['ID' => 8, 'Device_ID' => 'new', 'Is_Trusted' => 1];
 $Result = DeviceDeletion::confirm(99, 99, $Token);
 check($Result['count'] === 3 && $Result['page'] === 1, 'bounded page group has correct count and return page');
@@ -182,7 +181,6 @@ check(in_array('admin_users_page:1',calls(),true), 'details return to original l
 check(str_contains(TelegramClient::$Text,'user_6') && str_contains(TelegramClient::$Text,'Full name 6'), 'selected user detail correct');
 Database::$Users=[]; AdminFlow::accountUsers($Admin,99);
 check(calls() === ['admin_accounts_menu','مدیریت'], 'empty list has navigation only');
-// Route actual callbacks, not only copied callback fixtures.
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
 seed(); $Admin->CallbackData = 'admin_device_delete:2:0'; $Route->invoke(null, $Admin);
 $Confirm = calls()[0]; check(str_starts_with($Confirm, 'admin_devices_delete_confirm:'), 'single delete dispatcher opens confirmation');
@@ -203,8 +201,6 @@ check(str_contains($Gateway,"(int)(\$Row['Device_Trusted'] ?? 0) !== 1"), 'missi
 $App=file_get_contents(__DIR__.'/../Bot/App-Link.php');
 check(str_contains($App,"'⬅️صفحه قبل'") && str_contains($App,"'صفحه بعد➡️'"), 'user device navigation has explicit previous/next labels');
 
-// Deleting an account is idempotent when the panel already returns 404, but
-// transport/server failures must leave local user data intact for a retry.
 $Repository_User = [
 'Telegram_ID' => 12345, 'Chat_ID' => 12345, 'Client_ID' => 'panel-user-123',
 'Full_Name' => 'Test User', 'Phone' => '09123456789', 'Subscription' => '30 روز',
@@ -240,7 +236,6 @@ AdminFlow::deleteUserConfirm($Admin);
 check(Repository::$UserUpdates === [] && AppAccountRevocation::$Revoked === [], 'network failure does not discard local data or revoke app sessions');
 check(str_contains(TelegramClient::$Text, 'connection timeout'), 'transport error is shown to admin for retry');
 
-// Missing username must omit the username line across user lists, user detail, and device cards
 Database::$Users = [
 8 => ['Telegram_ID' => 8, 'Full_Name' => 'No Username User', 'Username' => '', 'Phone' => '09120000008', 'Is_Blocked' => 0],
 ];

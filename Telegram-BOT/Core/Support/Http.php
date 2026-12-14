@@ -152,8 +152,6 @@ if ($Ini !== '' && is_file($Ini)) {
 return $Path = $Ini;
 }
 
-// Without an explicit CA file, cURL uses the host's trusted certificate store.
-// Never disable peer/hostname verification to work around a missing CA store.
 return $Path = null;
 }
 }

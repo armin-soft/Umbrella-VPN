@@ -6,29 +6,17 @@ require_once __DIR__ . '/Helper.php';
 require_once __DIR__ . '/../Telegram/Telegram.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
-/**
- * The three settings the admin changes from the bot's «⚙️ تنظیمات ربات» screen:
- * the robot version shown to users, whether the emergency config link is shown,
- * and that link itself.
- *
- * Each value is stored in the shared `Settings` table, and `.env` is only the
- * fallback used before the admin has ever set it. Reading everything through
- * this class keeps the panel the single source of truth: a change applies on
- * the next message, with no redeploy and no edit of `.env`.
- */
 final class BotConfig {
 public const KEY_VERSION = 'Robot_Version';
 public const KEY_EMERGENCY_SHOW = 'Emergency_Show';
 public const KEY_EMERGENCY_URL = 'Emergency_URL';
 public const KEY_NOWRUZ_MENU = 'Nowruz_Menu_Enabled';
 
-/** The plans the bot sells, keyed by months, exactly as in `PLAN_PRICE_<M>`. */
 public const PLAN_MONTHS = [1 => '۱ ماهه', 2 => '۲ ماهه', 3 => '۳ ماهه', 6 => '۶ ماهه', 12 => '۱۲ ماهه'];
 
 private function __construct() {
 }
 
-/** Version published to users; `''` when neither the panel nor `.env` has one. */
 public static function robotVersion(): string {
 $Stored = trim((string)Repository::getSetting(self::KEY_VERSION, ''));
 
@@ -74,7 +62,6 @@ return $Normalized === '1' || $Normalized === 'true' || $Normalized === 'on';
 return method_exists(Environment::class, 'showNowruzMenu') && Environment::showNowruzMenu();
 }
 
-/** Menu and gift are available only during the selected Solar Hijri window. */
 public static function isNowruzMenuEnabled(?DateTimeImmutable $Now = null): bool {
 return self::isNowruzMenuConfigured() && self::isNowruzSeasonActive($Now);
 }
@@ -93,13 +80,11 @@ public static function setNowruzMenuEnabled(bool $Show): void {
 Repository::setSetting(self::KEY_NOWRUZ_MENU, $Show ? '1' : '0');
 }
 
-/** The current Solar Hijri year, used to limit the Nowruz gift to once a year. */
 public static function nowruzSeasonKey(?DateTimeImmutable $Now = null): string {
 $Date = self::jalaliDateParts($Now);
 return (string)$Date['year'];
 }
 
-/** @return array{year:int, month:int, day:int} */
 private static function jalaliDateParts(?DateTimeImmutable $Now = null): array {
 $Zone = new DateTimeZone('Asia/Tehran');
 $Date = ($Now ?? new DateTimeImmutable('now', $Zone))->setTimezone($Zone);
@@ -150,16 +135,13 @@ Repository::setSetting('Nowruz_Claimed_' . $Year . '_c_' . $CleanUuid, '1');
 }
 }
 
-/** Where the value in use came from, for the admin screen. */
 public static function source(string $Key): string {
 $Stored = trim((string)Repository::getSetting($Key, ''));
 
 return $Stored !== '' ? 'panel' : 'env';
 }
 
-// ── subscription prices ────────────────────────────────────────────────────
 
-/** Price of a <months>-month plan; the panel's `Plan_Price_<M>` wins. */
 public static function getPlanPrice(int|string $Months): float {
 $Stored = trim((string)Repository::getSetting('Plan_Price_' . $Months, ''));
 $Price = $Stored !== '' ? (float)$Stored : (float)Environment::get('PLAN_PRICE_' . $Months);
@@ -171,14 +153,12 @@ public static function setPlanPrice(int $Months, float $Price): void {
 Repository::setSetting('Plan_Price_' . $Months, (string)max(0, (int)round($Price)));
 }
 
-/** Per-day price of the custom plan, derived from the 1-month price. */
 public static function getCustomDayRate(): float {
 $Month_Price = self::getPlanPrice(1);
 
 return $Month_Price > 0 ? $Month_Price / 30.0 : Environment::getCustomDayRate();
 }
 
-// ── custom plan limits ─────────────────────────────────────────────────────
 
 public static function getCustomMinDays(): int {
 $Stored = trim((string)Repository::getSetting('Custom_Min_Days', ''));
@@ -220,9 +200,7 @@ public static function setCustomMaxGB(float $GB): void {
 Repository::setSetting('Custom_Max_GB', (string)max(0.1, $GB));
 }
 
-// ── links and channel ─────────────────────────────────────────────────────
 
-/** Support button target; the panel's `Support_Url` wins over `SUPPORT_URL`. */
 public static function getSupportUrl(): string {
 $Stored = trim((string)Repository::getSetting('Support_Url', ''));
 
@@ -236,7 +214,6 @@ Repository::setSetting('Support_Url', trim($Url));
 public const DEFAULT_CHANNEL_USERNAME = 'UmbrellaVPN_Channel';
 public const DEFAULT_CHANNEL_URL = 'https://t.me/UmbrellaVPN_Channel';
 
-/** Public channel link; the panel's `Channel_Url` wins over `CHANNEL_URL`. */
 public static function getChannelUrl(): string {
 $Stored = trim((string)Repository::getSetting('Channel_Url', ''));
 if ($Stored !== '') {
@@ -255,7 +232,6 @@ public static function setChannelUrl(string $Url): void {
 Repository::setSetting('Channel_Url', trim($Url));
 }
 
-/** نام کاربری عمومی کانال، نه لینک دعوت یا نام کاربری یک شخص. */
 public static function channelUsername(string $Input): string {
 $Input = trim($Input);
 if (preg_match('~^(?:https?://)?(?:www\.)?t\.me/([A-Za-z][A-Za-z0-9_]{3,31})/?$~i', $Input, $Match)) return $Match[1];
@@ -263,7 +239,6 @@ if (preg_match('/^@?([A-Za-z][A-Za-z0-9_]{3,31})$/', $Input, $Match)) return $Ma
 throw new InvalidArgumentException('نام کاربری عمومی کانال را مانند @UmbrellaVPN_Channel یا https://t.me/UmbrellaVPN_Channel بفرستید.');
 }
 
-/** هر دو مقدار فقط پس از پاسخ معتبر getChat و در یک تراکنش ذخیره می شوند. */
 public static function configureChannel(string $Input, bool $Force = true): string {
 $Username = self::channelUsername($Input);
 if (!$Force && strtolower((string)Repository::getSetting('Resolved_Channel_Username', '')) === strtolower($Username)
@@ -285,7 +260,6 @@ Repository::setSetting('Resolved_Channel_Username', strtolower($Username));
 return $Id;
 }
 
-/** Channel id used for membership checks and notices (numeric, may be negative). */
 public static function getTelegramChannelId(): string {
 $Stored = trim((string)Repository::getSetting('Telegram_Channel_ID', ''));
 
@@ -296,7 +270,6 @@ public static function setTelegramChannelId(string $Channel_Id): void {
 Repository::setSetting('Telegram_Channel_ID', trim($Channel_Id));
 }
 
-// ── app inside-dialog announcement ─────────────────────────────────────────
 
 public const KEY_ANN_ENABLED = 'App_Ann_Enabled';
 public const KEY_ANN_VERSION = 'App_Ann_Version';
@@ -313,7 +286,6 @@ public const DEFAULT_ANN_BODY = '☂️ فیلترشکن آمبرلا؛ برای
 public const DEFAULT_ANN_BTN_TEXT = 'عضویت در کانال رسمی';
 public const DEFAULT_ANN_INTERVAL_HOURS = 168;
 
-// ── app promotional announcement (image, text, link, repeat schedule) ───
 
 public const KEY_PROMO_ENABLED = 'App_Promo_Enabled';
 public const KEY_PROMO_VERSION = 'App_Promo_Version';
@@ -333,7 +305,6 @@ public const DEFAULT_PROMO_TITLE = 'پیشنهاد ویژه آمبرلا';
 public const DEFAULT_PROMO_BTN_TEXT = 'مشاهده جزئیات';
 public const DEFAULT_PROMO_INTERVAL_HOURS = 24;
 
-/** @return array{enabled:bool,version:int,title:string,body:string,button_text:string,button_url:string,interval_hours:int,starts_at:int,updated_at:int} */
 public static function getAppAnnouncement(): array {
 $Enabled_Raw = Repository::getSetting(self::KEY_ANN_ENABLED, null);
 $Enabled = true;
@@ -452,7 +423,6 @@ Repository::setSetting(self::KEY_ANN_STARTS_AT, '0');
 self::republishAppAnnouncement();
 }
 
-/** @return array<string,mixed> یک اعلان تبلیغاتی خالی با مقدارهای پیش فرض. */
 private static function promoDefaultItem(string $Id): array {
 return [
 'id' => $Id,
@@ -475,7 +445,6 @@ private static function newPromoId(): string {
 return 'p' . bin2hex(random_bytes(6));
 }
 
-/** @param array<string,mixed> $Item @return array<string,mixed> */
 private static function normalizePromoItem(array $Item): array {
 $Title = trim((string)($Item['title'] ?? ''));
 $Button = trim((string)($Item['button_text'] ?? ''));
@@ -496,7 +465,6 @@ return [
 ];
 }
 
-/** تنظیمات قدیمی تک تبلیغ را به صورت یک مورد فهرست برمی گرداند (برای مهاجرت). @return array<string,mixed> */
 private static function legacyPromoItem(string $Id): array {
 $Enabled_Raw = Repository::getSetting(self::KEY_PROMO_ENABLED, null);
 $Enabled = false;
@@ -525,7 +493,6 @@ return self::normalizePromoItem([
 ]);
 }
 
-/** @return list<array<string,mixed>> */
 private static function loadPromoList(): array {
 $Raw = trim((string)Repository::getSetting(self::KEY_PROMO_LIST, ''));
 if ($Raw !== '') {
@@ -540,19 +507,16 @@ $List[] = self::normalizePromoItem($Item);
 return $List;
 }
 }
-// مهاجرت یک بار: فهرست هنوز ذخیره نشده و تنظیمات قدیمی تک تبلیغ وجود دارد.
 $Legacy = self::legacyPromoItem(self::newPromoId());
 self::savePromoList([$Legacy], $Legacy['id']);
 return [$Legacy];
 }
 
-/** @param list<array<string,mixed>> $List */
 private static function savePromoList(array $List, string $SelectedId): void {
 Repository::setSetting(self::KEY_PROMO_LIST, json_encode(array_values($List), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 Repository::setSetting(self::KEY_PROMO_SELECTED, $SelectedId);
 }
 
-/** فهرست همیشه حداقل یک مورد دارد و مورد انتخاب شده همیشه داخل فهرست است. @return array{list:list<array<string,mixed>>,index:int} */
 private static function promoListWithSelection(): array {
 $List = self::loadPromoList();
 if ($List === []) {
@@ -571,7 +535,6 @@ break;
 return ['list' => $List, 'index' => $Index];
 }
 
-/** @param callable(array<string,mixed>&):void $Mutator */
 private static function mutateSelectedPromo(callable $Mutator): void {
 $State = self::promoListWithSelection();
 $List = $State['list'];
@@ -583,18 +546,15 @@ $List[$Index] = self::normalizePromoItem($Item);
 self::savePromoList($List, $List[$Index]['id']);
 }
 
-/** @return array<string,mixed> مورد انتخاب شده برای ویرایش در ربات. */
 public static function getPromoAnnouncement(): array {
 $State = self::promoListWithSelection();
 return $State['list'][$State['index']];
 }
 
-/** @return list<array<string,mixed>> همه اعلان های تبلیغاتی ذخیره شده به ترتیب ساخت. */
 public static function listPromoAnnouncements(): array {
 return self::promoListWithSelection()['list'];
 }
 
-/** @return list<array<string,mixed>> فقط مواردی که روشن هستند؛ برای اپلیکیشن ها. */
 public static function enabledPromoAnnouncements(): array {
 return array_values(array_filter(self::listPromoAnnouncements(), static fn(array $I): bool => (bool)$I['enabled']));
 }
@@ -644,7 +604,6 @@ return true;
 }
 
 private static function touchPromoAnnouncementUpdatedAt(): void {
-// زمان بهروزرسانی هر مورد هنگام تغییر آن در mutateSelectedPromo ثبت می شود.
 }
 
 public static function setPromoAnnouncementEnabled(bool $Enabled): void {
@@ -744,7 +703,6 @@ self::cleanupUnusedPromoMedia();
 return $MediaKey;
 }
 
-/** @return array{mime:string,bytes:string,updated_at:int}|null */
 public static function getPromoImageMedia(string $MediaKey): ?array {
 $CleanKey = strtolower(trim($MediaKey));
 if (!preg_match('/^[a-f0-9]{16,64}$/', $CleanKey) || !class_exists('Database')) {
@@ -772,7 +730,6 @@ $Item['image_file_id'] = '';
 self::cleanupUnusedPromoMedia();
 }
 
-/** فقط تصاویری را پاک می کند که هیچ اعلان تبلیغاتی ذخیره شده ای به آن ها اشاره نمی کند. */
 private static function cleanupUnusedPromoMedia(): void {
 if (!class_exists('Database')) return;
 try {
@@ -932,7 +889,6 @@ return $Dt->getTimestamp();
 throw new InvalidArgumentException('فرمت زمان شروع معتبر نیست؛ مثلاً «الان»، «+۲ ساعت»، «۱۸:۳۰» یا «۱۴۰۵/۰۹/۱۵ ۱۸:۰۰» بفرستید.');
 }
 
-/** @return array{0:int,1:int,2:int} */
 private static function jalaliToGregorian(int $Jy, int $Jm, int $Jd): array {
 $Jy += 1595;
 $Days = -355668 + (365 * $Jy) + (((int)($Jy / 33)) * 8) + ((int)((($Jy % 33) + 3) / 4)) + $Jd

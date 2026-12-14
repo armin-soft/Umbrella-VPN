@@ -101,12 +101,6 @@ self::sendUserUsageReportsIfDue();
 self::sendNowruzWishesIfDue();
 }
 
-/**
- * اجرای خودکار کارهای زمان بندی شده، بدون cron و بدون کلید.
- *
- * از مسیر وبهوک (و بازدیدهای ساده از آدرس ربات) صدا زده می شود و با قفل اتمی
- * از اجرای هم زمان چند درخواست جلوگیری می کند (حداکثر یک بار در هر دقیقه).
- */
 public static function tick(int $MinInterval = 60): void {
 $Now = time();
 
@@ -144,7 +138,6 @@ Repository::releaseCronLock('scheduler_tick');
 }
 }
 
-/** Manual diagnostics are returned to the caller, never mixed into error_log. */
 public static function debugDailyReport(): array {
 return self::diagnoseNightly();
 }
@@ -156,9 +149,6 @@ return Repository::tehranToday();
 return (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
 }
 
-/**
- * قفل اتمی حداکثر یک بار در روز برای هر اعلان خودکار (تلگرام، برنامه و پیامک).
- */
 private static function claimDaily(string $Category, int|string $Target, ?string $Day = null): bool {
 if (method_exists(Repository::class, 'claimDailyNotice')) {
 return Repository::claimDailyNotice($Category, $Target, $Day);
@@ -341,9 +331,6 @@ $Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
 : (method_exists(Helper::class, 'formatExpirationShort') ? Helper::formatExpirationShort($Exp_Stamp) : '');
 $Event = implode(':', [$User_ID, $Exp_Stamp, $Days]);
 
-// هر مرز انقضا برای هر اشتراک فقط یک بار و برای هر کاربر در کل روز حداکثر
-// یک بار ارسال می شود (حتی اگر مرز روز تغییر کند، تمدید خودکار فعال باشد یا
-// زمان انقضا از سرور همگام سازی شود).
 $App_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':app');
 if (!self::hasSetting($App_Key) && self::claimDaily('renewal_app', $User_ID, $Today)) {
 if (self::claimOnce($App_Key, '1')) {
@@ -414,11 +401,6 @@ Repository::releaseCronLock('auto_renewals');
 }
 }
 
-/**
- * سفارش های درگاهی که کاربر پول را پرداخت کرده ولی به ربات برنگشته است.
- * پیش از این فقط جدول Payment_Queue خوانده می شد که هیچ نویسنده ای نداشت و
- * فراخوانی تایید پرداخت هم با امضای اشتباه انجام می شد.
- */
 private static function processPaymentQueue(): void {
 if (!Repository::tryCronLock('payment_queue', 900)) return;
 
@@ -656,7 +638,6 @@ $Today = $Now->format('Y-m-d');
 if ((string)Repository::getSetting('Last_User_Usage_Report', '') === $Today) return;
 try { $Live_Users = ServerClient::liveUsers(); }
 catch (Throwable $Error) { error_log('[Umbrella-Bot][Nightly] live status unavailable: ' . $Error->getMessage()); $Live_Users = []; }
-// Without confirmed live state, skip delivery and allow a later scheduler retry.
 if ($Live_Users === []) return;
 $Board = $Live_Users;
 $Rank_Map = [];
@@ -779,8 +760,6 @@ $Text = Helper::frame('کاربر', $Name, 'گزارش شبانه مصرف', $Us
 . "\n💡<b>نکته:</b> با مدیریت هوشمند مصرف، اتصال پایدارتری خواهید داشت."
 . Helper::userFooter();
 
-// Recheck local holds/preferences and enforce strict per-user/chat/client once-per-day cap
-// immediately before either transport so even an interrupted batch or duplicate user row never resends.
 $Fresh_User = Repository::getUser($User_ID) ?? [];
 if (!Repository::nightlyReportEnabled($User_ID)
 || !self::nightlyRecipientEligible($Fresh_User, $Live)) continue;
@@ -795,7 +774,6 @@ if ($Chat_ID > 0 && $Chat_ID !== $User_ID && !self::claimDaily('nightly_report_c
 if ($Client_Key !== '' && $Client_Key !== '_' && !self::claimDaily('nightly_report_client', $Client_Key, $Today)) continue;
 if ($Chat_ID > 0) $Seen_Chats[$Chat_ID] = true;
 if ($Client_Key !== '' && $Client_Key !== '_') $Seen_Clients[$Client_Key] = true;
-// گزارش شبانه فقط در ربات تلگرام ارسال می شود و به نرم افزار ویندوز/اندروید صف نمی شود.
 if ($Chat_ID <= 0) continue;
 $Result = TelegramClient::sendMessage($Chat_ID, $Text, TelegramClient::inlineKeyboard([
 [['text' => '🔕خاموش کردن گزارش شبانه', 'callback_data' => 'nightly_message_toggle']],
@@ -1209,7 +1187,6 @@ return;
 if (!$Has_Client) return;
 if ($Disabled_At > 0) return;
 if (time() - $Grace_Started_At < $Grace_Seconds) {
-// در طول مهلت عضویت، اعلان تکراری ارسال نمی شود (حداکثر یک هشدار در روز).
 return;
 }
 
@@ -1347,13 +1324,11 @@ Common::syncSubscriptionFromServer($Row);
 }
 return;
 }
-// If the panel cannot be reached, never expire a client from a stale local date.
 if ($Panel_Status < 200 || $Panel_Status >= 300 || !is_array($Panel_Row)) return;
 $Panel_UUID = trim((string)($Panel_Row['uuid'] ?? ''));
 if (($Panel_UUID !== '' && $Panel_UUID !== $Client_ID) || Common::subscriptionFieldsFromServer($Panel_Row) === []) return;
 $Row = Common::syncSubscriptionFromServer($Row, $Panel_Row);
 }
-// Old scheduled jobs must never expire a renewed subscription.
 if ((int)($Row['Expiration_Time_Stamp'] ?? 0) > time()) return;
 $Subscription = $Row['Subscription'] ?? null;
 
@@ -1595,9 +1570,6 @@ Repository::updateUser($User_ID, $Fields);
 $Synced++;
 }
 
-// Watashi API v2.2.0 defines a successful user-list response as an array;
-// an empty array is valid when the panel has no users. Still reconcile local
-// UUIDs against per-user GETs so an empty list cannot hide the last deletion.
 if ($Has_Full_Sync && method_exists('Repository', 'allUserIds')) {
 foreach (Repository::allUserIds() as $Candidate_Uid) {
 $Candidate = Repository::getUser((int)$Candidate_Uid);

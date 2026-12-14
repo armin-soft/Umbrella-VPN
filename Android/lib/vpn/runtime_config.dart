@@ -5,27 +5,6 @@ import '../models/advanced_network.dart';
 import 'https_ad_filter_proxy.dart';
 import 'umbrella_core.dart';
 
-/// Finalize the pinned core's `build` output for `srun`, matching official
-/// Hiddify (`hiddify-app` + `hiddify-core v5.9.15`) startup semantics AND
-/// patching upstream `builder.go` / `outbound.go` gaps so every setting in
-/// Umbrella Windows takes real effect on the live tunnel:
-///
-/// * Leaf proxy outbounds use `lazy: true` (`adapter/outbound/h_lazy.go`) so
-///   box startup instantiates zero transports upfront and unloads idle ones.
-/// * Standard subscriptions (`<= autoKeepTopThreshold` proxies) run with
-///   `keep_top` disabled (matching Hiddify's default `keep-top: -1`), allowing
-///   `cycleOrder` to probe every proxy immediately without batch-stage stalls.
-/// * Very large subscriptions (`> autoKeepTopThreshold` proxies) automatically
-///   enable quick staged `keep_top` to keep memory and socket usage bounded.
-/// * Enables `route.find_process = true` whenever per-app process rules exist
-///   (`builder.go` hardcodes `FindProcess: false`).
-/// * Preserves `bypass-lan` (`ip_is_private -> direct §hide§`) when custom
-///   `route-rule` entries (content control or per-app routes) are present.
-/// * Wires `resolve-destination` (`{"action": "resolve"}` route rule) which is
-///   commented out in upstream `builder.go`.
-/// * Wires `tls-tricks.enable-padding` + `padding-size` with a fixed uTLS
-///   ClientHello spec (disabled behind `if false` in upstream `outbound.go`).
-/// * Ensures explicit `ttl` on `sticky-sessions` load-balancer outbounds.
 class RuntimeConfig {
   const RuntimeConfig._();
   static const Set<String> lazyTypes = <String>{
@@ -34,7 +13,6 @@ class RuntimeConfig {
     'snell', 'trusttunnel', 'sudoku',
   };
 
-  // Client endpoints supported by upstream 5.9.15's LazyProxyTags.
   static const Set<String> lazyEndpointTypes = <String>{
     'wireguard', 'awg', 'openvpn-client', 'openconnect', 'masque-client', 'warp',
   };
@@ -53,8 +31,6 @@ class RuntimeConfig {
     'ws', 'grpc', 'httpupgrade', 'xhttp', 'http',
   };
 
-  /// Fixed uTLS ClientHello fingerprints supported by `utls.UTLSIdToSpec` for
-  /// ClientHello extension padding (`common/tls/utls_client.go:326`).
   static const Set<String> _fixedUtlsFingerprints = <String>{
     'chrome', 'firefox', 'safari', 'ios', 'android', 'edge', '360', 'qq',
   };
@@ -68,8 +44,6 @@ class RuntimeConfig {
   static const String httpsFilterOutboundTag = 'umbrella-https-filter';
   static const String httpsFilterEgressInboundTag = 'umbrella-egress-in';
 
-  /// Profiles up to this size behave identically to Hiddify's default
-  /// `keep-top = -1` (immediate full-pool `cycleOrder` without batch gating).
   static const int autoKeepTopThreshold = 128;
   static const int keepTopCount = 8;
   static const int keepTopBatch = 32;
@@ -107,16 +81,12 @@ class RuntimeConfig {
     }
     final Map<String, dynamic>? monitoring =
         rawMonitoring is Map<String, dynamic> ? rawMonitoring : null;
-    // `sing-box CheckHotReload` only allows modifying `experimental.monitoring.keep_top`
-    // (`withoutKeepTop`), rejecting changes to workers/debounce_window/url_test_timeout.
     if (!hotReloadCompat && monitoring != null) {
       monitoring['workers'] = monitoringWorkers;
       monitoring['debounce_window'] = '200ms';
       monitoring['url_test_timeout'] = '4s';
     }
 
-    // No dashboard download on the connection path. Clash API remains loopback.
-    // Modifying `experimental.clash_api` fails live HotReload, so skip when hot-reloading.
     if (!hotReloadCompat) {
       final Map<String, dynamic>? clash =
           experimental['clash_api'] as Map<String, dynamic>?;
@@ -131,15 +101,10 @@ class RuntimeConfig {
       }
     }
 
-    // The controller captures stdout; do not let two writers truncate one log.
     if (!preserveLogOutput && !hotReloadCompat) {
       (config['log'] as Map<String, dynamic>?)?.remove('output');
     }
 
-    // ارتقای خودکار فیلدهای منسوخ شده `sing-box 1.14+` که هسته `v5.9.11` هنوز
-    // به شکل قدیمی تولید می کند (`download_detour` روی `rule_set`، `store_rdrc`،
-    // `independent_cache`، `rule_set_ip_cidr_accept_empty` و `strategy` روی
-    // قوانین DNS) تا اجرای `srun` روی هیچ تنظیمی با خطای `FATAL` متوقف نشود.
     _migrateSingBox114Deprecations(
       config,
       experimental,
@@ -193,11 +158,6 @@ class RuntimeConfig {
           InternetAddress.tryParse('${outbound['server']}') == null) {
         continue;
       }
-      // XHTTP reuses the upload dialer for its separate download endpoint.
-      // For an IP upload that dialer has NO resolver, hence the immediate
-      // "domain not resolved" (not a DNS timeout). A direct outbound always
-      // constructs a resolving dialer. Preserve endpoint/TLS/Host/path and
-      // the upload's dial options; never override an explicit/chain detour.
       String dlTag = 'umbrella-xhttp-download-${extra.length}';
       while (outbounds.any((dynamic item) => item['tag'] == dlTag) ||
           extra.any((Map<String, dynamic> item) => item['tag'] == dlTag)) {
@@ -230,7 +190,6 @@ class RuntimeConfig {
         final String type = '${item['type'] ?? ''}';
         final String tag = '${item['tag'] ?? ''}';
         if (!profileTags.contains(tag) || _isChainHop(tag) || !lazyEndpointTypes.contains(type)) continue;
-        // Listening WireGuard/AWG/WARP endpoints serve peers and must not sleep.
         final dynamic listenPort = item['listen_port'];
         if (const <String>{'wireguard', 'awg', 'warp'}.contains(type) &&
             listenPort != null && listenPort != 0) continue;
@@ -252,10 +211,8 @@ class RuntimeConfig {
     } else {
       monitoring?.remove('keep_top');
     }
-    // Download detours are looked up when a transport is constructed.
     outbounds.insertAll(0, extra);
 
-    // Patch route configuration (process matching, LAN bypass, destination resolve).
     _finalizeRoute(
       config,
       outbounds,
@@ -293,11 +250,6 @@ class RuntimeConfig {
     );
   }
 
-  /// A domain-named WireGuard peer must be resolved before the tunnel can
-  /// carry the remote DNS traffic. Without an explicit resolver, the core can
-  /// route that lookup to dns-remote-group via the very endpoint being opened.
-  /// Use the existing direct DNS group only for our own direct profile. Never
-  /// override a custom resolver or bypass a configured chain/detour.
   static void _configureDirectWireGuardResolver(
     Map<String, dynamic> config,
     Set<String> profileTags,
@@ -343,10 +295,6 @@ class RuntimeConfig {
       return;
     }
 
-    // 1. Enable socket-to-process lookup whenever any rule matches a process or
-    //    when Clash API is active so opened applications/sites can be observed.
-    //    During live HotReload on Android (`hiddify-sing-box`), `route.find_process`
-    //    is non-reloadable and already enabled unconditionally by `route/router.go`.
     if (!hotReloadCompat) {
       final bool needsFindProcess = rawRules.any((dynamic item) {
         if (item is! Map) return false;
@@ -362,7 +310,6 @@ class RuntimeConfig {
       }
     }
 
-    // 2. Preserve `bypass-lan` when `route-rule` suppressed upstream BypassLAN.
     final bool bypassLan = coreSettings?['bypass-lan'] == true;
     if (bypassLan) {
       final bool hasPrivateBypass = rawRules.any(
@@ -378,7 +325,6 @@ class RuntimeConfig {
       }
     }
 
-    // 3. Enforce `resolve-destination` (commented out in upstream builder.go).
     final bool resolveDestination = coreSettings?['resolve-destination'] == true;
     if (resolveDestination) {
       final bool alreadyHasResolve = rawRules.any(
@@ -402,8 +348,6 @@ class RuntimeConfig {
     }
   }
 
-  /// Inserts `ip_is_private -> direct` right before regional direct rules (and
-  /// after `sniff`, `hijack-dns`, content-filter blocks, and per-app rules).
   static int _bypassLanInsertIndex(List<dynamic> rules, String directTag) {
     for (int i = 0; i < rules.length; i++) {
       final dynamic item = rules[i];
@@ -416,7 +360,6 @@ class RuntimeConfig {
         return i;
       }
     }
-    // Otherwise place before protocol=quic reject or at the end of route rules.
     for (int i = rules.length - 1; i >= 0; i--) {
       final dynamic item = rules[i];
       if (item is Map &&
@@ -428,10 +371,6 @@ class RuntimeConfig {
     return rules.length;
   }
 
-  /// Inserts `{"action": "resolve"}` after `sniff`, `hijack-dns`, DNS-inbound
-  /// rules, and domain/process-level reject rules so blocked sites drop with
-  /// zero DNS traffic, while all allowed traffic has its destination resolved
-  /// before IP rules (`ip_is_private`, `geoip-*`) and outbound dialing.
   static int _resolveInsertIndex(List<dynamic> rules) {
     int index = 0;
     while (index < rules.length) {
@@ -462,9 +401,6 @@ class RuntimeConfig {
     return index;
   }
 
-  /// Exempt the Google Ads console from all ad-only lists, not just YouTube's list.
-  /// Security rule sets remain independent, so this does not weaken phishing or
-  /// malware protection even when a bundled block list contains mixed categories.
   static void _excludeGoogleAdsConsoleFromAdRules(
     Map<String, dynamic> config,
   ) {
@@ -495,7 +431,6 @@ class RuntimeConfig {
       'tls_spoof',
       'tls_spoof_method',
     };
-    // `outbound` is a DNS matcher (not an action), so keep it in the nested rule.
     const Set<String> dnsActionKeys = <String>{
       'action',
       'server',
@@ -542,8 +477,6 @@ class RuntimeConfig {
           normalized.contains('adblock');
     }
 
-    // A core may assign an arbitrary tag to a local/remote set. Resolve those
-    // tags back to their ad-list URL or filename before rewriting its matcher.
     final Set<String> adRuleSetTags = <String>{};
     final Object? rawRouteForSets = config['route'];
     final Object? rawRuleSets = rawRouteForSets is Map
@@ -625,7 +558,6 @@ class RuntimeConfig {
         if (!blocks) continue;
 
         if (ruleSets.isNotEmpty) {
-          // Do not apply the ad exception to mixed or security-only sets.
           if (adRuleSets.isEmpty) continue;
           final List<String> otherRuleSets = ruleSets
               .where((String name) => !isAdRuleSetReference(name))
@@ -646,7 +578,6 @@ class RuntimeConfig {
           continue;
         }
 
-        // The app's offline suffix, keyword and regex ad rules have no rule_set.
         if (namedAdRule) {
           rules[i] = withGoogleAdsExclusion(
             value,
@@ -790,10 +721,6 @@ class RuntimeConfig {
       ];
     }
 
-    // در حالت TUN با صفحه مسدودی فعال، قوانین DNS مربوط به دسته های صفحه دار
-    // (غیر از تبلیغات) را اجازه می دهیم به لایه route برسند تا مرورگر به جای
-    // خطای DNS به صفحه مدرن آمبرلا هدایت شود. قوانین تبلیغات (ads) همچنان در
-    // DNS مسدود می مانند و قوانین چندفیلدی DNS نیز به قواعد OR مستقل شکسته می شوند.
     final Object? rawDns = config['dns'];
     if (rawDns is Map<String, dynamic> && rawDns['rules'] is List) {
       final List<dynamic> dnsRules = rawDns['rules'] as List<dynamic>;
@@ -1043,7 +970,6 @@ class RuntimeConfig {
       }
     }
 
-    // دامنه های سفارشی کاربر (`custom`) نه پسوندهای صرفاً تبلیغاتی دارند و نه rule_set تبلیغاتی.
     const Set<String> knownAdMarkers = <String>{
       'doubleclick.net',
       'googlesyndication.com',
@@ -1166,8 +1092,6 @@ class RuntimeConfig {
     final dynamic transport = outbound['transport'];
     final String transportType =
         transport is Map ? '${transport['type'] ?? ''}' : '';
-    // Plain TCP (`transport == null`) and all TCP-based V2Ray transports
-    // support TLS ClientHello tricks; QUIC uses standard TLS without uTLS.
     if (transportType.isNotEmpty &&
         !_tlsTrickTransports.contains(transportType)) {
       return;
@@ -1205,8 +1129,6 @@ class RuntimeConfig {
       tricks['padding_mode'] = 'random';
       tricks['padding_size'] = padding.size;
 
-      // `h_tls_tricks.go` applies ClientHello extension padding on fixed uTLS
-      // specs; ensure uTLS is enabled with a concrete browser fingerprint.
       final Map<String, dynamic> utls = rawTls['utls'] is Map
           ? Map<String, dynamic>.from(rawTls['utls'] as Map)
           : <String, dynamic>{};
@@ -1222,13 +1144,6 @@ class RuntimeConfig {
     }
   }
 
-  /// مهاجرت فیلدهای منسوخ در `sing-box 1.14/1.15` به معادل استاندارد جدید:
-  /// - `route.rule_set[*].download_detour` -> `http_client: { detour: <tag> }`
-  /// - `experimental.cache_file.store_rdrc` -> حذف (در 1.14+ خودکار است)
-  /// - `dns.independent_cache` -> حذف (در 1.14+ کش هر سرور DNS ذاتاً مستقل است)
-  /// - `dns.rules[*].strategy` -> تبدیل `ipv4_only`/`ipv6_only` به قانون پیش از آن
-  ///   با `query_type: [AAAA|A]` و `action: predefined, rcode: NOERROR` و حذف فیلد
-  /// - `dns.rules[*].rule_set_ip_cidr_accept_empty` و `geoip-*` در DNS -> پاک سازی
   static void _migrateSingBox114Deprecations(
     Map<String, dynamic> config,
     Map<String, dynamic> experimental, {
@@ -1635,7 +1550,6 @@ class RuntimeConfig {
       }
     }
 
-    // تزریق قوانین domain_regex به route و DNS (حتی اگر نسخه build آن ها را منتقل نکرده باشد)
     for (final String category in requestedRegexCategories) {
       final List<String> regexes = UmbrellaCore.regexesForCategory(category);
       if (regexes.isEmpty) continue;
@@ -1653,7 +1567,6 @@ class RuntimeConfig {
       }
     }
 
-    // جلوگیری از دور زدن DNS فیلترشده توسط فایرفاکس (Mozilla DoH canary) در زمان فعال بودن فیلترینگ
     if (dnsRules != null) {
       final bool hasCanaryReject = dnsRules.any(
         (dynamic r) =>
@@ -2016,10 +1929,6 @@ class RuntimeConfig {
     return false;
   }
 
-  /// پیکربندی مسیریابی بدون حلقه برای موتور فیلترینگ عمیق HTTPS:
-  /// ترافیک ۴۴۳ دامنه های هدف را به `umbrella-https-filter` می فرستد و خروجی
-  /// بالادست پراکسی محلی را از ورودی ایزوله `umbrella-egress-in` وارد تونل
-  /// اصلی (همراه با حفظ تمام قوانین direct/select) می کند.
   static void _configureHttpsFilterRouting(
     Map<String, dynamic> config,
     List<dynamic> outbounds, {
@@ -2089,8 +1998,6 @@ class RuntimeConfig {
     } else if (hotReloadCompat &&
         allClientInbounds.contains('tun-in') &&
         allClientInbounds.contains('mixed-in')) {
-      // اجرای بار اول بدون کش در اندروید: پراکسی بالادست از mixed-in عبور
-      // می کند، پس فقط ترافیک tun-in مرورگرها به فیلتر HTTPS هدایت می شود.
       effectiveClientInbounds = <String>['tun-in'];
     } else {
       return;
@@ -2121,7 +2028,6 @@ class RuntimeConfig {
     }
     final List<dynamic> rawRules = rawRoute['rules'] as List<dynamic>;
 
-    // حذف قوانین قبلی همین بخش جهت idempotent بودن بازسازی ها
     rawRules.removeWhere((dynamic item) {
       if (item is! Map) return false;
       if (item['outbound'] == httpsFilterOutboundTag) return true;

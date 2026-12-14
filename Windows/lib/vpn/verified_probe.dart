@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Positive evidence requires a TLS-verified response with the expected body.
-/// Redirects, captive portal pages, open sockets and log messages are not proof.
 class VerifiedProbe {
   const VerifiedProbe._();
   static const Map<String, String> endpoints = <String, String>{
@@ -34,7 +32,6 @@ class VerifiedProbe {
     int successes = 0;
     Future<void> probe(String url, String expected) async {
       final Uri? uri = Uri.tryParse(url);
-      // Plain HTTP is permitted only for local automated test servers.
       if (uri == null || (uri.scheme != 'https' && !(uri.scheme == 'http' && InternetAddress.tryParse(uri.host)?.isLoopback == true))) {
         pending--;
         if (pending == 0 && !done.isCompleted) done.complete(false);
@@ -77,7 +74,6 @@ class VerifiedProbe {
         if (matches(response.statusCode, utf8.decode(body, allowMalformed: true), expected)) successes++;
         if (successes >= minimumSuccesses && !done.isCompleted) done.complete(true);
       } on Exception {
-        // The other independent endpoints may still answer.
       } finally {
         client.close(force: true);
         pending--;

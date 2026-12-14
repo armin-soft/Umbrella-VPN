@@ -3,20 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/Database.php';
 
-/**
- * Tables the desktop app needs, kept apart from the bot's own schema so the
- * existing installation is only ever added to — never altered.
- *
- *  App_Devices         one row per trusted install (the device the bot shows)
- *  App_SignIn_Requests one row per sign-in attempt waiting for confirmation
- *  App_Sessions        the token a confirmed install keeps using
- *  App_Notifications   messages pushed from the bot to a device
- *  App_Filter_Settings the content-filter choices, editable from bot and app
- *  App_Device_Limits  per-account cap on how many trusted devices may sign in
- *  App_User_Activity   per-device sites, apps, and screens observed during use
- *  App_Security_Alerts security threats and blocked VPN apps observed on devices
- *  App_Promo_Media     binary image blobs uploaded for in-app promotional banners
- */
 final class AppSchema {
 private function __construct() {
 }
@@ -38,8 +24,6 @@ $Exists = $Database->scalar("SELECT COUNT(*) FROM information_schema.columns WHE
 if (!(int)$Exists) $Database->connection()->exec('ALTER TABLE `App_Notifications` ADD COLUMN `Event_Key` CHAR(64) NULL UNIQUE');
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][AppSchema] notification event key: ' . $Error->getMessage()); }
 
-// Keep phone-based account checks safe on installations created before the
-// device table stored verified sign-in numbers.
 try {
 $HasPhone = (int)$Database->scalar("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'App_Devices' AND column_name = 'Phone'");
 if ($HasPhone === 0) {
@@ -89,11 +73,6 @@ $Database->execute(
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][AppSchema] devices dedup: ' . $Error->getMessage()); }
 }
 
-/**
- * Merges and removes duplicate trusted device rows belonging to the same user
- * on the same physical device (for example after updating from v1.0.1 to a newer
- * release where a fresh Device_ID or different platform/name casing was registered).
- */
 public static function deduplicateTrustedDevices(
 ?Database $Database = null,
 string $KeepDeviceId = '',

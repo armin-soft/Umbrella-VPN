@@ -1,5 +1,3 @@
-/// Redact before showing/copying core diagnostics. Raw engine files on disk are
-/// still sensitive and should never be shared without review.
 String redactNetworkSecrets(String input, {Iterable<String> knownSecrets = const <String>[]}) {
   String result = input.replaceAllMapped(
     RegExp(

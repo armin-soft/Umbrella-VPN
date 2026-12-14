@@ -1,13 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Behavioral regression suite for:
- *  1. App/desktop signup Full_Name persistence & display across bot screens
- *  2. Exact timestamp (Y-m-d H:i:s) writes on App_Devices / App_Sessions + legacy fallback
- *  3. Strict separation of websites (`site`), desktop software (`software`), and mobile apps (`mobile`)
- *  4. Self-contained RTL HTML export from user monitoring (all users & single user)
- */
 
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
@@ -260,7 +253,6 @@ $Checks++;
 if (!$Cond) throw new RuntimeException('FAIL: ' . $Msg);
 }
 
-// 1. trackDevice + issueToken write valid Tehran datetime strings (not integer time()) & save Full_Name
 $Track = new ReflectionMethod(AppGateway::class, 'trackDevice');
 $_SERVER['REMOTE_ADDR'] = '5.117.159.18';
 $Track->invoke(null, 'dev-hediye', ['device_name' => 'Hediye', 'platform' => 'Android', 'app_version' => '1.0.2'], '09351978719', 'هدیه مرادی');
@@ -274,7 +266,6 @@ $Issue = new ReflectionMethod(AppGateway::class, 'issueToken');
 $Issue->invoke(null, ['User_UUID' => 'uuid-hediye', 'Device_ID' => 'dev-hediye', 'Telegram_ID' => 0]);
 check(preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)Database::$Sessions[0]['Last_Used_At']) === 1, 'App_Sessions.Last_Used_At receives valid datetime string');
 
-// Simulate legacy broken TIMESTAMP ('0000-00-00 00:00:00') with valid First_Seen_At and unlinked Telegram
 Database::$Devices[0]['User_UUID'] = 'uuid-hediye';
 Database::$Devices[1]['User_UUID'] = 'uuid-hediye';
 Database::$Devices[0]['Last_Seen_At'] = '0000-00-00 00:00:00';
@@ -283,7 +274,6 @@ AdminFlow::appDevicesMenu($AdminCtx, 0);
 check(str_contains(TelegramClient::$LastText, 'هدیه مرادی') && !str_contains(TelegramClient::$LastText, 'نام کامل ثبت نشده'), 'appDevicesMenu shows Full_Name for app-registered user without Telegram');
 check(!str_contains(TelegramClient::$LastText, 'آخرین فعالیت: ثبت نشده'), 'appDevicesMenu recovers First_Seen_At when legacy Last_Seen_At is zeroed');
 
-// 2. Same user opens sites, Windows software, and Android apps -> exact separation
 $Now = time();
 Database::$Activities = [
 ['Device_ID' => 'dev-win', 'User_UUID' => 'uuid-hediye', 'Telegram_ID' => 0, 'Category' => 'site', 'Target' => 'github.com', 'Hits' => 5, 'Bytes_Down' => 2048, 'Bytes_Up' => 512, 'Last_Seen_At' => $Now],
@@ -311,7 +301,6 @@ $AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:site';
 $Route->invoke(null, $AdminCtx);
 check(str_contains(TelegramClient::$LastText, 'github.com') && str_contains(TelegramClient::$LastText, 'youtube.com') && !str_contains(TelegramClient::$LastText, 'Instagram') && !str_contains(TelegramClient::$LastText, 'Visual Studio Code'), 'site filter shows websites only');
 
-// 3. Single-user & global HTML export
 TelegramClient::$LastDocument = [];
 $AdminCtx->CallbackData = 'admin_monitor_html:d:1';
 $Route->invoke(null, $AdminCtx);
@@ -327,7 +316,6 @@ check(!str_contains($Html, 'نام کاربری:'), 'HTML export omits username 
 check(str_contains($Html, 'کاربران فعال') && !str_contains($Html, 'کاربران ثبت شده'), 'HTML summary displays active users label');
 check(!is_file(TelegramClient::$LastDocument['path'] ?? ''), 'temporary HTML export file is removed after sendDocument');
 
-// 4. Global HTML export filters to active users only, shows English Telegram IDs, and conditionally renders @username
 Repository::$Users = [
 1001 => ['Telegram_ID' => 1001, 'Full_Name' => 'کاربر فعال اول', 'Username' => 'active_one', 'Phone' => '09121111111', 'Is_Blocked' => 0, 'Client_ID' => 'uuid-act-1', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 10, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
 1002 => ['Telegram_ID' => 1002, 'Full_Name' => 'کاربر مسدودی دوم', 'Username' => 'blocked_two', 'Phone' => '09122222222', 'Is_Blocked' => 1, 'Client_ID' => 'uuid-blk-2', 'Client_Status' => '✅فعال', 'Subscription' => '۱ ماهه', 'Expiration_Time_Stamp' => $Now + 86400, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5, 'Server_Is_Active' => 1, 'Server_Enable' => 1],
@@ -351,7 +339,6 @@ check(!str_contains($HtmlAll, 'کاربر مسدودی دوم') && !str_contains
 check(str_contains($HtmlAll, '>1001<') && str_contains($HtmlAll, '>1005<') && !str_contains($HtmlAll, '>۱۰۰۱<') && !str_contains($HtmlAll, '>۱۰۰۵<'), 'global HTML export displays numeric Telegram IDs in English digits');
 check(str_contains($HtmlAll, '@active_one') && substr_count($HtmlAll, 'نام کاربری:') === 1, 'global HTML export displays @username when present and omits it completely when missing');
 
-// Live panel map filters out users disabled on the panel even if DB row still says active
 ServerClient::$List = null;
 ServerClient::$Live = [
 ['uuid' => 'uuid-act-1', 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 50, 'current_usage_GB' => 10],
@@ -361,7 +348,6 @@ $ReportLive = AdminFlow::renderMonitorHtmlReport('all');
 $HtmlLive = (string)$ReportLive['html'];
 check((int)($ReportLive['summary']['users'] ?? -1) === 1 && str_contains($HtmlLive, 'کاربر فعال اول') && !str_contains($HtmlLive, 'کاربر فعال بدون یوزرنیم'), 'live panel status excludes panel-disabled user from HTML report');
 
-// Normalized ServerClient::liveUsers() schema (Client_ID, Server_Is_Active, Total_Usage_GB, Used_Usage_GB)
 ServerClient::$Live = [
 ['Client_ID' => 'uuid-act-1', 'Server_Is_Active' => 1, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 50],
 ['Client_ID' => 'uuid-act-5', 'Server_Is_Active' => 1, 'Server_Enable' => 1, 'Total_Usage_GB' => 50, 'Used_Usage_GB' => 5],
@@ -370,7 +356,6 @@ $ReportNorm = AdminFlow::renderMonitorHtmlReport('all');
 $HtmlNorm = (string)$ReportNorm['html'];
 check((int)($ReportNorm['summary']['users'] ?? -1) === 1 && !str_contains($HtmlNorm, 'کاربر فعال اول') && str_contains($HtmlNorm, 'کاربر فعال بدون یوزرنیم'), 'normalized liveUsers schema excludes quota-exhausted user from HTML report');
 
-// App-only (no Telegram ID) users checked accurately via ServerClient::listUsers(), while liveUsers() fallback does not drop unlinked app users
 Database::$Devices[] = [
 'ID' => 15, 'Device_ID' => 'dev-app-only-1', 'Device_Name' => 'App Only PC', 'Full_Name' => 'کاربر اپ بدون تلگرام',
 'Platform' => 'Windows', 'App_Version' => '1.0.4', 'Phone' => '09126666666', 'Telegram_ID' => 0,

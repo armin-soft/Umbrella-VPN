@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Run the complete production Helper without bootstrap or network access.
 final class Environment {
 public static function getDateTimeApiUrl(): string { throw new RuntimeException('offline test'); }
 }
@@ -21,7 +20,7 @@ $Cases = [
 '💳 مدیریت اعتبار' => 'مدیریت اعتبار',
 '🖥️ مدیریت سرور' => 'مدیریت سرور',
 '👨‍💻 حساب کاربری' => 'حساب کاربری',
-" \n📱  دستگاه های من  " => 'دستگاه های من',
+" \n📱 دستگاه های من  " => 'دستگاه های من',
 "دستگاه\u{200C}های من" => 'دستگاه های من',
 'تیکت #42' => 'تیکت #۴۲',
 'تأیید دومرحله ای' => 'تأیید دومرحله ای',
@@ -37,7 +36,6 @@ check(str_ends_with($Text, Helper::SEPARATOR_LINE . "\n"), 'message body starts 
 check(str_contains(Helper::frame('کاربر', 'نام کامل', $Input, 123), "به بخش {$Expected} خوش آمدید."), 'frame uses same section template');
 check(str_contains(Helper::adminGreetingNamed('مدیر', $Input, 123), "به بخش {$Expected} خوش آمدید."), 'named admin greeting uses same section template');
 }
-// Audit all literal greeting/category titles, not just the credit menu.
 $Titles = [];
 foreach (glob(dirname(__DIR__) . '/Bot/*.php') as $File) {
 $Text = (string)file_get_contents($File);

@@ -1,15 +1,9 @@
 import '../core/app_config.dart';
 import '../models/models.dart';
 
-/// ساخت تنها نشانی اشتراک اختصاصی هر کاربر (`<base><uuid>/sub/`).
-///
-/// هیچ منبع عمومی یا رایگان در برنامه وجود ندارد؛ فقط اشتراک اختصاصی حساب
-/// کاربر واردشده ساخته می شود و اگر مسیر راز پنل در نشانی سرور جا افتاده باشد
-/// یا شناسه تکرار شده باشد، به شکل استاندارد `<base><uuid>/sub/` اصلاح می شود.
 class SubscriptionEndpoints {
   const SubscriptionEndpoints._();
 
-  /// تنها مسیر اشتراک مجاز روی پنل.
   static const String subPath = 'sub/';
 
   static const List<String> paths = <String>[subPath, 'wireguard/', 'amnezia/', 'mieru/'];
@@ -27,12 +21,6 @@ class SubscriptionEndpoints {
     r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
   );
 
-  /// نشانی پایه اشتراک: هر چه پیش از شناسه کاربر در نشانی باشد.
-  ///
-  /// اگر سرور نشانی ای بدهد که مسیر راز پنل را ندارد (مثل
-  /// `https://host/<uuid>/sub/` یا `https://host/<uuid>/<uuid>/sub/`)، پایه
-  /// مسیر راز از `accountBase` یا [AppConfig.subscriptionBaseUrl] جایگزین
-  /// می شود تا خطای ۴۰۴ رخ ندهد.
   static String baseFrom({
     required String subscriptionUrl,
     required String accountBase,
@@ -121,7 +109,6 @@ class SubscriptionEndpoints {
     return raw;
   }
 
-  /// تنها منبع اشتراک `/sub/` همین کاربر را می سازد.
   static List<SubscriptionSource> build({
     required String subscriptionUrl,
     required String accountBase,
@@ -164,7 +151,6 @@ class SubscriptionEndpoints {
     ];
   }
 
-  /// آیا منبع اشتراک `/sub/` کاربر آماده است.
   static bool isComplete(List<SubscriptionSource> sources) =>
       sources.length == paths.length &&
       sources.asMap().entries.every((entry) => entry.value.url.endsWith('/${paths[entry.key]}'));

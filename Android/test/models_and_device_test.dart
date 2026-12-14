@@ -365,7 +365,6 @@ void main() {
       await ctrl.check(silent: false);
       expect(ctrl.available, isNotNull);
 
-      // 1. Permission required first -> stays in-app, saves pending file, resumes on grant.
       native.nextInstallResult = (ok: false, reason: 'install_permission_required');
       native.canRequestInstall = false;
       expect(await ctrl.downloadAndInstall(), isFalse);
@@ -373,11 +372,9 @@ void main() {
       expect(ctrl.error, contains('اجازه از این منبع'));
       expect(native.installedPaths, hasLength(1));
 
-      // Resuming before granting permission must NOT trigger another install loop.
       expect(await ctrl.resumePendingInstallIfPermitted(), isFalse);
       expect(native.installedPaths, hasLength(1));
 
-      // Once permission is enabled, resuming automatically launches Android installer!
       native.canRequestInstall = true;
       native.nextInstallResult = (ok: true, reason: '');
       expect(await ctrl.resumePendingInstallIfPermitted(), isTrue);
@@ -385,12 +382,10 @@ void main() {
       expect(ctrl.error, isEmpty);
       expect(native.installedPaths, hasLength(2));
 
-      // 2. Signature mismatch surfaces exact error without opening external browser.
       native.nextInstallResult = (ok: false, reason: 'signature_mismatch');
       expect(await ctrl.downloadAndInstall(), isFalse);
       expect(ctrl.error, contains('امضای دیجیتال'));
 
-      // 3. Invalid archive deletes bad file and shows exact error.
       native.nextInstallResult = (ok: false, reason: 'invalid_apk_archive');
       expect(await ctrl.downloadAndInstall(), isFalse);
       expect(ctrl.error, contains('معتبر یا کامل نیست'));

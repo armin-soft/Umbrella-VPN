@@ -5,11 +5,9 @@ require_once __DIR__ . '/../Support/Http.php';
 require_once __DIR__ . '/../Support/Helper.php';
 require_once __DIR__ . '/../Storage/Repository.php';
 
-/** Public, cached catalog of published app releases grouped by platform. */
 final class ReleaseCatalog {
 private const CACHE_KEY = 'App_Release_Catalog_Multi_v1';
 private const CACHE_TTL = 900;
-// Official releases live in Umbrella-VPN-Releases; Umbrella-VPN serves as fallback when a platform is absent there.
 private const PRIMARY_SOURCE = 'armin-soft/Umbrella-VPN-Releases';
 private const FALLBACK_SOURCE = 'armin-soft/Umbrella-VPN';
 private const PLATFORM_EXTENSIONS = [

@@ -1,13 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * End-to-end unit and contract regression suite for:
- *  1. English ASCII Telegram numeric IDs preserved across Helper::digitsToPersian() and every bot/gateway flow.
- *  2. Conditional @username display everywhere user details appear (omitted completely when absent).
- *  3. Context::saveUser() clearing removed usernames without touching synthetic contexts.
- *  4. Active-users-only filtering in AdminFlow::renderMonitorHtmlReport().
- */
 
 $Checks = 0;
 function check(bool $Cond, string $Msg): void {
@@ -274,7 +267,6 @@ loadClassFrom('Core/App/App-Gateway.php', 'final class AppGateway {');
 loadClassFrom('Core/Subscription/Auto-Renew.php', 'final class AutoRenew {');
 loadClassFrom('Bot/Dispatcher.php', 'final class Dispatcher {');
 
-// 1. Context::saveUser() updates username when present and clears it when removed from Telegram
 $CtxWith = Context::fromUpdate(['message' => ['from' => ['id' => 777001, 'first_name' => 'Ali', 'username' => 'Ali_Real'], 'chat' => ['id' => 777001], 'text' => '/start']]);
 $CtxWith->saveUser();
 check((Repository::$Users[777001]['Username'] ?? null) === 'Ali_Real', 'Context::saveUser saves Telegram username');
@@ -288,7 +280,6 @@ Repository::$Users[777001]['Username'] = 'Ali_Kept';
 $CtxSynthetic->saveUser();
 check((Repository::$Users[777001]['Username'] ?? null) === 'Ali_Kept', 'Synthetic Context with null Username does not overwrite stored Username');
 
-// 2. UserFlow: profile(), registerNewUserFeedback(), onAutoChannelJoinedById(), accountSubscriptionHistory(), ticketUserSubmit(), ticketUserReplySend()
 Repository::$Users[777001] = [
     'Telegram_ID' => 777001, 'Chat_ID' => 777001, 'Full_Name' => 'علی تست', 'First_Name' => 'Ali',
     'Username' => 'ali_tester', 'Phone' => '09123456789', 'Balance' => 250000,
@@ -351,7 +342,6 @@ UserFlow::ticketUserReplySend($UserCtx2, 'پاسخ بدون یوزرنیم');
 $ReplyAdminMsg = TelegramClient::$Sent[0]['rendered'];
 check(!str_contains($ReplyAdminMsg, 'نام کاربری:') && str_contains($ReplyAdminMsg, '`777002`'), 'ticket reply admin alert omits missing username and displays English ID');
 
-// 3. SubscriptionFlow notices
 $SubAct = new ReflectionMethod(SubscriptionFlow::class, 'activateSubscription');
 TelegramClient::$Sent = [];
 $SubAct->invoke(null, $UserCtx1, ['uuid' => 'uuid-777001', 'telegram_id' => 777001], '۱ ماهه', 50, 30);
@@ -364,7 +354,6 @@ SubscriptionFlow::handleGatewayCallback(777001, 'NOK', 'auth-cancel-1');
 $CancelAdminMsg = TelegramClient::$Sent[1]['rendered'];
 check(str_contains($CancelAdminMsg, '@ali_tester') && str_contains($CancelAdminMsg, '`777001`') && !str_contains($CancelAdminMsg, '۷۷۷۰۰۱'), 'cancelled gateway admin notice renders @username and English ID');
 
-// 4. AppGateway notices: notifyTelegramAppClaim & notifyAdminNewAppSignup
 $ClaimMethod = new ReflectionMethod(AppGateway::class, 'notifyTelegramAppClaim');
 TelegramClient::$Sent = [];
 $ClaimMethod->invoke(null, 777001, 'uuid-777001', 'nowruz', 'هدیه نوروزی', 5, 13, 5.0, time(), time() + 86400, 'dev-1');
@@ -382,12 +371,10 @@ $NewAppMethod->invoke(null, ['uuid' => 'uuid-777002', 'usage_limit_GB' => 3, 'pa
 $NewAppNoUname = end(TelegramClient::$Sent)['rendered'];
 check(!str_contains($NewAppNoUname, 'نام کاربری:') && str_contains($NewAppNoUname, '<code>777002</code>') && !str_contains($NewAppNoUname, '۷۷۷۰۰۲'), 'notifyAdminNewAppSignup omits missing username and keeps English ID');
 
-// Check Helper::digitsToPersian preserves numeric usernames like @ali_123 and all Telegram ID formats while localizing channel IDs and counters
 $PreservedMsg = Helper::digitsToPersian("🆔آیدی: `777001`\n🆔شناسه تلگرام: <code>777002</code>\n🏷نام کاربری: @ali_123\n📢کانال: `-1001234567890`\n📤ارسال موفق: 5 نفر");
 check(str_contains($PreservedMsg, '`777001`') && str_contains($PreservedMsg, '<code>777002</code>') && str_contains($PreservedMsg, '@ali_123'), 'Helper::digitsToPersian keeps numeric Telegram IDs and numeric usernames in English');
 check(str_contains($PreservedMsg, '`-1001234567890`') === false && str_contains($PreservedMsg, '۵ نفر'), 'Helper::digitsToPersian still localizes negative channel IDs and Persian counters');
 
-// 5. AutoRenew admin notice + current_usage_GB=0 reset on panel renewal
 Database::$DueRenewRows = [['Telegram_ID' => 777001, 'Auto_Renew_Plan' => '1', 'Balance' => 500000]];
 Repository::$Users[777001]['Expiration_Time_Stamp'] = time() + 3600;
 TelegramClient::$Sent = [];
@@ -399,7 +386,6 @@ check(str_contains($AutoAdminMsg, '@ali_tester') && str_contains($AutoAdminMsg, 
 check(count(Repository::$SubLogs) === 1 && Repository::$SubLogs[0][0] === 777001 && Repository::$SubLogs[0][1] === 'renew' && Repository::$SubLogs[0][6] === 'auto_renew', 'AutoRenew::processDue records renew subscription log with auto_renew source');
 check(count(ServerClient::$UpdatePayloads) >= 1 && (ServerClient::$UpdatePayloads[0][1]['current_usage_GB'] ?? -1) === 0, 'AutoRenew::processDue sends current_usage_GB=0 to reset prior panel usage');
 
-// 5b. SubscriptionFlow::renewSubscription resets current_usage_GB=0 & UserFlow::hasActiveMenuSubscription rejects spaced inactive states
 ServerClient::$UpdatePayloads = [];
 $RenewMethod = new ReflectionMethod(SubscriptionFlow::class, 'renewSubscription');
 $RenewSucceeded = false;
@@ -415,7 +401,6 @@ foreach (['🚫غیر فعال', 'غیر فعال', '🚫غیرفعال', 'غی�
     ]) === false, "hasActiveMenuSubscription returns false for status: {$InactiveStatus}");
 }
 
-// 5c. AdminFlow::processUpdatePair parses server last_online in Asia/Tehran with bounded [-300, 300]s online check
 $TehranTz = new DateTimeZone('Asia/Tehran');
 $ExpectedLastOnline = (new DateTimeImmutable('2026-11-22 15:30:00', $TehranTz))->getTimestamp();
 check(Helper::parseServerTimeSafe('2026-11-22 15:30:00') === $ExpectedLastOnline, 'timezone-less panel timestamps retain the established Asia/Tehran interpretation');
@@ -472,7 +457,6 @@ $OffsetExpected = Helper::digitsToPersian(
 check(str_contains($OffsetOut, $OffsetExpected) && !str_contains($OffsetOut, '2024-03-05T18:25:30Z'), 'admin user details render offset-aware Tehran time instead of slicing the raw timestamp');
 ServerClient::$GetOverride = null;
 
-// 6. AdminFlow views: userMonitorList, userMonitorView, blockedList, deviceLimitUserView, financialReport, ticketAdminView
 $AdminCtx = new Context([], 99, 99, 'Admin', true, null, 'cb-adm', 20, null);
 Database::$Devices = [
     ['ID' => 1, 'Device_ID' => 'dev-1', 'Device_Name' => 'Phone1', 'Platform' => 'Android', 'Phone' => '09123456789', 'Telegram_ID' => 777001, 'User_UUID' => 'uuid-777001', 'Is_Trusted' => 1, 'Last_Seen_At' => '2026-11-28 12:00:00', 'Owner_Name' => 'علی تست', 'Owner_Username' => 'ali_tester', 'Matched_Tg_ID' => 777001, 'Owner_Row_ID' => 1, 'Owner_Is_Blocked' => 0, 'Owner_Client_ID' => 'uuid-777001', 'Owner_Client_Status' => '✅فعال', 'Owner_Subscription' => '۱ ماهه', 'Owner_Expiration_Time_Stamp' => time() + 86400, 'Owner_Total_Usage_GB' => 50, 'Owner_Used_Usage_GB' => 10, 'Owner_Server_Is_Active' => 1, 'Owner_Server_Enable' => 1],
@@ -516,7 +500,6 @@ AdminFlow::financialReport($AdminCtx);
 $FinOut = end(TelegramClient::$Sent)['rendered'];
 check(str_contains($FinOut, '@ali_tester') && substr_count($FinOut, '(@') === 1, 'financialReport top-5 renders @username only when present');
 
-// 7. Dispatcher profanity auto-ban admin notice preserves English ID and conditional @username
 $RouteMethod = new ReflectionMethod(Dispatcher::class, 'routeMessage');
 TelegramClient::$Sent = [];
 $ProfaneWithUname = new Context([], 777001, 777001, 'Ali', false, null, null, 30, 'بی شرف', null, null, 'ali_tester');
@@ -530,7 +513,6 @@ $RouteMethod->invoke(null, $ProfaneNoUname);
 $BanMsgWithout = TelegramClient::$Sent[0]['rendered'];
 check(str_contains($BanMsgWithout, '(`777002`)') && !str_contains($BanMsgWithout, '| @') && !str_contains($BanMsgWithout, '۷۷۷۰۰۲'), 'Dispatcher auto-ban admin notice keeps English ID when username is absent');
 
-// 8. Zero ZWNJ invariant across modified bot and core files
 foreach ([
     'Core/Support/Helper.php',
     'Core/Storage/Repository.php',

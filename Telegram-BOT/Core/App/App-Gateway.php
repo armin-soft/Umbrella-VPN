@@ -24,29 +24,6 @@ require_once __DIR__ . '/App-Bypass.php';
 require_once __DIR__ . '/System-Notifications.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
-/**
- * HTTPS gateway the desktop app signs in through.
- *
- * The app never sees the bot token, the IPPanel key or the panel key for this
- * path; it only gets a challenge id. Everything sensitive — the SMS, the
- * Telegram confirmation, the panel account — happens here.
- *
- * Routes, relative to this file's URL:
- *   POST auth/start    {phone,device_id,device_name,platform,app_version[,first_name,last_name]}
- *                      without names the answer is `stage: needs_profile` when the
- *                      number has no account yet; with names it registers and texts the code
- *   POST auth/verify   {challenge,code}
- *   GET  auth/status   ?challenge=
- *   GET  auth/session  ?challenge=
- *   POST auth/resend   {challenge}
- *   POST auth/signout  {challenge}
- *   GET  account/refresh?token=   the profile + usage from the panel
- *   POST filter/get    {token}
- *   POST filter/save   {token,settings}
- *   GET  app/notifications?token=
- *   POST auth/device    {token}     keeps the device row fresh
- *   GET  app/ping
- */
 final class AppGateway {
 private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 private const FREE_PLAN_GB = 3;
@@ -68,9 +45,6 @@ error_log('[Umbrella-Bot][Gateway-Schema] ' . $Error->getMessage());
 
 $Route = trim($Path, '/');
 
-// A deployment whose database is unreachable answers one clear code everywhere,
-// instead of per-route 500s: «db_unavailable». app/diag is exempt so it can
-// report WHY the database is down.
 if ($Route !== 'app/diag') {
 try {
 Database::getInstance()->fetch('SELECT 1 AS ok');
@@ -126,7 +100,6 @@ self::fail(500, 'gateway_error', 'internal error');
 }
 }
 
-// ── sign-in ────────────────────────────────────────────────────────────────
 
 private static function start(array $Body): void {
 $Phone = \Helper::normalizePhone((string)($Body['phone'] ?? ''));
@@ -142,16 +115,10 @@ if ($Device_Id === '') {
 self::fail(422, 'invalid_device', 'شناسه دستگاه ارسال نشد.');
 }
 
-// Reject locally-known blocked phone numbers before unrelated device-limit
-// failures can mask the account state; the resolved panel/UUID check below
-// covers numbers whose bot/profile linkage is incomplete.
 if (self::isBlockedAccount(0, '', $Phone)) {
 self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
 }
 
-// One trusted device per account by default — the admin raises it per user
-// from the bot's «📱مجوز دستگاه کاربران» panel. Checked before any SMS is
-// spent, and checked again at verify() (belt and braces).
 $Device_Limit = AppDeviceLimit::check(
 $Phone,
 $Device_Id,
@@ -165,11 +132,6 @@ self::notifyFailedLogin($Phone, 'device_limit', $Body);
 self::fail(403, 'device_limit', 'این حساب قبلاً روی دستگاه دیگری فعال است. برای استفاده از دستگاه دوم، از بخش مدیریت ربات مجوز بگیرید.');
 }
 
-// Account creation is deferred to verify() — until the person proves they own
-// the phone by answering the SMS code, we must not mint panel accounts for
-// every number an attacker types in. Here we only look the number up — in
-// the bot's own database first (it remembers the panel uuid it issued), then
-// in the panel itself.
 [$Known, $Lookup_Source] = self::findCustomerAccount($Phone);
 $Exists = $Known !== null;
 if (self::isBlockedAccount(
@@ -181,21 +143,10 @@ self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شد
 }
 $List_Error = $Exists ? null : PanelClient::lastListError();
 
-// If all local tables (Users, App_Devices, App_SignIn_Requests) have no UUID
-// for this phone and the remote panel list endpoint had a temporary hiccup, do
-// not lock brand-new users out at the phone screen: let them continue through
-// name + SMS verification, and resolveAccount() will re-check the panel with
-// retries before creating an account.
 if (!$Exists && $List_Error !== null) {
 error_log('[Umbrella-Bot][App-Auth] panel list unavailable during start (' . $Lookup_Source . '), proceeding with new-user flow: ' . $List_Error);
 }
 
-/*
- * ورود دو مرحله ای است: اول فقط شماره گرفته می شود. اگر این شماره حساب
- * نداشته باشد، بانک نامه بدون فرستادن پیامک پاسخ «needs_profile» می دهد و
- * برنامه سراغ مرحله «نام و نام خانوادگی» می رود؛ ثبت نام با همان شماره و
- * همین درخواست کامل می شود. شماره ای که حساب دارد، مستقیم کد می گیرد.
- */
 if (!$Exists && ($First === '' || $Last === '')) {
 self::ok([
 'stage' => 'needs_profile',
@@ -217,9 +168,6 @@ self::fail(429, 'rate_limited', 'کمی بعد دوباره تلاش کنید.',
 ]);
 }
 
-// A global ceiling on SMS spend: without it, the (cheap) per-number cooldown
-// is the only limit, so one attacker can drain the IPPanel credit by using
-// many numbers. Checked before anything is written.
 if (self::otpGlobalCapReached()) {
 error_log('[Umbrella-Bot][Gateway] global hourly OTP cap (' . Environment::getAppOtpMaxHourly() . ') reached');
 self::fail(429, 'service_busy', 'سرویس ورود موقتاً شلوغ است؛ کمی بعد دوباره تلاش کنید.');
@@ -227,7 +175,6 @@ self::fail(429, 'service_busy', 'سرویس ورود موقتاً شلوغ اس�
 $Full_Name = trim($First . ' ' . $Last);
 
 if ($Exists) {
-// For a returning customer the panel's name wins over the (empty) form field.
 if ($Full_Name === '') {
 $Full_Name = self::resolveBestUserName(
 trim((string)($Known['name'] ?? $Known['Name'] ?? '')),
@@ -239,8 +186,6 @@ $Device_Id,
 }
 
 $UUID = trim((string)($Known['uuid'] ?? ''));
-// The bot needs somebody to ask for confirmation, so the panel account is
-// tied to a Telegram id as soon as one is known.
 $Telegram_Id = (int)($Known['telegram_id'] ?? 0);
 
 if ($Telegram_Id <= 0) {
@@ -293,8 +238,6 @@ $Now + $Ttl,
 ]
 );
 
-// The code is the only thing that has to arrive; a failure is reported plainly
-// so the user is not left waiting for an SMS that never left.
 if (!IppanelClient::sendPattern($Phone, $Code)) {
 Database::getInstance()->execute(
 'UPDATE `App_SignIn_Requests` SET `Stage` = ? WHERE `Challenge` = ?',
@@ -357,7 +300,6 @@ Database::getInstance()->execute(
 'UPDATE `App_SignIn_Requests` SET `Otp_Attempts` = `Otp_Attempts` + 1 WHERE `Challenge` = ?',
 [$Challenge]
 );
-// One typo is normal, three in a row is worth telling the owner about.
 if ($Attempts >= 3) {
 self::notifyFailedLogin((string)$Row['Phone'], 'code_invalid', $Row, (int)$Row['Telegram_ID']);
 }
@@ -371,10 +313,6 @@ if (self::isBlockedAccount($Telegram_Id, $UUID, $Phone)) {
 self::fail(403, 'account_blocked', 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.');
 }
 
-// The panel account for a brand-new number was intentionally not created at
-// start() — only now, after the code has proven the phone, do we mint it.
-// If the panel is down the stage stays code_sent, so the person can retry
-// with the same code until it expires.
 if ($UUID === '') {
 $Linked_Telegram = (int)($Row['Telegram_ID'] ?? 0);
 if ($Linked_Telegram <= 0) {
@@ -440,9 +378,6 @@ Database::getInstance()->execute(
 } catch (Throwable) {}
 }
 
-// If no Telegram account exists, phone ownership has already been verified by
-// SMS. Confirm against the live panel and bot DB before allowing SMS-only
-// sign-in; linked accounts still use their existing Telegram two-step policy.
 if ($Telegram_Id <= 0) {
 $LiveAccount = PanelClient::get($UUID);
 if (!$LiveAccount) self::fail(502, 'panel_unavailable', 'برای بررسی اتصال تلگرام، پنل در دسترس نیست؛ دوباره تلاش کنید.');
@@ -463,11 +398,6 @@ self::ok([
 }
 }
 
-// With two-step switched off in the bot the SMS code is the only factor: the
-// device is trusted right away and Telegram gets a notice afterwards instead
-// of a question, so the app never sits on the waiting screen.
-// When the flip fails the request simply falls through to the question below,
-// so a bookkeeping problem can never turn into «cannot sign in».
 if (!AppTwoStep::enabled($Telegram_Id) && self::decide($Challenge, true, $Telegram_Id)) {
 try {
 $Buttons = [
@@ -506,8 +436,6 @@ self::ok([
 ]);
 }
 
-/* The random challenge is the sign-in capability. Cancel only a pending
- * request; the conditional update races atomically with Telegram approval. */
 private static function cancelSignIn(array $Body): void {
 $Challenge = (string)($Body['challenge'] ?? '');
 if (preg_match('/^[a-f0-9]{32}$/D', $Challenge) !== 1) self::fail(422, 'invalid_challenge', 'درخواست ورود معتبر نیست.');
@@ -536,9 +464,6 @@ if ((int)$Row['Expires_At'] < time() && in_array($Stage, ['code_sent', 'awaiting
 $Stage = 'expired';
 }
 
-// Late link: the number had no Telegram id at verify time; if it has been
-// linked since (e.g. the person completed the bot's profile step), promote
-// the request on this poll and send the confirmation then.
 if ($Stage === 'needs_telegram' && (int)$Row['Expires_At'] >= time()) {
 $Linked = (int)(Repository::findUserByPhone((string)$Row['Phone'])['Telegram_ID'] ?? 0);
 
@@ -602,8 +527,6 @@ AppAccountRevocation::revoke($UUID);
 self::fail(403, 'device_revoked', 'حساب پنلی این نشست حذف شده است؛ اتصال فیلترشکن قطع و نشست برنامه بسته می شود.');
 }
 error_log('[Umbrella-Bot][Gateway] session profile unavailable for uuid=' . $UUID . ' status=' . PanelClient::lastGetStatus());
-// Unknown panel state is never an active account. Do not issue or reuse a
-// session token until a real account record has been read successfully.
 self::fail(502, 'panel_unavailable', 'بررسی حساب در پنل انجام نشد؛ کمی بعد دوباره تلاش کنید.');
 }
 
@@ -652,9 +575,6 @@ if ($Row === null) {
 self::fail(404, 'unknown_challenge', 'این درخواست ورود پیدا نشد.');
 }
 
-// Only a challenge still waiting for its code may be resent — never one that
-// has already been decided (this used to regress an approved device back to
-// code_sent, stranding the app).
 $Stage = (string)$Row['Stage'];
 
 if (!in_array($Stage, ['code_sent', 'sms_failed'], true)) {
@@ -750,11 +670,6 @@ $Database->execute(
 self::ok([]);
 }
 
-/**
- * Writes the answer from the bot's buttons. A callback can be pressed from a
- * different device, so the decision is stored on the challenge row and the app
- * picks it up on its next poll.
- */
 public static function decide(string $Challenge, bool $Approved, int $Telegram_Id): bool {
 $Row = self::request($Challenge);
 
@@ -766,8 +681,6 @@ if ($Stage === 'approved' || $Stage === 'denied') {
 return $Approved === ($Stage === 'approved');
 }
 
-// A different Telegram account may not answer a challenge it was not shown
-// to; this is what stops a leaked button from approving a sign-in.
 if ((int)$Row['Telegram_ID'] !== $Telegram_Id) {
 error_log('[Umbrella-Bot][Gateway] decision from unexpected telegram id for ' . $Challenge . ': expected=' . (int)$Row['Telegram_ID'] . ' got=' . $Telegram_Id);
 return false;
@@ -776,8 +689,6 @@ return false;
 $Next = $Approved ? 'approved' : 'denied';
 $Token = '';
 
-// The client polls Stage. Commit device trust and the approved stage together,
-// so a fast poll can never obtain a session while Is_Trusted is still false.
 try {
 $Committed = Database::getInstance()->transaction(static function (Database $Database) use ($Approved, $Next, $Row, $Challenge, $Telegram_Id, &$Token): bool {
 $Current = $Database->fetch(
@@ -869,7 +780,6 @@ error_log('[Umbrella-Bot][Gateway] approval notification failed for ' . $Challen
 return true;
 }
 
-// ── device side ────────────────────────────────────────────────────────────
 
 private static function botMembershipStatus(): void {
 $Session = self::sessionRow(self::bearer());
@@ -910,7 +820,6 @@ $Panel = $Updated;
 self::ok(['linked' => (int)($Panel['telegram_id'] ?? 0) === $Linked]);
 }
 
-/** Issue a one-use join link only to an authenticated, trusted device. */
 private static function botMembershipLink(array $Body): void {
 $Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
 if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
@@ -923,11 +832,6 @@ throw $Error;
 }
 }
 
-/**
- * The account as the panel reports it right now: expiry, usage and the share
- * link. The app asks here rather than calling the panel itself, so the
- * deployment key never has to be inside the app.
- */
 private static function refreshAccount(): void {
 $Session = self::sessionRow(self::bearer());
 
@@ -978,11 +882,6 @@ self::ok([
 ]);
 }
 
-/**
- * Keeps the device row fresh, automatically links Telegram ownership when the
- * same UUID exists in `Users`, and delivers live filter + subscription offer
- * toggles so everything stays synchronized with zero manual sync controls.
- */
 private static function heartbeat(array $Body): void {
 $Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
 
@@ -1064,7 +963,6 @@ self::storeSecurityDeviceState($DeviceId, $Body);
 self::ok($Payload);
 }
 
-/** Automatically links a device row to its Telegram owner when unlinked. */
 private static function autoLinkTelegramOwner(string $DeviceId, string $UUID, int $TelegramId): int {
 if ($TelegramId > 0) {
 return $TelegramId;
@@ -1106,7 +1004,6 @@ if ($Uuid !== '' && $Uuid !== '_') $Uuids[] = $Uuid;
 return array_values(array_unique($Uuids));
 }
 
-/** Also blocks already-queued notices and sessions with an unbackfilled device owner. */
 private static function isAdministratorSession(array $Session): bool {
 $Admin_Ids = self::administratorTelegramIds();
 $Session_Telegram = (int)($Session['Telegram_ID'] ?? 0);
@@ -1129,14 +1026,11 @@ return false;
 }
 
 private static function notifications(): void {
-// Account-block notices must remain readable so the user can see why access was suspended.
 $Session = self::sessionRow(self::bearer(), true);
 
 if ($Session === null) {
 self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
 }
-// Automated system notices and broadcasts stay suppressed on administrator
-// devices, while direct manual admin sends (`Level = manual`) still deliver.
 $AdminOnlyManual = self::isAdministratorSession($Session);
 $LevelCondition = $AdminOnlyManual ? " AND `Level` = 'manual'" : '';
 
@@ -1166,7 +1060,6 @@ Database::getInstance()->execute(
 );
 }
 $Notice = (string)$Row['Title'] . "\n" . (string)($Row['Body'] ?? '');
-// The current session is trusted; a queued revoke warning is stale after re-approval.
 if (str_contains($Notice, 'مجوز این دستگاه لغو شد') ||
     str_contains($Notice, 'دسترسی این دستگاه به نرم افزار آمبرلا لغو شد')) {
 continue;
@@ -1299,7 +1192,6 @@ Repository::setSetting('Nightly_Report_User_' . $TelegramId, $Enabled ? '1' : '0
 self::ok(['nightly_report_enabled' => $Enabled]);
 }
 
-/** Looks up the linked bot `Users` row by Telegram ID or panel UUID. */
 private static function resolveBotUser(string $UUID, int $TelegramId = 0): ?array {
 $Database = Database::getInstance();
 
@@ -1526,7 +1418,6 @@ $Account['telegram_id'] = $Uid;
 return $Uid > 0 ? $Uid : $LinkedTg;
 }
 
-/** True when the user already holds an active, non-expired subscription. */
 private static function userHasActivePlan(?array $User, ?array $PanelAccount): bool {
 if (is_array($PanelAccount) && $PanelAccount !== []) {
 $Profile = AppFilter::accountPayload($PanelAccount);
@@ -1593,10 +1484,6 @@ return true;
 return false;
 }
 
-/**
- * Computes eligibility for the welcome free trial (3 GB / 1 day, strictly once)
- * and the seasonal Nowruz gift (5 GB / 13 days, gated by the bot's Nowruz menu).
- */
 private static function offersPayload(string $UUID, int $TelegramId = 0, ?array $PanelAccount = null): array {
 $UUID = trim($UUID);
 $Has_UUID = $UUID !== '' && $UUID !== '_';
@@ -1627,7 +1514,6 @@ return [
 ];
 }
 
-/** Resolve only the bot wallet belonging to this authenticated panel account. */
 private static function walletUser(string $Token): array {
 $Session = self::sessionRow($Token);
 if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
@@ -1995,7 +1881,6 @@ $StartRaw = substr(trim((string)($Profile['start_date'] ?? ($PanelAccount['start
 $IsBlocked = (int)($User['Is_Blocked'] ?? 0) === 1;
 if ($IsBlocked) return;
 
-// 1. Exact expiration reached (including 24h free trials when their exact hour ends).
 if ($ExpStamp > 0 && $ExpStamp <= $Now && $Days > 0) {
 $EventSeed = $User !== [] ? ($User + ['Expiration_Time_Stamp' => $ExpStamp, 'Client_ID' => $UUID]) : ['Client_ID' => $UUID, 'Expiration_Time_Stamp' => $ExpStamp];
 $ExpiredEvent = (class_exists('IppanelClient') && method_exists('IppanelClient', 'subscriptionEvent'))
@@ -2048,7 +1933,6 @@ TelegramClient::sendMessage($ChatId, $Frame . "🌹اشتراک *{$SubName}* ش�
 return;
 }
 
-// 2. Data quota exhausted (e.g. 3 GB free trial or paid plan finished before expiry time).
 $HasFiniteLimit = $LimitGb > 0.0 && $LimitGb < 9999.0;
 if ($HasFiniteLimit && $UsedGb >= $LimitGb && ($ExpStamp <= 0 || $ExpStamp > $Now)) {
 $QuotaEvent = $UUID . ':' . number_format($LimitGb, 2, '.', '') . ':' . $ExpStamp;
@@ -2093,7 +1977,6 @@ TelegramClient::sendMessage($ChatId, $Frame
 return;
 }
 
-// 3. Short-term (<24h, e.g. 1-day free trial) reminder when <= 3 hours remain.
 if ($ExpStamp > $Now && ($ExpStamp - $Now) <= 10800 && $Days > 0 && $Days <= 2) {
 $ShortKey = 'ShortExpiryWarn_' . hash('sha256', $LinkedTg . ':' . $UUID . ':' . $ExpStamp);
 $ExpDisplay = self::formatDateTimeLabelForTg($ExpStamp);
@@ -2131,7 +2014,6 @@ error_log('[Umbrella-Bot][App-State-Notify] failed: ' . $Error->getMessage());
 }
 }
 
-/** Notification delivery must not turn a committed purchase into an error. */
 private static function appPaymentNotice(int $TelegramId, string $Text, bool $IncludeVerifyButton = true, string $Section = 'پرداخت زرین پال'): void {
 try {
 $User = class_exists('Repository') && method_exists('Repository', 'getUser') ? Repository::getUser($TelegramId) : [];
@@ -2216,7 +2098,6 @@ if (!empty($Before['payment_pending'])) SubscriptionFlow::recoverPendingPayment(
 self::ok(self::walletPayload($UserId));
 }
 
-/** Return the bot's currently priced plans and the linked wallet balance. */
 private static function subscriptionPlans(): void {
 $Session = self::sessionRow(self::bearer());
 if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
@@ -2240,11 +2121,6 @@ self::ok([
 ]);
 }
 
-/**
- * Creates a checkout using the bot's own tariff, wallet and pending-order fields.
- * ZarinPal callbacks are still verified and settled only by SubscriptionFlow's
- * existing callback/settlement path; the app never submits a paid status.
- */
 private static function purchaseSubscription(array $Body): void {
 $Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
 if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
@@ -2300,7 +2176,6 @@ $Plan = $Plans[$Month];
 $Price = (int)$Plan['price'];
 }
 
-// The client quote is only compared, never used to set the amount charged.
 $Quote = $Body['quoted_price'] ?? null;
 if ($Quote !== null && !(is_int($Quote) && $Quote > 0)) self::fail(422, 'invalid_quote', 'قیمت انتخابی معتبر نیست؛ تعرفه را تازه سازی کنید.');
 if ($Quote !== null && $Quote !== $Price) self::fail(409, 'price_changed', 'تعرفه تغییر کرده است؛ پلن ها را تازه سازی و دوباره تأیید کنید.');
@@ -2580,8 +2455,6 @@ $Account = PanelClient::get($UUID) ?? [];
 $Base = PanelClient::accountBase($Account);
 $Sub_Url = self::subscriptionUrl($Account, $Base, $UUID);
 
-// Only allow fetching the user's own `/sub/` link when the full secret prefix
-// is present; prevent calling a bare `https://host/<uuid>/sub/` that 404s.
 $Parsed = $Sub_Url !== '' ? parse_url($Sub_Url) : false;
 $Segments = is_array($Parsed) && isset($Parsed['path'])
 ? array_values(array_filter(explode('/', (string)$Parsed['path']), static fn(string $S): bool => $S !== ''))
@@ -2736,7 +2609,6 @@ return self::normalizeSiteTarget($Clean);
 
 if ($Category === 'app' || $Category === 'software' || $Category === 'mobile') {
 $Display = self::normalizeAppDisplayName($Clean);
-// Never store a package identifier as an application name; the row is skipped.
 return self::isPackageIdentifier($Display) ? '' : $Display;
 }
 
@@ -2900,7 +2772,6 @@ $NormalizedHost = $Tail2;
 return substr($NormalizedHost, 0, 180);
 }
 
-/** True when a name is still a package identifier such as com.example.app. */
 public static function isPackageIdentifier(string $Name): bool {
 $Clean = trim($Name);
 if ($Clean === '') return false;
@@ -3445,8 +3316,6 @@ $TelegramId = 0;
 $Uuid = '';
 
 if ($Token !== '') {
-// Blocked users can still contact support to appeal, but a supplied session
-// must remain trusted and unrevoked; never trust a raw token-hash lookup here.
 $SessionRow = self::sessionRow($Token, true);
 if ($SessionRow === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
 $DeviceId = trim((string)($SessionRow['Device_ID'] ?? $DeviceId));
@@ -3532,8 +3401,6 @@ return [
 
 private static function promoAnnouncementPayload(): array {
 if (class_exists('BotConfig') && method_exists('BotConfig', 'getPromoAnnouncement')) {
-// اپلیکیشن های قدیمی فقط فیلدهای سطح بالا را می خوانند: نخستین مورد روشن.
-// اپلیکیشن های جدید فهرست «items» را می خوانند و همه اعلان های روشن را پشت سر هم نشان می دهند.
 $Enabled = BotConfig::enabledPromoAnnouncements();
 $Promo = $Enabled[0] ?? BotConfig::getPromoAnnouncement();
 $Items = [];
@@ -3971,13 +3838,6 @@ return [
 ];
 }
 
-/*
- * Deployment health check, safe to expose: booleans and statuses only, never
- * values, paths or SQL text. The signing key is generated automatically now,
- * so it cannot be used as a password here; only an operator who put
- * APP_GATEWAY_SECRET in .env gets the extra ?key= gate, and a server whose
- * .env never uploaded stays diagnosable (which is the whole point).
- */
 private static function diag(): void {
 $Env_Secret = Environment::getAppGatewaySecret();
 
@@ -4039,9 +3899,7 @@ $Out['signin_table'] = 'error';
 self::ok($Out);
 }
 
-// ── helpers ────────────────────────────────────────────────────────────────
 
-/** Global ceiling on OTP SMS sends per hour — see start(). */
 private static function otpGlobalCapReached(): bool {
 $Max = Environment::getAppOtpMaxHourly();
 
@@ -4058,17 +3916,10 @@ $Bucket = 'app_otp_hour_' . date('YmdH');
 Repository::setSetting($Bucket, (string)((int)Repository::getSetting($Bucket, 0) + 1));
 }
 
-/**
- * Flips the request to awaiting_telegram and asks the person, in the bot, to
- * confirm the device. On Telegram delivery failure the stage is rolled back
- * to $Rollback_Stage so the app is never stranded on a message that never
- * arrived. Returns true when the confirmation was delivered.
- */
 private static function sendConfirmation(array $Row, int $Telegram_Id, string $Rollback_Stage): bool {
 $Challenge = (string)$Row['Challenge'];
 
 try {
-// Never revive a request cancelled while this message was being prepared.
 $Changed = Database::getInstance()->execute(
 'UPDATE `App_SignIn_Requests` SET `Stage` = ?, `Confirmed_At` = ? WHERE `Challenge` = ? AND `Stage` = ?',
 ['awaiting_telegram', time(), $Challenge, $Rollback_Stage === 'needs_telegram' ? 'awaiting_telegram' : $Rollback_Stage]
@@ -4119,7 +3970,6 @@ self::clientIp()
 return true;
 }
 
-/** Finds the panel account for a phone, creating one when the person is new. */
 private static function resolveAccount(string $Phone, string $Full_Name, int $Telegram_Id = 0, array $Device_Meta = []): array {
 [$Account] = self::findCustomerAccount($Phone);
 
@@ -4146,8 +3996,6 @@ if (PanelClient::lastListError() !== null) {
 error_log('[Umbrella-Bot][Gateway] panel list degraded during resolveAccount; no local UUID found for masked-' . substr(md5($Phone), 0, 8) . ', attempting create: ' . PanelClient::lastListError());
 }
 
-// This panel has no `phone` field — it stores the mobile in `comment` and the
-// numeric Telegram id in `telegram_id`.
 $Created = PanelClient::create([
 'name' => $Full_Name !== '' ? $Full_Name : 'کاربر آمبرلا',
 'comment' => $Phone,
@@ -4232,7 +4080,6 @@ self::notifyAdminNewAppSignup($Created, $Phone, $Full_Name, $Telegram_Id, $Devic
 return $Created;
 }
 
-/** Keeps Users.Client_ID linked when an app-created account joins the bot. */
 private static function syncBotUserClientId(int $Telegram_Id, string $UUID): void {
 if ($Telegram_Id <= 0 || $UUID === '') return;
 
@@ -4247,10 +4094,6 @@ error_log('[Umbrella-Bot][Gateway] Users.Client_ID sync failed: ' . $Error->getM
 }
 }
 
-/**
- * Notifies bot administrator(s) immediately when a brand-new customer signs up
- * through the Windows or Android app and receives the automatic 1-time free plan.
- */
 private static function notifyAdminNewAppSignup(
 array $Account,
 string $Phone,
@@ -4354,13 +4197,6 @@ Repository::setSetting('App_Security_State_' . sha1($Device_Id), json_encode($St
 } catch (Throwable) {}
 }
 
-/**
- * Finds the customer for a phone: checks local DB tables first (`Users`,
- * `App_Devices`, `App_SignIn_Requests` — fast and independent of panel list
- * availability), then scans the panel itself (`comment` / `phone`).
- *
- * @return array{0: ?array, 1: string}
- */
 private static function findCustomerAccount(string $Phone): array {
 $Linked = Repository::findUserByPhone($Phone);
 $Client_Id = trim((string)($Linked['Client_ID'] ?? ''));
@@ -4374,8 +4210,6 @@ if (is_array($Account) && $Account !== []) {
 return [$Account, 'bot_db'];
 }
 
-// If the panel returned anything other than 404 (e.g. transient timeout/5xx),
-// keep the known UUID so we never treat an existing customer as brand-new.
 if (PanelClient::lastGetStatus() !== 404) {
 error_log('[Umbrella-Bot][App-Auth] panel get transient failure for known bot Client_ID; preserving local UUID');
 return [[
@@ -4388,8 +4222,6 @@ return [[
 error_log('[Umbrella-Bot][App-Auth] Client_ID stored in the bot DB no longer exists (404); falling back to phone scan');
 }
 
-// Check previously linked app devices and verified sign-in requests as well,
-// covering app-registered users who have not yet opened the Telegram bot.
 $Prior_Device = Database::getInstance()->fetch(
 "SELECT `User_UUID`, `Telegram_ID`, `Full_Name` FROM `App_Devices`
 WHERE `Phone` = ? AND `User_UUID` IS NOT NULL AND `User_UUID` != ''
@@ -4481,9 +4313,6 @@ LIMIT 1',
 
 if ($Row === null) return null;
 
-// نشست دستگاهی که از تلگرام لغو شده، روی همه مسیرهای API ممنوع است.
-// ابتدا اعتماد دستگاه بررسی می شود تا کد مشخص device_revoked به کلاینت برسد،
-// حتی اگر نشست همان لحظه در جدول نشست ها هم باطل شده باشد.
 if ((int)($Row['Device_Trusted'] ?? 0) !== 1) {
 self::fail(403, 'device_revoked', 'مجوز این دستگاه لغو شده یا حساب پنلی حذف شده است. اتصال فیلترشکن قطع و از حساب خارج می شوید؛ برای استفاده دوباره وارد شوید.');
 }
@@ -4509,7 +4338,6 @@ VALUES (?, ?, ?, ?, ?)',
 return $Token;
 }
 
-/** The confirmation message: everything needed to judge the request. */
 private static function deviceMessage(array $Row): string {
 $Name = trim((string)($Row['Full_Name'] ?? ''));
 $Device = trim((string)($Row['Device_Name'] ?? 'دستگاه ناشناس'));
@@ -4532,7 +4360,6 @@ return \Helper::frame('کاربر', $Name, 'فیلترشکن آمبرلا', $Tel
 . \Helper::userFooter();
 }
 
-/** The notice sent right after a sign-in that did not need a tap. */
 private static function signedInMessage(array $Row): string {
 $Name = trim((string)($Row['Full_Name'] ?? ''));
 $Device = trim((string)($Row['Device_Name'] ?? ''));
@@ -4554,11 +4381,6 @@ return \Helper::frame('کاربر', $Name, 'فیلترشکن آمبرلا', $Tel
 . \Helper::userFooter();
 }
 
-/**
- * Tells the owner of a number that somebody failed at their door: a wrong code,
- * too many tries, or one device too many. Best-effort and rate-limited — the
- * caller is on its way to fail(), which exits, so nothing here may throw.
- */
 private static function notifyFailedLogin(string $Phone, string $Reason, array $Source = [], int $Telegram_Id = 0): void {
 try {
 if ($Telegram_Id <= 0) {
@@ -4569,7 +4391,6 @@ if ($Telegram_Id <= 0) {
 return;
 }
 
-// حداکثر یک اعلان خودکار ورود ناموفق در شبانه روز برای هر کاربر.
 if (!Repository::claimDailyNotice('app_failed_login', $Telegram_Id)) {
 return;
 }
@@ -4761,11 +4582,6 @@ private static function botLink(): string {
 return BotIdentity::link();
 }
 
-/**
- * Personal customer `/sub/` share link — built from the same configured
- * `Subscription_Link_Base` + `<uuid>/sub/` formula as the bot's own subscription
- * menu, never duplicating the UUID and never falling back to public sources.
- */
 private static function subscriptionUrl(array $Account, string $Base, string $UUID): string {
 $UUID = trim($UUID);
 $Direct = trim((string)($Account['subscription_url'] ?? ($Account['sub_link'] ?? '')));
@@ -4805,8 +4621,6 @@ $Json = json_decode($Raw, true);
 
 if (is_array($Json)) return $Json;
 
-// Fallback for client networks / WAF rules that block application/json POSTs
-// and re-send the JSON envelope inside a standard form-encoded `_json` field.
 $Wrapped = $_POST['_json'] ?? ($_GET['_json'] ?? null);
 if (is_string($Wrapped) && $Wrapped !== '') {
 $Decoded = json_decode($Wrapped, true);

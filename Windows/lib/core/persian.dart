@@ -1,11 +1,5 @@
 import 'dart:io';
 
-/// ابزارهای فارسی سازی: ارقام، تاریخ شمسی، حجم، سرعت و مدت زمان.
-///
-/// همه متن های برنامه فارسی و بدون نیم فاصله هستند و همه ارقام با این فایل
-/// به شکل فارسی نمایش داده می شوند، جز مقدارهای فنی که باید دقیق بمانند.
-/// نام دیگر نوع عدد، چون متد ایستای [Fa.num] نام نوع num را در بدنه کلاس
-/// پنهان می کند و در امضای متدها قابل استفاده نیست.
 typedef NumericValue = num;
 
 class Fa {
@@ -50,21 +44,17 @@ class Fa {
   ];
 
   static final List<RegExp> _preIpv6Patterns = <RegExp>[
-    // پیوندهای Markdown و صفت href در HTML باید با ارقام انگلیسی دست نخورده بمانند.
     RegExp(r'\]\([^)\n\uE000-\uF8FF]*\)'),
     RegExp(r'''href=(?:"[^"\uE000-\uF8FF]*"|'[^'\uE000-\uF8FF]*')''', caseSensitive: false),
-    // تمام نشانی های دارای پروتکل (وب، تلگرام، پروکسی ها، ایمیل و لینک های سیستمی)
     RegExp(
       r'(?<![A-Za-z0-9+.-])(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:|tel:|magnet:)[^\s<>"`\uE000-\uF8FF]+',
       caseSensitive: false,
     ),
     RegExp(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'),
     RegExp(r'@[A-Za-z][A-Za-z0-9_]{2,}\b'),
-    // نشانی ها و دامنه های دارای پورت یا مسیر بدون پروتکل (مانند t.me/c/123 و site.ir:8443/sub)
     RegExp(
       r'\b(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"`\uE000-\uF8FF]*)?',
     ),
-    // مسیرهای فایل ویندوز و اندروید / یونیکس
     RegExp(r'(?<![A-Za-z0-9])[A-Za-z]:\\[^\s<>"`\uE000-\uF8FF]+'),
     RegExp(
       r'(?<![A-Za-z0-9/])/(?:sdcard|storage|data|system|vendor|product|apex|mnt|usr|etc|var|opt|home|root|tmp|downloads?|app)/[^\s<>"`\uE000-\uF8FF]+',
@@ -103,7 +93,6 @@ class Fa {
   static final RegExp _needsPersianNormalization =
       RegExp(r'[0-9\u0660-\u0669\u200C]');
 
-  /// تبدیل ارقام لاتین و عربی به فارسی، بدون تغییر مقدارهای فنی قابل کپی.
   static String num(Object? value) {
     String text = (value ?? '').toString();
     if (!_needsPersianNormalization.hasMatch(text)) return text;
@@ -121,7 +110,6 @@ class Fa {
 
     String keep(Match match) => hold(match[0]!);
 
-    // حفظ URIها، پیوندها، مسیر فایل ها و دامنه ها پیش از تشخیص IPv6 تا نشانی های کامل یکپارچه بمانند.
     for (final RegExp pattern in _preIpv6Patterns) {
       text = text.replaceAllMapped(pattern, keep);
     }
@@ -141,12 +129,10 @@ class Fa {
         isIpv6 = InternetAddress.tryParse(addressWithoutZone)?.type ==
             InternetAddressType.IPv6;
       } on FormatException {
-        // Invalid colon-separated values such as a time are ordinary text.
       }
       if (isIpv6) return keep(match);
       return candidate;
     });
-    // سپس UUID، MAC، IPv4، کدها و مقدارهای دارای برچسب حفظ می شوند.
     for (final RegExp pattern in _postIpv6Patterns) {
       text = text.replaceAllMapped(pattern, keep);
     }
@@ -171,7 +157,6 @@ class Fa {
     return result;
   }
 
-  /// تبدیل ارقام فارسی و عربی یک متن به لاتین، برای ارسال به سرور.
   static String toEn(String input) {
     const String fa = '۰۱۲۳۴۵۶۷۸۹';
     const String ar = '٠١٢٣٤٥٦٧٨٩';
@@ -191,7 +176,6 @@ class Fa {
     return buffer.toString();
   }
 
-  /// حذف کامل اموجی ها و نمادهای گرافیکی از متن اعلان ها با حفظ حروف فارسی و اعداد.
   static String stripEmojis(String text) {
     if (text.isEmpty) return '';
     final StringBuffer buffer = StringBuffer();
@@ -212,7 +196,6 @@ class Fa {
         .trim();
   }
 
-  /// جداکننده هزارگان با ارقام فارسی.
   static String grouped(NumericValue value) {
     final String raw = value.round().abs().toString();
     final StringBuffer buffer = StringBuffer();
@@ -309,7 +292,6 @@ class Fa {
     return '${num(count)} روز';
   }
 
-  /// تاریخ شمسی به شکل ۱۴۰۴/۰۸/۲۰.
   static String date(DateTime? time) {
     if (time == null) {
       return 'نامشخص';
@@ -320,7 +302,6 @@ class Fa {
     return num('${jalali.year}/$month/$day');
   }
 
-  /// تاریخ شمسی خوانا: ۲۰ آبان ۱۴۰۴.
   static String longDate(DateTime? time) {
     if (time == null) {
       return 'نامشخص';
@@ -336,16 +317,12 @@ class Fa {
     return '${date(time)} ساعت ${num('${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}')}';
   }
 
-  /// اختلاف زمانی رسمی ایران (تهران: مثبت ۳ ساعت و ۳۰ دقیقه، بدون تغییر ساعت تابستانی).
   static const Duration tehranOffset = Duration(hours: 3, minutes: 30);
 
-  /// تبدیل هر لحظه زمانی به ساعت و تاریخ رسمی تهران.
   static DateTime toTehran(DateTime time) => time.toUtc().add(tehranOffset);
 
-  /// لحظه فعلی به وقت رسمی تهران.
   static DateTime nowTehran() => DateTime.now().toUtc().add(tehranOffset);
 
-  /// خواندن دقیق تاریخ و زمان سرور یا پنل با رعایت منطقه زمانی رسمی تهران.
   static DateTime? parseServerDateTime(Object? value) {
     if (value == null) {
       return null;
@@ -410,7 +387,6 @@ class Fa {
     return parsed.toUtc();
   }
 
-  /// تاریخ شمسی به وقت رسمی تهران: ۱۴۰۵/۰۸/۲۶.
   static String tehranDate(DateTime? time) {
     if (time == null) {
       return 'ثبت نشده';
@@ -418,7 +394,6 @@ class Fa {
     return date(toTehran(time));
   }
 
-  /// تاریخ کامل شمسی با روز هفته به وقت تهران: سه شنبه ۲۶ آبان ۱۴۰۵.
   static String tehranFullDate(DateTime? time) {
     if (time == null) {
       return 'ثبت نشده';
@@ -426,7 +401,6 @@ class Fa {
     return fullDate(toTehran(time));
   }
 
-  /// ساعت دقیق به وقت تهران با ارقام فارسی: ۲۱:۲۰:۳۱ یا ۲۱:۲۰.
   static String tehranClock(DateTime? time, {bool seconds = true}) {
     if (time == null) {
       return 'ثبت نشده';
@@ -441,7 +415,6 @@ class Fa {
     return num('$h:$m:$s');
   }
 
-  /// تاریخ کامل شمسی و ساعت دقیق به وقت تهران: سه شنبه ۲۶ آبان ۱۴۰۵ • ساعت ۲۱:۲۰:۳۱.
   static String tehranFullDateTime(DateTime? time, {bool seconds = true}) {
     if (time == null) {
       return 'ثبت نشده';
@@ -450,7 +423,6 @@ class Fa {
     return '${fullDate(t)} • ساعت ${tehranClock(time, seconds: seconds)}';
   }
 
-  /// تاریخ شمسی فشرده و ساعت به وقت تهران: ۱۴۰۵/۰۸/۲۶ • ساعت ۲۱:۲۰.
   static String tehranCompactDateTime(DateTime? time, {bool seconds = false}) {
     if (time == null) {
       return 'ثبت نشده';
@@ -459,7 +431,6 @@ class Fa {
     return '${date(t)} • ساعت ${tehranClock(time, seconds: seconds)}';
   }
 
-  /// بازه زمانی خوانا و کاملاً فارسی: «۲۵۸ روز و ۲ ساعت و ۳۹ دقیقه».
   static String spanFa(
     Duration value, {
     bool includeMinutes = true,
@@ -494,7 +465,6 @@ class Fa {
     return parts.join(' و ');
   }
 
-  /// عنوان خوانای مدت بسته به فارسی.
   static String packageTitleFa(int packageDays) {
     if (packageDays <= 0) {
       return 'نامحدود زمانی';
@@ -523,7 +493,6 @@ class Fa {
     return 'بسته ${grouped(packageDays)} روزه';
   }
 
-  /// نمایش خوش خوان شماره همراه با ارقام فارسی.
   static String phoneFa(String raw) {
     final String clean =
         toEn(raw).replaceAll(RegExp(r'[^0-9+]'), '').trim();
@@ -580,27 +549,16 @@ class Fa {
     return tehranDate(time);
   }
 
-  /// تاریخ شمسی امروز به شکل رشته ۱۴۰۴/۰۸/۲۰.
   static String today() => date(DateTime.now());
 
-  /// روز هفته شمسی: «یکشنبه».
-  ///
-  /// `DateTime.weekday` دوشنبه را ۱ و یکشنبه را ۷ می دهد، و فهرست [weekDays]
-  /// هم از دوشنبه شروع می شود، پس اندیس همان `weekday - 1` است.
   static String weekDay(DateTime time) => weekDays[(time.weekday - 1) % 7];
 
-  /// تاریخ کامل با روز هفته: «یکشنبه ۲۴ آذر ۱۴۰۵».
   static String fullDate(DateTime time) =>
       '${weekDay(time)} ${longDate(time)}';
 
-  /// یک خط کامل تاریخ و ساعت زنده: «یکشنبه ۲۴ آذر ۱۴۰۵ — ۱۲:۳۶:۰۱».
   static String fullDateTime(DateTime time) =>
       '${fullDate(time)} — ${clock(time)}';
 
-  /// سلام مناسب ساعت روز.
-  ///
-  /// پیش از این همیشه «سلام» نوشته می شد؛ کاربر خواست صبح بخیر، ظهر بخیر و
-  /// شب بخیر با همان سلام اول باشد.
   static String greeting([DateTime? now]) {
     final int hour = (now ?? DateTime.now()).hour;
     if (hour >= 5 && hour < 12) {
@@ -615,7 +573,6 @@ class Fa {
     return 'شب بخیر';
   }
 
-  /// آیکون مناسب همان سلام، تا متن و آیکون با هم بخوانند.
   static String greetingKey([DateTime? now]) {
     final int hour = (now ?? DateTime.now()).hour;
     if (hour >= 5 && hour < 12) {
@@ -633,7 +590,6 @@ class Fa {
   static JalaliDate jalali(DateTime time) => JalaliDate.fromDateTime(time);
 }
 
-/// تبدیل دقیق دوطرفه تاریخ میلادی و هجری شمسی با پشتیبانی کامل سال های کبیسه.
 class JalaliDate {
   const JalaliDate(this.year, this.month, this.day);
 
@@ -641,7 +597,6 @@ class JalaliDate {
   final int month;
   final int day;
 
-  /// تشخیص دقیق سال کبیسه هجری شمسی (چرخه ۳۳ ساله استاندارد).
   static bool isLeap(int jy) {
     final int a = jy + 1595;
     final int next = a + 1;
@@ -652,7 +607,6 @@ class JalaliDate {
 
   bool get isLeapYear => isLeap(year);
 
-  /// فصل سال هجری شمسی به فارسی.
   String get seasonFa {
     if (month <= 3) {
       return 'بهار';
@@ -666,11 +620,9 @@ class JalaliDate {
     return 'زمستان';
   }
 
-  /// شماره روز در سال هجری شمسی (۱ تا ۳۶۵ یا ۳۶۶ در سال کبیسه).
   int get dayOfYear =>
       (month <= 6 ? (month - 1) * 31 : 186 + (month - 7) * 30) + day;
 
-  /// تعداد کل روزهای این سال هجری شمسی (۳۶۶ در کبیسه، ۳۶۵ در سال عادی).
   int get yearLength => isLeapYear ? 366 : 365;
 
   int get monthLength {
@@ -729,7 +681,6 @@ class JalaliDate {
     return JalaliDate(jy, jm, jd);
   }
 
-  /// تبدیل معکوس تاریخ شمسی به میلادی (UTC).
   DateTime toUtcDate() {
     final int jy = year + 1595;
     int days = -355668 +

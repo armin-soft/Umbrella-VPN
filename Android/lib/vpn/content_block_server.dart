@@ -10,7 +10,6 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import 'umbrella_core.dart';
 
-/// جزئیات صفحه یا دامنه مسدودشده برای نمایش در مرورگر و ثبت رویداد.
 class BlockedHostDetails {
   const BlockedHostDetails({
     required this.domain,
@@ -27,7 +26,6 @@ class BlockedHostDetails {
   final bool isSecurityThreat;
 }
 
-/// رویداد لحظه ای رهگیری یک اتصال مسدودشده توسط هسته یا سرور محلی آمبرلا.
 class InterceptedBlockEvent {
   const InterceptedBlockEvent({
     required this.details,
@@ -42,14 +40,6 @@ class InterceptedBlockEvent {
   final String source;
 }
 
-/// سرور محلی صفحه مسدودی و سپر کنترل محتوای آمبرلا.
-///
-/// دو نقش هم زمان دارد:
-/// ۱. سرویس وب لوکال (`uiPort`) برای سرو صفحه هشدار آمبرلا، قلم وزیرمتن و لوگوهای
-///    برند به مرورگر کاربر؛
-/// ۲. خروجی پروکسی محلی (`proxyPort`) که هسته می تواند ترافیک مسدودشده را به آن
-///    هدایت کند تا در HTTP مستقیماً کد 403 با صفحه آمبرلا برگردانده شود و در HTTPS
-///    بلافاصله اتصال قطع و تب صفحه مسدودی آمبرلا باز شود.
 class ContentBlockServer {
   ContentBlockServer({
     this.filterProvider,
@@ -101,7 +91,6 @@ class ContentBlockServer {
   int get proxyPort => _proxyServer?.port ?? 0;
   bool get isRunning => _uiServer != null && _proxyServer != null && !_stopped;
 
-  /// شروع ایمن و Idempotent سرور محلی روی `127.0.0.1`.
   Future<void> start({int uiPort = 0, int proxyPort = 0}) {
     if (isRunning) {
       return Future<void>.value();
@@ -199,7 +188,6 @@ class ContentBlockServer {
     ]);
   }
 
-  /// ساخت نشانی کامل صفحه مسدودی مرورگر روی سرور لوکال.
   Uri buildBlockedPageUri(
     String host, {
     String? categoryHint,
@@ -223,7 +211,6 @@ class ContentBlockServer {
     );
   }
 
-  /// طبقه بندی دقیق دامنه مسدودشده بر اساس سپر امنیتی و تنظیمات کنترل محتوا.
   static BlockedHostDetails classifyBlockedHost(
     String rawHost, {
     FilterSettings? filter,
@@ -313,7 +300,6 @@ class ContentBlockServer {
     };
   }
 
-  /// پاکسازی نام میزبان و حذف کاراکترهای غیرمجاز.
   static String sanitizeHost(String raw) {
     String h = raw.trim().toLowerCase();
     if (h.startsWith('http://')) {
@@ -683,7 +669,6 @@ class ContentBlockServer {
     return (host: sanitizeHost(clean), port: defaultPort);
   }
 
-  /// رندر صفحه HTML5/CSS3 آمبرلا با قلم وزیرمتن، لوگو و پالت رنگ رسمی [UmbrellaColors].
   static String renderBlockedPageHtml({
     required BlockedHostDetails details,
     String assetBaseUrl = '',

@@ -12,32 +12,17 @@ import 'vpn_controller.dart';
 import 'tunnel_probe.dart';
 import 'verified_probe.dart';
 
-/// سنجش تاخیر واقعی هر سرور با موتور هسته.
-///
-/// برای هر سرور یک نمونه کوتاه از همان هسته اجرا می شود: هسته از یک لینک،
-/// پروکسی محلی می سازد و همان درخواست
-/// کوچک از داخلش رد می شود. عددی که به دست می آید تاخیر واقعی همان پروتکل
-/// است و چون خود هسته پیکربندی را می سازد، برای xhttp و همه انتقال های دیگر
-/// هم درست کار می کند.
 class CorePinger {
   CorePinger(this._provisioner);
 
   final CoreProvisioner _provisioner;
 
-  /// نمونه های در حال اجرا.
-  ///
-  /// `Future.timeout` آینده را رها می کند ولی کار را متوقف نمی کند؛ پیش از
-  /// این هر سنجش، هسته ای زنده می گذاشت که پورت ثابت ۱۷۰۷۸ را می گرفت و
-  /// اتصال کاربر را با «پورت در اختیار برنامه دیگری است» می کشت (گزارش ۱٫۰۷).
   final List<Process> _running = <Process>[];
 
-  /// آیا سنجش جاری باید متوقف شود؟
   bool _stopped = false;
 
-  /// آیا نمونه ای در حال اجراست؟
   bool get busy => _running.isNotEmpty;
 
-  /// بستن همه نمونه های در حال اجرا؛ سنجش جاری هم ادامه نمی دهد.
   Future<void> stopAll() async {
     _stopped = true;
     final List<Process> running = List<Process>.of(_running);
@@ -54,28 +39,20 @@ class CorePinger {
             onTimeout: () => -1,
           );
         } on Exception {
-          // فرایند از قبل بسته شده است.
         }
       }),
     );
   }
 
-  /// پورت های سنجش، یکی برای هر نمونه همزمان.
   static const int _firstPort = 19200;
 
-  /// بیشتر از این تعداد سرور در یک دور سنجیده نمی شود تا زمان معقول بماند.
   static const int _maxNodes = 24;
 
-  /// هسته همه این پروتکل ها را برای تست تاخیر می شناسد.
   static bool supports(VpnNode node) => node.protocol != NodeProtocol.clash;
 
-  /// تاخیر هر سرور بر حسب میلی ثانیه. سرورهایی که جواب ندهند در نقشه نیستند.
   Future<Map<String, int>> measure(
     List<VpnNode> nodes, {
     required AppSettings settings,
-    // یک نمونه در هر لحظه. هسته دو پورت ثابت (۱۷۰۷۸ و ۱۶۷۵۶) می خواهد؛ با
-    // چند نمونه همزمان، هر کدام پورت دیگری را می گرفت و یا نمونه دیگری را
-    // می کشت و سنجش بی نتیجه می ماند («۰ سرور» در گزارش ۱٫۰٫۶).
     int concurrency = 1,
     Duration budget = const Duration(seconds: 70),
     int maxNodes = _maxNodes,
@@ -89,8 +66,6 @@ class CorePinger {
       return delays;
     }
 
-    // اول سرورهایی که تا حالا پینگ خوبی داشته اند، بعد بقیه.
-    //
     final List<VpnNode> ordered = nodes
         .where((VpnNode node) =>
             supports(node) &&
@@ -143,7 +118,6 @@ class CorePinger {
           port: port,
           slot: slot,
         );
-        // تاخیر کمتر از ۵ میلی ثانیه برای یک سرور بیرونی معنی ندارد.
         if (ms >= 5) {
           delays[node.id] = ms;
         }
@@ -169,9 +143,6 @@ class CorePinger {
     if (link.isEmpty) {
       return -1;
     }
-    // پوشه کاملاً جدا در مسیر داده کاربر (نه پوشه نصب برنامه و نه پوشه جلسه
-    // اصلی)، و اجرای `srun` بدون پورت های ثابت ۱۷۰۷۸/۱۶۷۵۶ تا هیچ وقت با
-    // اتصال اصلی تداخل نکند یا کش پایش را پاک نکند.
     final Directory slotDir = Directory(
       '${runDir.path}${Platform.pathSeparator}ping-$slot',
     );
@@ -315,7 +286,6 @@ class CorePinger {
     return false;
   }
 
-  /// خلاصه ای از فایل گزارش آخرین سنجش، برای عیب یابی در صفحه گزارش ها.
   Future<String> lastError() async {
     try {
       final File log = File(

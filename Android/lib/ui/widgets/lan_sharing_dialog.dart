@@ -14,8 +14,6 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
 
-/// پنجره اشتراک گذاری اتصال (کد QR، نشانی IP شبکه محلی، ویرایش پورت، مدیریت
-/// رمز پروکسی و کپی لینک کامل یا لینک تلگرام).
 class LanSharingDialog extends StatefulWidget {
   const LanSharingDialog({super.key});
 
@@ -26,7 +24,6 @@ class LanSharingDialog extends StatefulWidget {
     );
   }
 
-  /// ویرایش، ساخت رمز تصادفی یا حذف رمز پروکسی.
   static Future<void> editPassword(
     BuildContext context,
     SettingsController settings,

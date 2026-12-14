@@ -5,11 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
-/// فهرست فایل ها و پوشه هایی که کاربر خودش از اسکن سپر امنیتی معاف کرده است.
-///
-/// هر مسیر معاف، خودش و همه موارد داخل آن را شامل می شود. تطبیق بر اساس مرز پوشه
-/// انجام می شود، پس «/data» مسیر «/data2» را معاف نمی کند. فقط مواردی که کاربر
-/// انتخاب کرده معاف می شوند؛ بقیه مسیرها همچنان اسکن می شوند.
 class SecurityAllowlist extends ChangeNotifier {
   SecurityAllowlist({bool? caseInsensitive})
       : _caseInsensitive = caseInsensitive ?? Platform.isWindows {
@@ -22,17 +17,12 @@ class SecurityAllowlist extends ChangeNotifier {
   final List<String> _entries = <String>[];
   late final Future<void> _loading;
 
-  /// وقتی فهرست از حافظه خوانده شد کامل می شود. اسکن پیش از آن منتظر می ماند
-  /// تا موارد معاف قبل از هر حذفی اعمال شوند.
   Future<void> get ready => _loading;
 
-  /// مسیرها به همان شکلی برگردانده می شوند که کاربر وارد کرده است.
   List<String> get paths => List<String>.unmodifiable(_entries);
 
   bool get isEmpty => _entries.isEmpty;
 
-  /// مسیر را برای مقایسه تمیز می کند: جداکننده یکسان، بدون اسلش انتهایی و
-  /// بدون فاصله اضافه. روی ویندوز بی توجه به بزرگی و کوچکی حروف است.
   String _clean(String raw) {
     String p = raw.trim().replaceAll('\\', '/');
     while (p.length > 1 && p.endsWith('/')) {
@@ -49,7 +39,6 @@ class SecurityAllowlist extends ChangeNotifier {
     return targetKey.startsWith(prefix);
   }
 
-  /// آیا این مسیر (یا پوشه والد آن) در فهرست معاف هاست؟
   bool allowsPath(String raw) {
     final String target = _key(_clean(raw));
     if (target.isEmpty) return false;
@@ -59,12 +48,9 @@ class SecurityAllowlist extends ChangeNotifier {
     return false;
   }
 
-  /// یک تهدید وقتی معاف است که مسیر فایل یا هدف آن در فهرست باشد.
   bool allows(SecurityThreat threat) =>
       allowsPath(threat.path) || allowsPath(threat.target);
 
-  /// افزودن یک فایل یا پوشه. اگر والد آن از قبل معاف باشد، چیزی اضافه نمی شود.
-  /// زیرمسیرهای قبلی این مسیر هم در آن ادغام می شوند.
   Future<bool> add(String raw) async {
     await ready;
     final String clean = _clean(raw);
@@ -102,7 +88,6 @@ class SecurityAllowlist extends ChangeNotifier {
         _entries.add(clean);
       }
     } catch (_) {
-      // بدون حافظه، فهرست خالی می ماند و اسکن عادی ادامه پیدا می کند.
     }
     notifyListeners();
   }

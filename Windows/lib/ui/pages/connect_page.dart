@@ -22,11 +22,6 @@ import '../widgets/quick_connection_panel.dart';
 import '../widgets/security_shield_dialog.dart';
 import '../widgets/telegram_channel_dialog.dart';
 
-/// صفحه اصلی اتصال؛ وضعیت و کنترل اتصال را در اولویت نگه می دارد.
-///
-/// گزینه های جانبی اتصال از دکمه اختصاصی باز می شوند تا صفحه اصلی خلوت بماند؛
-/// تونل کامل ثابت است؛ تنظیمات جانبی و اشتراک LAN از پنجره اتصال
-/// در دسترس هستند.
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
 
@@ -38,11 +33,6 @@ class _ConnectPageState extends State<ConnectPage> {
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
 
-  /// آی پی دستگاه برای نمایش در نوار بالا.
-  ///
-  /// وقتی تونل وصل است، آی پی خروجی نشان داده می شود. وقتی قطع است، آی پی
-  /// واقعی همین دستگاه؛ و اگر خواندن آن از اینترنت هنوز تمام نشده باشد، آی پی
-  /// داخلی کارت شبکه.
   String _deviceIp(VpnController vpn) {
     if (vpn.status == VpnStatus.connected && vpn.exitIp.isNotEmpty) {
       return vpn.exitIp;
@@ -57,7 +47,6 @@ class _ConnectPageState extends State<ConnectPage> {
     return local.isEmpty ? 'در حال خواندن' : local;
   }
 
-  /// پرچم مناسب همان آی پی که نشان می دهیم.
   static String _flagForIp(VpnController vpn, bool connected, String ip) {
     if (connected) {
       if (vpn.geo.ip.isNotEmpty &&
@@ -84,7 +73,6 @@ class _ConnectPageState extends State<ConnectPage> {
     return '';
   }
 
-  /// آی پی داخلی است؟ (بدون پرچم، بدون کشور)
   static bool _isPrivateIp(String ip) {
     final String value = ip.trim();
     if (value.isEmpty) {
@@ -136,7 +124,6 @@ class _ConnectPageState extends State<ConnectPage> {
     });
   }
 
-  /// خط دوم اعلان اتصال، بدون نام سرور: فقط پینگ و وضعیت.
   static String _connectedNote(VpnController vpn) {
     final int ping = vpn.activePingMs;
     if (ping > 0) {
@@ -145,7 +132,6 @@ class _ConnectPageState extends State<ConnectPage> {
     return 'اتصال امن برقرار است';
   }
 
-  /// آیکون مناسب همان سلام ساعت روز (صبح، ظهر، عصر، شب).
   static IconData _greetingIcon() {
     switch (Fa.greetingKey()) {
       case 'morning':
@@ -159,7 +145,6 @@ class _ConnectPageState extends State<ConnectPage> {
     }
   }
 
-  /// لغو اتصال در حال ساخت (دکمه «لغو اتصال»).
   Future<void> _cancelConnection(
     VpnController vpn,
     ToastController toasts,
@@ -226,8 +211,6 @@ class _ConnectPageState extends State<ConnectPage> {
           );
           return;
         }
-        // Start `vpn.connect()` before clearing `_preConnectBusy` so the UI stays
-        // in `در حال اتصال` continuously without a single disconnected frame.
         pendingConnect = vpn.connect();
       } finally {
         if (mounted && epoch == _preConnectEpoch && _preConnectBusy) {
@@ -252,8 +235,6 @@ class _ConnectPageState extends State<ConnectPage> {
   void _openConnectionSettings() {
     final UmbrellaColors colors = context.colors;
     final Size viewport = MediaQuery.sizeOf(context);
-    // When a display feature splits the viewport, Flutter's RTL fallback picks
-    // the right pane; anchoring at the center avoids that directional bias.
     showModalBottomSheet<void>(
       context: context,
       anchorPoint: Offset(viewport.width / 2, viewport.height / 2),
@@ -306,7 +287,6 @@ class _ConnectPageState extends State<ConnectPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        // Prominent artwork on desktop, bounded by the content width.
         final double preferredOrb = constraints.maxHeight < 650
             ? 240
             : (constraints.maxHeight < 780 ? 290 : 330);
@@ -346,7 +326,6 @@ class _ConnectPageState extends State<ConnectPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // ── نوار بالا: خوش آمدگویی، تاریخ زنده و آی پی ────────
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
@@ -494,7 +473,6 @@ class _ConnectPageState extends State<ConnectPage> {
                     ],
                   ),
 
-                  // ── مرکز صفحه: گنبد وضعیت، دکمه اصلی و منوی اتصال ─────
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: AppMetrics.space4,
@@ -647,8 +625,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           ),
                         const SizedBox(height: AppMetrics.space3),
 
-                        // تنظیمات جانبی فقط با درخواست کاربر باز می شوند؛
-                        // کنترل اصلی اتصال در همین صفحه بدون تغییر می ماند.
                         SizedBox(
                           width: AppMetrics.controlMaxWidth,
                           child: OutlinedButton.icon(
@@ -664,7 +640,6 @@ class _ConnectPageState extends State<ConnectPage> {
                     ),
                   ),
 
-                  // ── نوار پایین: آمار زنده اتصال ───────────────────────
                   _ConnectionStats(vpn: vpn, connected: connected),
                 ],
               ),
@@ -676,7 +651,6 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 }
 
-/// برگه تنظیمات اتصال: ورود از پایین، گوشه های نرم و کنترل های لمسی استاندارد.
 class _ConnectionSettingsSheet extends StatelessWidget {
   const _ConnectionSettingsSheet();
 
@@ -703,7 +677,6 @@ class _ConnectionSettingsSheet extends StatelessWidget {
   }
 }
 
-/// آمار زنده اتصال در پایین کارت اصلی.
 class _ConnectionStats extends StatelessWidget {
   const _ConnectionStats({required this.vpn, required this.connected});
 
@@ -838,7 +811,6 @@ class _ConnectionStatTile extends StatelessWidget {
   }
 }
 
-/// پینگ سرور متصل، زیر وضعیت اتصال.
 class _PingLine extends StatelessWidget {
   const _PingLine({required this.pingMs});
 
@@ -870,7 +842,6 @@ class _PingLine extends StatelessWidget {
   }
 }
 
-/// هشدار دسترسی: اشتراک منقضی، مسدود یا تمام شده.
 class _AccessBanner extends StatelessWidget {
   const _AccessBanner({required this.title, required this.message});
 
@@ -1140,7 +1111,6 @@ class _SecurityBlockBanner extends StatelessWidget {
   }
 }
 
-/// نشان خوانا و مرتب آی پی با پرچم کشور و دکمه تازه سازی.
 class _IpChip extends StatelessWidget {
   const _IpChip({
     required this.ip,

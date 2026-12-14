@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// The real formatter/client with a fake HTTP boundary: no Telegram credentials.
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 final class Environment {
 public static function getBotToken(): string { return 'offline'; }
@@ -59,7 +58,6 @@ TelegramClient::sendReadableMessage(1, null, '<a href="https://example.test/123"
 check(str_contains(end(HttpClient::$Calls)[1]['text'], 'https://example.test/123'), 'fallback preserves hyperlink URL');
 HttpClient::$Replies = ['throw', ['ok' => false]];
 check(!TelegramClient::sendReadableMessage(1, null, 'fail', $Markup), 'network/Telegram failure reported to caller');
-// Render the actual subscription purchase flow without the removed my-subscription screen.
 final class Context {
 public int $UserId = 1, $ChatId = 1; public ?int $MessageId = 10;
 public bool $IsCallback = true; public ?string $CallbackId = 'callback';

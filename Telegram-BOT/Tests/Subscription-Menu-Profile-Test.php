@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Exercise the real UserFlow with isolated Telegram, database and server boundaries.
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
 function mb_strlen(string $text): int { return count(preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []); }

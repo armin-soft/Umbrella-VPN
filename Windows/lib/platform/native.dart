@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
 
-/// پاسخ درخواست HTTP بومی ویندوز (WinHTTP + Schannel).
 class NativeHttpResponse {
   const NativeHttpResponse({
     required this.ok,
@@ -25,7 +24,6 @@ class NativeHttpResponse {
   final String error;
 }
 
-/// وضعیت سبک برق ویندوز؛ مقدار نامشخص هرگز به معنی باتری فرض نمی شود.
 class BatteryPowerState {
   const BatteryPowerState({
     required this.hasBattery,
@@ -51,10 +49,6 @@ class BatteryPowerState {
       (onBattery || energySaver);
 }
 
-/// پل ارتباط با لایه بومی ویندوز (پلاگین umbrella_native).
-///
-/// هر متد در صورت نبود پلاگین مقدار امن برمی گرداند تا رابط کاربری هرگز
-/// از کار نیفتد؛ مثلا در حالت اجرای آزمایشی روی ماشین بدون دسترسی مدیر.
 class NativeBridge {
   NativeBridge();
 
@@ -64,7 +58,6 @@ class NativeBridge {
   bool _available = true;
   bool get available => _available;
 
-  /// آخرین خطای پل بومی؛ برای گزارش ها نگه داشته می شود.
   String _lastError = '';
   String get lastError => _lastError;
 
@@ -75,8 +68,6 @@ class NativeBridge {
     try {
       return await _channel.invokeMethod<T>(method, args);
     } on MissingPluginException catch (error) {
-      // پلاگین بومی در نسخه ویندوز ثبت نشده است؛ از این پس کارهای حیاتی با
-      // پیاده سازی جایگزین انجام می شوند تا اتصال از کار نیفتد.
       _available = false;
       _lastError = 'MissingPluginException: ${error.message ?? method}';
       return null;
@@ -86,9 +77,6 @@ class NativeBridge {
     }
   }
 
-  // ── جایگزین های دارت ──────────────────────────────────────────────────
-  // این توابع وقتی پلاگین بومی در دسترس نباشد اجرا می شوند تا صفحه اتصال و
-  // آزمون پینگ هرگز بی صدا از کار نیفتند.
 
   Future<int> _dartTcpPing(String host, int port, int timeoutMs) async {
     final Stopwatch watch = Stopwatch()..start();
@@ -113,8 +101,6 @@ class NativeBridge {
         runInShell: false,
       );
       final String text = _asciiDigits('${result.stdout}\n${result.stderr}');
-      // ویندوز فارسی «زمان=۱۲۰ms» و در حالت کمتر از یک میلی ثانیه
-      // «زمان<1ms» می نویسد.
       final RegExpMatch? match =
           RegExp(r'(?:time|زمان)\s*[=<]\s*([0-9]+)\s*(?:ms|میلی)').firstMatch(text);
       if (match != null) {
@@ -129,8 +115,6 @@ class NativeBridge {
     return -1;
   }
 
-  /// رقم های فارسی و عربی را به رقم لاتین تبدیل می کند تا خروجی ابزارهای
-  /// ویندوز فارسی هم خوانده شود.
   static String _asciiDigits(String text) {
     const String persian = '۰۱۲۳۴۵۶۷۸۹';
     const String arabic = '٠١٢٣٤٥٦٧٨٩';
@@ -229,7 +213,6 @@ class NativeBridge {
     if (elevated != null) {
       return elevated;
     }
-    // «net session» فقط با دسترسی مدیر موفق می شود.
     try {
       final ProcessResult result = await Process.run(
         'net',
@@ -281,7 +264,6 @@ class NativeBridge {
     }
   }
 
-  /// ابعاد ناحیه کاری نمایشگر اصلی در واحد منطقی، بدون نوار وظیفه.
   Future<Size?> primaryWorkArea() async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('primaryWorkArea');
@@ -297,7 +279,6 @@ class NativeBridge {
     }
   }
 
-  /// عدم پشتیبانی از این متد نباید کل پل بومی را از کار بیندازد.
   Future<BatteryPowerState?> powerStatus() async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('powerStatus');
@@ -323,7 +304,6 @@ class NativeBridge {
     }
   }
 
-  /// زمان پردازنده مصرف شده توسط فرایند برنامه بر حسب میکروثانیه.
   Future<int?> processCpuTimeMicros() async {
     try {
       final int? us = await _channel.invokeMethod<int>('processCpuTimeUs');
@@ -349,7 +329,6 @@ class NativeBridge {
   Future<String> adapterName() async =>
       await _invoke<String>('adapterName') ?? '';
 
-  /// وضعیت شبکه فیزیکی ویندوز (برخط بودن، آداپتور و IP غیر TUN) برای تشخیص تغییر شبکه.
   Future<({bool online, String adapter, String ip, String fingerprint})?>
       networkState() async {
     try {
@@ -368,7 +347,6 @@ class NativeBridge {
     }
   }
 
-  /// نام پردازش پنجره فعال ویندوز؛ برای حذف اتصال های برنامه های پس زمینه از رصد.
   Future<String> foregroundProcess() async {
     try {
       return await _invoke<String>('foregroundProcess') ?? '';
@@ -377,7 +355,6 @@ class NativeBridge {
     }
   }
 
-  /// تبدیل نام فایل های اجرایی ویندوز (مانند `chrome.exe`) به نام خوانای نرم افزار از منابع PE.
   Future<Map<String, String>> resolveProcessLabels(List<String> names) async {
     if (names.isEmpty) return const <String, String>{};
     try {
@@ -401,13 +378,9 @@ class NativeBridge {
     }
   }
 
-  /// پینگ ICMP عمدا از پلاگین بومی گرفته نمی شود: آن پیاده سازی روی رشته رابط
-  /// کاربری اجرا می شد و با سنجش چند سرور، کل پنجره قفل می کرد. اجرای ping.exe
-  /// با Process.run ناهمگام است و رابط را آزاد می گذارد.
   Future<int> ping(String host, {int timeoutMs = 1500}) =>
       _dartPing(host, timeoutMs);
 
-  /// آزمون TCP با سوکت دارت؛ ناهمگام و بدون قفل کردن رابط.
   Future<int> tcpPing(String host, int port, {int timeoutMs = 1500}) =>
       _dartTcpPing(host, port, timeoutMs);
 
@@ -427,12 +400,9 @@ class NativeBridge {
       }) ??
       -1;
 
-  /// متن خطای ویندوز هنگام آخرین اجرای ناموفق هسته.
   Future<String> lastSpawnError() async =>
       await _invoke<String>('lastSpawnError') ?? '';
 
-  /// الصاق پردازش هسته به Job Object بومی ویندوز تا با بسته شدن برنامه (حتی از
-  /// Task Manager) هسته و CLI بلافاصله بسته شوند.
   Future<bool> attachCoreJob(int pid) async {
     if (pid <= 0) return false;
     return await _invoke<bool>('attachCoreJob', <String, dynamic>{'pid': pid}) ??
@@ -441,17 +411,10 @@ class NativeBridge {
 
   static bool _winHttpAvailable = true;
 
-  /// فعال سازی مجدد مسیر HTTP بومی برای آزمون واحد.
   static void resetHttpAvailabilityForTest() {
     _winHttpAvailable = true;
   }
 
-  /// ارسال درخواست HTTPS/HTTP از مسیر بومی ویندوز (WinHTTP + Schannel).
-  ///
-  /// روی تمام نسخه های ۶۴ بیتی ویندوز ۱۰ و ۱۱ از مخزن گواهی خود ویندوز
-  /// (همراه با دریافت خودکار گواهی ریشه و میانی)، TLS 1.2/1.3 بومی و گذار
-  /// سریع از IPv6 معیوب به IPv4 استفاده می کند و روی رشته پس زمینه اجرا
-  /// می شود تا رابط کاربری هرگز قفل نشود.
   static Future<NativeHttpResponse?> performHttpRequest({
     required String method,
     required String url,
@@ -514,7 +477,6 @@ class NativeBridge {
     }
   }
 
-  /// بستن قطعی همه پردازش های هسته و پنجره های CLI آمبرلا و پاک سازی پروکسی محلی.
   Future<int> shutdownCores({bool skipIfClean = false}) async {
     final int? count = await _invoke<int>(
       'shutdownCores',
@@ -565,11 +527,6 @@ class NativeBridge {
     return _dartKillByName(name);
   }
 
-  /// شناسه پردازش هایی که این پورت را گرفته اند.
-  ///
-  /// راه اول از پل بومی می آید (`GetExtendedTcpTable`) و راه دوم `netstat`
-  /// است؛ اگر هیچ کدام جواب نداد، فهرست خالی برمی گردد و برنامه دست به حدس
-  /// نمی زند.
   Future<List<int>> pidsHoldingPort(int port) async {
     final List<Object?>? raw =
         await _invoke<List<Object?>>('pidsHoldingPort', <String, dynamic>{
@@ -584,7 +541,6 @@ class NativeBridge {
     return _netstatPids(port);
   }
 
-  /// خواندن صاحب پورت از `netstat` برای وقتی که پل بومی در دسترس نیست.
   Future<List<int>> _netstatPids(int port) async {
     final List<int> pids = <int>[];
     try {
@@ -599,7 +555,6 @@ class NativeBridge {
             .split(RegExp(r'\s+'))
             .where((String part) => part.isNotEmpty)
             .toList();
-        // ستون ها: پروتکل، آدرس محلی، آدرس خارجی، حالت، شناسه پردازش
         if (cols.length < 5 || !cols[0].toUpperCase().startsWith('TCP')) {
           continue;
         }
@@ -617,7 +572,6 @@ class NativeBridge {
     return pids;
   }
 
-  /// نام فایل اجرایی یک پردازش (مثلاً `Hiddify.exe`).
   Future<String> processNameOf(int pid) async {
     final String? name =
         await _invoke<String>('processNameOf', <String, dynamic>{'pid': pid});
@@ -644,7 +598,6 @@ class NativeBridge {
     }
   }
 
-  /// مسیر کامل فایل اجرایی یک پردازش؛ برای این که دوباره اشتباه نشود.
   Future<String> processPathOf(int pid) async {
     final String? path =
         await _invoke<String>('processPathOf', <String, dynamic>{'pid': pid});
@@ -703,7 +656,6 @@ class NativeBridge {
         .toList();
   }
 
-  /// بستن خودکار تمام نرم افزارها، سرویس ها و تونل های VPN باز پیش از اتصال آمبرلا.
   Future<int> closeConflictingVpns({
     List<String> excludeDirs = const <String>[],
     List<int> excludePids = const <int>[],
@@ -745,7 +697,6 @@ class NativeBridge {
 
   Future<bool> flushDns() => _run('ipconfig', <String>['/flushdns']);
 
-  /// اجرای ناهمگام یک فرمان ویندوز؛ خروجی صفر یعنی موفق.
   Future<bool> _run(String exe, List<String> args) async {
     try {
       final ProcessResult result = await Process.run(exe, args, runInShell: false);
@@ -893,7 +844,6 @@ class NativeBridge {
           .where((InstalledAppInfo app) => app.ruleTarget.isNotEmpty)
           .toList();
     }
-    // Fallback for test/non-plugin runs: running user processes from tasklist.
     final List<String> running = await _taskList();
     final Set<String> seen = <String>{};
     final List<InstalledAppInfo> out = <InstalledAppInfo>[];
@@ -940,7 +890,6 @@ class NativeBridge {
     if (raw != null) {
       return SecurityScanResult.fromJson(Map<String, dynamic>.from(raw));
     }
-    // Lightweight fallback if native plugin is unavailable
     final List<String> names = await _taskList();
     final List<SecurityThreat> found = <SecurityThreat>[];
     for (final String n in names) {
@@ -1005,7 +954,6 @@ class NativeBridge {
     );
   }
 
-  /// بررسی نصب بودن گواهی ریشه محلی آمبرلا در Trusted Root Certification Authorities ویندوز.
   Future<bool> isHttpsCaTrusted({required String sha1Hex}) async {
     final String clean = sha1Hex.trim().toLowerCase();
     if (clean.length != 40) return false;
@@ -1030,7 +978,6 @@ class NativeBridge {
     }
   }
 
-  /// نصب گواهی ریشه محلی آمبرلا در مخزن گواهی های قابل اعتماد کاربر جاری ویندوز.
   Future<({bool ok, bool needsManualConfirm, String message})> installHttpsCa({
     required String certPath,
     required String certPem,
@@ -1082,7 +1029,6 @@ class NativeBridge {
     }
   }
 
-  /// حذف گواهی ریشه محلی آمبرلا از مخزن ویندوز.
   Future<bool> removeHttpsCa({required String sha1Hex}) async {
     final String clean = sha1Hex.trim().toLowerCase();
     if (clean.length != 40) return false;

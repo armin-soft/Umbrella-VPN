@@ -558,7 +558,6 @@ void main() {
       expect(httpsRouteIdx, greaterThan(adsRejectIdx));
       expect(iranDirectIdx, greaterThan(httpsRouteIdx));
 
-      // تایید ضد-حلقه: ورودی umbrella-egress-in هرگز در قوانین فیلتر نیست
       final Map<String, dynamic> broadRouteRule =
           rules[httpsRouteIdx] as Map<String, dynamic>;
       expect(broadRouteRule['type'], 'logical');
@@ -759,7 +758,6 @@ void main() {
             ..statusCode = HttpStatus.ok
             ..headers.set(HttpHeaders.contentTypeHeader, 'text/html; charset=utf-8');
           final List<int> chunk = List<int>.filled(65536, 0x41); // 64 KiB
-          // Write > 16 MiB using chunked encoding (no explicit Content-Length)
           for (int i = 0; i < 260; i++) {
             req.response.add(chunk);
           }

@@ -10,22 +10,11 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
 
-/// منوی «خروج».
-///
-/// کاربر خواست دقیقا یک چیز: «روی خروج کلیک شد، بدون هیچ صفحه ای که باز شود،
-/// بله و خیر خروج بزند.» پس این صفحه چند گزینه ندارد؛ یک کارت ساده است با
-/// دو دکمه «بله، خارج شو» و «نه، بمان»، و همان کاری را می کند که از اسمش
-/// برمی آید. بستن پنجره از دکمه پنجره و سینی سیستم انجام می شود، نه از اینجا.
 class ExitPage extends StatefulWidget {
   const ExitPage({super.key, required this.onExit});
 
-  /// بستن کامل برنامه (پروسه پایان می یابد).
   final Future<void> Function() onExit;
 
-  /// هنگام «نه، بمان» صدا زده می شود تا پوسته به صفحه اتصال برگردد.
-  ///
-  /// صفحه های پوسته در `IndexedStack` هستند و چیزی برای `pop` وجود ندارد،
-  /// پس بازگشت با یک callback به پوسته انجام می شود.
   static VoidCallback? onCancel;
 
   @override
@@ -43,9 +32,6 @@ class _ExitPageState extends State<ExitPage> {
     final VpnController vpn = context.read<VpnController>();
     final WindowService? window = context.read<WindowService?>();
     try {
-      // ابتدا پنجره بی درنگ پنهان می شود تا کاربر هیچ تاخیری حس نکند؛ سپس
-      // هسته و پروکسی سیستمی در یک گذر سریع پاک سازی می شوند و فرایند پایان
-      // می یابد.
       try {
         await window?.hide();
       } catch (_) {}
@@ -110,7 +96,6 @@ class _ExitPageState extends State<ExitPage> {
                 ),
                 const SizedBox(height: AppMetrics.space6),
 
-                // ── بله / نه ──────────────────────────────────────────
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -141,8 +126,6 @@ class _ExitPageState extends State<ExitPage> {
                 ),
                 const SizedBox(height: AppMetrics.space4),
 
-                // میانبر «بستن به سینی» جدا و کم رنگ می ماند تا با خروج
-                // اشتباه نشود.
                 TextButton.icon(
                   onPressed: _busy
                       ? null

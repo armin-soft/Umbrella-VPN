@@ -7,10 +7,6 @@ import '../../state/auth_controller.dart';
 import '../../state/toast_controller.dart';
 import 'common.dart';
 
-/// گفت و گوی تغییر نشانی درگاه برنامه.
-///
-/// اگر نصب سرور روی دامنه دیگری باشد، کاربر بدون نصب دوباره می تواند نشانی را
-/// درست کند؛ مقدار ذخیره شده در شروع بعدی برنامه هم استفاده می شود.
 Future<void> showGatewayDialog(BuildContext context) async {
   final AuthController auth = context.read<AuthController>();
   final TextEditingController controller =

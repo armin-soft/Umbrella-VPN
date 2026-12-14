@@ -4,11 +4,6 @@ import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
-/// ساختن لینک از فیلدهای گره.
-///
-/// گزارش ۱٫۰٫۱۰ نشان داد لینک وی لس با `type=vless` ساخته می شد و هسته آن را
-/// با «unknown transport type: vless» رد می کرد. علت: در نقشه کلش، `type`
-/// نام پروتکل است و کد آن را به جای نوع انتقال می گذاشت.
 void main() {
   VpnNode nodeOf(Map<String, dynamic> params, {String raw = ''}) {
     return VpnNode(
@@ -25,7 +20,6 @@ void main() {
 
   group('لینک وی لس', () {
     test('نوع پروتکل هرگز به جای نوع انتقال نمی نشیند', () {
-      // همان داده ای که در گزارش بود: type نام پروتکل است، network نداریم.
       final String link = VpnController.linkFor(
         nodeOf(<String, dynamic>{
           'type': 'vless',
@@ -155,9 +149,6 @@ void main() {
 
   group('پارامترهای ریلیتی از فایل کلش', () {
     test('اثر انگشت مرورگر و ALPN حفظ می شوند', () {
-      // در فایل کلش پنل، همین گره `client-fingerprint: chrome` و
-      // `alpn: [http/1.1]` دارد. ریلیتی بدون اثر انگشت مرورگر دست نمی دهد،
-      // پس اگر این دو از دست بروند گره سالم هم وصل نمی شود.
       final String link = VpnController.linkFor(
         nodeOf(<String, dynamic>{
           'id': '9b9d9f5d-9841-45bf-a6b9-0479de273c11',
@@ -205,9 +196,7 @@ void main() {
         VpnController.transportSupported(withNetwork('httpupgrade')),
         isTrue,
       );
-      // h2 در لینک های قدیمی می آید و پیش از ارسال به هسته به http تبدیل می شود.
       expect(VpnController.transportSupported(withNetwork('h2')), isTrue);
-      // خالی یعنی پیش فرض (tcp) و مشکلی نیست.
       expect(VpnController.transportSupported(withNetwork('')), isTrue);
     });
 
@@ -227,9 +216,6 @@ void main() {
 
   group('خواندن فایل کلش پنل', () {
     test('اثر انگشت مرورگر و ALPN از کلش خوانده می شوند', () {
-      // همان شکل واقعی که پنل می دهد: `client-fingerprint` و `alpn` جدا از
-      // `reality-opts` هستند. تا ۱٫۰٫۱۱ هیچ کدام خوانده نمی شد، پس گره
-      // ریلیتی از مسیر کلش با دست دادن اشتباه به هسته می رفت.
       const String yaml = '''
 proxies:
   - name: reality-node
@@ -262,7 +248,6 @@ proxies:
       expect(node.params['network'], 'tcp');
       expect(node.params['flow'], 'xtls-rprx-vision');
 
-      // و لینکی که از همین گره ساخته می شود باید همه این ها را داشته باشد.
       final String link = VpnController.linkFor(node);
       expect(link, contains('fp=chrome'));
       expect(link, contains('alpn=http%2F1.1'));
@@ -273,10 +258,6 @@ proxies:
 
   group('تنظیمات هسته', () {
     test('موتور TLS ویندوز خاموش است تا ریلیتی دست بدهد', () {
-      // در ۱٫۰٫۱۲ این کلید روشن بود. هسته برای گره بدون اثر انگشت، TLS
-      // ویندوز را انتخاب می کند، ولی ریلیتی از انتخاب موتور کنار گذاشته
-      // می شود و به دست دادن پیش فرض Go می رسد؛ سرور ریلیتی آن را رد می کند
-      // و هیچ اتصالی برقرار نمی شود.
       final Map<String, dynamic> settings = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,

@@ -8,10 +8,6 @@ import '../../platform/services.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
 
-/// نشان اپراتور تلفن همراه با لوگوی رسمی خودش (همراه اول، ایرانسل، رایتل).
-///
-/// لوگوها همراه برنامه نصب می شوند و از اینترنت گرفته نمی شوند؛ اگر فایل لوگو
-/// نبود، همان نشان دایره ای رنگی به عنوان جایگزین نمایش داده می شود.
 class OperatorBadge extends StatelessWidget {
   const OperatorBadge({
     super.key,
@@ -76,7 +72,6 @@ class OperatorBadge extends StatelessWidget {
   }
 }
 
-/// نشان جایگزین وقتی لوگوی اپراتور در دسترس نیست.
 class _FallbackMark extends StatelessWidget {
   const _FallbackMark({required this.operator, required this.compact});
 
@@ -127,7 +122,6 @@ class StateChip {
   final VpnStatus status;
 }
 
-/// گالری لوگوهای وضعیت اتصال با نام فارسی هر وضعیت.
 class StateGallery extends StatelessWidget {
   const StateGallery({super.key, required this.current, this.compact = false});
 
@@ -220,7 +214,6 @@ class StateGallery extends StatelessWidget {
   }
 }
 
-/// بنر مناسبت فعال (یلدا، نوروز، چهارشنبه سوری و ...).
 class OccasionBanner extends StatelessWidget {
   const OccasionBanner({super.key, required this.occasion, this.enabled = true});
 
@@ -467,7 +460,6 @@ class _SparklePainter extends CustomPainter {
   bool shouldRepaint(covariant _SparklePainter old) => old.color != color;
 }
 
-/// Subtle snowflakes, baubles and a star give Christmas its own ornamentation.
 class _ChristmasPainter extends CustomPainter {
   _ChristmasPainter({required this.red, required this.gold});
 
@@ -547,7 +539,6 @@ class _ChristmasPainter extends CustomPainter {
       old.red != red || old.gold != gold;
 }
 
-/// نشان کوچک لوگو و نام برنامه.
 class BrandMark extends StatelessWidget {
   const BrandMark({
     super.key,

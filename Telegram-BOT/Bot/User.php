@@ -277,16 +277,6 @@ $Name = explode('/', $Link)[0] ?? '';
 return preg_match('/^[A-Za-z0-9_]{3,32}$/', $Name) === 1 ? $Name : '';
 }
 
-/**
- * First contact from a person: stamps the join date, links the panel account
- * and tells the admins.
- *
- * The panel link is the part that matters. A sign-in from the desktop app is
- * confirmed through Telegram, so the app's code can only be answered once the
- * panel account carries a Telegram id. A customer created from the app has
- * none, and without this step their first sign-in would stall on
- * «یک بار ربات را باز کنید» forever.
- */
 private static function registerNewUserFeedback(Context $Context): void {
 $User = Repository::getUser($Context->UserId);
 
@@ -320,13 +310,6 @@ error_log('[Umbrella-Bot][NewUser-Admin-Notice] ' . $Error->getMessage());
 }
 }
 
-/**
- * Puts the Telegram id on the customer's panel account, so a sign-in from the
- * app has somebody to ask for confirmation.
- *
- * Best-effort and never blocking: a panel that is down must not stop the bot
- * from answering «start».
- */
 private static function linkPanelAccount(Context $Context): void {
 $User = Repository::getUser($Context->UserId);
 $UUID = trim((string)($User['Client_ID'] ?? ''));
@@ -363,7 +346,6 @@ Repository::updateUser($Context->UserId, ['Phone' => $DevPhone]);
 
 if ($UUID === '' || $UUID === '_') return;
 
-// Remembered locally, so the next launch does not have to search again.
 Repository::updateUser($Context->UserId, ['Client_ID' => $UUID]);
 }
 
@@ -578,7 +560,6 @@ $Asset_Label = pathinfo($Asset_Name, PATHINFO_FILENAME);
 return mb_substr("⬇️دانلود {$Platform_Label} {$Channel_Label} · {$Asset_Label}", 0, 64);
 }
 
-/** هر دسته ورودی قبلی را لغو می کند، بدون دست زدن به اطلاعات پرداخت. */
 private static function categoryMenu(Context $Context, string $Title, array $Rows): void {
 if (!Common::isRobotOn()) { self::serviceMenu($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
@@ -590,7 +571,6 @@ $Text = Common::greet($Context, $Title) . "\n📌*بخش مورد نظر را ا
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-/** Menu eligibility uses the current subscription, not merely a leftover UUID. */
 private static function subscriptionMenuState(int $UserId, bool $Discover_Missing = false): array {
 $User = Repository::getUser($UserId) ?? [];
 $Live = null;
@@ -649,7 +629,6 @@ return $Limit <= 0 || (isset($Live['current_usage_GB']) && (float)$Live['current
 private static function autoRenewMenuVisible(array $User, ?array $Live): bool {
 if (!self::hasMenuSubscription($User)) return false;
 $Expires = (int)($User['Expiration_Time_Stamp'] ?? 0);
-// Exact inclusive 72-hour boundary; unknown/zero dates are not "due".
 $Due = $Expires > 0 && $Expires <= time() + 3 * 86400;
 $Limit = (float)($Live['usage_limit_GB'] ?? 0);
 $Exhausted = $Live !== null && $Limit > 0 && isset($Live['current_usage_GB'])
@@ -664,14 +643,12 @@ self::subscriptionsMenu($Context);
 return false;
 }
 
-// A paused client still owns its plan; an explicitly expired plan can be renewed.
 private static function ownsCurrentSubscription(array $User): bool {
 $Subscription = trim((string)($User['Subscription'] ?? ''));
 $Expires_At = (int)($User['Expiration_Time_Stamp'] ?? 0);
 return $Subscription !== '' && ($Expires_At <= 0 || $Expires_At > time());
 }
 
-/** کاربرانی که اشتراک فعال دارند، نیازی به منوی خرید و مدیریت اشتراک ندارند. */
 public static function hasActiveMenuSubscription(array $User, ?array $Live = null): bool {
 if (!self::hasMenuSubscription($User) || !self::ownsCurrentSubscription($User)) {
 return false;
@@ -813,7 +790,6 @@ self::persistNightlyReportPreference($Context->UserId, $User, $Enabled);
 self::accountMenu($Context);
 }
 
-/** دکمهٔ روی خود گزارش، وضعیت را عوض می کند و فقط صفحه کلید همان پیام را تازه می کند. */
 public static function toggleNightlyReportFromMessage(Context $Context): void {
 if (!$Context->IsCallback || $Context->CallbackId === null || $Context->MessageId === null) {
 return;
@@ -849,7 +825,6 @@ $Rows = Menu::rows([
 self::categoryMenu($Context, 'سوابق و آمار', $Rows);
 }
 
-/** دسته پشتیبانی و تیکت ها. */
 public static function supportMenu(Context $Context): void {
 $Rows = Menu::rows([
 [['🎫تیکت های من', 'لیست تیکت های من']],
@@ -857,7 +832,6 @@ $Rows = Menu::rows([
 ]);
 self::categoryMenu($Context, 'پشتیبانی', $Rows);
 }
-
 
 public static function profile(Context $Context, bool $Answer_Callback = true): void {
 TelegramClient::sendChatAction($Context->ChatId);
@@ -1322,7 +1296,6 @@ $Changes_Text = $Changes !== '' ? $Changes : '⚠️تغییراتی جهت بر
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Greeting . "🔰اطلاعات بروز رسانی جدید بدین شرح است:\n\n🔄نسخه جدید ربات: {$Version_P}\n\n{$Changes_Text}" . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 }
 
-/** سازگاری با دکمه های قدیمی: هدایت به صفحه یکپارچه تیکت های من. */
 public static function ticketMenu(Context $Context): void {
 self::ticketUserList($Context);
 }
@@ -1661,8 +1634,6 @@ if ($Ticket['Status'] === 'closed') return;
 $Media = TicketMedia::extract($Context);
 if (trim($Text) === '' && $Media === null) return;
 Repository::addTicketMessage($Ticket_ID, $Context->UserId, 'user', $Text, null, $Media !== null ? json_encode($Media, JSON_UNESCAPED_UNICODE) : null);
-// حالت پاسخ باز می ماند تا فایل های پشت سرهم/آلبوم گم نشوند؛ بازگشت آن را لغو می کند.
-
 
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 
@@ -1774,12 +1745,6 @@ Menu::rows([
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Markup));
 }
 
-/**
- * فهرست دستگاه های نصب شده و متصل کاربر در نرم افزار ویندوز یا اپلیکیشن اندروید.
- * در تست های فاقد دیتابیس یا کاربرانی که هنوز اپ را نصب نکرده اند، آرایه خالی برمی گرداند.
- *
- * @return list<array<string, mixed>>
- */
 public static function installedAppDevices(int $UserId, ?array $User = null): array {
 if ($UserId <= 0 || !class_exists('Database') || !method_exists('Database', 'getInstance')) {
 return [];
@@ -1848,7 +1813,6 @@ return [];
 }
 }
 
-/** @return ?array{button: array{0: string, 1: string}, summary: string, active_count: int, cleaned_count: int, device_count: int} */
 private static function securityShieldServiceInfo(int $UserId, array $User): ?array {
 $Devices = self::installedAppDevices($UserId, $User);
 if ($Devices === []) return null;
@@ -1944,7 +1908,6 @@ default => 'ویروس / بدافزار / تروجان',
 };
 }
 
-/** نمایش صفحه وضعیت سپر امنیتی و گزارش مرتب موارد شناسایی و حذف شده کاربر. */
 public static function securityShieldMenu(Context $Context, int $Page = 0): void {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 TelegramClient::sendChatAction($Context->ChatId);
@@ -2143,7 +2106,6 @@ $Rows[] = Menu::userHome();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
-
 
 }
 ?>

@@ -4,7 +4,6 @@ import '../../core/persian.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 
-/// پرچم کشورها به صورت تصویر واقعی (assets/flags/<code>.png) با نام فارسی.
 class FlagView extends StatelessWidget {
   const FlagView({
     super.key,
@@ -55,7 +54,6 @@ class FlagView extends StatelessWidget {
   }
 }
 
-/// پرچم به همراه نام کشور به فارسی.
 class FlagLabel extends StatelessWidget {
   const FlagLabel({
     super.key,
@@ -87,7 +85,6 @@ class FlagLabel extends StatelessWidget {
   }
 }
 
-/// نام فارسی کشورها برای نمایش کنار پرچم.
 class CountryNames {
   const CountryNames._();
 

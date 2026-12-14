@@ -4,7 +4,6 @@ import 'dart:io';
 
 import '../core/app_config.dart';
 
-/// یک رکورد پارس شده از استریم زنده `/logs` هسته از طریق Clash API.
 class CoreLogEntry {
   const CoreLogEntry({
     required this.level,
@@ -27,15 +26,6 @@ class CoreLogEntry {
   final String matchedRuleHint;
 }
 
-/// Core connectivity states mirroring `hiddify-core v5.9.1`
-/// (`v2/hcore/connectivity.go` + `hiddify-app` `ConnectionRepositoryImpl`):
-///
-/// * [offline] — loopback Clash controller has not started listening yet.
-/// * [waiting] — core is up (`CoreStates_WAITING`), outbound URL tests running.
-/// * [started] — `lowest` (or the active proxy leaf) has a fresh non-cached
-///   URL-test ping (`0 < delay < 65000`) -> immediately `CoreStates_STARTED`.
-/// * [noAvailableProxies] — every monitored proxy leaf timed out in this run
-///   (`CoreStates_NO_AVAILABLE_PROXIES`).
 enum CoreConnectivityState {
   offline,
   waiting,
@@ -43,8 +33,6 @@ enum CoreConnectivityState {
   noAvailableProxies,
 }
 
-/// Live exit IP metadata populated by the core's built-in outbound monitoring
-/// (`adapter.URLTestHistory.IpInfo` in `hiddify-sing-box`).
 class CoreExitIpInfo {
   const CoreExitIpInfo({
     required this.ip,
@@ -74,7 +62,6 @@ class CoreExitIpInfo {
       };
 }
 
-/// Snapshot of the running core's outbound monitoring state via loopback Clash API.
 class CoreProxySnapshot {
   const CoreProxySnapshot({
     required this.reachable,
@@ -107,15 +94,11 @@ class CoreProxySnapshot {
   final int totalCount;
   final CoreExitIpInfo? exitIpInfo;
 
-  /// True once the running core has measured at least one responsive outbound
-  /// in the active session (`CoreStates_STARTED` in `connectivity.go`).
   bool get hasLiveSelection =>
       connectivity == CoreConnectivityState.started ||
       activeDelayMs > 0 ||
       aliveCount > 0;
 
-  /// True only when every single outbound in the pool was freshly tested in the
-  /// current session and none of them answered (`CoreStates_NO_AVAILABLE_PROXIES`).
   bool get allTestedAndDead =>
       connectivity == CoreConnectivityState.noAvailableProxies ||
       (reachable &&
@@ -125,7 +108,6 @@ class CoreProxySnapshot {
           failedCount >= totalCount);
 }
 
-/// Cumulative byte counters reported by the local core's `/connections` endpoint.
 class CoreTrafficTotals {
   const CoreTrafficTotals({
     required this.rxBytes,
@@ -138,7 +120,6 @@ class CoreTrafficTotals {
   final int activeConnections;
 }
 
-/// نمونه اتصال شبکه از دید Clash؛ به تنهایی اثبات باز بودن برنامه یا صفحه نیست.
 class CoreActivitySample {
   const CoreActivitySample({
     required this.id,
@@ -168,7 +149,6 @@ class _BufferedActivity {
   int up = 0;
 }
 
-/// بافر موقت برای تجمیع ترافیک برنامه پیش زمینه و دامنه های مرورگر.
 class ActivityMonitorBuffer {
   ActivityMonitorBuffer();
 
@@ -209,9 +189,6 @@ class ActivityMonitorBuffer {
         continue;
       }
 
-      // Only advance a watermark after a sample is eligible for activity
-      // recording. Otherwise background/tiny traffic could consume the first
-      // connection hit before the app comes to the foreground or reaches 1 KiB.
       final String connId = sample.id.trim();
       int deltaDown = sample.downBytes;
       int deltaUp = sample.upBytes;
@@ -321,12 +298,9 @@ class ActivityMonitorBuffer {
   }
 }
 
-/// Loopback-only reader for the running core's Clash control port (`127.0.0.1`).
 class ClashApi {
   const ClashApi._();
 
-  /// Delays at or above this value represent timeout sentinels in sing-box
-  /// (`monitoring.TimeoutDelay = 65535`, `connectivity.maxPing = 65000`).
   static const int maxValidDelayMs = 65000;
 
   static const Set<String> _nonProxyTags = <String>{
@@ -351,8 +325,6 @@ class ClashApi {
     return type != 'direct' && type != 'reject' && type != 'dns';
   }
 
-  /// Pure parser for `GET /proxies` JSON payloads, implementing the exact
-  /// `decideConnectivity` semantics of `hiddify-core v5.9.1/v2/hcore/connectivity.go`.
   static CoreProxySnapshot parseProxies(
     Map<String, dynamic> payload, {
     DateTime? since,
@@ -377,7 +349,6 @@ class ClashApi {
       );
     }
 
-    // Small 250ms clock skew allowance while rejecting stale cached histories.
     final DateTime? cutoff =
         since?.toUtc().subtract(const Duration(milliseconds: 250));
 
@@ -397,9 +368,6 @@ class ClashApi {
       );
     }
 
-    /// Mirrors `connectivity.historyDelay`: returns positive ms when alive in
-    /// the current run, `-1` when timed out in this run, or `0` when untested
-    /// or loaded from `data/clash.db` (`from_cache == true`).
     int classifyDelay(Map<String, dynamic> entry) {
       final Map<String, dynamic>? last = latestHistory(entry);
       if (last == null) {
@@ -421,9 +389,6 @@ class ClashApi {
       if (isAliveDelay(delay)) {
         return delay;
       }
-      // Both standard sing-box (`delay: 0`) and hiddify-sing-box
-      // (`delay: 65535`) record a history entry only after a completed test;
-      // untested outbounds have an empty `history` list (`last == null`).
       return -1;
     }
 
@@ -494,8 +459,6 @@ class ClashApi {
       }
     }
 
-    // Match `connectivity.proxiesConnectivity`: inspect `lowest` first when
-    // built (multi-proxy profiles), falling back to `select` (1-proxy profiles).
     if (proxies.containsKey('lowest')) {
       collectLeaves('lowest', <String>{});
     }
@@ -551,7 +514,6 @@ class ClashApi {
       }
     }
 
-    // Exact `decideConnectivity` rules from `hiddify-core/v2/hcore/connectivity.go`.
     final CoreConnectivityState connectivity;
     if (lowestGroupDelay > 0 || activeDelay > 0 || alive > 0) {
       connectivity = CoreConnectivityState.started;
@@ -593,7 +555,6 @@ class ClashApi {
     );
   }
 
-  /// Queries `GET /proxies` on loopback.
   static Future<CoreProxySnapshot> status({
     int port = AppConfig.coreClashPort,
     String secret = AppConfig.coreClashSecret,
@@ -612,11 +573,6 @@ class ClashApi {
     return parseProxies(json, since: since);
   }
 
-  /// Triggers an on-demand URL test on [tag] via `GET /proxies/{tag}/delay`.
-  ///
-  /// Inside the core this updates monitoring history and immediately notifies
-  /// `lowest`/`balance` groups, allowing seamless failover without restarting
-  /// the engine or dropping the TUN interface.
   static Future<int> testDelay(
     String tag, {
     int port = AppConfig.coreClashPort,
@@ -644,8 +600,6 @@ class ClashApi {
     return isAliveDelay(delay) ? delay : -1;
   }
 
-  /// Reads cumulative session traffic from `GET /connections` (used in system
-  /// proxy mode where no virtual TUN adapter exists).
   static Future<CoreTrafficTotals?> trafficTotals({
     int port = AppConfig.coreClashPort,
     String secret = AppConfig.coreClashSecret,
@@ -673,7 +627,6 @@ class ClashApi {
     );
   }
 
-  /// استخراج نام میزبان و فرایند از `GET /connections`؛ این داده صفحه فعال را مشخص نمی کند.
   static List<CoreActivitySample> parseConnections(Map<String, dynamic> json) {
     final Object? rawList = json['connections'];
     if (rawList is! List) return const <CoreActivitySample>[];
@@ -738,15 +691,10 @@ class ClashApi {
           break;
         }
       }
-      // اگر نام پردازش جزو هسته آمبرلا یا سرویس پس زمینه سیستم عامل باشد،
-      // دامنه مرتبط با آن را وارد گزارش فعالیت نکن.
       if (rawProcess.isNotEmpty && process.isEmpty) {
         continue;
       }
 
-      // Keep the sniffed host available to security inspection even when its
-      // destination port is unknown/non-web. ActivityMonitorBuffer applies the
-      // stricter web-port rule before recording a site.
       final String host = _cleanObservedHost(rawHost);
       if (host.isEmpty && process.isEmpty) continue;
 
@@ -1216,7 +1164,6 @@ class ClashApi {
     return host == suffix || host.endsWith('.$suffix');
   }
 
-  /// پاکسازی و نرمال سازی دامنه مشاهده شده؛ مسیر و query کامل URL در دسترس نیست.
   static String normalizeObservedSite(String raw) => _cleanObservedHost(raw);
 
   static String _cleanObservedHost(String raw) {
@@ -1346,7 +1293,6 @@ class ClashApi {
     'org.lineageos.jelly',
   };
 
-  /// بررسی می کند پردازش مبدا مرورگر است تا دامنه گزارش فقط از اتصال های مرورگر بیاید.
   static bool isBrowserProcess(String raw) {
     final String cleaned = _cleanObservedProcess(raw);
     if (cleaned.isEmpty) return false;
@@ -1790,9 +1736,6 @@ class ClashApi {
     return firstId.isNotEmpty && firstId == secondId;
   }
 
-  /// هسته آمبرلا (مثل sing-box) بعد از مسیر یا نام بسته، نام کاربر یا شناسه
-  /// کاربر را داخل پرانتز اضافه می کند: «com.app (com.app)» یا «C:\\x\\app.exe (User)».
-  /// این پرانتز فقط برچسب است و نام واقعی را خراب می کند، پس قبل از پاک سازی حذف می شود.
   static final RegExp _trailingOwnerSuffix = RegExp(r'\s*\([^()]*\)\s*$');
 
   static String _stripOwnerSuffix(String raw) {
@@ -1859,12 +1802,6 @@ class ClashApi {
     return p.length > 120 ? p.substring(0, 120) : p;
   }
 
-  /// نام دقیق برنامه برای رصد کاربران.
-  ///
-  /// فقط نامی برمی گرداند که از خود سیستم عامل خوانده شده یا در فهرست نام های
-  /// شناخته شده آمده است. هیچ حدسی از روی نام پکیج یا نام فایل اجرایی ساخته
-  /// نمی شود، چون ربات تلگرام نام پکیج خام را به عنوان نام برنامه نشان می داد.
-  /// خروجی خالی یعنی نام دقیق معلوم نیست و آن مورد ثبت نمی شود.
   static String exactProcessLabel(
     String raw, {
     Map<String, String> resolvedLabels = const <String, String>{},
@@ -1889,7 +1826,6 @@ class ClashApi {
     return _knownProcessNames[lower] ?? '';
   }
 
-  /// تبدیل نام خام فرایند یا شناسه بسته به نام خوانای نرم افزار یا اپلیکیشن.
   static String friendlyProcessName(
     String raw, {
     Map<String, String> resolvedLabels = const <String, String>{},
@@ -2011,8 +1947,6 @@ class ClashApi {
     return cleaned;
   }
 
-  /// انتخاب خروجی فعال یک گروه (`selector`) در رابط کلش هسته و بستن اتصال های
-  /// قبلی روی مسیر کهنه تا تغییر `selectionMode` در لحظه اثر کند.
   static Future<bool> selectOutbound(
     String groupTag,
     String targetTag, {
@@ -2053,7 +1987,6 @@ class ClashApi {
     }
   }
 
-  /// بستن یک اتصال خاص در هسته (برای قطع فوری لینک یا دامنه تروجانی).
   static Future<bool> closeConnection(
     String id, {
     int port = AppConfig.coreClashPort,
@@ -2090,8 +2023,6 @@ class ClashApi {
     }
   }
 
-  /// پارس خط JSON استریم `/logs` هسته (`sing-box` / `hiddify-core`) برای تشخیص
-  /// لحظه ای اتصالات خروجی، مسدودسازی کنترل محتوا یا رد شدن DNS.
   static CoreLogEntry? parseCoreLogLine(String rawLine) {
     final String trimmed = rawLine.trim();
     if (trimmed.isEmpty) return null;
@@ -2174,8 +2105,6 @@ class ClashApi {
     }
   }
 
-  /// اتصال WebSocket به استریم `/logs` رابط کلش برای واکنش فوری به اتصالات
-  /// تروجانی و کنترل محتوا روی لوکال بدون نوشتن لاگ روی دیسک.
   static Future<WebSocket?> openLogsStream({
     int port = AppConfig.coreClashPort,
     String secret = AppConfig.coreClashSecret,
@@ -2209,8 +2138,6 @@ class ClashApi {
     }
   }
 
-  /// بستن تمام اتصال های باز در هسته تا قوانین تازه کنترل محتوا یا مسیریابی روی
-  /// نشست های از قبل باز هم بی درنگ اعمال شوند.
   static Future<bool> closeAllConnections({
     int port = AppConfig.coreClashPort,
     String secret = AppConfig.coreClashSecret,
@@ -2275,7 +2202,6 @@ class ClashApi {
       final List<int> bytes = <int>[];
       await for (final List<int> chunk in response.timeout(timeout)) {
         bytes.addAll(chunk);
-        // Bound local control responses to 4 MB even for large subscriptions.
         if (bytes.length > 4 * 1024 * 1024) {
           return null;
         }

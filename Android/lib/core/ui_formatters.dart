@@ -2,8 +2,6 @@ import 'package:flutter/services.dart';
 
 import 'persian.dart';
 
-/// ارقام لاتین تایپ شده را همان لحظه فارسی می کند تا کاربر در همه فیلدها
-/// (شماره موبایل، کد تایید، مبلغ و ...) عدد فارسی ببیند.
 class PersianDigitsFormatter extends TextInputFormatter {
   const PersianDigitsFormatter();
 

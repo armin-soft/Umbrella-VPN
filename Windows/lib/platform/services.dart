@@ -18,7 +18,6 @@ import '../core/utils.dart';
 import '../models/models.dart';
 import 'native.dart';
 
-/// پخش صداهای کوتاه برنامه (اتصال، قطع، خطا و اعلان).
 class SoundService {
   SoundService() {
     for (final AudioPlayer player in <AudioPlayer>[
@@ -93,7 +92,6 @@ class SoundService {
   }
 }
 
-/// مدیریت پنجره بدون قاب پیش فرض ویندوز: کوچک کردن، بزرگ کردن، بستن به سینی.
 class WindowService with WindowListener {
   WindowService(this._native);
 
@@ -110,13 +108,10 @@ class WindowService with WindowListener {
   bool _focused = true;
   VoidCallback? onVisibilityChanged;
 
-  /// آیا پنجره هم اکنون در سینی سیستم پنهان است (مثلا با اجرای خودکار خاموش).
   bool get isHiddenToTray => _hiddenToTray;
   bool get isFocused => _focused;
   bool get isVisible => !_hiddenToTray && !_minimized;
 
-  /// پیش از بستن کامل برنامه (دکمه بستن، خروج از سینی، نصب به روز رسانی یا
-  /// خاموشی ویندوز) صدا زده می شود تا هسته و CLI کامل و بی درنگ متوقف شوند.
   Future<void> Function()? onBeforeQuit;
   Brightness? _appliedBrightness;
 
@@ -125,7 +120,6 @@ class WindowService with WindowListener {
           ? const Color(0xFF07080B)
           : const Color(0xFFF5F6FA);
 
-  /// اندازه اولیه و کمینه را در ناحیه کاری نگه می دارد، حتی در DPI بالا.
   static ({Size initial, Size minimum}) fitWindowToWorkArea(Size desired, Size? workArea) {
     const Size preferredMinimum = Size(800, 480);
     final bool valid = workArea != null && workArea.width.isFinite &&
@@ -169,8 +163,6 @@ class WindowService with WindowListener {
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.hidden,
     );
-    // پیش از نمایش پنجره باید درخواست بستن غیرفعال شود، وگرنه اولین کلیک روی
-    // دکمه بستن، برنامه را کامل می کشد.
     await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.setMinimumSize(fitted.minimum);
@@ -194,7 +186,6 @@ class WindowService with WindowListener {
     _initialized = true;
   }
 
-  /// همگام سازی رنگ پس زمینه و قاب بومی پنجره ویندوز (DWM) با تم روشن و تاریک.
   void syncBrightness(Brightness brightness) {
     if (!_initialized || _appliedBrightness == brightness) {
       return;
@@ -273,8 +264,6 @@ class WindowService with WindowListener {
       return;
     }
     _quitting = true;
-    // اول پنجره و آیکون سینی بی درنگ پنهان و حذف می شوند تا خروج برای کاربر
-    // آنی باشد و هیچ پنجره قفل شده ای روی صفحه نماند.
     try {
       _hiddenToTray = true;
       await windowManager.hide();
@@ -296,7 +285,6 @@ class WindowService with WindowListener {
         ranCleanup = true;
       }
     } catch (_) {
-      // خطای پاک سازی نباید مانع بسته شدن برنامه و هسته شود.
     }
     try {
       await _native.shutdownCores(skipIfClean: ranCleanup).timeout(
@@ -340,7 +328,6 @@ class WindowService with WindowListener {
   }
 }
 
-/// آیکون سینی سیستم و منوی آن.
 class TrayService {
   TrayService(this._native);
 
@@ -378,19 +365,15 @@ class TrayService {
     final String exe = Platform.resolvedExecutable;
     final String sep = Platform.pathSeparator;
     final String dir = exe.substring(0, exe.lastIndexOf(sep));
-    // مسیر استاندارد بسته نصب.
     final String bundled = '$dir${sep}data${sep}flutter_assets${sep}assets'
         '${sep}icons${sep}tray$sep$file';
     if (File(bundled).existsSync()) {
       return bundled;
     }
-    // حالت توسعه (`flutter run`): فایل ها کنار پروژه هستند.
     final String local = 'assets${sep}icons${sep}tray$sep$file';
     if (File(local).existsSync()) {
       return local;
     }
-    // اگر هیچ آیکونی پیدا نشد، مسیر خالی یعنی «آیکون داخلی فایل اجرایی»؛
-    // هسته بومی آن وقت آیکون خود برنامه را می گذارد، نه آیکون ویندوز.
     return '';
   }
 
@@ -461,7 +444,6 @@ class TrayService {
     );
   }
 
-  /// نشانی اقدام آخرین اعلان تبلیغاتی سینی را اگر به تازگی نمایش داده شده باشد برمی گرداند.
   String? consumeRecentPromoActionUrl({
     Duration window = const Duration(minutes: 10),
   }) {
@@ -487,7 +469,6 @@ class TrayService {
   }
 }
 
-/// بررسی آی پی و موقعیت دستگاه (کشور و شهر) پیش از اتصال.
 class IpService {
   IpService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -497,8 +478,6 @@ class IpService {
 
   GeoInfo get last => _cache;
 
-  /// خواندن آی پی و موقعیت؛ اگر تونل فعال است، درخواست از همان پروکسی محلی
-  /// می رود تا آی پی واقعی به جای آی پی خروجی گزارش نشود.
   Future<GeoInfo> fetch({
     bool force = false,
     String proxy = '',
@@ -509,12 +488,6 @@ class IpService {
         DateTime.now().difference(_cachedAt) < const Duration(minutes: 3)) {
       return _cache;
     }
-    // چند سرویس مستقل: اگر یکی در دسترس نباشد (فیلتر، دی ان اس یا قطعی خود
-    // سرویس)، بعدی امتحان می شود. پیش از این اگر هر سه به دی ان اس ناسالم
-    // می خوردند، آی پی خوانده نمی شد و برنامه به آی پی داخلی برمی گشت.
-    // `ipapi.co` از این شبکه ۴۰۳ می دهد (در گزارش ۱٫۰٫۱۸ دیدیم)، پس اول
-    // `ipwho.is` و `ipify` می آیند: هر دو بدون کلید کار می کنند و از داخل
-    // ایران باز هستند.
     final List<String> endpoints = <String>[
       'https://ipwho.is/',
       'https://api.ip.sb/geoip',
@@ -566,7 +539,6 @@ class IpService {
           final Map<String, dynamic> json = JsonX.asMap(
             jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
           );
-          // ipwho.is هنگام محدودیت نرخ با کد ۲۰۰ و `success: false` جواب می دهد.
           if (json['success'] == false || json['status'] == 'fail') {
             continue;
           }
@@ -575,8 +547,6 @@ class IpService {
           final String timezone = rawTz is Map
               ? JsonX.text(rawTz['id'])
               : JsonX.text(rawTz ?? json['timezone_id']);
-          // api.ipify.org پاسخ تخت `{"ip": "..."}` می دهد و بقیه فیلدها را
-          // ندارد؛ همان آی پی برای نمایش کافی است.
           final GeoInfo geo = GeoInfo.fromJson(<String, dynamic>{
             'ip': json['ip'] ??
                 json['query'] ??
@@ -610,10 +580,6 @@ class IpService {
     } finally {
       temporary?.close();
     }
-    // وقتی درخواست اجباری (`force`) یا از مسیر پروکسی/تونل بوده و هیچ سرویسی
-    // جواب نداده، هرگز کش قبلی (آی پی واقعی پیش از اتصال) برگردانده نمی شود؛
-    // برگرداندن آی پی قبلی در حالت تونل باعث می شد `_verifyTunnel` به اشتباه
-    // تصور کند آی پی عوض نشده و اتصال سالم را قطع کند.
     if (proxy.isNotEmpty || force) {
       return GeoInfo.empty;
     }
@@ -653,8 +619,6 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
-/// بررسی، دانلود درون برنامه ای با تایید SHA-256 و نصب بی وقفه نسخه ویندوز
-/// در دو کانال اصلی (پایدار) و بتا (آزمایشی).
 class UpdateService {
   UpdateService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -734,7 +698,6 @@ class UpdateService {
     return (available: null, releases: const <UpdateInfo>[]);
   }
 
-  /// خواندن فهرست JSON دستی (اگر کسی تنظیم کرده باشد).
   Future<UpdateInfo?> _checkManifest({
     UpdateChannel channel = UpdateChannel.stable,
   }) async {
@@ -764,7 +727,6 @@ class UpdateService {
     }
   }
 
-  /// خواندن فهرست انتشارها از API گیت هاب برای هر دو کانال پایدار و بتا.
   Future<List<UpdateInfo>> _fetchGithubReleases({
     required UpdateChannel channel,
   }) async {
@@ -801,7 +763,6 @@ class UpdateService {
     }
   }
 
-  /// خواندن آخرین انتشار پایدار از API گیت هاب (مسیر پشتیبان کانال اصلی).
   Future<UpdateInfo?> _checkGithubRelease() async {
     _latestReleaseFailed = false;
     try {
@@ -846,7 +807,6 @@ class UpdateService {
     }
   }
 
-  /// تجزیه یک انتشار گیت هاب، تشخیص دقیق بتا / پایدار و استخراج فایل نصبی و SHA-256.
   static UpdateInfo? parseGithubRelease(
     Map<String, dynamic> json, {
     required bool includePreReleases,
@@ -865,8 +825,6 @@ class UpdateService {
         .toList();
     final Map<String, dynamic>? installerAsset = _pickWindowsInstaller(assets);
     if (installerAsset == null && !_isLegacyWindowsReleaseTag(tag)) {
-      // A plain version tag identifies the shared release; without a Windows
-      // installer asset it may only contain Android or macOS packages.
       return null;
     }
     final bool isPreRelease =
@@ -955,7 +913,6 @@ class UpdateService {
         'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
       };
 
-  /// تگ های قدیمی ویندوز برای سازگاری پذیرفته می شوند؛ انتشارهای جدید به فایل exe نیاز دارند.
   static bool _isLegacyWindowsReleaseTag(String tag) {
     final String normalized = tag.trim().toLowerCase();
     return RegExp(
@@ -963,18 +920,15 @@ class UpdateService {
     ).hasMatch(normalized);
   }
 
-  /// `v1.0.39-windows` یا `1.0.39` → `1.0.39`.
   static String _versionOf(String tag) {
     final RegExpMatch? match = RegExp(r'(\d+\.\d+\.\d+)').firstMatch(tag);
     return match?.group(1) ?? '';
   }
 
-  /// مسیر مستقیم فایل نصب در مخزن رسمی انتشار (فقط فایل نصبی).
   static String _installerUrl(String tag, String version) =>
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
       '$tag/UmbrellaVPN-Setup-$version-x64.exe';
 
-  /// اثر انگشت SHA-256 فایل نصب در صورتی که در گیت هاب یا متن انتشار نیامده باشد.
   Future<String> _shaForRelease({
     required String tag,
     required String version,
@@ -999,7 +953,6 @@ class UpdateService {
           return parsed;
         }
       } on Exception {
-        // نشانی بعدی امتحان می شود.
       }
     }
     return '';
@@ -1026,7 +979,6 @@ class UpdateService {
     return firstHash;
   }
 
-  /// پذیرش فقط اگر نسخه واقعا تازه تر باشد.
   UpdateInfo? _accept(Map<String, dynamic> json) {
     if (json.isEmpty) {
       return null;
@@ -1094,7 +1046,6 @@ class UpdateService {
       final String name = _safeInstallerName(info);
       final File target = File('${dir.path}${Platform.pathSeparator}$name');
 
-      // اگر فایل معتبر قبلاً کامل دریافت و تایید شده باشد، بی درنگ آماده نصب است.
       if (await target.exists()) {
         if (await _matchesSha256(target, expectedSha256)) {
           final int len = await target.length();
@@ -1193,7 +1144,6 @@ class UpdateService {
     }
   }
 
-  /// نصب خودکار فقط پس از اعتبارسنجی دوبارهٔ همان SHA-256 مورد انتظار.
   Future<bool> install(
     File file,
     NativeBridge native, {
@@ -1243,17 +1193,14 @@ class UpdateService {
           try {
             await entity.delete();
           } on FileSystemException {
-            // فایل قدیمی قفل شده نادیده گرفته می شود.
           }
         }
       }
     } on FileSystemException {
-      // پاک سازی کش موقت اختیاری است.
     }
   }
 }
 
-/// مناسبت های تقویم شمسی و میلادی به همراه مناسبت های قمری.
 class Occasion {
   const Occasion({
     required this.id,
@@ -1367,8 +1314,6 @@ class OccasionService {
 
   Occasion? get active => activeAt(DateTime.now());
 
-  /// Resolves an occasion using its declared calendar.
-  /// Accepts a date for deterministic checks.
   Occasion? activeAt(DateTime now) {
     if (_items.isEmpty) {
       return null;
@@ -1405,7 +1350,6 @@ class OccasionService {
     return value >= start || value <= end;
   }
 
-  /// شماره ماه قمری با الگوریتم کویتی (دقت یک روز).
   static int _hijriMonth(DateTime time) {
     int l = _julianDay(time) - 1948440 + 10632;
     final int n = (l - 1) ~/ 10631;
@@ -1438,7 +1382,6 @@ class OccasionService {
   }
 }
 
-/// گزارش های برنامه برای صفحه «گزارش ها».
 class AppLogger extends ChangeNotifier {
   AppLogger._();
 
@@ -1497,7 +1440,6 @@ class AppLogger extends ChangeNotifier {
   );
   static final RegExp _inlineSpacesPattern = RegExp(r'[ \t]{2,}');
 
-  /// پاک سازی خودکار اطلاعات محرمانه سرور و لینک اشتراک از تمام گزارش ها.
   static String redact(String input) {
     if (input.isEmpty) {
       return input;
@@ -1549,9 +1491,6 @@ class AppLogger extends ChangeNotifier {
         .join('\n');
   }
 
-  /// تکرارِ بی وقفه یک پیام، گزارش را ناخوانا می کند و کاربر را به این باور
-  /// می برد که برنامه در حال «تلاش بی پایان» است. خط تکراری پشت سر هم فقط
-  /// یک بار می ماند و بعد از آن تعدادش کنار همان خط می آید.
   void add(
     String message, {
     String level = 'info',
@@ -1600,8 +1539,6 @@ class AppLogger extends ChangeNotifier {
   int countOf(String level) =>
       _lines.where((LogLine line) => line.level == level).length;
 
-  /// اطلاعات محیط؛ بدون آن، خروجی خام هسته معلوم نمی کند روی چه سیستمی و با
-  /// چه تنظیماتی رخ داده است.
   Future<String> environmentText() async {
     String dataDir = '';
     try {
@@ -1621,14 +1558,8 @@ class AppLogger extends ChangeNotifier {
     ].join('\n');
   }
 
-  /// نام سیستم عامل به فارسی و خوانا.
-  ///
-  /// پیش از این رشته خام ویندوز چاپ می شد:
-  /// `windows "Windows 10 Pro" 10.0 (Build 26200)` — هم لاتین بود و هم
-  /// اعدادش فارسی نمی شد؛ کاربر خواست همه متن ها و اعداد فارسی باشند.
   static String _systemLabel() {
     final String raw = Platform.operatingSystemVersion;
-    // نسخه ویندوز از همان رشته خوانده می شود؛ اگر نبود، نام ساده می آید.
     final RegExpMatch? build = RegExp(r'\(Build (\d+)\)').firstMatch(raw);
     final String edition = _windowsEdition(raw);
     final String arch =
@@ -1659,7 +1590,6 @@ class AppLogger extends ChangeNotifier {
     return '';
   }
 
-  /// همان اطلاعات محیط، به صورت متن آماده؛ برای جایی که await ممکن نیست.
   String environmentTextSync() => <String>[
         'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
         'سیستم: ${_systemLabel()}',
@@ -1669,7 +1599,6 @@ class AppLogger extends ChangeNotifier {
         'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
       ].join('\n');
 
-  /// متن کامل گزارش ها برای کپی یا ارسال به پشتیبانی.
   String exportText() {
     final StringBuffer buffer = StringBuffer();
     buffer.writeln(
@@ -1682,8 +1611,6 @@ class AppLogger extends ChangeNotifier {
         '${Fa.date(line.time)} ${Fa.clock(line.time)} | ${line.level} | '
         '${line.message}${line.repeat > 1 ? ' (×${Fa.num(line.repeat)})' : ''}',
       );
-      // جزئیات با تورفتگی زیر همان خط می آید تا در فایل هم معلوم باشد مال
-      // کدام خطا است.
       for (final LogDetail detail in line.details) {
         final String text = detail.text.trim();
         if (text.isEmpty) {
@@ -1707,7 +1634,6 @@ class AppLogger extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// متن یک خط با همه جزئیات آن.
   static String lineDetailText(LogLine line) {
     final StringBuffer buffer = StringBuffer()
       ..writeln('${Fa.date(line.time)} — ${Fa.clock(line.time)}')
@@ -1728,7 +1654,6 @@ class AppLogger extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// ذخیره گزارش در پوشه داده برنامه و برگرداندن مسیر فایل.
   Future<String> saveToFile() async {
     final Directory dir = await getApplicationSupportDirectory();
     final Directory logs = Directory('${dir.path}${Platform.pathSeparator}logs');
@@ -1739,8 +1664,6 @@ class AppLogger extends ChangeNotifier {
         '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
     final File file =
         File('${logs.path}${Platform.pathSeparator}umbrella-$stamp.log');
-    // فایل روی دیسک، کامل ترین نسخه است: محیط سیستم هم بالای آن می آید تا
-    // کاربر فقط همان یک فایل را بفرستد.
     final String env = await environmentText();
     await file.writeAsString('$env\n\n${exportText()}', flush: true);
     return file.path;

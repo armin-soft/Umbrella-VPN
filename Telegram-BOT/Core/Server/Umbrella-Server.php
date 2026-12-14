@@ -105,7 +105,6 @@ if ($Status >= 200 && $Status < 300 && is_array($Response['Json'] ?? null)) {
 return $Response;
 }
 
-// خطای کلاینت (۴xx به جز ۴۰۸/۴۲۹) با تلاش مجدد برطرف نمی شود.
 if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
 return $Response;
 }

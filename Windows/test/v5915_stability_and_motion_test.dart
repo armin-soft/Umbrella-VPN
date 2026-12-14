@@ -86,13 +86,11 @@ void main() {
             Directory('${tmp.path}${Platform.pathSeparator}app_crashes');
         await crashDir.create(recursive: true);
 
-        // فایل نسخه قدیمی باید پاک شود
         final File oldVersion = File('${crashDir.path}${Platform.pathSeparator}old-dart.txt');
         await oldVersion.writeAsString(
           'Umbrella-Version: 0.9.0\nError: old',
         );
 
-        // فایل قدیمی تر از ۲۴ ساعت باید پاک شود
         final File expired = File('${crashDir.path}${Platform.pathSeparator}expired-dart.txt');
         await expired.writeAsString(
           'Umbrella-Version: ${AppConfig.version}\nError: expired',
@@ -101,7 +99,6 @@ void main() {
           DateTime.now().subtract(const Duration(hours: 25)),
         );
 
-        // ۱۲ گزارش جدید؛ حداکثر ۱۰ تا باقی بمانند
         for (int i = 0; i < 12; i++) {
           final File f = File('${crashDir.path}${Platform.pathSeparator}r$i-dart.txt');
           await f.writeAsString(
@@ -117,7 +114,6 @@ void main() {
         expect(oldVersion.existsSync(), isFalse);
         expect(expired.existsSync(), isFalse);
 
-        // ثبت خطا با اطلاعات محرمانه باید سانسور شود
         AppCrashStore.record(
           error: 'failed https://panel.example.com/abc123/sub/ and 11111111-2222-3333-4444-555555555555',
           stack: StackTrace.current,
@@ -226,7 +222,6 @@ void main() {
       expect(power.lowOrSaving, isTrue);
       power.dispose();
 
-      // شبیه سازی مصرف > ۱۰٪ پردازنده در پنجره کوتاه
       final _StubNative highCpuNative = _StubNative(
         cpuSamples: <int?>[1000000, 1200000],
       );
@@ -308,7 +303,6 @@ void main() {
       expect(expiredCtrl.diagnosticActive, isFalse);
       expiredCtrl.dispose();
 
-      // شروع جلسه تازه، ماندگاری تا load بعدی، و سپس توقف
       final SettingsController activeCtrl = SettingsController(
         native: _StubNative(),
         sound: _MockSound(),
@@ -443,11 +437,8 @@ void main() {
       );
       expect(req, isNotEmpty);
 
-      // ساخت دستی FetchUrlResponse با Protobuf
       final BytesBuilder respProto = BytesBuilder();
-      // field 1 (status_code=200)
       respProto.add(<int>[0x08, 0xC8, 0x01]);
-      // field 3 (body='ok-sub')
       final List<int> bodyBytes = utf8.encode('ok-sub');
       respProto.add(<int>[0x1A, bodyBytes.length, ...bodyBytes]);
       final Uint8List protoPayload = respProto.takeBytes();
@@ -457,7 +448,6 @@ void main() {
       expect(utf8.decode(decoded.bodyBytes), 'ok-sub');
       expect(decoded.hasHttpResponse, isTrue);
 
-      // تست کامل h2c سوکت روی لوپ بک
       final ServerSocket server =
           await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
@@ -469,11 +459,8 @@ void main() {
           final Uint8List buf = incoming.toBytes();
           if (!sent && buf.length > 24 && utf8.decode(buf.sublist(0, 3)) == 'PRI') {
             sent = true;
-            // Server empty SETTINGS
             client.add(<int>[0, 0, 0, 0x04, 0x00, 0, 0, 0, 0]);
-            // HEADERS (:status 200 indexed = 0x88) with END_HEADERS (0x04)
             client.add(<int>[0, 0, 1, 0x01, 0x04, 0, 0, 0, 1, 0x88]);
-            // gRPC 5-byte frame + payload in DATA frame (stream 1)
             final Uint8List grpc = Uint8List(5 + protoPayload.length);
             grpc[0] = 0;
             grpc[4] = protoPayload.length;
@@ -491,7 +478,6 @@ void main() {
               1,
               ...grpc,
             ]);
-            // Trailing HEADERS frame with END_STREAM | END_HEADERS (0x05)
             client.add(<int>[0, 0, 1, 0x01, 0x05, 0, 0, 0, 1, 0x88]);
           }
         });

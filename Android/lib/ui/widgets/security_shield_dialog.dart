@@ -11,7 +11,6 @@ import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import 'common.dart';
 
-/// لوگوی رسمی سپر امنیتی آمبرلا (هم سبک با سایر لوگوهای برند).
 class SecurityShieldLogo extends StatelessWidget {
   const SecurityShieldLogo({
     super.key,
@@ -58,7 +57,6 @@ class SecurityShieldLogo extends StatelessWidget {
   }
 }
 
-/// نشان همیشه فعال وضعیت سپر امنیتی آمبرلا در نوار بالای صفحات اتصال و تنظیمات.
 class SecurityStatusBadge extends StatelessWidget {
   const SecurityStatusBadge({super.key, this.dense = false});
 
@@ -147,7 +145,6 @@ class SecurityStatusBadge extends StatelessWidget {
   }
 }
 
-/// پنجره مدیریت سپر امنیتی همیشه فعال اندروید، حفاظت خودکار از لینک ها و حذف فایل ها/اپ های مخرب.
 class SecurityShieldDialog extends StatelessWidget {
   const SecurityShieldDialog({super.key});
 
@@ -918,8 +915,6 @@ class _StatChip extends StatelessWidget {
   }
 }
 
-/// بخش «مسیرهای معاف از اسکن»: کاربر فایل یا پوشه را انتخاب می کند و سپر امنیتی
-/// آن را اسکن و حذف نمی کند. هر مورد را جداگانه می توان حذف کرد.
 class _AllowlistSection extends StatelessWidget {
   const _AllowlistSection({required this.allowlist});
 

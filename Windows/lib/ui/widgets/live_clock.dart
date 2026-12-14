@@ -5,12 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/persian.dart';
 import '../../core/theme.dart';
 
-/// ساعت زنده با تاریخ شمسی.
-///
-/// پیش از این صفحه اتصال یک تاریخ ثابت از لحظه ساخت ویجت نشان می داد و ساعت
-/// اصلا دیده نمی شد؛ کاربر خواست «تاریخ و ساعت زنده» باشد. این ویجت هر ثانیه
-/// خودش را تازه می کند و در لحظه پنهان شدن صفحه تایمر را می بندد تا وقتی
-/// پنجره کوچک است پردازنده بی دلیل بیدار نشود.
 class LiveClock extends StatefulWidget {
   const LiveClock({
     super.key,
@@ -19,7 +13,6 @@ class LiveClock extends StatefulWidget {
     this.alignment = CrossAxisAlignment.start,
   });
 
-  /// فقط ساعت، بدون تاریخ (برای نوار بالا).
   final bool compact;
   final bool showDate;
   final CrossAxisAlignment alignment;
@@ -41,14 +34,11 @@ class _LiveClockState extends State<LiveClock> {
 
   void _start() {
     _timer?.cancel();
-    // هر ثانیه، دقیقا روی مرز ثانیه، تا عقربه «بی دلیل» نلرزد.
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (!mounted) {
         return;
       }
       final DateTime next = DateTime.now();
-      // اگر ویندوز دفتر را خواباند یا برنامه معلق شد، یک بار دیگر زمان
-      // درست را بخوان تا ساعت عقب نماند.
       if (next.second != _now.second || next.difference(_now).inMinutes.abs() > 1) {
         setState(() => _now = next);
       }
@@ -58,7 +48,6 @@ class _LiveClockState extends State<LiveClock> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // وقتی پنجره کوچک یا پنهان است، تایمر لازم نیست.
     final bool visible = TickerMode.of(context);
     if (visible) {
       _start();
@@ -125,7 +114,6 @@ class _LiveClockState extends State<LiveClock> {
   }
 }
 
-/// لیبل تاریخ کامل و ساعت زنده در یک خط: «یکشنبه ۲۴ آذر ۱۴۰۵ — ۱۲:۳۶:۰۱».
 class LiveDateTimeLine extends StatelessWidget {
   const LiveDateTimeLine({super.key, this.style});
 

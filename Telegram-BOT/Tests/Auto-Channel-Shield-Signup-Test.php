@@ -1,14 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Contract & regression suite for:
- * 1) Automatic channel membership detection (no manual recheck buttons)
- * 2) Optional ads category is synchronized in Telegram bot filters
- * 3) Security shield entry in Bot serviceMenu + detailed shield report screen
- * 4) Immediate admin notification when an app user registers & receives free plan
- * 5) Zero ZWNJ (U+200C) across modified PHP files
- */
 
 $Root = dirname(__DIR__);
 $Passed = 0;
@@ -38,7 +30,6 @@ $Assert(!str_contains($Content, "\u{200C}"), "{$Rel} must contain zero ZWNJ (U+2
 $Sources[$Rel] = $Content;
 }
 
-// 1. No manual channel membership check buttons remain in User/Dispatcher/Scheduler.
 foreach (['Bot/User.php', 'Bot/Dispatcher.php', 'Bot/Scheduler.php'] as $Rel) {
 $Src = $Sources[$Rel];
 $Assert(!str_contains($Src, '✅بررسی مجدد عضویت'), "{$Rel} must not expose ✅بررسی مجدد عضویت button");
@@ -52,7 +43,6 @@ $Assert(str_contains($Sources['Bot/Scheduler.php'], 'checkPendingChannelJoins()'
 $Assert(str_contains($Sources['Bot/Scheduler.php'], 'ChannelMembership::fulfillPendingJoin($UserId, true)'), 'chat_member event triggers instant auto-unlock');
 $Assert(str_contains($Sources['Core/App/App-Bot-Link.php'], 'function resumePendingById('), 'AppBotLink supports resuming pending link prompts after auto-join');
 
-// 2. Telegram bot exposes ads as an optional category and preserves DB compatibility.
 $Filter_Code = preg_replace('/^<\?php\s*declare\(strict_types=1\);\s*/', '', $Sources['Core/App/App-Filter.php']) ?? '';
 $Filter_Code = preg_replace('/require_once\s+[^;]+;/', '', $Filter_Code) ?? '';
 if (!class_exists('Database')) {
@@ -66,7 +56,6 @@ $Assert(array_key_exists('adult', AppFilter::BOT_CATEGORIES) && array_key_exists
 $Assert(AppFilter::BOT_CATEGORIES['ads'] === 'تبلیغات و ردیاب ها', 'ads label is shared with Android and Windows');
 $Assert(array_key_exists('ads', AppFilter::CATEGORIES), 'AppFilter::CATEGORIES retains ads for backwards DB schema compatibility');
 
-// 3. Dispatcher routes security shield & Admin signup notification exists in AppGateway.
 $Assert(str_contains($Sources['Bot/Dispatcher.php'], "'user_security_shield' => [UserFlow::class, 'securityShieldMenu']"), 'Dispatcher maps user_security_shield route');
 $Assert(str_contains($Sources['Bot/Dispatcher.php'], "str_starts_with(\$Data, 'user_security_shield:')"), 'Dispatcher routes paginated security shield pages');
 $Assert(str_contains($Sources['Bot/User.php'], 'public static function securityShieldMenu('), 'UserFlow defines securityShieldMenu');

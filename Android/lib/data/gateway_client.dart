@@ -12,22 +12,16 @@ import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 
-/// مسیرهای انتقال درخواست به درگاه آمبرلا برای سازگاری با اندروید و شرایط شبکه مختلف.
 enum _GatewayTransport {
-  /// کلاینت بومی OkHttp اندروید مستقیم.
   nativeDirect,
 
-  /// کلاینت دارت مستقیم.
   dartDirect,
 
-  /// کلاینت بومی اندروید با پروکسی محلی در صورت فعال بودن.
   nativeProxy,
 
-  /// کلاینت دارت با پروکسی محیطی.
   dartProxy,
 }
 
-/// کلاینت درگاه برنامه روی سرور آمبرلا.
 class GatewayClient {
   GatewayClient({
     String? baseUrl,
@@ -266,9 +260,6 @@ class GatewayClient {
           response = retried;
         }
       }
-      // اگر مسیر فعلی پاسخ خطای غیر JSON برگرداند (مثلا صفحه مسدودسازی
-      // فایروال یا خطای ۵۰۲/۴۰۳/۴۰۰ میزبان میانی)، مسیر بعدی (بدون پروکسی یا
-      // با پروکسی) هم آزموده می شود؛ پاسخ JSON واقعی سرور بلافاصله برمی گردد.
       if (response.statusCode >= 400 &&
           _tryDecodeJsonMap(
             utf8.decode(response.bodyBytes, allowMalformed: true),
@@ -309,8 +300,6 @@ class GatewayClient {
     );
   }
 
-  // Only operation and a bounded error category are recorded: never request
-  // payloads, server messages, challenge codes, tokens, or account details.
   final Map<String, DateTime> _diagnosticTimes = <String, DateTime>{};
 
   void _recordGatewayFailure(String route, Object error) {
@@ -328,8 +317,6 @@ class GatewayClient {
            error.needsLogin ? 'نشست یا مجوز' :
            error.code == 'bad_response' ? 'پاسخ نامعتبر سرور' : 'پاسخ خطای سرور')
         : 'خطای پیش بینی نشده';
-    // Routes are code constants, but restrict them to known identifiers so no
-    // accidental query string or future caller data can enter the log.
     final String operation = RegExp(r'^[a-z_]+/[a-z_-]+$').hasMatch(route)
         ? route : 'unknown';
     final String key = '$operation|$kind';
@@ -450,8 +437,6 @@ class GatewayClient {
     try {
       return JsonX.asMap(jsonDecode(cleaned));
     } on FormatException {
-      // اگر میزبان وب یک خط هشدار قبل از بدنه JSON چاپ کرده باشد، شیء JSON
-      // پایانی را امن استخراج می کنیم.
       final int start = cleaned.indexOf('{');
       final int end = cleaned.lastIndexOf('}');
       if (start >= 0 && end > start) {
@@ -469,8 +454,6 @@ class GatewayClient {
     final String body = utf8.decode(response.bodyBytes, allowMalformed: true);
     final Map<String, dynamic> json = _tryDecodeJsonMap(body);
     if (json.isEmpty) {
-      // پاسخ غیر JSON یعنی آدرس اشتباه است (معمولا صفحه ۴۰۴ میزبان) یا سرور
-      // خطای PHP داده است. نشانی و کد را در پیام می آوریم تا قابل پیگیری باشد.
       final String hint = response.statusCode == 404
           ? 'چنین مسیری روی سرور نیست'
           : 'ساختار پاسخ سرور معتبر نبود';
@@ -641,7 +624,6 @@ class GatewayClient {
 
   static void clearPromoImageCacheForTest() => _promoImageCache.clear();
 
-  /// تبدیل مسیر نسبی رسانه درگاه (یا لینک مستقیم https) به نشانی کامل.
   Uri? resolveMediaUri(String rawUrl) {
     final String clean = rawUrl.trim();
     if (clean.isEmpty) return null;
@@ -696,7 +678,6 @@ class GatewayClient {
     return ct.startsWith('image/');
   }
 
-  /// دریافت باینری تصویر اعلان تبلیغاتی با پشتیبانی از آدرس درگاه و کش حافظه.
   Future<Uint8List?> fetchPromoImage(String rawUrl) async {
     final Uri? uri = resolveMediaUri(rawUrl);
     if (uri == null) return null;
@@ -987,8 +968,6 @@ class GatewayClient {
     );
   }
 
-  /// دریافت محتوای اشتراک اختصاصی `/sub/` کاربر از طریق درگاه امن ربات؛ برای
-  /// شبکه هایی که دسترسی مستقیم به دامنه پنل اشتراک پیش از اتصال محدود است.
   Future<({String content, String subscriptionUrl, String accountBase})?>
       fetchSubscription(String token) async {
     if (token.trim().isEmpty) {
@@ -1030,7 +1009,6 @@ class GatewayClient {
     _proxyClient?.close();
   }
 
-  /// پاک سازی مسیر ذخیره شده برای آزمون واحد.
   static void resetStickyTransportForTest() {
     _stickyTransport = null;
   }

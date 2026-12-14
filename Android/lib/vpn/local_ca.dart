@@ -6,14 +6,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-/// مدیریت گواهی ریشه محلی (Local Root CA) و صدور لحظه ای گواهی های TLS برگ
-/// برای فیلترینگ عمیق HTTPS (سبک AdGuard Desktop/Android).
-///
-/// تمام عملیات رمزنگاری با استاندارد **ECDSA P-256 (`secp256r1`) + SHA-256**،
-/// امضای قطعی **RFC 6979** (به همراه Low-S normalization) و قالب استاندارد
-/// **ASN.1 DER / PKCS#8 / X.509 v3 (RFC 5280)** به صورت خالص در Dart
-/// پیاده سازی شده است تا بدون نیاز به باینری یا پلاگین خارجی، در ویندوز،
-/// اندروید و آزمون های واحد یکپارچه و قابل راستی آزمایی کار کند.
 class LocalCaManager {
   LocalCaManager({
     required this.storageDir,
@@ -63,8 +55,6 @@ class LocalCaManager {
     return dir.endsWith(sep) ? dir.substring(0, dir.length - sep.length) : dir;
   }
 
-  /// آماده سازی گواهی ریشه محلی؛ اگر از پیش روی دیسک موجود و معتبر باشد همان
-  /// بارگذاری می شود تا گواهی نصب شده کاربر در سیستم عامل معتبر بماند.
   Future<void> ensureInitialized() {
     if (isInitialized) {
       return Future<void>.value();
@@ -96,7 +86,6 @@ class LocalCaManager {
     }
   }
 
-  /// تولید دوباره گواهی ریشه جدید و پاک سازی کش گواهی های برگ.
   Future<void> regenerate() async {
     _leafCache.clear();
     _pendingLeaves.clear();
@@ -129,7 +118,6 @@ class LocalCaManager {
       _derExplicit(
         3,
         _derSequence(<Uint8List>[
-          // Basic Constraints: CA:TRUE, pathlen:0 (critical)
           _encodeExtension(
             _oidBasicConstraints,
             _derSequence(<Uint8List>[
@@ -138,7 +126,6 @@ class LocalCaManager {
             ]),
             critical: true,
           ),
-          // Key Usage: digitalSignature (bit 0) + keyCertSign (bit 5) + cRLSign (bit 6)
           _encodeExtension(
             _oidKeyUsage,
             _derBitString(Uint8List.fromList(<int>[0x86]), unusedBits: 1),
@@ -178,7 +165,6 @@ class LocalCaManager {
     _caSha256Hex = sha256.convert(certDer).toString().toLowerCase();
   }
 
-  /// صدور یا بازیابی فوری [SecurityContext] اختصاصی با گواهی امضاشده برای هاست.
   Future<SecurityContext> securityContextForHost(String rawHost) async {
     await ensureInitialized();
     final String host = normalizeHost(rawHost);
@@ -208,7 +194,6 @@ class LocalCaManager {
     }
   }
 
-  /// تولید جفت کلید + زنجیره PEM خام برای تست یا استفاده مستقیم.
   Future<({String leafCertPem, String chainPem, String keyPem})>
       issueLeafPemForHost(String rawHost) async {
     await ensureInitialized();
@@ -250,7 +235,6 @@ class LocalCaManager {
       sha1.convert(leafKey.uncompressedPublicKey).bytes,
     );
     final DateTime notBefore = now.subtract(const Duration(days: 1));
-    // حداکثر بازه اعتبار ۳۹۵ روز برای انطباق کامل با قوانین مرورگرهای ۲۰۲۵/۲۰۲۶.
     final DateTime notAfter = now.add(const Duration(days: 395));
 
     final InternetAddress? parsedIp = InternetAddress.tryParse(host);
@@ -291,7 +275,6 @@ class LocalCaManager {
             _derSequence(const <Uint8List>[]),
             critical: true,
           ),
-          // برای کلید ECDSA در TLS فقط digitalSignature تنظیم می شود.
           _encodeExtension(
             _oidKeyUsage,
             _derBitString(Uint8List.fromList(<int>[0x80]), unusedBits: 7),
@@ -335,7 +318,6 @@ class LocalCaManager {
     return host;
   }
 
-  // ── امضا و کدگذاری ASN.1 DER / X.509 ────────────────────────────────────
 
   static final Uint8List _oidEcPublicKey = _derOid(<int>[1, 2, 840, 10045, 2, 1]);
   static final Uint8List _oidPrime256v1 =
@@ -463,7 +445,6 @@ class LocalCaManager {
   static Uint8List _randomSerial() {
     final Random rng = Random.secure();
     final Uint8List out = Uint8List(16);
-    // بایت اول غیرصفر و مثبت (بیت بالا 0) تا در DER همیشه 16 بایتی بماند.
     out[0] = 0x01 + rng.nextInt(0x7e);
     for (int i = 1; i < out.length; i++) {
       out[i] = rng.nextInt(256);
@@ -684,7 +665,6 @@ class _JacobianPoint {
       _JacobianPoint(BigInt.zero, BigInt.one, BigInt.zero);
 }
 
-/// پیاده سازی خالص NIST P-256 (`secp256r1`) + RFC 6979 HMAC-SHA256.
 class _EcP256 {
   static final BigInt p = BigInt.parse(
     'ffffffff00000001000000000000000000000000ffffffffffffffffffffffff',

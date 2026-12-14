@@ -12,8 +12,6 @@ import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 
-/// به روز رسانی درون برنامه ای در دو کانال اصلی (پایدار) و بتا (آزمایشی):
-/// بررسی انتشار، دانلود جریانی با سرعت و امکان لغو، تایید SHA-256 و نصب خودکار.
 class UpdateController extends ChangeNotifier {
   static const Duration autoCheckInterval = Duration(minutes: 5);
 
@@ -24,8 +22,6 @@ class UpdateController extends ChangeNotifier {
   final UpdateService _service;
   final AppLogger _log = AppLogger.instance;
 
-  /// پس از اجرای نصب کننده صدا زده می شود تا هسته، پنجره CLI و برنامه تمیز
-  /// بسته شوند و نسخه تازه بی وقفه جایگزین و اجرا شود.
   Future<void> Function()? onExitForInstall;
 
   UpdateChannel _channel = UpdateChannel.stable;
@@ -95,10 +91,6 @@ class UpdateController extends ChangeNotifier {
 
   bool _disposed = false;
 
-  /// نمایش بنر اعلان نسخه جدید در صفحه اتصال؛ بستن موقت فقط در همین اجرا
-  /// بنر را پنهان می کند تا پس از بستن و باز کردن دوباره برنامه یا انتشار
-  /// نسخه جدیدتر دوباره نمایش داده شود و بخش «به روز رسانی» همیشه گزینه
-  /// دانلود و نصب را حفظ کند.
   bool get showBanner =>
       _available != null &&
       (_available!.mandatory || _dismissedBannerVersion != _available!.version);
@@ -130,7 +122,6 @@ class UpdateController extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// تغییر کانال بین اصلی (پایدار) و بتا (آزمایشی) و بررسی فوری نسخه های آن کانال.
   Future<void> setChannel(UpdateChannel next) async {
     if (_channel == next || _downloading || _installing) {
       return;
@@ -199,8 +190,6 @@ class UpdateController extends ChangeNotifier {
     }
   }
 
-  /// بستن موقت اعلان به روز رسانی فقط در نشست فعلی؛ با بستن و باز کردن
-  /// دوباره برنامه یا برای نسخه جدیدتر باز هم نمایش داده می شود.
   void dismissBanner() {
     final UpdateInfo? info = _available;
     if (info == null || info.mandatory || _downloading || _installing) {
@@ -210,7 +199,6 @@ class UpdateController extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// بازگردانی امکان نمایش اعلان به روز رسانی پس از بستن موقت پنجره یا خروج از برنامه.
   void resetBannerDismissal() {
     if (_dismissedBannerVersion.isEmpty) {
       return;
@@ -361,8 +349,6 @@ class UpdateController extends ChangeNotifier {
     }
   }
 
-  /// پس از بازگشت کاربر از تنظیمات «اجازه نصب از این منبع»، فایل تاییدشدهٔ قبلی
-  /// بدون دانلود دوباره بلافاصله نصب می شود.
   Future<bool> resumePendingInstallIfPermitted() async {
     final File? file = _pendingInstallFile;
     if (!_awaitingInstallPermission ||
@@ -431,7 +417,6 @@ class UpdateController extends ChangeNotifier {
             await file.delete();
           }
         } on Exception {
-          // نادیده گرفته می شود.
         }
         _pendingInstallFile = null;
         _error = 'بسته نصب دریافت شده معتبر یا کامل نیست؛ دوباره روی دانلود و نصب بزنید.';
@@ -458,7 +443,6 @@ class UpdateController extends ChangeNotifier {
     return false;
   }
 
-  /// پشتیبان باز کردن صفحه انتشار رسمی (کانال پایدار یا بتا).
   Future<bool> openDownloadPage() async {
     final String target = _channel == UpdateChannel.beta
         ? AppConfig.allReleasesPageUrl

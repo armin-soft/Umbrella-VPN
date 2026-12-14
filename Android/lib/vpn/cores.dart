@@ -8,7 +8,6 @@ import '../core/utils.dart';
 import '../models/models.dart';
 import '../platform/native.dart';
 
-/// مدیریت پوشه های کاری و فهرست هسته بومی نسخه اندروید (`hiddify-core.aar`).
 class CoreProvisioner {
   static List<CoreInfo> _catalog = <CoreInfo>[];
   static final Map<String, Uint8List> _bundledDataCache =
@@ -44,7 +43,6 @@ class CoreProvisioner {
         await Directory('$_dataDir${Platform.pathSeparator}$sub')
             .create(recursive: true);
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
     await ensureDataRuleSets(
@@ -108,7 +106,6 @@ class CoreProvisioner {
                 }
               } catch (_) {}
             } else {
-              // اگر asset در محیط تست در دسترس نبود، فایل سالم موجود را حفظ می کنیم.
               try {
                 if (await out.exists() && await out.length() >= 32) {
                   if (dirPath == workDataDir || !resolved.containsKey(tag)) {

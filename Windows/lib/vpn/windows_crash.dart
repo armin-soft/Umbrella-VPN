@@ -4,15 +4,12 @@ import '../core/persian.dart';
 import '../platform/services.dart';
 import 'umbrella_core.dart';
 
-/// استخراج دلیل سقوط بومی هسته از گزارش رویداد ویندوز (رویداد شماره ۱۰۰۰) و
-/// خروجی خطای زمان اجرا، بدون افشای نشانی سرور یا کلیدهای کاربر.
 class WindowsCrash {
   const WindowsCrash._();
 
   static final RegExp _eventPattern = RegExp(r'<Event\b.*?</Event>', dotAll: true);
   static final RegExp _dataPattern = RegExp(r'<Data>(.*?)</Data>', dotAll: true);
 
-  /// استخراج خلاصه سقوط از خروجی متنی هسته (پانیک Go یا خطای زمان اجرا).
   static String goCrashHeadline(String output) {
     if (output.trim().isEmpty) return '';
     final List<String> lines = AppLogger.redact(output)
@@ -33,11 +30,6 @@ class WindowsCrash {
     return '';
   }
 
-  /// استخراج خطای رویداد شماره ۱۰۰۰ ویندوز برای شناسه فرایند [pid] از XML.
-  ///
-  /// چیدمان استاندارد EventData برای Application Error:
-  /// `[0]` نام برنامه، `[3]` ماژول معیوب، `[6]` کد استثنا، `[7]` آفست،
-  /// `[8]` شناسه فرایند به مبنای شانزده (مثل `0x1a34`).
   static String applicationErrorFor(String xml, int pid) {
     if (xml.isEmpty || pid <= 0) return '';
     final String expectedHex = '0x${pid.toRadixString(16)}';
@@ -84,7 +76,6 @@ class WindowsCrash {
     return '';
   }
 
-  /// خواندن غیرمسدودکننده گزارش خطای ویندوز وقتی هسته بی صدا متوقف شده است.
   static Future<String> lookupApplicationError(
     int pid, {
     Duration retryBudget = const Duration(milliseconds: 1200),

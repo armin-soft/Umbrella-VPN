@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Behavioral tests using SQL/panel/Telegram doubles; MySQL concurrency requires integration tests.
 final class Context { public function __construct(public int $UserId,public int $ChatId,public ?string $CallbackId=null) {} }
 final class BotIdentity { public static function username(): string { return 'test_bot'; } }
 final class Helper { public static function normalizePhone(string $p): string { return $p; } public static function validatePhone(string $p): bool { return preg_match('/^09[0-9]{9}$/', $p)===1; } public static function toPersian(string $p): string { return $p; } }

@@ -12,7 +12,6 @@ import 'common.dart';
 import 'content_control.dart';
 import 'lan_sharing_dialog.dart';
 
-/// پنل تنظیمات اتصال؛ حالت ثابت تونل کامل و کنترل های کمکی را نشان می دهد.
 class QuickConnectionPanel extends StatelessWidget {
   const QuickConnectionPanel({
     super.key,

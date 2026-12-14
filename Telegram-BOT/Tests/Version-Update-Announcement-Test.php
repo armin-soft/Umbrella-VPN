@@ -155,11 +155,9 @@ $Assertions++;
 
 $Context = new Context();
 
-// 1. Offline date fallback via Helper::dateTimeBlock() works without throwing.
 $FallbackDate = Helper::dateTimeBlock(1795537283);
 check(str_contains($FallbackDate, '📆تاریخ شمسی:') && str_contains($FallbackDate, '🕰زمان:'), 'dateTimeBlock local fallback includes Shamsi and clock');
 
-// 2. Live snapshot/API date payload produces Shamsi + Hijri + Gregorian + Season + Time.
 Repository::$Settings = [
 'Telegram_Channel_ID' => '-1001234567890',
 'Date_Time_Snapshot' => (string)json_encode([
@@ -228,7 +226,6 @@ str_starts_with($Parts[2], "🔰اطلاعات بروز رسانی جدید بد
 'body starts cleanly with update heading, Persian version 2.0.0, and changes'
 );
 
-// 3. If sendPhoto fails, channel delivery falls back to sendMessage instead of dropping silently.
 Repository::$Session = ['Flow' => 'admin:version_changes'];
 HttpClient::$Calls = [];
 HttpClient::$PostReplies = [['ok' => true], ['ok' => true]];

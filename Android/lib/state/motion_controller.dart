@@ -6,9 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../platform/native.dart';
 
-/// مدیریت هوشمند پویانمایی های تزئینی رابط کاربری:
-/// پویانمایی تنها در پنجره قابل رویت، روی برق شهری یا پس از تغییر وضعیت برای
-/// مدت محدود فعال می ماند و در مصرف بالای پردازنده یا باتری ضعیف متوقف می شود.
 class MotionController extends ChangeNotifier {
   MotionController({
     NativeBridge? native,
@@ -39,11 +36,9 @@ class MotionController extends ChangeNotifier {
   bool get powerSaving => _powerSaving;
   bool get cpuThrottled => _cpuThrottled;
 
-  /// آیا اجرای پویانمایی تزئینی در لحظه مجاز و به صرفه است؟
   bool get shouldAnimateAmbient =>
       _appVisible && _ambientActive && !_powerSaving && !_cpuThrottled;
 
-  /// دسترسی اختیاری تا تست هایی که کنترلر را تزریق نکرده اند بدون خطا کار کنند.
   static MotionController? maybeWatch(BuildContext context) {
     try {
       return Provider.of<MotionController>(context);
@@ -68,7 +63,6 @@ class MotionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// فعال سازی موقت موج آرام وضعیت هنگام راه اندازی یا اتصال تازه، سپس آرام شدن.
   void pulseAmbient() {
     if (_disposed) return;
     _ambientTimer?.cancel();
@@ -89,8 +83,6 @@ class MotionController extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
-  /// سنجش مصرف پردازنده در ۱۰ ثانیه اول پس از اتصال؛ اگر بالای ۱۰٪ بود،
-  /// پویانمایی های تزئینی به صورت خودکار خاموش می شوند تا باتری و پردازنده هدر نرود.
   Future<void> checkConnectCpuBudget() async {
     final NativeBridge? native = _native;
     if (_disposed || _cpuThrottled || native == null) return;

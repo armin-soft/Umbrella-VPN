@@ -5,60 +5,23 @@ import '../core/persian.dart';
 import '../platform/native.dart';
 import '../models/models.dart';
 
-/// تنها هسته اتصال برنامه: موتور هسته (کتابخانه هسته به همراه لانچرهای آمبرلا).
-///
-/// مستندات هسته می گوید هسته فقط به «پروکسی ها» نیاز دارد و بقیه پیکربندی را
-/// خودش می سازد:
-///
-/// * `run -c <links.txt>` برای فایل لینک ها، لینک اشتراک، پیکربندی کلش یا
-///   ایکس ری و فایل وایرگارد؛ هسته پورت محلی، دی ان اس، مسیرها و انتخاب
-///   بهترین سرور را خودش می سازد.
-/// * `--tun` برای تونل کامل (نیاز به دسترسی مدیر) و `--system-proxy` برای
-///   پروکسی سیستمی.
-/// * `--in-proxy-port` پورت پروکسی مختلط محلی.
-///
-/// همین یک هسته همه پروتکل های اشتراک این پنل را پوشش می دهد (از جمله xhttp
-/// و Reality) و به هسته های دستی (سینگ باکس، ایکس ری، کلش متا، میرو) نیازی
-/// نیست. فایل اجرایی، لانچر خود ما است (`native/umbrella_launcher.c`) که
-/// کتابخانه هسته را از مسیرش بار می کند.
 class UmbrellaCore {
   const UmbrellaCore._();
 
-  /// نام فایل اجرایی خط فرمان (لانچر کنسولی آمبرلا).
   static const String cliBinary = 'UmbrellaCli.exe';
 
-  /// نام فایل اجرایی موتور. این فایل زیرسیستم گرافیکی دارد، پس هیچ پنجره
-  /// کنسولی باز نمی کند.
   static const String engineBinary = 'UmbrellaCoreEngine.exe';
 
-  /// نام فایل اجرایی مدیر (زیرسیستم گرافیکی با مانیفست requireAdministrator).
   static const String adminBinary = 'UmbrellaAdmin.exe';
 
-  /// شناسه هسته در فهرست همراه نسخه.
   static const String id = 'hiddify';
 
-  /// کتابخانه کرونت که هسته کنار خودش می خواهد.
   static const String cronetDll = 'libcronet.dll';
 
-  /// کتابخانه خود هسته، با نام آمبرلا.
-  ///
-  /// در ۱٫۰٫۲ عوض کردن این نام خطرناک بود: فایل اجرایی همراه بسته، کتابخانه
-  /// را با پیوند نام صدا می زد و ویندوز پیش از اجرا آن را با 0xC0000135
-  /// (کتابخانه پیدا نشد) می بست. حالا لانچر خودمان (`UmbrellaCli.exe`) کتابخانه
-  /// را با مسیر بار می کند ([LoadLibraryExW])، پس نام فایل آزاد است و نام
-  /// آمبرلا هم همین جا انتخاب شده تا در Explorer هم چیزی جز آمبرلا دیده نشود.
-  ///
-  /// لانچر نام قدیمی را هم به عنوان جایگزین امتحان می کند، تا ارتقای درجا از
-  /// نسخه ای که فایل را با نام قدیمی نصب کرده هم کار کند.
   static const String coreDll = 'UmbrellaCore.dll';
 
-  /// پورت پروکسی مختلط محلی.
   static const int port = AppConfig.httpPortUmbrella;
 
-  /// آرگومان های اجرای هسته.
-  ///
-  /// [links] مسیر فایل لینک ها است (یک لینک در هر خط). [tun] تونل کامل را
-  /// روشن می کند و [systemProxy] پروکسی سیستمی را. هر دو با هم نمی آیند.
   static List<String> args({
     required String links,
     required String runDir,
@@ -78,8 +41,6 @@ class UmbrellaCore {
       '-D',
       runDir,
       if (settingsPath.isNotEmpty) ...<String>['-d', settingsPath],
-      // با فایل تنظیمات، خود فایل همه چیز را می گوید (و پرچم ها را نادیده
-      // می گیرد)؛ این پرچم ها فقط برای اجرای بدون فایل (سنجش پینگ) هستند.
       if (settingsPath.isEmpty) ...<String>['--in-proxy-port', '${port ?? UmbrellaCore.port}'],
       if (settingsPath.isEmpty && tun) '--tun',
       if (settingsPath.isEmpty && systemProxy && !tun) '--system-proxy',
@@ -91,26 +52,11 @@ class UmbrellaCore {
     ];
   }
 
-  /// پورت هایی که هسته **همیشه** می گیرد و راهی برای عوض کردنشان نیست.
-  ///
-  /// در نسخه ۵٫۹٫۱، دستور `run` سرور gRPC را روی `127.0.0.1:17078`
-  /// (`buildStandaloneConfig` در `v2/hcore/standalone.go`) و رابط کلش را روی
-  /// `127.0.0.1:16756` باز می کند؛ هر دو در خود هسته ثابت نوشته شده اند و
-  /// هیچ پرچمی برای عوض کردنشان نیست (`run` فقط پرچم های `addHConfigFlags`
-  /// را دارد؛ `--listen` مال دستور `core` است، نه `run`). پس اگر این پورت ها
-  /// گرفته باشند، اجرا با «already in use» می میرد — دلیل شکست ۱٫۰٫۴.
-  ///
-  /// راه درست، آزاد کردن این پورت ها پیش از اجرا است، نه فرستادن پرچم.
   static const List<int> reservedPorts = <int>[
     AppConfig.coreGrpcPort,
     AppConfig.coreClashPort,
   ];
 
-  /// پورت های خود برنامه (پروکسی مختلط و بقیه).
-  ///
-  /// اگر نمونه بازمانده ای این ها را گرفته باشد، هسته نمی تواند پروکسی را
-  /// بالا بیاورد و اتصال با «پورت در اختیار» رد می شود — همان مشکلی که برای
-  /// پورت های ثابت داشتیم.
   static const List<int> appPorts = <int>[
     AppConfig.httpPortUmbrella,
     12335,
@@ -119,10 +65,8 @@ class UmbrellaCore {
     12338,
   ];
 
-  /// همه پورت هایی که پیش از اتصال باید آزاد باشند.
   static const List<int> allPorts = <int>[...reservedPorts, ...appPorts];
 
-  /// آیا این پورت روی لوکال هاست گرفته شده است؟
   static Future<bool> inUse(int port) async {
     ServerSocket? socket;
     try {
@@ -139,8 +83,6 @@ class UmbrellaCore {
     }
   }
 
-  /// متغیر محیطی مالک پردازش؛ لانچر بومی (`umbrella_launcher.c`) به محض بسته
-  /// شدن این PID همه پردازش های هسته و پنجره CLI را کامل می بندد.
   static Map<String, String> ownerEnvironment([
     Map<String, String> extra = const <String, String>{},
   ]) =>
@@ -149,7 +91,6 @@ class UmbrellaCore {
         'UMBRELLA_OWNER_PID': '$pid',
       };
 
-  /// بستن نمونه های بازمانده و زیرشاخه هایشان پیش از اجرا یا هنگام خروج.
   static Future<void> releasePorts() async {
     if (!Platform.isWindows) {
       return;
@@ -166,12 +107,10 @@ class UmbrellaCore {
           runInShell: false,
         );
       } on Exception {
-        // نمونه ای با این نام باز نبود.
       }
     }
   }
 
-  /// ترجمه کدهای خروج و استثناهای سطح پایین ویندوز (NTSTATUS) هسته به فارسی روشن.
   static String describeWindowsExitCode(int code) {
     final int unsigned = code & 0xFFFFFFFF;
     if (unsigned == 0x40010004) {
@@ -204,14 +143,11 @@ class UmbrellaCore {
     };
   }
 
-  /// قوانین مسدودسازی آفلاین و آنی کنترل محتوا برای سه دسته همگام با ربات تلگرام
   static const String _geoRuleSetBase =
       'https://raw.githubusercontent.com/$id/$id-geo/rule-set';
 
-  /// نشانی قوانین داخلی مسدودسازی محتوا که با فایل های محلی `.srs` همراه برنامه جایگزین می شوند.
   static const String _localFilterRuleSetBase = 'https://local.umbrella';
 
-  /// تهدیدهای امنیتی (فیشینگ، بدافزار و استخراج رمز ارز) مستقل از انتخاب فیلتر تبلیغات باقی می مانند.
   static const List<String> securityBlockRuleSetUrls = <String>[
     '$_geoRuleSetBase/block/geoip-phishing.srs',
     '$_geoRuleSetBase/block/geoip-malware.srs',
@@ -220,22 +156,15 @@ class UmbrellaCore {
     '$_geoRuleSetBase/block/geosite-cryptominers.srs',
   ];
 
-  /// قانون عمومی تبلیغات فقط وقتی دسته «تبلیغات و ردیاب ها» فعال باشد اعمال می شود.
   static const List<String> adBlockRuleSetUrls = <String>[
     '$_geoRuleSetBase/block/geosite-category-ads-all.srs',
   ];
 
-  /// الگوی نشانی قوانین منطقه ای هسته (مستقیم کردن سایت ها و آی پی های داخلی).
   static List<String> regionalRuleSetUrls(String regionCode) => <String>[
         '$_geoRuleSetBase/country/geoip-$regionCode.srs',
         '$_geoRuleSetBase/country/geosite-$regionCode.srs',
       ];
 
-  /// (`adult`, `gambling`, `ads`) و دامنه های سفارشی کاربر.
-  ///
-  /// هر دسته قوانین آفلاین فوری (`domain_suffix` و `domain_keyword`) به صورت قوانین
-  /// مجزا دارد و مجموعه قوانین کامل `.srs` همراه برنامه را نیز به شکل قانون مستقل
-  /// اعمال می کند تا هر نوع تطبیق (`OR`) بدون دانلود اینترنتی در لایه DNS و مسیر/SNI عمل کند.
   static List<Map<String, dynamic>> contentControlRules(
     FilterSettings? filter, {
     int startOrder = 0,
@@ -316,16 +245,12 @@ class UmbrellaCore {
     return false;
   }
 
-  /// فهرست الگوهای regex دسته کنترل محتوا/ضدتبلیغات (همگام با قوانین RE2 در sing-box).
   static List<String> regexesForCategory(String category) =>
       _categoryFilterSpecs[category]?.regexes ?? const <String>[];
 
-  /// بررسی قطعی و آفلاین اینکه آیا یک نام میزبان توسط قوانین کنترل محتوا مسدود می شود.
   static bool matchesContentFilter(FilterSettings? filter, String rawHost) =>
       matchesContentFilterCategory(filter, rawHost) != null;
 
-  /// تعیین کلید دقیق دسته کنترل محتوا (`custom`, `adult`, `gambling`, `ads`)
-  /// که نام میزبان را مسدود کرده است (یا `null` در صورت مجاز بودن).
   static String? matchesContentFilterCategory(
     FilterSettings? filter,
     String rawHost,
@@ -363,8 +288,6 @@ class UmbrellaCore {
     return null;
   }
 
-  /// کلیدواژه ها، پسوندها و الگوهای اختصاصی دسته های کنترل محتوای نیازمند صفحه مسدودی
-  /// (همه دسته های غیر از تبلیغات).
   static bool isPrimaryBlockSiteHost(String rawHost) {
     final String? host = FilterSettings.normalizeDomainSuffix(rawHost);
     final String probe = (host ?? rawHost.trim().toLowerCase())
@@ -384,7 +307,6 @@ class UmbrellaCore {
     return false;
   }
 
-  /// بررسی تطبیق نام میزبان با الگوهای محلی دسته ads؛ فعال بودن دسته جداگانه کنترل می شود.
   static bool matchesAdFilterHost(String rawHost) {
     final String? host = FilterSettings.normalizeDomainSuffix(rawHost);
     final String probe = (host ?? rawHost.trim().toLowerCase())
@@ -410,7 +332,6 @@ class UmbrellaCore {
         'porn',
         'sex',
         'adult',
-        // دامنه های بزرگسالان فارسی و ایرانی (شامل آینه های متداول ۲۰۲۶)
         'shahvani.com',
         'shahvani.online',
         'shahvani.ir',
@@ -463,7 +384,6 @@ class UmbrellaCore {
         'dokhtarhashari.com',
         'filmsexy.com',
         'akssexy.com',
-        // دامنه های بزرگسالان بین المللی
         'pornhub.com',
         'pornhub.org',
         'pornhubpremium.com',
@@ -650,7 +570,6 @@ class UmbrellaCore {
         'poker',
         'bingo',
         'lotto',
-        // سایت های شرط بندی فارسی و آینه ها/فورواردهای ۲۰۲۶
         'betforward.com',
         'betfoorward.com',
         'betfoward.com',
@@ -714,7 +633,6 @@ class UmbrellaCore {
         'magicbet.com',
         'lionbet.com',
         'sky90.com',
-        // سایت های شرط بندی و کازینوی بین المللی ۲۰۲۶
         'bet365.com',
         '1xbet.com',
         '1xbet.mobi',
@@ -879,7 +797,6 @@ class UmbrellaCore {
         '$_localFilterRuleSetBase/filter-youtube-ads.srs',
       ],
       suffixes: <String>[
-        // تبلیغات و تله متری یوتیوب / گوگل (۲۰۲۶)
         'ads.youtube.com',
         'ad.youtube.com',
         's2.youtube.com',
@@ -910,7 +827,6 @@ class UmbrellaCore {
         'app-analytics-services.com',
         'app-analytics-services-att.com',
         '2mdn.net',
-        // شبکه های تبلیغاتی و ردیابی بین المللی ۲۰۲۶
         'adnxs.com',
         'adsrvr.org',
         'taboola.com',
@@ -992,7 +908,6 @@ class UmbrellaCore {
         'clarity.ms',
         'mc.yandex.ru',
         'an.yandex.ru',
-        // شبکه های تبلیغاتی و پاپ آپ ایرانی (۲۰۲۶)
         'yektanet.com',
         'yektanet.ir',
         'tapsell.ir',
@@ -1033,7 +948,6 @@ class UmbrellaCore {
         'popmaster.ir',
         'popupaval.com',
         'popups.ir',
-        // تکمیل فهرست شبکه PersianBlocker و Brave/uAssets (۲۰۲۶)
         'hadeseh.simra.cloud',
         'hadeseh.telewebion.com',
         'adengine.telewebion.ir',
@@ -1110,7 +1024,6 @@ class UmbrellaCore {
     ),
   };
 
-  /// پورت های رزروشده ای که همین حالا گرفته اند.
   static Future<List<int>> heldReservedPorts() async {
     final List<bool> states = await Future.wait<bool>(
       reservedPorts.map(inUse),
@@ -1121,11 +1034,6 @@ class UmbrellaCore {
     ];
   }
 
-  /// نام برنامه ای که این پورت ها را گرفته است.
-  ///
-  /// قبلاً گزارش فقط می گفت «پورت در اختیار برنامه دیگری است» و کاربر نمی
-  /// دانست چه را ببندد؛ در گزارش ۱٫۰۷ همین پیام چهار بار آمد و هیچ راهی برای
-  /// پیدا کردن مقصر نداشت. با `Get-NetTCPConnection` نام فرایند خوانده می شود.
   static Future<String> portHolders(List<int> ports) async {
     if (!Platform.isWindows || ports.isEmpty) {
       return '';
@@ -1160,11 +1068,6 @@ class UmbrellaCore {
     }
   }
 
-  /// پروسه هایی که این پورت ها را گرفته اند، با نام و مسیرشان.
-  ///
-  /// برای این که برنامه بتواند تصمیم بگیرد: اگر مال خودمان است ببندد، اگر
-  /// برنامه دیگری است کاربر را خبر کند، و اگر مال نسخه دیگری از همان هسته
-  /// است (مثل `Hiddify`) با نام درست گزارش دهد.
   static Future<List<PortHolder>> holders(
     List<int> ports, {
     required NativeBridge native,
@@ -1189,7 +1092,6 @@ class UmbrellaCore {
     return found;
   }
 
-  /// بستن یک پردازش با شناسه.
   static Future<bool> killPid(
     int pid, {
     required NativeBridge native,
@@ -1200,26 +1102,9 @@ class UmbrellaCore {
     return native.killPid(pid);
   }
 
-  /// دی ان اس پیش فرض هسته (هم راستا با Hiddify: راه دور `tcp://8.8.8.8` و
-  /// مستقیم `1.1.1.1` / `udp://1.1.1.1`).
   static const String defaultRemoteDns = NetworkDns.defaultRemote;
   static const String defaultDns = NetworkDns.defaultDirect;
 
-  /// فایل تنظیمات کامل هسته (`-d`).
-  ///
-  /// **تله ای که ۱٫۰٫۳ را شکست:** اگر `-d` داده شود، هسته فایل را با
-  /// `json.Unmarshal` روی یک ساختار **خالی** می خواند و همه پیش فرض های خودش را
-  /// کنار می گذارد (`readHiddifyOptionsAt` در `v2/hcore/standalone.go`). یعنی
-  /// هر کلیدی که در فایل نباشد خالی و صفر می شود — و پرچم های خط فرمان هم دیگر
-  /// اثری ندارند، چون پس از خواندن فایل اعمال می شوند. نتیجه در گزارش کاربر:
-  /// `remote-dns-address` خالی ⇒ «نشانی سرور نامعتبر» از `v2/config/dns.go`،
-  /// و `enable-tun` صفر ⇒ اصلاً تونلی ساخته نمی شد.
-  ///
-  /// پس این فایل باید **کامل** باشد: هر کلیدی که خود هسته در
-  /// `DefaultHiddifyOptions` می گذارد، با همان مقدار، به اضافه انتخاب های ما.
-  /// [args] دیگر نباید `-tun`/`--system-proxy`/`--in-proxy-port` را هم بفرستد؛
-  /// همان ها اینجا هستند. اگر روزی کلیدی از هسته اضافه شد و اینجا نبود، همان
-  /// مقدار پیش فرض خودش (صفر) می شود؛ برای همین تا جای ممکن همه می نویسیم.
   static String _toIpCidr(String value) {
     if (value.contains('/')) {
       return value;
@@ -1252,14 +1137,6 @@ class UmbrellaCore {
     final bool adFilterEnabled = !isolatedProbe &&
         (contentFilter?.hasActiveRules ?? false) &&
         (contentFilter?.activeBotCategories.contains('ads') ?? false);
-    // در `hiddify-core v5.9.11` به محض ارسال `route-rule`، قوانین داخلی
-    // `block-ads`، `bypass-lan` و `region` خاموش می شوند (`useAppRules`).
-    // بنابراین قوانین با ترتیب اولویت دقیق ساخته می شوند:
-    // ۱) کنترل محتوا (بالاترین اولویت — حتی دامنه داخلی هم اگر مسدود شده رد می شود)
-    // ۲) مسیریابی بر اساس برنامه (در همه حالت های سرویس روی ویندوز فعال است)
-    // ۳) حفاظت دائمی از فیشینگ/بدافزار؛ تبلیغات و ردیاب ها فقط با دسته ads
-    // ۴) عبور مستقیم سایت های داخلی فقط وقتی کلید «سایت های ایرانی» روشن باشد
-    // قانون `bypass-lan` (`ip_is_private`) نیز در `RuntimeConfig.finalize` حفظ می شود.
     final List<Map<String, dynamic>> combinedRules = <Map<String, dynamic>>[];
     if (!isolatedProbe) {
       final List<Map<String, dynamic>> filterRules = contentControlRules(
@@ -1268,8 +1145,6 @@ class UmbrellaCore {
         includeRemoteRuleSets: includeFilterRuleSets,
       );
       combinedRules.addAll(filterRules);
-      // Content blocks precede user direct routes, so bypass cannot defeat an
-      // administrator policy. The core also emits matching direct DNS rules.
       if (contentFilter != null && contentFilter.bypassDomains.isNotEmpty) {
         final List<String> directDomains = <String>[];
         final List<String> directCidrs = <String>[];
@@ -1311,8 +1186,6 @@ class UmbrellaCore {
           'name': 'umbrella-bypass-iran', 'outbound': 'direct',
           'domain_suffix': <String>['.ir'],
         });
-        // Keep suffix, geosite and geoip independent: they are alternatives,
-        // and only name-based sets should generate DNS rules.
         for (final String url in regionalRuleSetUrls('ir')) {
           combinedRules.add(<String, dynamic>{
             'list_order': combinedRules.length, 'enabled': true,
@@ -1333,7 +1206,6 @@ class UmbrellaCore {
       }
 
       if (!isolatedProbe && includeFilterRuleSets) {
-        // Phishing and malware protection remains independent from optional ad blocking.
         combinedRules.add(<String, dynamic>{
           'list_order': combinedRules.length,
           'enabled': true,
@@ -1351,7 +1223,6 @@ class UmbrellaCore {
           });
         }
       }
-
 
     }
     final int validLanPort = networkSettings != null &&
@@ -1374,7 +1245,6 @@ class UmbrellaCore {
     final TlsTricksSettings tlsTricks =
         networkSettings?.tlsTricks ?? const TlsTricksSettings();
     return <String, dynamic>{
-      // ── گزارش (با بازگشت خودکار ۱۰ دقیقه ای در سطح عیب یابی هم راستا با 5.9.11) ──
       'log-level': normalizedLog,
       if (timedDiagnostic) ...<String, dynamic>{
         'log-level-until': DateTime.now()
@@ -1384,7 +1254,6 @@ class UmbrellaCore {
         'log-level-after': 'warn',
       },
       'log-file': logFile,
-      // ── ورودی ها (VPN، پروکسی سیستمی یا پروکسی محلی + اشتراک LAN) ───────
       'enable-tun': tun,
       'enable-tun-service': false,
       'set-system-proxy': systemProxy && !tun,
@@ -1401,8 +1270,6 @@ class UmbrellaCore {
       if (proxySecret.isNotEmpty) 'lan-sharing-password': proxySecret,
       'local-proxy-auth': localAuth,
       'local-proxy-in-vpn': networkSettings?.localProxyInVpn ?? true,
-      // پیش فرض خود هسته: `sing15` یعنی پشته پیش فرض sing-tun و `9000` همان
-      // ام تی یو خودش. صفر گذاشتن این دو، تونل را بی بسته می کند.
       'tun-implementation': networkSettings == null ||
               networkSettings.tunStack == TunStack.auto
           ? 'sing15'
@@ -1411,7 +1278,6 @@ class UmbrellaCore {
       'strict-route': networkSettings?.strictRoute ?? true,
       'auto-redirect': true,
       'router-mode': false,
-      // ── دی ان اس: هم راستا با Hiddify (`tcp://8.8.8.8` تونل + `1.1.1.1` مستقیم) ──
       'remote-dns-address': networkSettings == null
           ? remoteDns
           : NetworkDns.normalizeRemote(networkSettings.remoteDns),
@@ -1424,20 +1290,15 @@ class UmbrellaCore {
       'direct-dns-domain-strategy':
           (networkSettings?.directDnsStrategy ?? DnsDomainStrategy.asIs)
               .coreValue,
-      // در sing-box 1.14+ کش هر سرور DNS به صورت پیش فرض مستقل است و کلید
-      // قدیمی `independent_cache: true` منسوخ شده و در `srun` خطای FATAL می دهد.
       'independent-dns-cache': false,
       'enable-fake-dns':
           !isolatedProbe && (networkSettings?.enableFakeDns ?? false),
-      // ── مسیر و انتخاب سرور ────────────────────────────────────────────
       'region': RoutingRegion.other.coreValue,
       ...(networkSettings?.chain ?? const ChainSettings()).toCoreOptions(),
       if (combinedRules.isNotEmpty)
         'route-rule': <String, dynamic>{
           'rules': combinedRules,
         },
-      // Match Hiddify's default `ipv4_only` (`verify_ipv6: false`) unless the
-      // user explicitly enables IPv6 (`prefer_ipv4` / `prefer_ipv6`).
       'ipv6-mode': networkSettings == null
           ? 'ipv4_only'
           : networkSettings.ipv6RouteMode.coreValue,
@@ -1448,65 +1309,17 @@ class UmbrellaCore {
       'block-ads': adFilterEnabled && includeFilterRuleSets,
       'enable-full-config': false,
       'use-xray-core-when-possible': false,
-      // رابط کلش روشن است؛ خود هسته در حالت `run` آن را روی ۱۶۷۵۶ باز می
-      // کند و همین رابط است که گره ها را می سنجد و سرور سالم را نگه می دارد.
       'enable-clash-api': true,
       'clash-api-port': AppConfig.coreClashPort,
-      // خالی گذاشتن این کلید یعنی هسته خودش رمز ناشناس می سازد و ما دیگر
-      // نمی توانیم از رابط کلش بپرسیم (۴۰۱). رمز ثابت ما را ببینید در
-      // `AppConfig.coreClashSecret`.
       'web-secret': AppConfig.coreClashSecret,
-      // نشانی سنجش سلامت گره. پیش از این `speedTestUrl` بود که از داخل
-      // ایران ۳۰۱/۴۰۳ می دهد، پس هسته گره سالم را «no answer» می خواند.
       'connection-test-url': AppConfig.connectionTestUrls.first,
       'connection-test-urls': AppConfig.connectionTestUrls,
-      // پایش اولیه در لحظه شروع اجرا بی درنگ انجام می شود؛ دوره بازسنجی
-      // ۱۸۰ ثانیه است تا اتصال های باز کاربر هر ۳۰ ثانیه با سوییچ بی مورد قطع
-      // نشوند ولی اگر گرهی افت کرد به موقع جایگزین شود.
-      // هم راستا با Hiddify (۱۰ دقیقه = ۶۰۰ ثانیه؛ در حالت بهینه سازی باتری ۳۰ دقیقه):
-      // پایش اولیه در لحظه شروع بی درنگ اجرا می شود و از بازسنجی های پرفشار جلوگیری می شود.
       'url-test-interval': batterySaving ? 1800 : 600,
-      // نشانی خواندن آی پی و موقعیت خروجی.
-      //
-      // این کلید در گزارش های پیشین تنظیم نشده بود، پس هسته خط
-      // `MONITORING result <گره>: ... IP: ...` را نمی نوشت و ما همیشه
-      // «آی پی خروجی خوانده نشد» می دیدیم.
-      //
-      // **درس ۱٫۰٫۱۸:** `ipapi.co` از این شبکه پاسخ ۴۰۳ (Forbidden) می داد
-      // و هسته با `Failed try 0 to get IP info ... 403` رهایش می کرد؛
-      // نتیجه همان «آی پی خروجی خوانده نشد» بود که به کلادفلر و گره ربطی
-      // نداشت. `ipwho.is` همان قالب را می دهد، کلید می خواهد نه توکن، و
-      // از داخل ایران هم باز است.
-      // هم راستا با Hiddify: چرخش خودکار بین همه سرویس های ipinfo + پشتیبان Cloudflare trace.
       'ipinfo-url': '',
-      // چند گره زنده بمانند تا خود هسته بتواند سوییچ کند.
-      //
-      // ۳ خیلی کم بود: با ۳ گره، اگر دو تای اول کند یا افتاده باشند کار
-      // تمام است و کاربر فقط «سرور عوض کن» می بیند. ۸ تعادل است بین
-      // سرعت اجرا و داشتن جایگزین.
-      // هم راستا با پیش فرض Hiddify (`keep-top: -1`): بدون صف بندی مرحله ای روی
-      // اشتراک های متعارف تا سریع ترین گره در زیر یک ثانیه پاسخ دهد؛ روی اشتراک های
-      // بسیار بزرگ، `RuntimeConfig.finalize` خودکار `keep_top` مرحله ای می سازد.
       'keep-top': -1,
       'keep-top-quick': true,
-      // انتخاب پیش فرض روی گروه «کم ترین تاخیر» (`lowest`) است تا سریع ترین
-      // گره سالم برداشته شود و هنگام افتادن بی درنگ به بعدی برود؛ اگر کاربر
-      // یکی از حالت های توزیع بار را برگزیده باشد روی گروه `balance` با همان
-      // راهبرد می رود.
       ..._selectionOptions(networkSettings?.selectionMode),
-      // ── بقیه پیش فرض های هسته، تا صفر نشوند ───────────────────────────
       'enable-ntp': true,
-      // موتور TLS ویندوز باید خاموش بماند.
-      //
-      // در ۱٫۰٫۱۲ این کلید روشن بود و ریلیتی را می کشت. هسته برای گرهی که
-      // fingerprint ندارد TLS ویندوز را انتخاب می کند (engine=windows)، ولی
-      // ریلیتی در همان فایل انتخاب موتور کنار گذاشته می شود و به دست دادن
-      // پیش فرض می رسد، نه به اثر انگشت کروم. سرور ریلیتی دست دادن پیش فرض
-      // را رد می کند و هیچ اتصالی برقرار نمی شود.
-      //
-      // خاموش گذاشتنش یعنی هسته uTLS با اثر انگشت کروم را برمی دارد؛ همان
-        // چیزی که زیکس ری هم به طور پیش فرض انجام می دهد و ریلیتی با آن کار
-      // می کند. هزینه اش فقط این است که گره های TLS معمولی هم از uTLS می روند.
       'use-system-tls-engine': false,
       'mux': <String, dynamic>{
         'enable': false,
@@ -1519,7 +1332,6 @@ class UmbrellaCore {
     };
   }
 
-  /// نگاشت حالت انتخاب کاربر به کلیدهای واقعی گروه خروجی هسته.
   static Map<String, dynamic> _selectionOptions(SelectionMode? mode) {
     switch (mode) {
       case SelectionMode.roundRobin:
@@ -1546,11 +1358,6 @@ class UmbrellaCore {
     }
   }
 
-  /// پوشه هسته در نسخه نصب: همه فایل های هسته باید کنار هم بمانند.
-  ///
-  /// [appDir] یا پوشه خود برنامه است یا پوشه `cores`؛ هر دو پذیرفته می شود تا
-  /// فراخوان ها لازم نباشد بدانند کدام یکی را دارند. نام پوشه `umbrella` است
-  /// تا حتی مسیرهای خطا هم نامی جز آمبرلا نداشته باشند.
   static String directoryOf(String appDir) {
     final String clean = appDir.endsWith(Platform.pathSeparator)
         ? appDir.substring(0, appDir.length - 1)
@@ -1562,10 +1369,6 @@ class UmbrellaCore {
         '${Platform.pathSeparator}umbrella';
   }
 
-  /// پوشه خود برنامه (جایی که فایل های اجرایی هستند).
-  ///
-  /// [appDir] ممکن است خود برنامه، پوشه `cores` یا پوشه `cores\umbrella` باشد؛
-  /// هر سه به پوشه برنامه برمی گردند تا بررسی نصب از هر مسیری درست کار کند.
   static String rootOf(String appDir) {
     final String separator = Platform.pathSeparator;
     String clean = appDir.endsWith(separator)
@@ -1580,15 +1383,6 @@ class UmbrellaCore {
     return clean;
   }
 
-  /// آیا فایل های هسته در نسخه نصب هستند؟
-  ///
-  /// دو جا بررسی می شود، چون دو بخش دارد:
-  ///
-  /// * فایل های اجرایی (لانچرهای آمبرلا) کنار خود برنامه هستند.
-  /// * کتابخانه هسته و کرونتش در پوشه `cores\umbrella`.
-  ///
-  /// اگر یکی نباشد، اتصال با «کتابخانه پیدا نشد» شکست می خورد و کاربر پیام
-  /// روشنی نمی بیند؛ برای همین پیش از هر تلاشی بررسی می شود.
   static bool installed(String appDir) {
     final String root = rootOf(appDir);
     final String dir = directoryOf(root);
@@ -1608,11 +1402,9 @@ class UmbrellaCore {
   }
 }
 
-/// تنظیمات هسته که در فایل جلسه CLI هم استفاده می شود.
 class UmbrellaSession {
   const UmbrellaSession._();
 
-  /// فایل `links.txt` را می نویسد و مسیرش را برمی گرداند.
   static Future<String> writeLinks({
     required String runDir,
     required List<String> links,
@@ -1625,7 +1417,6 @@ class UmbrellaSession {
   }
 }
 
-/// برنامه ای که یک پورت را گرفته است.
 class PortHolder {
   PortHolder({
     required this.pid,
@@ -1636,45 +1427,18 @@ class PortHolder {
 
   final int pid;
 
-  /// نام فایل اجرایی، مثل `Hiddify.exe`.
   final String name;
 
-  /// مسیر کامل؛ ممکن است خالی باشد اگر ویندوز اجازه خواندن نداد.
   final String path;
 
   final List<int> ports;
 
-  /// آیا این پردازش هسته خود ماست؟
-  ///
-  /// نام اجرایی هسته `UmbrellaCli.exe` است، ولی فرزندهایش نام های دیگری
-  /// دارند؛ همه با `umbrella` شروع می شوند.
   bool get isOurs => name.toLowerCase().startsWith('umbrella');
 
-  /// آیا پورت را یک هسته *دیگر* گرفته، نه هسته خود آمبرلا؟
-  ///
-  /// **تله ای که ۱٫۰٫۱۵ را زمین زد:** در گزارش کاربر، هسته ای که خودمان
-  /// اجرا کردیم (`UmbrellaCli.exe`، شناسه ۱۱۳۵۲) بلافاصله بسته شد، ولی
-  /// صاحب پورت ۱۷۰۷۸ یک «هسته فیلترشکن دیگر» با شناسه ۱۳۶۰۰ بود. آن پورت
-  /// در واقع **فرزند همان هسته خودمان** بود که هنوز یک لحظه زنده مانده بود.
-  ///
-  /// چون آن را «بیگانه» دیدیم، سه دور آزادسازی را صرف بستن فرزند کردیم و
-  /// هر بار هسته تازه دوباره همان پورت را می گرفت. حلقه بی پایان شد و
-  /// کاربر فقط پیام «هیچ هسته ای نتوانست» را دید.
-  ///
-  /// پس فقط وقتی پورت را «بیگانه» می دانیم که مسیرش با هسته خودمان یکی
-  /// نباشد. اگر مسیر خوانده نشود، `isForeignCore` تصمیم می گیرد.
   bool get holdsPortAgainstUs {
     if (isOurs) {
       return false;
     }
-    // مسیر یا نام، هر کدام که «آمبرلا» را داشته باشد یعنی مال ماست.
-    //
-    // **گزارش ۱٫۰۱۸:** پورت ۱۷۰۷۸ سه بار در دست «یک هسته فیلترشکن دیگر» با
-    // شناسه های ۶۲۴۰ / ۴۷۲۸ / ۴۴۷۲ دیده شد و هر بار بسته شد، ولی هسته تازه
-    // بلافاصله با «port 17078 is already in use» مرد. آن پردازش در واقع
-    // **فرزند همان `UmbrellaCli.exe`** بود که نام اجرایی اش `UmbrellaCli…`
-    // نبود و مسیرش هم خوانده نمی شد. پس فقط نام و مسیر کافی نیست؛ اگر پدرِ
-    // پردازش مال ماست، پورت مال ماست.
     final String lowerPath = path.toLowerCase();
     final String lowerName = name.toLowerCase();
     if (lowerPath.isNotEmpty && lowerPath.contains('umbrella')) {
@@ -1690,11 +1454,6 @@ class PortHolder {
     return isForeignCore;
   }
 
-  /// آیا این پردازش از همان پوشه نصب ما اجرا شده است؟
-  ///
-  /// فرزندهای خود هسته (پروسه های کمکی و پردازش هایی که هسته با نام دیگری
-  /// اجرا می کند) مسیرشان همان پوشه نصب آمبرلاست. بستن آن ها فقط هسته تازه
-  /// را دوباره به همان جنگ پورت می اندازد.
   bool get sameInstallerAsUs {
     final String lower = path.toLowerCase();
     if (lower.isEmpty) {
@@ -1708,12 +1467,6 @@ class PortHolder {
     return false;
   }
 
-
-  /// آیا این پردازش، هسته یک فیلترشکن است؟
-  ///
-  /// فقط نام های شناخته شده هسته؛ هیچ برنامه دیگری (مرورگر، بازی، سرویس
-  /// ویندوز) در این فهرست نیست و هرگز بسته نمی شود. این فهرست داخلی است و
-  /// هیچ جا نمایش داده نمی شود.
   bool get isForeignCore {
     if (isOurs) {
       return true;
@@ -1751,12 +1504,6 @@ class PortHolder {
     'tun2socks',
   ];
 
-  /// نام نمایشی برای گزارش.
-  ///
-  /// نام هسته های شناخته شده با نام تجاری خودشان نوشته نمی شود؛ در تمام
-  /// برنامه فقط «آمبرلا» دیده می شود. خود فایل روی دیسک دست نمی خورد و نام
-  /// واقعی اش در بخش «مسیر» می آید، چون همان چیزی است که کاربر باید در
-  /// Task Manager پیدا کند.
   String get label {
     if (name.isEmpty) {
       return 'پردازش با شناسه ${Fa.num(pid)}';

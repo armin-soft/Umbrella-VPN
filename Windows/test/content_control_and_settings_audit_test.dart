@@ -165,18 +165,15 @@ void main() {
       expect(state.normalizedCustomDomains, <String>['foo.com', 'baz.net', 'qux.io']);
       expect(state.enabled, isTrue);
 
-      // حذف همه دامنه ها در نبود دسته فعال، کنترل محتوا را خودکار خاموش می کند.
       final FilterSettings cleared = state.clearCustomDomains();
       expect(cleared.normalizedCustomDomains, isEmpty);
       expect(cleared.enabled, isFalse);
 
-      // حذف همه دامنه ها در حضور دسته فعال، دسته را روشن نگه می دارد.
       final FilterSettings withCat = state.toggleCategory('adult').clearCustomDomains();
       expect(withCat.enabled, isTrue);
       expect(withCat.activeBotCategories, <String>['adult']);
       expect(withCat.normalizedCustomDomains, isEmpty);
 
-      // سقف ۲۰۰ دامنه
       final List<String> many = List<String>.generate(215, (int i) => 'site-$i.example');
       final capRes = FilterSettings.empty.addCustomDomains(many);
       expect(capRes.added, hasLength(FilterSettings.maxCustomDomains));
@@ -319,7 +316,6 @@ void main() {
         );
       }
 
-      // سایت های سالم و پرکاربرد هرگز نباید به اشتباه مسدود شوند (صفر مثبت کاذب).
       for (final String safe in <String>[
         'google.com',
         'www.google.com',
@@ -413,7 +409,6 @@ void main() {
         gamblingRules.any((r) => r.containsKey('domain_regex')),
         isTrue,
       );
-      // Every category rule uses a single matcher so sing-box OR-matches safely.
       for (final Map<String, dynamic> r in <Map<String, dynamic>>[...adultRules, ...gamblingRules]) {
         final int matchers = <String>[
           'domain_suffix',
@@ -465,8 +460,6 @@ void main() {
       expect(regionDump, contains('geosite-ir.srs'));
       expect(regionDump, contains('geoip-ir.srs'));
 
-      // Turning ads off must remove only ads rules; phishing/malware/cryptominer
-      // protection remains in the independent security rule set.
       final Map<String, dynamic> withoutAdsSettings = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,
@@ -621,9 +614,6 @@ void main() {
       final int lanIdx = rules.indexWhere((Map<String, dynamic> r) => r['ip_is_private'] == true);
       final int resolveIdx = rules.indexWhere((Map<String, dynamic> r) => r['action'] == 'resolve');
       final int blockIdx = rules.indexWhere((Map<String, dynamic> r) => r['action'] == 'reject');
-      // ترتیب دقیق در مسیر route:
-      // sniff -> hijack-dns -> resolve (برای فعال شدن قوانین IP و شبکه محلی)
-      // -> قوانین مسدودسازی و برنامه ها -> bypass-lan (ip_is_private -> direct)
       expect(resolveIdx, greaterThan(hijackIdx));
       expect(lanIdx, greaterThan(hijackIdx));
       expect(blockIdx, greaterThan(hijackIdx));
@@ -659,7 +649,6 @@ void main() {
       expect((wsTls['tls_tricks'] as Map<String, dynamic>)['padding_mode'], 'random');
       expect((wsTls['utls'] as Map<String, dynamic>)['fingerprint'], 'firefox');
 
-      // Reality و direct هرگز دست کاری نمی شوند.
       final Map<String, dynamic> reality =
           outbounds.firstWhere((Map<String, dynamic> o) => o['tag'] == 'reality-node');
       expect(reality.containsKey('tls_fragment'), isFalse);
@@ -747,7 +736,6 @@ void main() {
         final Map<String, String> targets = <String, String>{
           'http://127.0.0.1:${proxy.port}/generate_204': '',
         };
-        // بدون رمز باید رد شود.
         expect(
           await VerifiedProbe.check(
             proxyPort: proxy.port,
@@ -756,7 +744,6 @@ void main() {
           ),
           isFalse,
         );
-        // با رمز صحیح باید موفق شود.
         expect(
           await VerifiedProbe.check(
             proxyPort: proxy.port,
@@ -917,7 +904,6 @@ void main() {
       expect(find.text('کنترل محتوا'), findsOneWidget);
       expect(find.text('دامنه های سفارشی مسدودشده'), findsOneWidget);
 
-      // ورودی نامعتبر باید پیام خطای فارسی نمایش دهد و ذخیره نشود.
       await tester.enterText(
         find.byKey(const ValueKey<String>('content-filter-domain-input')),
         '192.168.1.1',
@@ -927,7 +913,6 @@ void main() {
       expect(auth.saveCalls, 0);
       expect(find.textContaining('دامنه معتبر نیست'), findsOneWidget);
 
-      // افزودن هم زمان دو دامنه (یکی با پروتکل و مسیر)
       await tester.enterText(
         find.byKey(const ValueKey<String>('content-filter-domain-input')),
         'https://www.Example-Bad.com/ads, second-bad.org',
@@ -941,12 +926,10 @@ void main() {
       expect(find.byKey(const ValueKey<String>('custom-domain-example-bad.com')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('custom-domain-second-bad.org')), findsOneWidget);
 
-      // حذف تکی دامنه اول
       await tester.tap(find.byKey(const ValueKey<String>('delete-domain-example-bad.com')));
       await tester.pump();
       expect(auth.filter.normalizedCustomDomains, <String>['second-bad.org']);
 
-      // افزودن دامنه دیگر و حذف همه با دیالوگ تایید
       await tester.enterText(
         find.byKey(const ValueKey<String>('content-filter-domain-input')),
         'third-bad.net',

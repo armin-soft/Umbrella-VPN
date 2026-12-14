@@ -43,8 +43,6 @@ bool TrayIcon::Create(EventCallback callback) {
   klass.lpszClassName = kWindowClass;
   RegisterClassExW(&klass);
 
-  // A real (never shown) top level window instead of a message-only one: the
-  // shell only delivers tray callbacks reliably to ordinary windows.
   window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kWindowClass, L"Umbrella",
                             WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                             GetModuleHandleW(nullptr), this);
@@ -100,15 +98,9 @@ bool TrayIcon::SetIconFromFile(const std::string& ico_path) {
     balloon = static_cast<HICON>(
         LoadImageW(nullptr, path.c_str(), IMAGE_ICON, 32, 32, LR_LOADFROMFILE));
   }
-  // No usable file (missing asset in a stripped install): take the icon that
-  // is embedded in our own executable. This is what makes the tray icon show
-  // the umbrella instead of the generic Windows application icon.
   if (icon == nullptr) {
     wchar_t exe[MAX_PATH] = {0};
     if (GetModuleFileNameW(nullptr, exe, MAX_PATH) == 0) return false;
-    // First icon of our own executable: the small frame is 16x16 for the
-    // tray, the big one is 32x32 for the balloon. (`large`/`small` cannot be
-    // used as names: they are macros in rpcndr.h.)
     HICON big_frame = nullptr;
     HICON tray_frame = nullptr;
     if (ExtractIconExW(exe, 0, &big_frame, &tray_frame, 1) == 0) return false;
@@ -128,17 +120,12 @@ bool TrayIcon::SetIconFromFile(const std::string& ico_path) {
   balloon_icon_ = balloon;
   owns_icon_ = true;
   data_.hIcon = icon;
-  // The window icon and the taskbar button use the same image, so the app has
-  // one identity everywhere. It used to be whatever the runner embedded, which
-  // in the installed build could be the generic Flutter icon.
   if (window_ != nullptr) {
-    // Large frame for the taskbar/Alt-Tab, small frame for the title bar.
     SendMessageW(window_, WM_SETICON, ICON_BIG,
                  reinterpret_cast<LPARAM>(balloon != nullptr ? balloon : icon));
     SendMessageW(window_, WM_SETICON, ICON_SMALL,
                  reinterpret_cast<LPARAM>(icon));
   }
-  // NIF_TIP too, so the hover text survives an icon change.
   data_.uFlags = NIF_ICON | NIF_TIP;
   return Shell_NotifyIconW(NIM_MODIFY, &data_) != FALSE;
 }
@@ -147,7 +134,6 @@ bool TrayIcon::SetTooltip(const std::string& text) {
   if (!icon_added_) return false;
   std::wstring wide = ToWide(text);
   wcsncpy_s(data_.szTip, wide.c_str(), _TRUNCATE);
-  // NIF_ICON too: a tooltip-only update would drop the tray icon.
   data_.uFlags = NIF_TIP | NIF_ICON;
   return Shell_NotifyIconW(NIM_MODIFY, &data_) != FALSE;
 }
@@ -164,23 +150,9 @@ bool TrayIcon::SetMenuLabels(const std::string& connect_label,
 bool TrayIcon::ShowBalloon(const std::string& title, const std::string& body,
                            bool warning) {
   if (!icon_added_) return false;
-  // Keep the icon and tooltip in this update: NIM_MODIFY replaces whatever
-  // uFlags names, so a balloon-only update would blank the tray icon.
   data_.uFlags = NIF_INFO | NIF_ICON | NIF_TIP;
-  // NIIF_USER makes Windows draw *our* icon in the balloon. Two traps used to
-  // leave it empty:
-  //   * NIIF_INFO (the "i" bubble) ignores hBalloonIcon entirely, so the app
-  //     icon could never appear;
-  //   * NIIF_USER without a valid 32x32 HICON draws nothing at all.
-  // `LoadImageW(..., LR_DEFAULTSIZE)` returns the 32x32 frame the shell wants,
-  // but if the .ico could not be read the tray icon is still IDI_APPLICATION.
-  // In that case fall back to the plain information icon so the balloon is
-  // never iconless.
   const bool have_app_icon = owns_icon_ && data_.hIcon != nullptr;
   if (have_app_icon) {
-    // NIIF_USER must be paired with NIIF_LARGE_ICON and a 32x32 icon, which is
-    // exactly what LoadImageW(LR_DEFAULTSIZE) returns. It cannot be ORed with
-    // NIIF_INFO/NIIF_WARNING: those bits select a different icon shape.
     data_.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
     data_.hBalloonIcon =
         balloon_icon_ != nullptr ? balloon_icon_ : data_.hIcon;
@@ -195,7 +167,6 @@ bool TrayIcon::ShowBalloon(const std::string& title, const std::string& body,
   wcsncpy_s(data_.szInfo, ToWide(body).c_str(), _TRUNCATE);
   data_.uTimeout = 10000;
   const bool shown = Shell_NotifyIconW(NIM_MODIFY, &data_) != FALSE;
-  // Leave the struct ready for the next icon or tooltip update.
   data_.uFlags = NIF_ICON | NIF_TIP;
   data_.dwInfoFlags = 0;
   data_.hBalloonIcon = nullptr;

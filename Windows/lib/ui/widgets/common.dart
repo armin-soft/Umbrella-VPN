@@ -9,7 +9,6 @@ import '../../core/theme.dart';
 import '../../platform/services.dart';
 import '../../state/motion_controller.dart';
 
-/// ابزار خواندن/گوش دادن ایمن به Providerهای اختیاری بدون از دست رفتن انطباق نوع غیر-nullable.
 extension OptionalProviderContext on BuildContext {
   T? maybeRead<T extends Object>() {
     try {
@@ -28,7 +27,6 @@ extension OptionalProviderContext on BuildContext {
   }
 }
 
-/// Optional in isolated tests; audio failures must not block the action.
 void playUiClick(BuildContext context) {
   final SoundService? sound = context.read<SoundService?>();
   if (sound != null && sound.enabled) {
@@ -39,11 +37,9 @@ void playUiClick(BuildContext context) {
 VoidCallback? _withClick(BuildContext context, VoidCallback? action) =>
     action == null ? null : () { playUiClick(context); action(); };
 
-/// تزریق صدای کلیک استاندارد به رویدادهای بدون مقدار (مانند دکمه و کارت).
 VoidCallback? withUiClick(BuildContext context, VoidCallback? action) =>
     _withClick(context, action);
 
-/// تزریق صدای کلیک استاندارد به رویدادهای دارای مقدار (مانند سوئیچ و چیپ).
 ValueChanged<T>? withUiClickValue<T>(
   BuildContext context,
   ValueChanged<T>? action,
@@ -55,7 +51,6 @@ ValueChanged<T>? withUiClickValue<T>(
             action(value);
           };
 
-/// کارت شیشه ای پایه همه بخش ها.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -121,7 +116,6 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// دکمه اصلی با گرادیان برند.
 class GradientButton extends StatelessWidget {
   const GradientButton({
     super.key,
@@ -203,8 +197,6 @@ class GradientButton extends StatelessWidget {
                 Fa.num(label),
                 maxLines: 1,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      // دکمه کم رنگ (tone) رنگ روشن دارد؛ متن سفید روی آن
-                      // خوانده نمی شود.
                       color: !active ? colors.textSecondary : foreground,
                       fontWeight: FontWeight.w800,
                     ),
@@ -230,7 +222,6 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// پس زمینه مشترک صفحه های مدیریتی؛ اتصال عمداً ظاهر مستقل خود را دارد.
 class MenuPageBackdrop extends StatelessWidget {
   const MenuPageBackdrop({super.key, required this.child});
 
@@ -291,10 +282,6 @@ class MenuPageBackdrop extends StatelessWidget {
   }
 }
 
-/// سربرگ یکدست و حرفه ای منوها: نشان صفحه، مسیر، عنوان، توضیح و عملیات.
-///
-/// اتصال از قاب هویتی خودش استفاده می کند؛ این قطعه فقط برای منوهای مدیریتی
-/// به کار می رود تا همه آن ها وزن بصری، فاصله و سلسله مراتب یکسان داشته باشند.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -837,7 +824,6 @@ class InfoRow extends StatelessWidget {
   final Widget? trailing;
   final bool ltr;
 
-  /// Keeps copyable addresses and identifiers byte-for-byte unchanged.
   final bool technicalValue;
   final bool tooltip;
   final bool stacked;
@@ -983,7 +969,6 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// حلقه مصرف با گرادیان برند.
 class UsageRing extends StatelessWidget {
   const UsageRing({
     super.key,
@@ -1098,7 +1083,6 @@ class _RingPainter extends CustomPainter {
       old.percent != percent || old.color != color;
 }
 
-/// لوگوی وضعیت اتصال با هاله تنفس.
 class StatusOrb extends StatefulWidget {
   const StatusOrb({
     super.key,
@@ -1207,8 +1191,6 @@ class _StatusOrbState extends State<StatusOrb>
                   ),
                 ),
               ClipOval(
-                // بارگذاری تصویر وضعیت هرگز نباید با خاموش شدن تیکر پس زمینه
-                // متوقف شود (حتی اگر وضعیت در حالت کوچک شده در سینی عوض شود).
                 child: TickerMode(
                   enabled: true,
                   child: Image.asset(
@@ -1473,7 +1455,6 @@ class ToggleRow extends StatelessWidget {
   }
 }
 
-/// گزینه استاندارد فهرست بازشوی دسکتاپ.
 class SelectOption<T> {
   const SelectOption({
     required this.value,
@@ -1490,7 +1471,6 @@ class SelectOption<T> {
   final bool enabled;
 }
 
-/// کنترل انتخاب بازشوی استاندارد ویندوز (متصل به خود فیلد، بدون پنجره وسط صفحه).
 class AnchoredSelectField<T> extends StatefulWidget {
   const AnchoredSelectField({
     super.key,
@@ -1905,12 +1885,6 @@ class IconAction extends StatelessWidget {
   }
 }
 
-/// دو ستون که در پنجره باریک زیر هم می روند.
-///
-/// صفحه های دستگاه، حساب و تنظیمات همه یک `Row` با دو `Expanded` داشتند؛ در
-/// پنجره باریک یا بزرگ شده ویندوز، ستون ها آن قدر تنگ می شدند که متن ها روی
-/// هم می افتادند. این ویجت با `LayoutBuilder` عرض واقعی را می سنجد و زیر
-/// [breakpoint] چیدمان را عمودی می کند.
 class ResponsiveColumns extends StatelessWidget {
   const ResponsiveColumns({
     super.key,

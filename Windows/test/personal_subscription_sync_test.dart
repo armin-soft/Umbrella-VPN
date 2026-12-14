@@ -234,7 +234,6 @@ void main() {
     );
 
     try {
-      // ۱. تلاش اول در قطعی شبکه: هیچ منبع عمومی یا رایگانی بارگذاری نمی شود.
       await subs.syncPersonal();
       expect(h.vpn.nodes, isEmpty);
       expect(subs.sources, hasLength(4));
@@ -244,8 +243,6 @@ void main() {
         '${AppConfig.subscriptionBaseUrl}$userUuid/sub/',
       );
 
-      // ۲. پس از وصل شدن اینترنت، همان منبع شخصی کاربر بدون گیر کردن در حالت
-      // «منابع عمومی» به درستی دریافت و به روز می شود.
       subHttp.shouldFail = false;
       await subs.syncPersonal();
       expect(h.vpn.nodes, hasLength(2));
@@ -303,7 +300,6 @@ void main() {
     );
 
     try {
-      // چند فراخوانی هم زمان در یک درخواست واحد ادغام می شوند.
       await Future.wait(<Future<void>>[
         subs.syncPersonal(),
         subs.syncPersonal(),
@@ -347,7 +343,6 @@ void main() {
         isTrue,
       );
 
-      // پس از خروج از حساب، تمام سرورها و منابع پاک می شوند.
       await h.auth.signOut(callServer: false);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(subs.sources, isEmpty);
@@ -410,8 +405,6 @@ void main() {
 
   group('جلوگیری از حلقه قطع و وصل خودکار هنگام فعال بودن تونل', () {
     test('isUntunneledExitIp آی پی خارجی تاییدشده هسته را هرگز نشت تلقی نمی کند', () {
-      // وقتی `_realIp` به دلیل فیلترشکن قبلی با آی پی سرور خارجی برابر باشد،
-      // پایش داخلی هسته یا کد کشور خارجی نباید باعث قطع و وصل تونل شود.
       expect(
         VpnController.isUntunneledExitIp(
           exitIp: '91.107.12.34',
@@ -453,7 +446,6 @@ void main() {
         isFalse,
       );
 
-      // نشت واقعی آی پی ایران همچنان به درستی شناسایی می شود.
       expect(
         VpnController.isUntunneledExitIp(
           exitIp: '5.120.10.20',

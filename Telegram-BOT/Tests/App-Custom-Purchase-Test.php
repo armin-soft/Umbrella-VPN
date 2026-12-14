@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Execute the production subscription methods against controlled external dependencies.
 final class BotConfig {
 public static float $rate = 1000;
 public static function getCustomDayRate(): float { return self::$rate; }

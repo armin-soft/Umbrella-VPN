@@ -75,7 +75,6 @@ $Host = parse_url($Url, PHP_URL_HOST);
 return is_string($Host) && $Host !== '' ? strtolower($Host) : 'unknown';
 }
 
-// Official v4 error list: https://www.zarinpal.com/docs/paymentGateway/errorList.html
 public static function errorMessage(int $Code): string {
 return match ($Code) {
 -9 => 'خطای اعتبارسنجی پارامترها: مرچنت، آدرس بازگشت، توضیحات، مبلغ یا کد معرف را بررسی کنید.',
@@ -128,7 +127,6 @@ return $Rial > 0 ? $Rial : null;
 }
 
 public static function validAuthority(string $Authority): bool {
-// Do not silently strip or rewrite an authority supplied by the provider.
 return preg_match('/^[AS][A-Za-z0-9]{35}$/D', $Authority) === 1;
 }
 
@@ -139,7 +137,6 @@ return null;
 }
 
 private static function failure(int $Code, string $Kind, string $Operation, int $Http = 0, ?int $ProviderCode = null): array {
-// Never log raw response bodies, card information, merchant IDs or callback queries.
 if ($Code !== self::CODE_NOT_PAID || $Kind !== 'api') {
 error_log('[Umbrella-Bot][Zarinpal] ' . $Operation . ' failed | kind=' . $Kind . ' | code ' . $Code . ' | HTTP=' . $Http . ($ProviderCode !== null ? ' | provider code ' . $ProviderCode : ''));
 }
@@ -179,7 +176,6 @@ if (!(is_int($Ref) || is_string($Ref)) || !preg_match('/^[1-9][0-9]*$/D', (strin
 return ['Ok' => true, 'Code' => $Code, 'Data' => $Data, 'RefId' => (string)($Data['ref_id'] ?? ''), 'CardPan' => (string)($Data['card_pan'] ?? '')];
 }
 
-/** Quote the gross amount that leaves the requested net amount after the merchant fee. */
 public static function calculateFee(float $Amount_Toman): array {
 $Rial = self::rial($Amount_Toman);
 if ($Rial === null || $Rial < 1000 || !self::isConfigured()) return self::failure(-1002, 'validation', 'feeCalculation');
@@ -197,8 +193,6 @@ $Fee = self::integer($Data['fee'] ?? null);
 $Suggested = self::integer($Data['suggested_amount'] ?? null);
 if ($Original !== $Rial || $Fee === null || $Fee < 0 || $Suggested === null
 || $Suggested < $Rial || $Suggested > 1000000000 || $Fee > $Suggested - $Rial) return self::failure(-1004, 'protocol', 'feeCalculation');
-// suggested_amount includes the effect of charging fees on the gross amount itself.
-// The buyer surcharge is NOT simply the quoted fee on the original net amount.
 return ['Ok' => true, 'Original_Rial' => $Rial, 'Final_Rial' => $Suggested,
 'Original_Amount' => $Rial / 10, 'Final' => $Suggested / 10, 'Fee' => ($Suggested - $Rial) / 10,
 'Fee_Type' => 'Merchant'];
@@ -219,14 +213,12 @@ if (!$Quote['Ok']) { self::$RequestError = $Quote; return null; }
 $Rial = $Quote['Final_Rial'];
 $Payload = ['merchant_id' => Environment::getZarinpalMerchantId(), 'amount' => $Rial, 'currency' => 'IRR', 'callback_url' => $Call_Back_Url, 'description' => $Description];
 if ($Phone_Number !== '') $Payload['metadata'] = ['mobile' => $Phone_Number];
-// Never retry request automatically: a lost response may already have created an order.
 try { $Response = HttpClient::post(self::requestUrl(), $Payload, ['Content-Type' => 'application/json; charset=utf-8', 'Accept' => 'application/json']); }
 catch (Throwable) { self::$RequestError = self::failure(-1000, 'transport', 'request'); return null; }
 $Result = self::parse($Response, 'request');
 if (!$Result['Ok']) { self::$RequestError = $Result; return null; }
 $Data = $Result['Data'];
 $Authority = $Data['authority'];
-// Recheck the terminal mode and actual fee on the final request, not only the quote.
 if (($Data['fee_type'] ?? '') !== 'Merchant') {
 self::$RequestError = self::failure(-1003, 'configuration', 'request'); return null;
 }

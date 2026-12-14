@@ -3,8 +3,6 @@ import 'dart:io';
 
 import '../core/persian.dart';
 
-/// نوع دقیق خطای دریافت اشتراک یا منبع شبکه برای راهنمایی روشن کاربر بدون
-/// افشای نشانی یا توکن اشتراک.
 enum DownloadProblemType {
   serverError,
   notFound,
@@ -22,7 +20,6 @@ enum DownloadProblemType {
   unknown,
 }
 
-/// دسته بندی یکپارچه خطاهای دریافت اشتراک (از مسیر WinHTTP، سوکت دارت یا هسته).
 class DownloadProblem {
   const DownloadProblem({
     required this.type,
@@ -40,7 +37,6 @@ class DownloadProblem {
 
   String get messageFa => '$titleFa؛ $hintFa';
 
-  /// نگاشت مستقیم کد `FetchUrlError` هسته (`0..9` در قرارداد Core).
   static DownloadProblem fromCoreError(int code, {int? statusCode}) {
     switch (code) {
       case 1: // timeout
@@ -104,7 +100,6 @@ class DownloadProblem {
     }
   }
 
-  /// نگاشت خطاهای HTTP، کدهای WinHTTP و استثناهای شبکه.
   static DownloadProblem fromStatusOrSignal({
     int? statusCode,
     int winError = 0,
@@ -165,7 +160,6 @@ class DownloadProblem {
       }
     }
 
-    // کدهای رایج خطای WinHTTP ویندوز (`winhttp.h`)
     switch (winError) {
       case 12002: // ERROR_WINHTTP_TIMEOUT
         timedOut = true;

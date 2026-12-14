@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Production flows and Context, with no network or database access.
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 final class Environment {
 public static function getAdminUserId(): int { return 99; }
@@ -171,12 +170,9 @@ check(count(Repository::$Messages) === $Before + 4, 'dispatcher accepts captionl
 TelegramClient::$Calls = [];
 $Route->invoke(null, ctx(1, ['poll' => ['question' => 'unsupported']]));
 check(str_contains(end(TelegramClient::$Calls)[1]['text'], 'قابل ثبت'), 'unsupported input receives explicit guidance');
-// The saved description survives an additional captionless file.
 Repository::$Sessions[1] = ['Flow' => 'user:ticket_category', 'Ticket_Subject' => 'test', 'Ticket_Description' => 'original text'];
 UserFlow::ticketDescriptionInput(ctx(1, ['document' => ['file_id' => 'extra']]), '');
 check(Repository::$Sessions[1]['Ticket_Description'] === 'original text', 'additional attachments do not erase the draft description');
-// Dispatcher must inspect media captions, retain the admin exemption, and not
-// announce a permanent block when persistence failed.
 final class BotConfig { public static function getSupportUrl(): string { return 'https://example.test/support'; } }
 Helper::$Profane = true;
 Repository::$FailBlocking = false;

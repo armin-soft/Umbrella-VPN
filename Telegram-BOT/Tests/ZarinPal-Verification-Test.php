@@ -121,7 +121,6 @@ $Repo = file_get_contents(__DIR__.'/../Core/Storage/Repository.php');
 check(str_contains($Repo, '`Pending_Custom_Plan` = NULL WHERE `Telegram_ID` = ? AND `Pending_Payment` = ?'), 'production atomic claim clears only matched order fields');
 $Index = file_get_contents(__DIR__.'/../index.php');
 check(str_contains($Index, "handleGatewayCallback(\$User_ID, \$Status, (string)\$_GET['Authority'])"), 'real callback passes authority for matching');
-// Every code published in the gateway error-list table has an explicit mapping.
 $Codes = [-9,-10,-11,-12,-13,-14,-15,-16,-17,-18,-19,-40,-41,-50,-51,-52,-53,-54,-55,-60,-61,-62,-63];
 $Authority = 'S' . str_repeat('1',35);
 foreach ($Codes as $Code) {

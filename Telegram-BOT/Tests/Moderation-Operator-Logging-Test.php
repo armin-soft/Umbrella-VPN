@@ -44,7 +44,6 @@ check(Helper::detectOperator($Input) === $Name, 'carrier allocation ' . $Input);
 foreach (['0931' => 'اسپادان', '0932' => 'تالیا', '0934' => 'کیش'] as $Prefix => $Carrier) check(Helper::detectOperator($Prefix.'1234567') === $Carrier, 'other carrier not falsely IranCell');
 foreach (['0924','0925','0926','0927','0928','0929','0906','0998','0999'] as $Prefix) check(Helper::detectOperator($Prefix.'1234567') === 'ناشناخته', 'unverified block not guessed');
 foreach (['', '0912123456', '091212345678', '+9891212345678', '+4409121234567', 'abc09121234567', '0912foo1234567', '09+121234567', '++989121234567', '+9809121234567', '09121234567 / 09351234567', '02112345678'] as $Input) check(!Helper::validatePhone($Input) && Helper::detectOperator($Input) === 'نامعتبر', 'invalid phone rejected: ' . $Input);
-// Production Repository/Scheduler/Webhook classes with only DB and Telegram stubbed.
 final class Database {
 public static array $Settings = [], $Groups = [];
 public static bool $Fail = false;
@@ -137,7 +136,6 @@ $Report = Scheduler::diagnoseNightly();
 $Logged = file_get_contents($Log);
 check(str_contains($Logged, 'Server liveUsers failed') && str_contains($Logged, 'Eligible query failed'), 'both genuine failures remain in error_log');
 check(!str_contains($Logged, 'ReportTime') && !str_contains($Logged, 'Administrator'), 'diagnostic details stay out of error_log');
-// Simulate a missing dictionary without changing production resource files.
 $Source = file_get_contents(dirname(__DIR__) . '/Core/Support/Helper.php');
 $Source = substr($Source, strpos($Source, 'final class Helper {'));
 $Source = str_replace('final class Helper {', 'final class FallbackHelper {', $Source);

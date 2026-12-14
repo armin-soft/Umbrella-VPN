@@ -308,7 +308,6 @@ void main() {
     Brightness currentBrightness() =>
         Theme.of(tester.element(find.text('آزمایش تم'))).brightness;
 
-    // Rapid consecutive taps: every single tap must flip brightness on the very next frame.
     for (int i = 0; i < 4; i++) {
       final Brightness before = currentBrightness();
       final IconData expectedIcon = before == Brightness.dark
@@ -341,7 +340,6 @@ void main() {
       sentAt: DateTime.utc(2026, 11, 16, 12),
     );
 
-    // 1. Initial delivery brings n1 & n2 sorted newest-first.
     final step1 = AuthController.mergeNotificationHistory(
       existing: const <AppNotification>[],
       incoming: <AppNotification>[n1, n2],
@@ -353,7 +351,6 @@ void main() {
       announced.add(item.identityKey);
     }
 
-    // 2. Subsequent poll (or opening the bell dialog) returns [] — previous items MUST remain.
     final step2 = AuthController.mergeNotificationHistory(
       existing: step1.merged,
       incoming: const <AppNotification>[],
@@ -362,7 +359,6 @@ void main() {
     expect(step2.merged.map((AppNotification e) => e.id).toList(), <int>[11, 10]);
     expect(step2.fresh, isEmpty);
 
-    // 3. Mark n2 as read, then receive brand-new n3 + historical delivered n0 + stale revoke notice.
     final List<AppNotification> afterRead = <AppNotification>[
       step2.merged[0].copyWith(read: true),
       step2.merged[1],
@@ -405,7 +401,6 @@ void main() {
       step3.merged.map((AppNotification e) => e.id).toList(),
       <int>[12, 11, 10, 5],
     );
-    // Only brand-new n3 triggers sound/balloon; recovered n0Old is marked read silently.
     expect(step3.fresh.map((AppNotification e) => e.id).toList(), <int>[12]);
     expect(step3.merged.firstWhere((AppNotification e) => e.id == 12).read, isFalse);
     expect(step3.merged.firstWhere((AppNotification e) => e.id == 11).read, isTrue);
@@ -454,7 +449,6 @@ void main() {
       );
     }
 
-    // 1. Short scrollable page (like DevicePage / AboutPage).
     await tester.pumpWidget(shellFrame(
       SingleChildScrollView(
         padding: AppMetrics.pagePadding,
@@ -484,7 +478,6 @@ void main() {
     final Rect shortContent =
         tester.getRect(find.byKey(const ValueKey<String>('content')));
 
-    // 2. Tall scrollable page without header actions (like SettingsPage).
     await tester.pumpWidget(shellFrame(
       const SingleChildScrollView(
         padding: AppMetrics.pagePadding,
@@ -512,7 +505,6 @@ void main() {
     final Rect tallContent =
         tester.getRect(find.byKey(const ValueKey<String>('content')));
 
-    // 3. Fixed full-height page (like LogsPage).
     await tester.pumpWidget(shellFrame(
       const Padding(
         padding: AppMetrics.pagePadding,
@@ -574,7 +566,6 @@ void main() {
   });
 
   test('AppLogger.redact strips server hosts, ports, protocols, IPs and subscription URLs', () {
-    // 1. Exact server disclosure line reported by user (mixed case + Persian port).
     final String serverLine = AppLogger.redact(
       'اتصال به سرور آمبرلا (خودکار) tls httpupgrade CDN vmess (proXY.UMBReLla-serVER.IR:۴۴۳)',
     );
@@ -587,7 +578,6 @@ void main() {
     expect(serverLine.toLowerCase(), isNot(contains('tls')));
     expect(serverLine.toLowerCase(), isNot(contains('cdn')));
 
-    // 2. Full subscription URL and ClientException leaking /sub/ token + UUID.
     final String subError = AppLogger.redact(
       'ClientException: Failed host lookup: user.umbrella-server.ir, '
       'uri=https://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/sub/',
@@ -598,7 +588,6 @@ void main() {
     expect(subError, isNot(contains('9b9d9f5d')));
     expect(subError, isNot(contains('/sub/')));
 
-    // 3. Raw proxy links and core outbound logs with server domain and IP.
     AppLogger.instance.clear();
     AppLogger.instance.add(
       'vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@edge.example.ir:2053?type=ws&security=tls#Node1',
@@ -620,7 +609,6 @@ void main() {
     expect(exported, isNot(contains('8443')));
     expect(exported, isNot(contains('2053')));
     expect(exported, isNot(contains('9b9d9f5d')));
-    // Local loopback & harmless binary/status lines stay intact.
     expect(exported, contains('127.0.0.1:12334'));
     final String localReady = AppLogger.redact(
       r'هسته آمبرلا آماده است: C:\Program Files\Umbrella\UmbrellaCoreEngine.exe',

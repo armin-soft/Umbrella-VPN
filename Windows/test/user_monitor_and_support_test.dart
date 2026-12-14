@@ -109,7 +109,6 @@ void main() {
       resolvedLabels: const <String, String>{'Telegram.exe': 'Telegram Desktop'},
       requireForeground: false,
     );
-    // Repeated poll of same connection only adds byte delta without inflating hits.
     buf.recordConnections(<CoreActivitySample>[
       const CoreActivitySample(
         id: 'conn-1',
@@ -290,7 +289,6 @@ void main() {
       foregroundProcess: foregroundChrome,
       requireForeground: true,
     );
-    // Do not consume a connection ID before its traffic reaches the 1 KiB threshold.
     buf.recordConnections(
       const <CoreActivitySample>[
         CoreActivitySample(
@@ -484,7 +482,6 @@ void main() {
       <String>['v1', 'awg1', 'wg1', 'm1', 'em1'],
     );
 
-    // When personal subscription is empty, auto falls back to emergency.
     final List<VpnNode> fallbackOnly = VpnController.buildAutoCandidates(
       personalNodes: const <VpnNode>[],
       emergencyNodes: <VpnNode>[em],
@@ -499,7 +496,6 @@ void main() {
     );
     expect(fallbackOnly.map((VpnNode n) => n.id).toList(), <String>['em1']);
 
-    // Emergency-only session never leaks personal nodes.
     final List<VpnNode> emOnly = VpnController.buildAutoCandidates(
       personalNodes: <VpnNode>[vless, wg],
       emergencyNodes: <VpnNode>[em],
@@ -515,7 +511,6 @@ void main() {
     expect(emOnly.map((VpnNode n) => n.id).toList(), <String>['em1']);
     expect(const AppSettings().autoFailover, isTrue);
 
-    // Failed pool promotes healthy DirectProfile nodes to stage 0 immediately.
     final NodeBalancer failedPoolBalancer = NodeBalancer()..markFailed('v1');
     final List<VpnNode> promoted = VpnController.buildAutoCandidates(
       personalNodes: <VpnNode>[vless, wg, awg, mieru],

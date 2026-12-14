@@ -16,8 +16,6 @@ import 'common.dart';
 
 enum ShareTargetPlatform { android, windows }
 
-/// پنجره یکسان اشتراک گذاری برنامه: نمایش بارکد (QR) و لینک مستقیم دانلود
-/// برای نسخه های اندروید و ویندوز با امکان کپی فوری و باز کردن لینک.
 class ShareAppDialog extends StatefulWidget {
   const ShareAppDialog({
     super.key,

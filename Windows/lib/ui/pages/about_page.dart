@@ -11,8 +11,6 @@ import '../../data/gateway_client.dart';
 import '../widgets/common.dart';
 import '../widgets/telegram_channel_dialog.dart';
 
-/// صفحه «درباره»: معرفی برنامه، راه های ارتباطی و بررسی درگاه سرویس با ساختار
-/// کاملاً یکدست با منوهای دستگاه من، حساب من و تنظیمات.
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
@@ -33,7 +31,6 @@ class AboutPage extends StatelessWidget {
           ),
           const SizedBox(height: AppMetrics.space4),
 
-          // ── دو کارت هم اندازه و هم تراز: ارتباط و پشتیبانی | نسخه و بررسی ──
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final Widget developer = _DeveloperCard(colors: colors);
@@ -66,7 +63,6 @@ class AboutPage extends StatelessWidget {
   }
 }
 
-/// کارت توسعه دهنده و راه های رسمی ارتباط و پشتیبانی.
 class _DeveloperCard extends StatelessWidget {
   const _DeveloperCard({required this.colors});
 
@@ -133,7 +129,6 @@ class _DeveloperCard extends StatelessWidget {
   }
 }
 
-/// کارت مشخصات انتشار و بررسی دسترسی به درگاه سرویس.
 class _AccessCheckCard extends StatelessWidget {
   const _AccessCheckCard({required this.colors});
 

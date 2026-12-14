@@ -88,8 +88,6 @@ $Migrations = [
 ['table' => 'Subscription_Logs', 'column' => 'Actor_ID', 'definition' => 'BIGINT NULL'],
 ];
 
-// همه ستون ها با یک پرس وجو خوانده می شوند تا هر آپدیت تلگرام چند ده
-// پرس وجوی اضافه به information_schema نزند.
 $Existing = [];
 
 try {
@@ -123,7 +121,6 @@ error_log("[Umbrella-Bot][Schema-Migration] Failed to add column {$Table}.{$Colu
 }
 
 self::upgradeSmsTemplates();
-// The desktop app's tables: additive only, so an existing install is safe.
 AppSchema::ensureInstalled();
 self::migrateTicketCategoryEnum();
 self::migrateSessionTicketColumns();
@@ -494,10 +491,6 @@ return '🔴خاموش';
 return '🟢روشن';
 }
 
-/**
- * تعمیر یک باره کدگذاری utf8mb4 و پاکسازی تمام رشته های به هم ریخته قدیمی
- * (از جمله مقدار پیش فرض ستون SMS_Logs.Status و کلید Robot_Status در Settings).
- */
 private static function migrateUtf8AndMojibake(): void {
 if ((string)self::safeSetting('Utf8_Mojibake_Migration_v1') === '1') return;
 

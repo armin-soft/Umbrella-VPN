@@ -1,10 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * آزمون جامع سلامت کدگذاری UTF-8 و بازگردانی متن های به هم ریخته (Mojibake)
- * در تمام فایل های Telegram-BOT، اسکیمای دیتابیس، مهاجرت خودکار و خروجی ربات.
- */
 
 $Root = dirname(__DIR__);
 require_once $Root . '/Core/Support/Helper.php';
@@ -19,7 +15,6 @@ $Failures[] = $Label;
 }
 }
 
-/** شبیه ساز دقیق خرابی UTF-8 در کدگذاری Windows-1252 / latin1 مای اس کیو ال */
 function toCp1252Mojibake(string $Utf8): string {
 $Ext = [
 0x80 => "\u{20AC}", 0x82 => "\u{201A}", 0x83 => "\u{0192}", 0x84 => "\u{201E}",
@@ -48,7 +43,6 @@ $Out .= chr(0xC0 | ($B >> 6)) . chr(0x80 | ($B & 0x3F));
 return $Out;
 }
 
-/** شبیه ساز دقیق خرابی UTF-8 در ISO-8859-1 خالص */
 function toLatin1Mojibake(string $Utf8): string {
 $Out = '';
 $Len = strlen($Utf8);
@@ -61,7 +55,6 @@ $Out .= $B < 0x80 ? chr($B) : (chr(0xC0 | ($B >> 6)) . chr(0x80 | ($B & 0x3F)));
 return $Out;
 }
 
-// ۱) اسکن کامل تمام فایل های متنی پوشه Telegram-BOT
 $Scanned = 0;
 $Iterator = new RecursiveIteratorIterator(
 new RecursiveDirectoryIterator($Root, FilesystemIterator::SKIP_DOTS)
@@ -92,7 +85,6 @@ check(is_array($Decoded) && json_last_error() === JSON_ERROR_NONE, "valid UTF-8 
 
 check($Scanned >= 58, "scanned all Telegram-BOT text files (got {$Scanned})");
 
-// ۲) بررسی دقیق Database/Schema.SQL
 $Schema_Sql = (string)file_get_contents($Root . '/Database/Schema.SQL');
 check(
 str_starts_with(ltrim($Schema_Sql), 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;'),
@@ -104,7 +96,6 @@ $Create_Count = preg_match_all('/CREATE TABLE IF NOT EXISTS/i', $Schema_Sql);
 $Charset_Count = preg_match_all('/DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci/i', $Schema_Sql);
 check($Create_Count > 0 && $Create_Count === $Charset_Count, 'every table in Schema.SQL uses utf8mb4_unicode_ci');
 
-// ۳) آزمون دقیق بازگردانی رشته های خراب واقعی (از جمله مقدار دقیق گزارش شده)
 $Exact_Robot_On_Mojibake = "\u{00F0}\u{0178}\u{0178}\u{00A2}\u{00D8}\u{00B1}\u{00D9}\u{02C6}\u{00D8}\u{00B4}\u{00D9}\u{2020}";
 $Exact_Robot_Off_Mojibake = toCp1252Mojibake('🔴خاموش');
 $Exact_Sms_Failed_Mojibake = "\u{00D9}\u{2020}\u{00D8}\u{00A7}\u{00D9}\u{2026}\u{00D9}\u{02C6}\u{00D9}\u{0081}\u{00D9}\u{201A}";
@@ -150,7 +141,6 @@ check(Helper::repairMojibake($Triple) === $Sample, "triple-mojibake roundtrip #{
 $Mixed = 'وضعیت فعلی: ' . $Exact_Robot_On_Mojibake . ' | پیامک: ' . toCp1252Mojibake($Exact_Sms_Failed_Mojibake);
 check(Helper::repairMojibake($Mixed) === 'وضعیت فعلی: 🟢روشن | پیامک: ناموفق', 'repairs mixed clean + mojibake string');
 
-// ۴) اطمینان از عدم تغییر متن های سالم فارسی، انگلیسی، نمادها و زبان های بین المللی
 $Clean_Samples = array_merge($Roundtrip_Samples, [
 '',
 'Hello, Umbrella VPN!',
@@ -166,7 +156,6 @@ foreach ($Clean_Samples as $Index => $Clean) {
 check(Helper::repairMojibake($Clean) === $Clean, "clean string untouched #{$Index}");
 }
 
-// ۵) آزمون نرمال سازی وضعیت ربات، رندر پیام و دکمه های تلگرام
 check(Schema::normalizeRobotStatus($Exact_Robot_On_Mojibake) === '🟢روشن', 'normalizeRobotStatus ON mojibake');
 check(Schema::normalizeRobotStatus($Exact_Robot_Off_Mojibake) === '🔴خاموش', 'normalizeRobotStatus OFF mojibake');
 check(Schema::normalizeRobotStatus('🟢روشن') === '🟢روشن', 'normalizeRobotStatus clean ON');
@@ -182,7 +171,6 @@ $Keyboard = TelegramClient::inlineKeyboard([
 ]);
 check(($Keyboard['inline_keyboard'][0][0]['text'] ?? '') === '🟢روشن', 'TelegramClient::inlineKeyboard heals mojibake button');
 
-// ۶) بررسی نگهبان های اتصال دیتابیس، مهاجرت، پشتیبان گیری، محیط و درگاه وب
 $Db_Php = (string)file_get_contents($Root . '/Core/Database/Database.php');
 check(str_contains($Db_Php, "DATABASE_CHARSET = 'utf8mb4'"), 'Database.php uses utf8mb4');
 check(str_contains($Db_Php, "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"), 'Database.php sets MYSQL_ATTR_INIT_COMMAND utf8mb4');
@@ -213,7 +201,6 @@ check(str_contains($Common_Php, 'repairMojibake'), 'Common::isRobotOn repairs mo
 $Repo_Php = (string)file_get_contents($Root . '/Core/Storage/Repository.php');
 check(str_contains($Repo_Php, 'repairMojibake'), 'Repository::getSetting/setSetting repair mojibake');
 
-// ۷) آزمون یکپارچه واقعی Common::isRobotOn و مهاجرت خودکار دیتابیس روی داده خراب
 $Sub_Script = <<<'PHP'
 $Root = $argv[1];
 require_once $Root . '/Config/Environment.php';
@@ -354,7 +341,6 @@ foreach ($Assert as $Name => $Ok) {
 if (!$Ok) { fwrite(STDERR, "Migration check failed: {$Name}\n"); exit(1); }
 }
 
-// فراخوانی دوم باید بدون هیچ کوئری اضافه پایان یابد (idempotent)
 $Exec_Before = count(Database::$Pdo->Execs);
 $Ref->invoke(null);
 if (count(Database::$Pdo->Execs) !== $Exec_Before) { fwrite(STDERR, "Migration not idempotent\n"); exit(1); }

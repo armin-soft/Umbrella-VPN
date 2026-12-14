@@ -11,7 +11,6 @@ import '../platform/native.dart';
 import 'parsers.dart';
 import 'subscription_endpoints.dart';
 
-/// نتیجه بررسی یک نشانی اشتراک.
 class EndpointCheck {
   const EndpointCheck({
     required this.title,
@@ -41,7 +40,6 @@ class EndpointCheck {
   }
 }
 
-/// بررسی زنده نشانی اشتراک `/sub/` یک حساب.
 class SubscriptionDiagnostics {
   SubscriptionDiagnostics({http.Client? client})
       : _injectedClient = client != null,
@@ -50,7 +48,6 @@ class SubscriptionDiagnostics {
   final bool _injectedClient;
   final http.Client _client;
 
-  /// کلاینت بدون پروکسی برای بررسی مستقیم اشتراک.
   static http.Client _directClient() {
     final HttpClient inner = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20);

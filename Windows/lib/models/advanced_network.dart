@@ -5,7 +5,6 @@ import 'package:flutter/material.dart' show IconData, Icons;
 
 import '../core/persian.dart';
 
-/// استراتژی حل دامنه در دی ان اس اصلی و مستقیم هسته.
 enum DnsDomainStrategy { asIs, preferIpv6, preferIpv4, ipv4Only, ipv6Only }
 
 extension DnsDomainStrategyX on DnsDomainStrategy {
@@ -34,7 +33,6 @@ extension DnsDomainStrategyX on DnsDomainStrategy {
       };
 }
 
-/// حالت مسیریابی آی پی نسخه ۶ در هسته.
 enum Ipv6RouteMode { ipv4Only, preferIpv4, preferIpv6 }
 
 extension Ipv6RouteModeX on Ipv6RouteMode {
@@ -66,7 +64,6 @@ extension Ipv6RouteModeX on Ipv6RouteMode {
       };
 }
 
-/// فهرست منطقه های قدیمی. منوی انتخاب منطقه حذف شده و هسته همیشه از حالت «همه» (other) استفاده می کند.
 enum RoutingRegion { other, tr, ru, cn, af, id, br }
 
 extension RoutingRegionX on RoutingRegion {
@@ -104,8 +101,6 @@ extension RoutingRegionX on RoutingRegion {
       };
 }
 
-/// These are auxiliary hops around an authorized Umbrella profile, never
-/// standalone profiles, imported subscriptions or an alternate access path.
 enum ChainPosition { off, extraSecurity, unblocker }
 
 enum ChainTransport { automatic, wireguard, awg, masque, psiphon }
@@ -401,7 +396,6 @@ class ChainSettings {
     );
   }
 
-  /// فعال سازی سریع «امنیت بیشتر» با تنظیم امن نقطه اتصال.
   ChainSettings activateExtraSecurity(ChainTransport mode) {
     final ChainTransport resolved = mode == ChainTransport.psiphon
         ? ChainTransport.psiphon
@@ -425,7 +419,6 @@ class ChainSettings {
     );
   }
 
-  /// فعال سازی سریع «رفع فیلتر پروکسی» با اسکن خودکار نقطه اتصال تمیز WARP.
   ChainSettings activateUnblocker(ChainTransport mode) {
     final ChainTransport resolved = mode == ChainTransport.psiphon
         ? ChainTransport.psiphon
@@ -594,7 +587,6 @@ class ChainSettings {
       return <String, dynamic>{'chain-status': 'off'};
     }
     final String? error = validationError;
-    // Never silently drop a requested security hop when settings are damaged.
     if (error != null) {
       throw FormatException(error);
     }
@@ -641,7 +633,6 @@ class ChainSettings {
   }
 }
 
-/// تنظیمات ترفندهای TLS هسته (Fragment، Mixed SNI Case و Padding).
 class TlsTricksSettings {
   const TlsTricksSettings({
     this.enableFragment = false,
@@ -655,7 +646,6 @@ class TlsTricksSettings {
   static const String defaultFragmentSize = '10-100';
   static const String defaultFragmentSleep = '50-200';
   static const String defaultPaddingSize = '1200-1500';
-  /// سقف مجاز `padding_size` در موتور sing-box هسته (`maxTLSTricksPadding = 16000`).
   static const int maxPaddingSize = 16000;
 
   final bool enableFragment;
@@ -772,8 +762,6 @@ class TlsTricksSettings {
       );
 }
 
-/// ابزار اشتراک گذاری اتصال در شبکه محلی (ساخت رمز امن، لینک SOCKS5، لینک
-/// تلگرام، داده QR و تشخیص نشانی IPv4 شبکه محلی).
 class LanSharing {
   const LanSharing._();
 
@@ -783,11 +771,8 @@ class LanSharing {
   static const String lanProfileName = 'Umbrella LAN';
   static const String localProfileName = 'Umbrella LAN';
 
-  // ارقام تصادفی امن تا هم در نمایش به ارقام فارسی خوانا باشد و هم هنگام
-  // وارد کردن دستی روی گوشی یا دستگاه دیگر خطای حروف کوچک و بزرگ رخ ندهد.
   static const String _secretAlphabet = '0123456789';
 
-  // نام کاربری داخلی ثابت پورت اشتراک گذاری در موتور هسته (v2/config/inbound_ports.go).
   static final String coreAuthUser = String.fromCharCodes(
     const <int>[104, 105, 100, 100, 105, 102, 121],
   );
@@ -807,7 +792,6 @@ class LanSharing {
     return clean.isEmpty || (clean.length >= 4 && clean.length <= 64);
   }
 
-  /// ساخت رمز تصادفی امن به فرم چهاربخشی (مانند `Kp7x-Q2mZ`).
   static String generateSecret({int length = 8}) {
     final Random random = Random.secure();
     final String chars = List<String>.generate(
@@ -869,7 +853,6 @@ class LanSharing {
     ).toString();
   }
 
-  /// تشخیص نشانی های IPv4 واقعی شبکه محلی دستگاه (با حذف کارت های مجازی تونل).
   static Future<List<String>> detectLanIps({String fallbackIp = ''}) async {
     final List<({String ip, int score})> candidates =
         <({String ip, int score})>[];
@@ -898,7 +881,6 @@ class LanSharing {
         }
       }
     } catch (_) {
-      // در محیط آزمایشی یا خطای سیستم عامل به نشانی پشتیبان برمی گردیم.
     }
     candidates.sort(
       (({String ip, int score}) a, ({String ip, int score}) b) =>

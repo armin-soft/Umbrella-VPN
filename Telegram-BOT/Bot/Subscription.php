@@ -59,7 +59,6 @@ foreach (self::PLANS as $Month_Key => $Plan_Data) {
 $Plan_Name = $Plan_Data[0];
 $Plan_Price = BotConfig::getPlanPrice((int)$Month_Key);
 
-// پلنی که در پنل قیمت نخورده است نمایش داده نمی شود تا کسی اشتراک رایگان نگیرد.
 if ($Plan_Price <= 0) continue;
 
 $Price_Label = Helper::formatCurrency($Plan_Price);
@@ -119,7 +118,6 @@ try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Te
 TelegramClient::sendMessage($Context->ChatId, $Text, $Keyboard);
 }
 
-/** سازگاری با دکمه های قدیمی: هدایت مستقیم به گام اول اشتراک دلخواه. */
 public static function startCustomPlan(Context $Context): void {
 self::customPlansMenu($Context);
 }
@@ -589,7 +587,6 @@ return true;
 return false;
 }
 
-/** Paid plans exposed to the authenticated Windows app; prices are the bot's live tariff. */
 public static function appPlanCatalog(): array {
 $Plans = [];
 foreach (self::PLANS as $Month => [$Name, $Days, $Gb]) {
@@ -600,13 +597,11 @@ $Plans[] = ['month' => (string)$Month, 'name' => $Name, 'days' => $Days, 'gb' =>
 return $Plans;
 }
 
-/** The app and Telegram use the same wallet minimum and pending-order ledger. */
 public static function appWalletTerms(): array {
 return ['min_topup' => max(self::MIN_TOPUP, (int)ceil(Environment::getMinimumPaymentAmount())),
 'max_topup' => 100000000];
 }
 
-/** Start a pure wallet top-up under the shared purchase lock; no client can mark it paid. */
 public static function startAppWalletTopup(int $User_ID, int $Amount): array {
 $Terms = self::appWalletTerms();
 if ($Amount < $Terms['min_topup'] || $Amount > $Terms['max_topup']) throw new InvalidArgumentException('invalid_topup');
@@ -635,7 +630,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Custom-plan constraints/rates are sourced from the same live bot settings. */
 public static function appCustomPlanTerms(): array {
 return [
 'day_rate' => BotConfig::getCustomDayRate(),
@@ -646,7 +640,6 @@ return [
 ];
 }
 
-/** Validate custom days and volume against the exact live bot constraints. */
 private static function validateAppCustomPlan(int $Days, float $GB): array {
 $Terms = self::appCustomPlanTerms();
 if ($Days < $Terms['min_days'] || $Days > $Terms['max_days'] || !is_finite($GB)
@@ -658,7 +651,6 @@ if ($Price <= 0) throw new RuntimeException('custom_plan_unavailable');
 return [$Price, $Terms];
 }
 
-/** Apply wallet-funded custom plan with the same ledger and activation pipeline as Telegram. */
 public static function purchaseCustomFromAppWallet(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -696,7 +688,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Create a custom-plan ZarinPal order in the same pending-payment ledger used by Telegram. */
 public static function startAppCustomCheckout(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -734,7 +725,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Create an app checkout under the same per-user purchase lock used by bot purchases. */
 public static function startAppCheckout(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid checkout');
 $Lock = 'subscription_purchase_' . $User_ID;
@@ -771,7 +761,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Apply a wallet-funded app purchase through the same activation path used by the bot. */
 public static function purchaseFromAppWallet(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid subscription plan');
 $Lock = 'subscription_purchase_' . $User_ID;
@@ -913,8 +902,6 @@ else {
 [$Name, $Days, $Gb] = self::PLANS[$Month_Key];
 $Amount = BotConfig::getPlanPrice($Month_Key);
 
-// A verified/directly charged order must still activate if the tariff was later disabled.
-// Unpaid orders must never create a free subscription.
 if ($Amount <= 0 && !$Direct_Charge) {
 TelegramClient::sendMessage($Context->ChatId, $Greeting . "⚠️این اشتراک هنوز قیمت گذاری نشده است و قابل خرید نیست.\n➖➖➖➖➖➖➖➖➖\n👌لطفاً یکی از اشتراک های دیگر را انتخاب کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '💎خرید اشتراک', 'callback_data' => 'اشتراک آماده']],
@@ -1185,8 +1172,6 @@ Menu::userHome(),
 ]));
 }
 
-/** The provider cannot invalidate an already opened checkout. Keep the old
- * authority and credit any verified late payment to the wallet instead. */
 public static function cancelAppPayment(int $User_ID, string $ExpectedHash): bool {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -1214,10 +1199,6 @@ TelegramClient::sendSystemMessage($User_ID, $Frame . '💳 پرداخت دیره
 return true;
 }
 
-/**
- * تسویه خودکار سفارش درگاه برای کاربری که از ربات برنگشته است.
- * اگر پرداخت هنوز انجام نشده باشد هیچ پیامی برای کاربر نمی فرستد.
- */
 public static function recoverPendingPayment(int $User_ID): bool {
 if ($User_ID <= 0) return false;
 
@@ -1248,7 +1229,6 @@ error_log('[Umbrella-Bot][Payment-Recovery] verify failed | User=' . $User_ID . 
 return false;
 }
 
-// تا وقتی درگاه تایید نکند هیچ اتفاقی نمی افتد (بدون پیام برای کاربر).
 if (empty($Verify['Ok'])) return false;
 
 $User = Repository::getUser($User_ID);
@@ -1262,7 +1242,6 @@ return self::settleGatewayPayment($Context, $Pending_Payment, $Verify, $Session)
 private static function settleGatewayPayment(Context $Context, ?string $Expected_Payment = null, ?array $Verified = null, ?array $Expected_Session = null): bool {
 $Session = Repository::getUserSession($Context->UserId);
 $Pending_Payment = (string)($Session['Pending_Payment'] ?? '');
-// A new order may have replaced this one while verify was in flight.
 if ($Expected_Payment !== null && $Expected_Payment !== $Pending_Payment) return false;
 if ($Expected_Session !== null) {
 foreach (['Pending_Topup', 'Pending_Plan', 'Pending_Custom_Plan'] as $Key) {
@@ -1385,9 +1364,6 @@ $Plan_Name = self::PLANS[$Plan_Month][0];
 
 $Wallet_Balance = (float)(Repository::getUser($Context->UserId)['Balance'] ?? 0);
 $Is_Pure_Topup = ($Topup_Amount > 0 && !$Is_Custom && $Pending_Plan === '');
-// The gateway is only asked for the shortfall (price - wallet balance), so the
-// rest of the price is still owed by the wallet. Without this charge the user
-// would keep the balance the plan was supposed to consume.
 $Wallet_Share = 0.0;
 
 if ($Is_Custom && $Pending_Custom !== '') {
@@ -1397,7 +1373,6 @@ $Wallet_Share = max(0.0, (float)$Wallet_Parts[1]);
 
 elseif ($Pending_Plan !== '' && str_starts_with($Pending_Plan, 'paid|')) {
 [, $Wallet_Month, $Order_Price] = array_pad(explode('|', $Pending_Plan, 3), 3, '');
-// New app orders retain their original server tariff; legacy bot orders fall back to the current tariff.
 $Wallet_Share = $Order_Price !== '' ? max(0.0, (float)$Order_Price) : max(0.0, (float)BotConfig::getPlanPrice($Wallet_Month));
 }
 
@@ -1744,7 +1719,6 @@ public static function handleGatewayCallback(int $User_ID, string $Status, strin
 if ($User_ID <= 0 || !Zarinpal::validAuthority($Authority) || !in_array(strtoupper($Status), ['OK', 'NOK'], true)) return;
 $Pending = (string)(Repository::getUserSession($User_ID)['Pending_Payment'] ?? '');
 $Parts = array_pad(explode('|', $Pending, 3), 3, '');
-// Ignore replayed/foreign callbacks; never verify a different current order.
 if ($Pending === '' || !hash_equals($Parts[2], $Authority)) {
 if (strtoupper($Status) === 'OK') self::recoverCancelledPayment($User_ID, $Authority);
 return;
@@ -1783,7 +1757,6 @@ return;
 
 $Context = new Context([], $User_ID, $Chat_ID, $First_Name, false, null, null, null, null);
 if (!self::settleGatewayPayment($Context, $Pending)) {
-// Cancellation may have archived the order while verification was in flight.
 self::recoverCancelledPayment($User_ID, $Authority);
 }
 }

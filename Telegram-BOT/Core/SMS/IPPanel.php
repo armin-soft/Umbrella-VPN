@@ -24,13 +24,8 @@ usleep((int)round($Wait * 1000000));
 self::$Last_Send_At = microtime(true);
 }
 
-/** Durable at-most-once attempt per business event, across workers and restarts.
- * An ambiguous timeout stays claimed: retrying could charge/send twice.
- * false means failed/unknown, including a previous failed attempt; never success.
- */
 public static function sendOnce(int $User_ID, string $Phone, string $Message, string $Event): bool {
 if ($User_ID <= 0 || trim($Event) === '' || !Helper::validatePhone($Phone)) return false;
-// Configuration errors happen before any network attempt; allow correction.
 if (trim(Environment::getSmsApiKey()) === '' || trim(Environment::getSmsSender()) === '') {
 error_log('[Umbrella-Bot][SMS-Once] missing configuration');
 return false;
@@ -44,13 +39,11 @@ $Ok = self::send($User_ID, $Phone, $Message);
 Repository::setSetting($Key, $Ok ? 'sent' : 'failed');
 return $Ok;
 } catch (Throwable $Error) {
-// Never delete a claim after transport/logging/database failure.
 error_log('[Umbrella-Bot][SMS-Once] ' . $Error->getMessage());
 return false;
 }
 }
 
-/** Same subscription identity for scheduled and manual expiration. */
 public static function subscriptionEvent(string $Kind, array $User): string {
 return $Kind . ':' . hash('sha256', json_encode([
 (string)($User['Client_ID'] ?? ''), (int)($User['Expiration_Time_Stamp'] ?? 0),
@@ -152,21 +145,6 @@ $User_ID, $Phone, $Status, $Meta_Message, $Meta_Code, mb_substr($Body, 0, 300)
 return $Ok;
 }
 
-/**
- * Sends an OTP through an approved IPPanel *pattern*.
- *
- * Pattern sends are the only IPPanel call meant for verification codes: the
- * text lives on IPPanel's side, only the code value crosses the wire, and the
- * recipient goes in `recipients` (one per request) instead of `params`.
- *
- * Approved pattern «کد تایید» (پترن اشتراکی): code `x7fhdaesmlj7vfi`, the text
- * is «سلام کد تایید شما %Code% می باشد. سرور آمبرلا - آرمین سافت» and its only
- * variable is `Code` (عدد) — the placeholder must keep the exact same
- * capitalisation here, or IPPanel answers with an «unknown parameter» error.
- * The code comes from the app as a 5-digit number.
- *
- * Returns true when IPPanel accepted the request.
- */
 public static function sendPattern(string $Phone, string $Code, string $Pattern_Code = ''): bool {
 if (!Helper::validatePhone($Phone)) {
 error_log('[Umbrella-Bot][Ippanel-Pattern] شماره نامعتبر: ' . $Phone);
@@ -213,7 +191,6 @@ $Payload = [
 'code' => $Pattern_Code,
 'recipients' => [$Recipient],
 'params' => [
-// «کد تایید» پترن: متغیر %Code% از نوع عدد.
 'Code' => $Code,
 ],
 ];
@@ -237,7 +214,6 @@ if ($Ok) {
 return true;
 }
 
-// The code itself must never reach the log or the database.
 error_log(sprintf(
 '[Umbrella-Bot][Ippanel-Pattern] ارسال ناموفق | Phone=%s Pattern=%s From=%s Status=%d Meta=%s Code=%s Body=%s',
 $Phone, $Pattern_Code, $Candidate_Sender, $Last_Status, $Meta_Message, $Meta_Code, mb_substr((string)($Result['Body'] ?? ''), 0, 300)
@@ -248,8 +224,6 @@ break;
 }
 }
 
-// If IPPanel rejected pattern parameters/sender with 4xx, try plain webservice delivery
-// using the configured sender so login is not deadlocked (still never logging the OTP code).
 if (in_array($Last_Status, [400, 404, 422], true) && $Web_Sender_Raw !== '') {
 $Fallback_Payload = [
 'sending_type' => 'webservice',

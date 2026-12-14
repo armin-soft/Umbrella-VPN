@@ -28,7 +28,6 @@ RATE_INTERVAL_SECONDS = 16.0  # stays strictly under 4 requests/minute
 _last_request_at = 0.0
 _CURL_BIN = shutil.which("curl.exe") or shutil.which("curl") or "curl"
 
-
 def _throttle() -> None:
     global _last_request_at
     now = time.monotonic()
@@ -36,7 +35,6 @@ def _throttle() -> None:
     if _last_request_at > 0.0 and wait > 0.0:
         time.sleep(wait)
     _last_request_at = time.monotonic()
-
 
 def _curl_json(
     method: str,
@@ -108,7 +106,6 @@ def _curl_json(
 
     return 0, {}
 
-
 def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -118,7 +115,6 @@ def _sha256_file(path: Path) -> str:
                 break
             h.update(chunk)
     return h.hexdigest()
-
 
 def _format_stats(payload: dict[str, Any]) -> str:
     attrs = (payload.get("data") or {}).get("attributes") or {}
@@ -135,14 +131,12 @@ def _format_stats(payload: dict[str, Any]) -> str:
         return "Queued / Analyzing"
     return f"{flagged} / {total}"
 
-
 def _write_summary(markdown: str) -> None:
     print(markdown)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:
             fh.write(markdown + "\n")
-
 
 def scan_file(path: Path, api_key: str) -> dict[str, str]:
     size = path.stat().st_size
@@ -219,7 +213,6 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
         "url": report_url,
     }
 
-
 def _apk_gate_failures(rows: list[dict[str, str]]) -> list[str]:
     """Return APK rows that have a detection or no verified clean verdict.
 
@@ -237,7 +230,6 @@ def _apk_gate_failures(rows: list[dict[str, str]]) -> list[str]:
         elif int(match.group(1)) > 0:
             failures.append(f"{row['name']}: {row['status']} detections")
     return failures
-
 
 def main(argv: list[str]) -> int:
     gate = os.environ.get("VT_FAIL_APK_DETECTIONS", "").strip() == "1"
@@ -268,8 +260,6 @@ def main(argv: list[str]) -> int:
     for path in files:
         rows.append(scan_file(path, api_key))
 
-    # Give newly submitted files a moment, then refresh status up to twice so
-    # fresh analyses can report vendor counts directly in the summary.
     for wait_secs in (25, 35):
         pending = [
             r for r in rows
@@ -304,7 +294,6 @@ def main(argv: list[str]) -> int:
             return 1
         print("VirusTotal gate passed: no APK detections.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))

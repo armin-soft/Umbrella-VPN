@@ -65,7 +65,6 @@ void main() {
     for (final String dns in NetworkDns.presets.keys) {
       expect(build(settings.copyWith(remoteDns: dns))['remote-dns-address'], dns);
     }
-    // No invented enable-dns-routing key: the pinned core has no such toggle.
     expect(build(settings).containsKey('enable-dns-routing'), false);
   });
 
@@ -80,14 +79,12 @@ void main() {
     expect(migrated.logLevel, 'warn');
     expect(migrated.toJson()['coreDefaultsVersion'], AppSettings.currentCoreDefaultsVersion);
 
-    // Explicit user choice after migration is never overwritten again.
     final AppSettings reChosen = AppSettings.fromJson(
       migrated.copyWith(remoteDns: 'https://1.1.1.1/dns-query', logLevel: 'info').toJson(),
     );
     expect(reChosen.remoteDns, 'https://1.1.1.1/dns-query');
     expect(reChosen.logLevel, 'info');
 
-    // Legacy user who already customized DNS/log keeps their exact values.
     final AppSettings customized = AppSettings.fromJson(<String, dynamic>{
       'remoteDns': 'https://9.9.9.9/dns-query',
       'directDns': '8.8.8.8',
@@ -172,7 +169,6 @@ proxies:
     expect(ping, contains('LinkPreparation.prepare('));
     expect(controller, contains('args: args,')); // CLI and background share arguments.
     expect(controller, contains('accessGuard?.call()'));
-    // Existing account/source implementation is intentionally unchanged.
     final String subscriptions = File('lib/state/subscription_controller.dart').readAsStringSync();
     expect(subscriptions, contains('AppConfig.allowedSubscriptionHosts.contains(host)'));
     expect(subscriptions, contains('if (!personal)'));

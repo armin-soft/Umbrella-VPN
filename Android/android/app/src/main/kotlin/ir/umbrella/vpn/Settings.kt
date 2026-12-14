@@ -54,7 +54,6 @@ object Settings {
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
 
-    /** Returns true once when an old proxy service preference is migrated. */
     fun enforceTunOnly(): Boolean {
         val previousMode = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
         val previousProxy = prefs.getBoolean("system_proxy_enabled", false)

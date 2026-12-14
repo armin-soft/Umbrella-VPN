@@ -120,8 +120,6 @@ jobs:
       - run: php Telegram-BOT/Tests/Cancelled-Payment-MySQL-Integration.php
   installer:
     needs: [telegram-bot, cancelled-payment-mysql]
-    # A manually requested installer artifact can be built even when the
-    # separate bot suite is failing. Published/draft releases still require it.
     if: ${{ always() && ((needs.telegram-bot.result == 'success' && needs.cancelled-payment-mysql.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.channel == 'artifact')) }}
     runs-on: windows-2022
     timeout-minutes: 45
@@ -177,8 +175,6 @@ jobs:
           foreach ($exe in @('UmbrellaVPN.exe','UmbrellaCli.exe','UmbrellaAdmin.exe','UmbrellaCoreEngine.exe','umbrella_native_plugin.dll','flutter_windows.dll')) {
             if (!(Test-Path "$bundle/$exe")) { throw "Missing binary: $exe" }
           }
-          # Bundle official Microsoft Visual C++ x64 runtime DLLs so fresh 64-bit
-          # Windows 10 and Windows 11 installations run without pre-installed VC++ redist.
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsRoot = if (Test-Path $vswhere) { & $vswhere -latest -products * -property installationPath } else { '' }
           $crtDirs = @()
@@ -328,7 +324,6 @@ jobs:
 
           if (($env:CHANNEL -in @('beta', 'release', 'both')) -and $env:RELEASES_TOKEN) {
             $env:GH_TOKEN = $env:RELEASES_TOKEN
-            # Ensure target release repository has an empty-tree main branch (ZERO project files/folders)
             gh api "repos/$env:RELEASES_REPO/git/ref/heads/main" *> $null
             if ($LASTEXITCODE -ne 0) {
               $emptyDir = Join-Path $env:RUNNER_TEMP 'umbrella-releases-empty'
@@ -349,7 +344,6 @@ jobs:
             if (!$betaClean) { $betaClean = '1' }
             $modes = if ($env:CHANNEL -eq 'both') { @('beta', 'release') } else { @($env:CHANNEL) }
             foreach ($mode in $modes) {
-              # A single plain version tag identifies the release; all platform assets share it.
               $tag = if ($mode -eq 'beta') { "$version-beta.$betaClean" } else { $version }
               $title = if ($mode -eq 'beta') { "Umbrella VPN $version Beta $betaClean" } else { "Umbrella VPN $version" }
               gh release view $tag --repo $env:RELEASES_REPO --json tagName *> $null

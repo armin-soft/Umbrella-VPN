@@ -4,7 +4,6 @@ import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/ui/widgets/telegram_channel_dialog.dart';
 
-/// اندازه های واقعی: موبایل کوچک، موبایل، تبلت، دسکتاپ و حالت افقی موبایل.
 const List<Size> _sizes = <Size>[
   Size(320, 640),
   Size(360, 740),
@@ -18,7 +17,6 @@ const List<Size> _sizes = <Size>[
   Size(640, 360),
 ];
 
-/// ۱۰۰٪ معمولی و ۲۰۰٪ برای بزرگ نمایی مرورگر و فونت بزرگ سیستم (WCAG 2.2 - 1.4.4).
 const List<double> _textScales = <double>[1.0, 2.0];
 
 const PromoAnnouncement _longPromo = PromoAnnouncement(
@@ -70,8 +68,6 @@ void main() {
 
         await tester.pumpWidget(
           _host(
-            // صفحهٔ اتصال بنر را داخل SingleChildScrollView نشان می دهد؛
-            // بلندشدن در متن بزرگ با اسکرول جواب داده می شود و برش نمی شود.
             SingleChildScrollView(
               child: PromoBannerBar(
                 promo: _longPromo,
@@ -86,7 +82,6 @@ void main() {
         );
         await tester.pump();
 
-        // هر سرریز یا همپوشانی در Flutter خطای تست می شود.
         expect(tester.takeException(), isNull);
 
         final Size close =

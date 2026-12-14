@@ -1,27 +1,8 @@
 <?php
 declare(strict_types=1);
 
-/**
- * آزمون چیدمان منوهای ربات.
- *
- * ربات تست خودکار ندارد و تنها راه اطمینان، بررسی خود کیبوردهاست. این فایل
- * بدون اتصال به شبکه یا دیتابیس اجرا می شود: هر منو یک کلاس جعلی «Menu» می بیند
- * (همان فایل واقعی) و برای هر منو فقط ساختار دکمه ها سنجیده می شود:
- *
- *   - متن دکمه خالی نباشد و از ۶۴ نویسه بیشتر نشود.
- *   - callback_data از ۶۴ بایت بیشتر نشود (تلگرام رد می کند).
- *   - در یک صفحه دو دکمه با callback یکسان نباشد.
- *   - هر ردیف حداکثر دو دکمه داشته باشد تا در موبایل بریده نشود.
- *   - هر صفحه پایانی برای بازگشت داشته باشد.
- *
- * اجرا:  php Telegram-BOT/Tests/Menu-Layout-Test.php
- * کد خروج صفر یعنی همه صفحه ها سالم اند.
- */
 
-// چند تابع mb_* در بعضی نصب های PHP بدون افزونه mbstring نیستند؛ برای این که
-// آزمون منوها به همان نصب وابسته نباشد، نسخه ساده آن ها اینجا تعریف می شود.
 if (!function_exists('mb_strlen')) {
-// PHP 8 اجازه می دهد تابع شرطی تعریف شود؛ اگر mbstring نصب باشد این بلوک اجرا نمی شود.
 eval('function mb_strlen(string $Text): int { return count(preg_split("//u", $Text, -1, PREG_SPLIT_NO_EMPTY) ?: []); }');
 }
 
@@ -31,11 +12,6 @@ eval('function mb_substr(string $Text, int $Start, ?int $Length = null): string 
 
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 
-/**
- * همان کاری که TelegramClient::inlineKeyboard می کند، بدون بارگذاری کلاینت
- * تلگرام در این آزمون: ردیف های خالی حذف و کیبورد در پوشش استاندارد پیچیده
- * می شود.
- */
 function test_keyboard(array $Rows): array {
 $Clean = [];
 
@@ -49,7 +25,6 @@ return ['inline_keyboard' => $Clean];
 final class MenuLayoutTest {
 private int $Passed = 0;
 
-/** @var string[] */
 private array $Failures = [];
 
 public function run(): int {
@@ -113,10 +88,6 @@ $this->check($Rows[0][0]['callback_data'] === 'ok-call', 'rows(): blank label dr
 $this->check(count($Rows[1]) === Menu::ROW_LIMIT, 'rows(): the third button of a row is dropped');
 }
 
-/**
- * برچسب دکمه بازگشت به منوی قبل و منوی اصلی در همه صفحه ها یکدست است:
- * «🔙بازگشت به منوی قبل» و «🏠بازگشت به منوی اصلی».
- */
 private function test_back_label_is_uniform(): void {
 $Row = Menu::back('گزارش ها', 'منوی گزارش');
 $this->check(count($Row) === 1, 'back(): one button');
@@ -158,10 +129,6 @@ $this->check(Menu::bullets([]) === '', 'bullets(): empty input gives empty text'
 $this->check(Menu::bullets(['', '  ']) === '', 'bullets(): blank items are dropped');
 }
 
-/**
- * دو دکمه با یک برچسب ولی دو مقصد در یک صفحه، کاربر را سرگردان می کند؛ با
- * برچسب یکدست «🔙بازگشت» هم نباید در یک کیبورد دوتا شود.
- */
 private function test_no_duplicate_back_row(): void {
 $Rows = [
 Menu::back('گزارش ها', 'منوی گزارش'),
@@ -211,7 +178,6 @@ $Problems = Menu::problems($Rows);
 $this->check(count($Problems) === 1, 'problems(): an empty row is reported');
 }
 
-/** Validate actual production main menu rows instead of copied fixtures. */
 private function test_user_service_menu_categories(): void {
 $Source = (string)file_get_contents(dirname(__DIR__) . '/Bot/User.php');
 $Start = strpos($Source, 'public static function serviceMenu(');
@@ -253,7 +219,6 @@ $this->check(array_column(array_merge(...$Rows), 'callback_data') === $Expected,
 foreach ($Rows as $Row) $this->check(count($Row) === 1, 'main menu is single-column');
 }
 
-/** حذف بسته گواهی نباید اعتبارسنجی TLS را خاموش کند. */
 private function test_system_certificates_are_used(): void {
 $Root = dirname(__DIR__);
 $Http_Source = (string)file_get_contents($Root . '/Core/Support/Http.php');
@@ -268,10 +233,6 @@ $Ini = (string)(ini_get('curl.cainfo') ?: ini_get('openssl.cafile') ?: '');
 $this->check($Method->invoke(null) === ($Ini !== '' && is_file($Ini) ? $Ini : null), 'configured CA file or system default selected');
 }
 
-/**
- * «کیبورد فقط-ناوبری» همان حالتی است که جمله پایانی «بر روی منوی مورد نظر
- * کلیک کنید» در آن حذف می شود: صفحه ای که فقط دکمه بازگشت و خانه دارد.
- */
 private function test_navigation_only_keyboard_is_detected(): void {
 $Nav_Only = [
 'only-home' => [Menu::adminHome()],
@@ -294,11 +255,6 @@ $this->check(!Menu::isNavigationOnly(test_keyboard([[Menu::link('🎧پشتیب�
 $this->check(!Menu::isNavigationOnly([]), 'an empty keyboard is not navigation-only');
 }
 
-/**
- * کیبوردهایی که مستقیم در این فایل ساخته می شوند و نماینده چیدمان منوهای
- * واقعی اند. اگر کسی ردیفی سه دکمه ای یا شناسه تکراری اضافه کند، اینجا
- * شکست می خورد.
- */
 private function test_shared_keyboards_are_healthy(): void {
 $Keys = [
 'app-account' => Menu::userNav('حساب کاربری', 'user_account_menu'),

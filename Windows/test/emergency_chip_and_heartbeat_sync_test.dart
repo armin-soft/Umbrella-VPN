@@ -65,7 +65,6 @@ Future<AuthController> _createRestoredAuth({
     ),
   );
   await auth.restore();
-  // Wait for the microtask/future refresh fired by restore() to settle.
   await Future<void>.delayed(const Duration(milliseconds: 10));
   return auth;
 }

@@ -54,7 +54,6 @@ $Rows = isset(Repository::$Settings[$Args[0]]) ? 0 : 1;
 if ($Rows) Repository::$Settings[$Args[0]] = $Args[1];
 return new class($Rows) { public function __construct(private int $N) {} public function rowCount(): int { return $this->N; } };
 }
-// Return even ineligible rows: the runtime guard must protect both transports.
 public function fetchAll(string $Sql, array $Args = []): array { return array_values(Repository::$Users); }
 }
 final class HttpClient {
@@ -167,7 +166,6 @@ ServerClient::$Live[] = array_replace($Live, ['Telegram_ID' => 21]); Repository:
 $Report = new ReflectionMethod(Scheduler::class, 'sendUserUsageReportsIfDue');
 $Report->invoke(null);
 check(TelegramClient::$Sent === [1] && SystemNotifications::$Sent === [], 'actual report pipeline sends ONLY eligible user to Telegram and never queues apps');
-// Telegram Bot receives the complete, un-shortened nightly report.
 $TgReport = TelegramClient::$Bodies[0] ?? '';
 check(str_contains($TgReport, 'گزارش شبانه مصرف شما') && str_contains($TgReport, 'وضعیت مصرف:') && str_contains($TgReport, 'سهمیه کل:') && str_contains($TgReport, 'مصرف شده:') && str_contains($TgReport, 'باقیمانده:') && str_contains($TgReport, 'با مدیریت هوشمند مصرف'), 'Telegram nightly report remains complete and un-shortened');
 check(SystemNotifications::$Bodies === [], 'nightly report is not stored as a Windows or Android app notification');

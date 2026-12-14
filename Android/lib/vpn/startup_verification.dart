@@ -1,7 +1,5 @@
 import 'dart:async';
 
-/// A failed request while lowest/keep-top is still selecting must not restart
-/// the entire subscription. Retry on the SAME core, with a bounded deadline.
 class StartupVerification {
   const StartupVerification._();
   static Future<bool> wait({

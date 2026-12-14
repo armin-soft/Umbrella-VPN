@@ -323,7 +323,6 @@ function ok(bool $Cond, string $Msg): void {
 $Admin = new Context(UserId: 592526230, ChatId: 592526230, FirstName: 'آرمین', Admin: true);
 $Guest = new Context(UserId: 123456, ChatId: 123456, FirstName: 'کاربر', Admin: false);
 
-// 1. Two-button menu contract for askUpdateUserData & single-user askSingleUserData.
 Database::resetMock();
 TelegramClient::$Messages = [];
 Repository::$Session = ['Flow' => 'admin:credit_add_uid', 'Temp_UID' => 42, 'Broadcast_Mode' => 'sms'];
@@ -339,12 +338,10 @@ AdminFlow::askSingleUserData($Admin);
 ok((Repository::$Session['Flow'] ?? '') === 'admin:update_uid', 'askSingleUserData enters single-user flow');
 ok(Menu::problems(TelegramClient::$LastMarkup['inline_keyboard'] ?? []) === [], 'askSingleUserData keyboard valid');
 
-// 2. Non-admin cannot execute bulk sync.
 ServerClient::$ListCalls = 0;
 AdminFlow::autoUpdateAllUsers($Guest);
 ok(ServerClient::$ListCalls === 0 && count(Database::$Tables['Users']) === 2, 'non-admin rejected before API or DB touch');
 
-// 3. Panel API failure or empty list preserves DB untouched.
 ServerClient::$ListResponse = ['StatusCode' => 502, 'Json' => null, 'Body' => 'Bad Gateway'];
 AdminFlow::autoUpdateAllUsers($Admin);
 ok(count(Database::$Tables['Users']) === 2 && count(Database::$Tables['Transactions']) === 1, 'HTTP 502 preserves existing DB untouched');
@@ -353,7 +350,6 @@ ServerClient::$ListResponse = ['StatusCode' => 200, 'Json' => []];
 AdminFlow::autoUpdateAllUsers($Admin);
 ok(count(Database::$Tables['Users']) === 2 && count(Database::$Tables['Transactions']) === 1, 'empty API response preserves existing DB untouched');
 
-// 4. Non-destructive bulk update & add with real panel output format.
 $Sample_Payload = [
     [
         'id' => 2,
@@ -418,14 +414,12 @@ $Sample_Payload = [
     ],
 ];
 
-// 4a. Transaction rollback preserves DB when insert fails mid-sync.
 ServerClient::$ListResponse = ['StatusCode' => 200, 'Json' => $Sample_Payload];
 Database::$FailNextInsert = true;
 AdminFlow::autoUpdateAllUsers($Admin);
 ok(Database::$RolledBack === true && count(Database::$Tables['Users']) === 2 && (float)Repository::getUser(592526230)['Used_Usage_GB'] === 10.0, 'mid-sync failure rolls back atomically');
 Database::$FailNextInsert = false;
 
-// 4b. Non-destructive upsert succeeds: zero deletes, old users/tables kept, existing updated, new added.
 TelegramClient::$Messages = [];
 AdminFlow::autoUpdateAllUsers($Admin);
 ok(Database::$DeletesExecuted === [], 'zero DELETE queries executed during autoUpdateAllUsers');
@@ -449,32 +443,27 @@ ok((int)($Reyhaneh['Server_Enable'] ?? 1) === 0 && (int)($Reyhaneh['Server_Is_Ac
 $AllTexts = implode("\n", array_column(TelegramClient::$Messages, 'text'));
 ok(str_contains($AllTexts, 'c72f32c4-cc61-4ed9-b879-3e3eb567e818') && str_contains($AllTexts, 'مراد اسکندری'), 'missing telegram_id user reported with UUID for later single-user entry');
 
-// 5. Single-user manual entry rejects bulk pairs, and accepts single telegram_id + uuid for missing user.
 TelegramClient::$Messages = [];
 AdminFlow::handleInput($Admin, 'admin:update_uid', "592526230\n9b9d9f5d-9841-45bf-a6b9-0479de273c11\n1215191646\n5a855841-5027-42c9-84cb-881e9d728618");
 $LastMsg = end(TelegramClient::$Messages)['text'] ?? '';
 ok(str_contains($LastMsg, 'ورود گروهی غیرفعال شده است') && count(Database::$Tables['Users']) === 4, 'single-user manual mode rejects bulk input');
 
-// Phone-only input for an unlinked user must not turn phone number into Telegram_ID.
 TelegramClient::$Messages = [];
 ServerClient::$GetResponse = ['StatusCode' => 200, 'Json' => $Sample_Payload[3]];
 AdminFlow::handleInput($Admin, 'admin:update_uid', "09128916456\nc72f32c4-cc61-4ed9-b879-3e3eb567e818");
 ok(count(Database::$Tables['Users']) === 4 && Repository::getUser(9128916456) === [], 'unlinked phone does not create bogus numeric Telegram_ID');
 
-// Entering numeric Telegram_ID + UUID for مراد اسکندری registers user and pushes telegram_id to panel.
 ServerClient::$UpdateCalls = [];
 AdminFlow::handleInput($Admin, 'admin:update_uid', "777888999\nc72f32c4-cc61-4ed9-b879-3e3eb567e818");
 $Morad = Repository::getUser(777888999);
 ok(($Morad['Client_ID'] ?? '') === 'c72f32c4-cc61-4ed9-b879-3e3eb567e818' && ($Morad['Full_Name'] ?? '') === 'مراد اسکندری', 'single-user manual mode adds user with numeric Telegram_ID');
 ok(count(ServerClient::$UpdateCalls) === 1 && (int)(ServerClient::$UpdateCalls[0]['payload']['telegram_id'] ?? 0) === 777888999, 'single-user manual mode pushes telegram_id back to panel');
 
-// Subsequent bulk sync recognizes linked Client_ID even while panel response still has telegram_id: null.
 TelegramClient::$Messages = [];
 AdminFlow::autoUpdateAllUsers($Admin);
 $AllTexts2 = implode("\n", array_column(TelegramClient::$Messages, 'text'));
 ok(!str_contains($AllTexts2, 'کاربران فاقد آیدی عددی'), 'already-linked Client_ID updates cleanly without missing-ID warning');
 
-// 6. Static header, non-destructive guarantee, & routing checks.
 $ServerPhp = (string)file_get_contents(dirname(__DIR__) . '/Core/Server/Umbrella-Server.php');
 $AdminPhp = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
 $DispatchPhp = (string)file_get_contents(dirname(__DIR__) . '/Bot/Dispatcher.php');

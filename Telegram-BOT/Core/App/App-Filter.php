@@ -3,24 +3,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../Database/Database.php';
 
-/**
- * Content-filter settings, shared by the desktop app and the bot.
- *
- * The app writes them from its settings screen, the bot writes them from its
- * filter menu, and either side reads the same row, so the two never disagree.
- * The category names match `ContentCategory` in the Flutter code.
- */
 final class AppFilter {
-/** حداکثر تعداد دامنه های سفارشی مسدودسازی برای هر حساب کاربری. */
 public const MAX_CUSTOM_DOMAINS = 200;
 
-/** تعداد دامنه های نمایشی در هر صفحه منوی ربات تلگرام. */
 public const DOMAINS_PER_PAGE = 8;
 
-/** Stored separately from per-account choices so administrator rules stay global. */
 private const GLOBAL_SETTINGS_KEY = 'App_Content_Filter_Global';
 
-/** دسته های قابل تنظیم در ربات؛ تنظیمات دیگر برنامه بدون حذف داده حفظ می شوند. */
 public const BOT_CATEGORIES = [
 'adult' => 'محتوای بزرگسال',
 'gambling' => 'شرط بندی',
@@ -38,7 +27,6 @@ public const CATEGORIES = [
 'messaging' => 'پیام رسان ها',
 ];
 
-/** Column per category, in the order of self::CATEGORIES. */
 private const COLUMNS = [
 'adult' => 'Adult',
 'social' => 'Social',
@@ -82,15 +70,10 @@ $Out[] = $Key;
 return array_values(array_unique($Out));
 }
 
-/**
- * یک دامنه یا نشانی وب را به پسوند دامنه استاندارد تبدیل می کند (سازگار با کلاینت ویندوز).
- * مقادیر نامعتبر، آی پی خام، دامنه های محلی و دامنه خود درگاه ربات رد می شوند.
- */
 public static function normalizeDomain(string $Raw): ?string {
 $Value = trim($Raw);
 if ($Value === '') return null;
 
-// تبدیل ارقام فارسی و عربی به لاتین و حذف نویسه های نامرئی و کوتیشن های اطراف.
 $Value = strtr($Value, [
 '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
 '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
@@ -103,21 +86,17 @@ $Value = ltrim($Value, '+');
 $Value = trim($Value);
 if ($Value === '') return null;
 
-// حذف پروتکل (https://، http://، socks5://، // و مانند آن).
 $Value = preg_replace('#^[a-z][a-z0-9+.\-]*://#i', '', $Value) ?? $Value;
 $Value = ltrim($Value, '/');
 
-// حذف مسیر، پارامتر و بخش #fragment پیش از بررسی پورت و نام کاربری.
 $Cut = strcspn($Value, '/?#\\');
 $Value = substr($Value, 0, $Cut);
 
-// حذف user:pass@ در صورت چسباندن لینک کامل.
 $At = strrpos($Value, '@');
 if ($At !== false) {
 $Value = substr($Value, $At + 1);
 }
 
-// آی پی نسخه ۶ داخل کروشه رد می شود.
 if (str_starts_with($Value, '[') || str_contains($Value, ':')) {
 if (preg_match('/^([^:]+):(\d{1,5})$/', $Value, $Port_Match) === 1) {
 $Value = $Port_Match[1];
@@ -126,7 +105,6 @@ return null;
 }
 }
 
-// حذف الگوی wildcard و نقطه های ابتدا/انتها.
 while (str_starts_with($Value, '*.') || str_starts_with($Value, '.')) {
 $Value = ltrim(substr($Value, 1), '.');
 }
@@ -135,7 +113,6 @@ if ($Value === '') return null;
 
 $Value = function_exists('mb_strtolower') ? mb_strtolower($Value, 'UTF-8') : strtolower($Value);
 
-// پشتیبانی از دامنه های بین المللی و فارسی (IDN -> Punycode).
 if (preg_match('/[^\x20-\x7E]/', $Value) === 1) {
 if (!function_exists('idn_to_ascii')) {
 return null;
@@ -149,7 +126,6 @@ return null;
 $Value = strtolower($Ascii);
 }
 
-// حذف پیشوند www. وقتی دامنه ریشه معتبر باقی می ماند (تا هم ریشه و هم همه زیردامنه ها مسدود شوند).
 if (str_starts_with($Value, 'www.')) {
 $Rest = substr($Value, 4);
 if (substr_count($Rest, '.') >= 1) {
@@ -161,7 +137,6 @@ if (strlen($Value) < 4 || strlen($Value) > 253 || str_contains($Value, '..')) {
 return null;
 }
 
-// آی پی نسخه ۴ و میزبان های محلی نباید به عنوان پسوند دامنه ثبت شوند.
 if (filter_var($Value, FILTER_VALIDATE_IP) !== false) {
 return null;
 }
@@ -193,7 +168,6 @@ if (strlen($Tld) < 2 || ctype_digit($Tld)) {
 return null;
 }
 
-// محافظت در برابر قفل شدن خود برنامه یا ربات (عدم مسدودسازی دامنه درگاه آمبرلا و تلگرام).
 foreach (self::protectedSuffixes() as $Protected) {
 if ($Value === $Protected || str_ends_with($Value, '.' . $Protected)) {
 return null;
@@ -203,7 +177,6 @@ return null;
 return $Value;
 }
 
-/** دامنه های حیاتی زیرساخت برنامه که مسدودسازی آن ها همگام سازی خود فیلتر را از کار می اندازد. */
 private static function protectedSuffixes(): array {
 $Protected = ['umbrella-vpn.ir'];
 if (class_exists('Environment')) {
@@ -223,11 +196,6 @@ $Protected[] = $Clean;
 return $Protected;
 }
 
-/**
- * تجزیه متن ارسالی کاربر در ربات یا برنامه به دامنه های افزودنی، حذفی (با پیشوند `-`) و نامعتبر.
- *
- * @return array{add: list<string>, remove: list<string>, invalid: list<string>}
- */
 public static function parseDomainsInput(string $Raw): array {
 $Normalized_Text = str_replace(['،', '؛', "\r"], [',', ';', "\n"], $Raw);
 $Tokens = preg_split('/[\s,;]+/u', $Normalized_Text) ?: [];
@@ -264,7 +232,6 @@ if (!in_array($Domain, $Add, true)) $Add[] = $Domain;
 return ['add' => $Add, 'remove' => $Remove, 'invalid' => $Invalid];
 }
 
-/** شناسه کوتاه و پایدار دامنه برای callback_data تلگرام (زیر ۶۴ بایت و مقاوم در برابر تغییر ترتیب). */
 public static function domainToken(string $Domain): string {
 return substr(hash('sha256', strtolower(trim($Domain))), 0, 12);
 }
@@ -295,7 +262,6 @@ if (is_bool($Value)) return $Value;
 return in_array(strtolower(trim((string)$Value)), ['1', 'true', 'yes', 'on'], true);
 }
 
-/** Normalize a settings snapshot without touching the database. */
 private static function cleanPersonal(array $Settings): array {
 $Categories = self::categoryList($Settings['categories'] ?? []);
 $Raw_Domains = $Settings['custom_domains'] ?? [];
@@ -309,7 +275,6 @@ return [
 ];
 }
 
-/** Normalize the smaller administrator policy (the categories exposed by the bot). */
 private static function cleanGlobal(array $Settings): array {
 $Clean = self::cleanPersonal($Settings);
 $Clean['categories'] = array_values(array_filter(
@@ -322,7 +287,6 @@ $Clean['updated_by'] = 'global';
 return $Clean;
 }
 
-/** The settings for one account, in the shape the app expects. */
 public static function load(string $UUID): array {
 $UUID = trim($UUID);
 
@@ -352,7 +316,6 @@ return [
 ];
 }
 
-/** Read the single administrator-owned filter policy. */
 public static function loadGlobal(): array {
 $Value = Database::getInstance()->scalar(
 'SELECT `Value` FROM `Settings` WHERE `Key` = ? LIMIT 1',
@@ -362,7 +325,6 @@ $Decoded = json_decode((string)($Value ?? ''), true);
 return self::cleanGlobal(is_array($Decoded) ? $Decoded : []);
 }
 
-/** Persist the global policy independently of any user's personal settings. */
 public static function saveGlobal(array $Settings): array {
 $Global = self::cleanGlobal($Settings);
 $Global['updated_by'] = 'global';
@@ -377,10 +339,6 @@ Database::getInstance()->execute(
 return $Global;
 }
 
-/**
- * Build the effective policy consumed by every app session. Active global rules
- * are merged first so the 200-domain cap can never truncate an administrator rule.
- */
 public static function loadEffective(string $UUID): array {
 $Personal = self::load($UUID);
 $Global = self::loadGlobal();
@@ -413,11 +371,6 @@ $Effective['personal'] = $Personal;
 return $Effective;
 }
 
-/**
- * Save the app's edited effective view back into its personal policy. Global
- * rules from both the last response and the current server policy are removed
- * before writing, so a policy change cannot be copied into every account.
- */
 public static function saveFromApp(string $UUID, array $Settings): array {
 $Snapshot_Global = is_array($Settings['global'] ?? null)
 ? self::cleanGlobal($Settings['global'])
@@ -427,8 +380,6 @@ $Snapshot_Personal = is_array($Settings['personal'] ?? null)
 ? self::cleanPersonal($Settings['personal'])
 : self::load($UUID);
 $Current_Personal = self::load($UUID);
-// The Windows screen only edits BOT_CATEGORIES. Preserve any other known
-// personal category flags that its current UI/model does not expose.
 $Preserved_Categories = array_values(array_filter(
 $Current_Personal['categories'],
 static fn(string $Category): bool => !isset(self::BOT_CATEGORIES[$Category])
@@ -459,8 +410,6 @@ static fn(string $Domain): bool => !in_array($Domain, $Reserved_Domains, true)
 $Forced_In_View = !empty($Snapshot_Global['enabled']) || !empty($Current_Global['enabled']);
 
 if ($Forced_In_View) {
-// Rules overlapping the global policy cannot be edited from a user's app;
-// preserve any matching personal choices so they survive a later policy-off.
 $Categories = array_values(array_unique(array_merge(
 $Categories,
 array_values(array_intersect($Snapshot_Personal['categories'], $Reserved_Categories))
@@ -477,8 +426,6 @@ static fn(string $Category): bool => isset(self::BOT_CATEGORIES[$Category])
 $Added_Domains = array_values(array_diff($Domains, $Snapshot_Personal['custom_domains']));
 $Added_Rule = $Added_Categories !== [] || $Added_Domains !== [];
 if (empty($Snapshot_Personal['enabled'])) {
-// A disabled personal filter is not activated just because a global policy
-// made the effective view active; a new user-added rule turns it on normally.
 $Categories = array_values(array_unique(array_merge($Snapshot_Personal['categories'], $Categories)));
 $Domains = array_values(array_unique(array_merge($Snapshot_Personal['custom_domains'], $Domains)));
 $Enabled = $Added_Rule;
@@ -501,7 +448,6 @@ self::save($UUID, [
 return self::loadEffective($UUID);
 }
 
-/** Toggle one administrator-controlled category (all users see the result). */
 public static function toggleGlobalCategory(string $Category): array {
 if (!isset(self::BOT_CATEGORIES[$Category])) return self::loadGlobal();
 $Current = self::loadGlobal();
@@ -518,7 +464,6 @@ return self::saveGlobal([
 ]);
 }
 
-/** Add/remove global domains using the same normalization and cap as user filters. */
 public static function applyGlobalDomainChanges(array $Add_List, array $Remove_List = []): array {
 $Current = self::loadGlobal();
 $Domains = $Current['custom_domains'];
@@ -565,7 +510,6 @@ return [
 ];
 }
 
-/** Remove one administrator-owned global domain by exact name or callback token. */
 public static function removeGlobalDomainByToken(string $Token_Or_Domain): array {
 $Current = self::loadGlobal();
 $Domains = $Current['custom_domains'];
@@ -590,7 +534,6 @@ $Current = self::saveGlobal([
 return ['removed' => $Removed, 'settings' => $Current];
 }
 
-/** Clear only administrator-owned custom domains. */
 public static function clearGlobalDomains(): array {
 $Current = self::loadGlobal();
 if ($Current['custom_domains'] === []) return $Current;
@@ -601,7 +544,6 @@ return self::saveGlobal([
 ]);
 }
 
-/** Writes settings coming from the app (`categories` list) or the bot. */
 public static function save(string $UUID, array $Settings, string $Source = 'app'): array {
 $UUID = trim($UUID);
 
@@ -636,7 +578,6 @@ array_merge([$UUID], array_values($Values))
 return self::load($UUID);
 }
 
-/** Flips one category, used by the bot's inline keyboard. */
 public static function toggle(string $UUID, string $Category, string $Source = 'bot'): array {
 if (!isset(self::CATEGORIES[$Category])) {
 return self::load($UUID);
@@ -661,19 +602,6 @@ return self::save($UUID, [
 ], $Source);
 }
 
-/**
- * اعمال هم زمان افزودن و حذف دامنه های سفارشی روی یک حساب کاربری.
- *
- * @param list<string> $Add_List
- * @param list<string> $Remove_List
- * @return array{
- *   settings: array<string, mixed>,
- *   added: list<string>,
- *   removed: list<string>,
- *   duplicates: list<string>,
- *   skipped_limit: list<string>
- * }
- */
 public static function applyDomainChanges(
 string $UUID,
 array $Add_List,
@@ -735,11 +663,6 @@ return [
 ];
 }
 
-/**
- * حذف یک دامنه سفارشی با نام دقیق یا شناسه کوتاه `domainToken`.
- *
- * @return array{removed: ?string, settings: array<string, mixed>}
- */
 public static function removeDomainByToken(string $UUID, string $Token_Or_Domain, string $Source = 'bot'): array {
 $Current = self::load($UUID);
 $Domains = $Current['custom_domains'];
@@ -769,7 +692,6 @@ $Saved = self::save($UUID, [
 return ['removed' => $Removed, 'settings' => $Saved];
 }
 
-/** حذف کامل همه دامنه های سفارشی یک حساب کاربری. */
 public static function clearDomains(string $UUID, string $Source = 'bot'): array {
 $Current = self::load($UUID);
 if ($Current['custom_domains'] === []) {
@@ -782,7 +704,6 @@ return self::save($UUID, [
 ], $Source);
 }
 
-/** A compact Persian summary for the bot's screens. */
 public static function summary(array $Settings): string {
 $Labels = [];
 
@@ -822,7 +743,6 @@ $Text .= "\n🌐 دامنه های سفارشی: " . $Fa_Num($Domain_Count) . " 
 return $Text;
 }
 
-/** The subset of the panel account the app stores and shows (never private keys). */
 public static function accountPayload(array $Account): array {
 $Phone = trim((string)($Account['phone'] ?? ''));
 $Comment = trim((string)($Account['comment'] ?? ''));

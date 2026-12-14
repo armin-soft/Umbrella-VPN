@@ -26,17 +26,11 @@ import '../widgets/share_app_dialog.dart';
 import '../widgets/shell_widgets.dart';
 import '../widgets/telegram_channel_dialog.dart';
 
-/// پوسته برنامه: نوار عنوان، نوار کنار و بخش ها.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.windowService});
 
   final WindowService windowService;
 
-  /// پنجره روی دسکتاپ ویندوز وقتی تمرکز را از دست بدهد (مثلاً کلیک روی نوار
-  /// وظیفه، دیالوگ سیستم یا پنجره دیگر) وارد وضعیت `inactive` می شود ولی
-  /// همچنان کاملاً مقابل چشم کاربر است. فقط در `hidden`/`paused`/`detached`
-  /// واقعاً پنهان است؛ خاموش کردن تیکرها در `inactive` بارگذاری تصویر وضعیت
-  /// (لوگوی وسط صفحه اتصال) و انیمیشن تغییر رنگ کارت/دکمه را متوقف می کرد.
   static bool isLifecycleVisible(AppLifecycleState? state) {
     return state == null ||
         state == AppLifecycleState.resumed ||
@@ -65,7 +59,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     NavDestination(label: 'تنظیمات', icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
     NavDestination(label: 'گزارش ها', icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded),
     NavDestination(label: 'درباره', icon: Icons.info_outline_rounded, activeIcon: Icons.info_rounded),
-    // به روزرسانی همیشه آخر فهرست می ماند.
     NavDestination(label: 'به روز رسانی', icon: Icons.system_update_outlined, activeIcon: Icons.system_update_rounded),
   ];
 
@@ -108,8 +101,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     _assetsPrecached = true;
-    // پیش بارگذاری لوگو و تصویرهای وضعیت تا هنگام جابه جایی بین «قطع»،
-    // «در حال اتصال»، «متصل» و «خطا» هیچ فریم خالی دیده نشود.
     for (final String asset in <String>[
       BrandAssets.logo,
       ...BrandAssets.all,
@@ -178,13 +169,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {
-      // خطای احتمالی انبار محلی هرگز نباید کار پوسته اصلی را متوقف کند.
     } finally {
       _telegramPromptOpen = false;
     }
   }
 
-  /// نمایش پی در پی همه اعلان های تبلیغاتی که موعدشان رسیده است.
   Future<void> _showDuePromoAnnouncements(
     BuildContext context,
     AuthController auth,
@@ -202,7 +191,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// اعلانی که نان تست آن کلیک شده، از روی نشانی دکمه اش پیدا می شود.
   PromoAnnouncement? _promoForActionUrl(AuthController auth, String url) {
     final String wanted = url.trim();
     for (final PromoAnnouncement promo in auth.promoQueue) {
@@ -240,8 +228,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     }
-    // فقط زمانی که تونل فعال نیست آی پی واقعی سیستم را بازخوانی کن تا آی پی
-    // خروجی سرور VPN جایگزین آی پی واقعی پیش از اتصال نشود.
     if (!accountOnly && !vpn.status.active && !vpn.status.busy) {
       unawaited(vpn.refreshIp());
     }
@@ -443,8 +429,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             darkTheme: Theme.of(context).brightness == Brightness.dark,
           ),
           Expanded(
-            // در چیدمان راست به چپ، فرزند اول سمت راست می نشیند؛ پس نوار کنار
-            // اول می آید تا در لبه راست پنجره باشد.
             child: Row(
               children: <Widget>[
                 SideNav(
@@ -473,10 +457,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   updateAvailable: hasUpdate,
                 ),
                 Expanded(
-                  // همه صفحات با `SizedBox.expand` تمام ارتفاع ناحیه محتوا را
-                  // پر می کنند تا صفحات کوتاه تر (مثل «دستگاه من» و «درباره»)
-                  // به وسط پنجره نیفتند و سربرگ تمام منوها دقیقاً از یک خط بالا
-                  // با فاصله یکسان شروع شود.
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
@@ -487,8 +467,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           child: Stack(
                             fit: StackFit.expand,
                             children: <Widget>[
-                              // این دو صفحه هنگام خروج از منو زنده می مانند؛ در غیر
-                              // این صورت هر بازگشت آن ها را از ابتدا بارگذاری می کرد.
                               Offstage(
                                 offstage: _index != 1,
                                 child: TickerMode(
@@ -541,8 +519,6 @@ class _NotificationsDialog extends StatefulWidget {
   State<_NotificationsDialog> createState() => _NotificationsDialogState();
 }
 
-/// مرکز اعلان ها: نمایش اعلان های تازه و تمام اعلان های قبلی به ترتیب زمان،
-/// همراه با فیلتر «همه / خوانده نشده»، باز کردن متن کامل و به روز رسانی.
 class _NotificationsDialogState extends State<_NotificationsDialog> {
   bool _unreadOnly = false;
   final Set<String> _expandedKeys = <String>{};
@@ -645,7 +621,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // ── سرصفحه ──────────────────────────────────────────
                   Row(
                     children: <Widget>[
                       IconSquare(
@@ -701,7 +676,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   ),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فیلترها ─────────────────────────────────────────
                   Row(
                     children: <Widget>[
                       _FilterChip(
@@ -738,7 +712,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   const Divider(height: AppMetrics.space1),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فهرست اعلان های تازه و قبلی ─────────────────────
                   Expanded(
                     child: items.isEmpty
                         ? EmptyState(
@@ -918,7 +891,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
   }
 }
 
-/// چیپ فیلتر اعلان ها با شمارنده.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.icon,

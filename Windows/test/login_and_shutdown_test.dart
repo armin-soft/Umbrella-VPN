@@ -163,7 +163,6 @@ void main() {
       expect(start.stage, SignInStage.needsProfile);
       expect(proxyAttempts, <bool>[false, true]);
 
-      // درخواست بعدی مستقیم از مسیر سالم ذخیره شده استفاده می کند.
       final SignInStart second = await client.start(
         phone: '09121112233',
         deviceId: 'win64-fallback',
@@ -271,7 +270,6 @@ void main() {
 
     test('نصب کننده ویندوز به جای خطای در حال اجرا بودن، تمام فرایندهای قبلی را خودکار می بندد', () {
       final String iss = File('installer/umbrella.iss').readAsStringSync();
-      // AppMutex باعث نمایش پنجره خطای "Setup has detected that Umbrella VPN is currently running" می شد.
       expect(iss, isNot(contains('AppMutex=')));
       expect(iss, contains('CloseApplications=force'));
       expect(iss, contains('CloseAllUmbrellaProcesses'));
@@ -288,7 +286,6 @@ void main() {
       expect(iss, contains('sing-box.exe'));
       expect(iss, contains('ClearLoopbackProxy()'));
 
-      // نصب کننده نباید با /T خودِ UmbrellaVPN.exe و زیرفرایند نصب را بکشد.
       expect(
         iss,
         isNot(contains(RegExp(r'/T\s+/IM\s+UmbrellaVPN\.exe'))),
@@ -297,7 +294,6 @@ void main() {
       expect(iss, contains('/SILENT'));
       expect(iss, contains('runascurrentuser'));
 
-      // لانچ نصب کننده باید بدون قفل کردن پوشه نصب و جدا از درخت پردازشی مادر اجرا شود.
       final String ops =
           File('packages/umbrella_native/windows/system_ops.cpp')
               .readAsStringSync();

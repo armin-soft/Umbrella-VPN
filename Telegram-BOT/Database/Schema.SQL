@@ -273,11 +273,6 @@ CREATE TABLE IF NOT EXISTS `Cron_Lock` (
 PRIMARY KEY (`Job_Name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------------
--- Desktop app (Umbrella VPN). These mirror Core/Database/Schema-App.php, which
--- creates them idempotently on every request; the copy here keeps a fresh
--- install and a documentation dump identical.
--- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `App_Devices` (
 `ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 `Device_ID` VARCHAR(64) NOT NULL,

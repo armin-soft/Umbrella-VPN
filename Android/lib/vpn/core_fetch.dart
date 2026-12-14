@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import '../platform/native.dart';
 
-/// نتیجه فراخوانی `FetchUrl` از هسته با دست دادن مرورگر کروم.
 class CoreFetchResult {
   const CoreFetchResult({
     this.statusCode = 0,
@@ -23,12 +22,9 @@ class CoreFetchResult {
   bool get hasHttpResponse => statusCode > 0 && fetchError == 0;
 }
 
-/// دریافت مستقیم اشتراک از مسیر داخلی هسته بومی (`hiddify-core.aar` / FetchUrl)
-/// با امضای TLS مرورگر کروم برای عبور از محدودیت های دست دادن شبکه.
 class CoreFetchClient {
   const CoreFetchClient._();
 
-  /// کدگذاری پیام Protobuf برای `FetchUrlRequest`.
   static Uint8List encodeRequest({
     required String url,
     required String userAgent,
@@ -52,7 +48,6 @@ class CoreFetchClient {
     return out.takeBytes();
   }
 
-  /// رمزگشایی پاسخ Protobuf برای `FetchUrlResponse`.
   static CoreFetchResult decodeResponse(Uint8List bytes) {
     int statusCode = 0;
     final Map<String, String> headers = <String, String>{};

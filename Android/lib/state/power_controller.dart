@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import '../platform/native.dart';
 
-/// شناسایی لپ تاپ و برنامه ریزی سبک بر اساس برق؛ وضعیت نامشخص ایمن است.
 class PowerController extends ChangeNotifier {
   PowerController({required Future<BatteryPowerState?> Function() readStatus,
     bool enabled = true, this.pollInterval = const Duration(seconds: 30)})
@@ -34,7 +33,6 @@ class PowerController extends ChangeNotifier {
     if (_disposed || _enabled == enabled) return;
     _enabled = enabled;
     if (!enabled) _update(active: false, criticallyLow: _criticallyLow);
-    // Continue detecting hardware even if the user has disabled optimization.
     unawaited(refresh());
   }
 

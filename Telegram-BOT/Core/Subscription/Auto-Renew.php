@@ -23,7 +23,6 @@ public static function planName(string $Plan_Key): string {
 return self::PLANS[$Plan_Key][0] ?? '';
 }
 
-
 public static function processDue(int $Days_Before = 3): int {
 $Threshold = time() + ($Days_Before * 86400);
 $Rows = Database::getInstance()->fetchAll(
@@ -77,7 +76,6 @@ if ($Balance < $Final_Price) {
 $User_Now = Repository::getUser($User_ID);
 $User_Chat_ID = (int)($User_Now['Chat_ID'] ?? 0);
 
-// حداکثر یک اعلان تمدید در شبانه روز برای هر کاربر (مشترک با یادآور انقضا).
 if ($User_Chat_ID > 0 && Repository::claimDailyNotice('renewal_tg', $User_ID)) {
 TelegramClient::sendSystemMessage(
 $User_Chat_ID,

@@ -15,11 +15,6 @@ import '../vpn/clash_api.dart';
 
 enum AuthPhase { phone, profile, code, telegram, done }
 
-/// ورود دو مرحله ای: شماره موبایل، سپس کد پیامکی، سپس تایید دستگاه در تلگرام.
-///
-/// اگر شماره در سرویس یا ربات نباشد، پیش از ارسال کد نام و نام خانوادگی
-/// خواسته می شود. همه تصمیم ها (خودم بودم / نبودم) در سرور و تلگرام انجام
-/// می شود و برنامه فقط وضعیت را می پرسد.
 class AuthController extends ChangeNotifier {
   AuthController({
     required NativeBridge native,
@@ -33,7 +28,6 @@ class AuthController extends ChangeNotifier {
         _sound = sound,
         _tray = tray,
         _store = store ?? LocalStore.instance {
-    // نشانی ذخیره شده در تنظیمات بر پیش فرض برنامه اولویت دارد.
     final String stored = _store.read(AppConfig.gatewayStoreKey) ?? '';
     _gateway = gateway ??
         GatewayClient(
@@ -47,19 +41,14 @@ class AuthController extends ChangeNotifier {
   final LocalStore _store;
   final AppLogger _log = AppLogger.instance;
 
-  /// پخش صدای اعلان و بالون سینی سیستم؛ اگر ساخته نشده باشند بی صدا رد می شوند.
   final SoundService? _sound;
   final TrayService? _tray;
 
-  /// آیا اعلان ها با صدا و بالون ویندوز اعلام شوند؟ از تنظیمات کاربر.
   bool notificationsEnabled = true;
   bool soundEnabled = true;
 
-  /// گزارش لحظه ای وضعیت سپر امنیتی دستگاه برای ارسال در heartbeat.
   Map<String, dynamic> Function()? securityStateProvider;
 
-  /// شناسه اعلان هایی که یک بار اعلام شده اند تا با هر به روز رسانی حساب،
-  /// صدا و بالون تکرار نشود.
   final Set<String> _announced = <String>{};
 
   SessionData? _session;
@@ -322,7 +311,6 @@ class AuthController extends ChangeNotifier {
     try {
       final result = await _gateway.startWalletTopup(token: session.token, amount: amount);
       if (_session?.token != session.token) return null;
-      // Pending state is retained even if opening the external browser fails.
       _walletPaymentPending = true;
       _walletPendingId = JsonX.text(result['pending_id']);
       _walletTopupPending = true;
@@ -353,19 +341,12 @@ class AuthController extends ChangeNotifier {
   bool _purchasingSubscription = false;
   bool get purchasingSubscription => _purchasingSubscription;
 
-
-  /// وقتی کنترل محتوا تغییر کند (از برنامه یا مستقیم از ربات تلگرام) صدا زده
-  /// می شود تا هسته اتصال قوانین جدید را بلافاصله اعمال کند.
   void Function(FilterSettings filter)? onFilterChanged;
 
-  /// پس از فعال سازی موفق اشتراک رایگان یا نوروزی صدا زده می شود تا سرورهای
-  /// شخصی کاربر بی درنگ دریافت شوند.
   Future<void> Function()? onSubscriptionClaimed;
 
-  /// وقتی تنظیمات اعلان داخل برنامه از سرور دریافت یا به روزرسانی شد صدا زده می شود.
   void Function(AppAnnouncement announcement)? onAnnouncementUpdated;
 
-  /// وقتی اعلان تبلیغاتی از سرور دریافت یا به روزرسانی شد صدا زده می شود.
   void Function(PromoAnnouncement promo)? onPromoAnnouncementUpdated;
 
   AppAnnouncement _announcement = AppAnnouncement.fallback();
@@ -374,7 +355,6 @@ class AuthController extends ChangeNotifier {
   PromoAnnouncement _promoAnnouncement = PromoAnnouncement.empty;
   PromoAnnouncement get promoAnnouncement => _promoAnnouncement;
 
-  /// تصویر هر اعلان با نشانی اش ذخیره می شود؛ هر اعلان تصویر خودش را دارد.
   final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
   final Map<String, Future<Uint8List?>> _promoImageFetches =
       <String, Future<Uint8List?>>{};
@@ -434,8 +414,6 @@ class AuthController extends ChangeNotifier {
     }
     _restored = true;
     _device = await _native.deviceInfo();
-    // Keep the phone field filled after an update or an expired server session.
-    // The sign-in token is restored separately below; never save an OTP.
     _phone = _store.read(StoreKeys.lastPhone) ?? '';
     _deviceId = (_store.read(StoreKeys.deviceId) ?? '').trim();
     if (_deviceId.isEmpty) {
@@ -457,8 +435,6 @@ class AuthController extends ChangeNotifier {
         _store.writeFileSync('device_id.txt', _deviceId);
       }
     } catch (_) {}
-    // اعلان های ذخیره شده پیش از شروع پایش دوره ای بارگذاری می شوند تا هیچ
-    // درخواست همزمانی تاریخچه قبلی را جا نیندازد یا دوباره صدا ندهد.
     final List<dynamic> cached = _store.readJsonList(StoreKeys.notifications);
     _notifications = _sortAndTrim(
       cached
@@ -541,11 +517,9 @@ class AuthController extends ChangeNotifier {
         await _applyPromoAnnouncement(latest.promoAnnouncement);
       }
     } catch (_) {
-      // دریافت اعلان در پس زمینه بی صدا است.
     }
   }
 
-  /// اعلان های روشن فعلی به ترتیب دریافت از ربات.
   List<PromoAnnouncement> get promoQueue => _promoAnnouncement.queue;
 
   Future<bool> _applyPromoAnnouncement(
@@ -585,11 +559,9 @@ class AuthController extends ChangeNotifier {
     return changed;
   }
 
-  /// تصویر ذخیره شده یک اعلان مشخص (اگر قبلاً دریافت شده باشد).
   Uint8List? promoImageBytesFor(PromoAnnouncement promo) =>
       _promoImageCache[promo.imageUrl.trim()];
 
-  /// دریافت تصویر یک اعلان مشخص؛ هر نشانی یک بار دریافت و در حافظه نگه داشته می شود.
   Future<Uint8List?> loadPromoImageBytesFor(
     PromoAnnouncement promo, {
     bool force = false,
@@ -624,14 +596,12 @@ class AuthController extends ChangeNotifier {
   Future<Uint8List?> loadPromoImageBytes({bool force = false}) =>
       loadPromoImageBytesFor(_promoAnnouncement, force: force);
 
-  /// نوار بار هر اعلان: با بستن دستی، همان نسخه از اعلان پنهان می ماند.
   bool shouldShowPromoBanner({DateTime? now, PromoAnnouncement? promo}) =>
       _promoBannerDue(
         promo ?? _promoAnnouncement,
         (now ?? DateTime.now()).toUtc(),
       );
 
-  /// همه اعلان های روشنی که نوارشان باید الان دیده شود.
   List<PromoAnnouncement> promoBannerQueue({DateTime? now}) {
     final DateTime current = (now ?? DateTime.now()).toUtc();
     return promoQueue
@@ -690,7 +660,6 @@ class AuthController extends ChangeNotifier {
     return _promoBalloonDue(promo ?? _promoAnnouncement, current);
   }
 
-  /// نخستین اعلانی که موعد نان تست یا اعلان سیستم دارد؛ بقیه در نوبت های بعد.
   PromoAnnouncement? _nextPromoBalloon(DateTime current) {
     for (final PromoAnnouncement item in promoQueue) {
       if (_promoBalloonDue(item, current)) {
@@ -724,7 +693,6 @@ class AuthController extends ChangeNotifier {
         actionUrl: due.buttonUrl,
       );
     } catch (_) {
-      // خطای نوار اعلان سیستم نباید همگام سازی را متوقف کند.
     }
   }
 
@@ -737,7 +705,6 @@ class AuthController extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// خطای سرویس فقط یک بار ثبت می شود تا پایش دوره ای گزارش را پر نکند.
   String _lastServiceError = '';
 
   void _logError(String message) {
@@ -750,8 +717,6 @@ class AuthController extends ChangeNotifier {
     _log.add('خطای سرویس: $full', level: 'error');
   }
 
-  /// اگر نشانی سفارشی کهنه در تنظیمات ذخیره شده باشد و خطای شبکه یا ۴۰۴ بدهد،
-  /// به صورت خودکار نشانی پیش فرض رسمی آمبرلا آزموده و جایگزین می شود.
   Future<T> _callGatewayWithDefaultFallback<T>(
     Future<T> Function(GatewayClient client) call,
   ) async {
@@ -785,13 +750,10 @@ class AuthController extends ChangeNotifier {
 
   String get baseUrl => _gateway.baseUrl;
 
-  /// نشانی درگاهی که همین حالا استفاده می شود.
   String get gatewayBase => _gateway.baseUrl;
 
   String get gatewayHost => Uri.tryParse(_gateway.baseUrl)?.host ?? '';
 
-  /// نشانی درگاه را عوض می کند و کلاینت را با نشانی تازه می سازد؛ مقدار
-  /// خالی یعنی بازگشت به پیش فرض برنامه.
   Future<void> setGatewayBase(String base) async {
     final String cleaned = Fa.toEn(base.trim());
     if (cleaned.isEmpty) {
@@ -814,7 +776,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// یک درخواست سبک به درگاه می زند تا کاربر مطمئن شود نشانی درست است.
   Future<bool> testGateway() async {
     _busy = true;
     _error = '';
@@ -828,7 +789,6 @@ class AuthController extends ChangeNotifier {
     return ok;
   }
 
-  // ── گام یک: شماره موبایل ─────────────────────────────────────────────
 
   Future<bool> submitPhone(String rawPhone) async {
     _revokingSession = false;
@@ -880,7 +840,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  // ── گام دو: نام و نام خانوادگی برای کاربر جدید ───────────────────────
 
   Future<bool> submitProfile(String first, String last) async {
     _error = '';
@@ -921,7 +880,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  // ── گام سه: کد تایید ─────────────────────────────────────────────────
 
   Future<bool> verifyCode(String code) async {
     _error = '';
@@ -1019,8 +977,6 @@ class AuthController extends ChangeNotifier {
       _startHeartbeat();
       _log.add('ورود موفق؛ خوش آمدید ${session.account.displayName}.');
       notifyListeners();
-      // نشست فقط خلاصه حساب را دارد؛ پروفایل کامل و نشانی اشتراک از همین
-      // مسیر از سرور گرفته می شود.
       unawaited(refreshAccount(silent: true).then<void>((_) {}));
     } on ApiError catch (error) {
       _error = error.message;
@@ -1120,8 +1076,6 @@ class AuthController extends ChangeNotifier {
     _rescheduleHeartbeat();
   }
 
-  /// وضعیت مجوز دستگاه از درگاه بررسی می شود. خطای شبکه نشست را باطل نمی کند؛
-  /// اما لغو دسترسی از تلگرام، اعلان را نشان می دهد و سپس کاربر را خارج می کند.
   Future<void> _checkDeviceAccess() async {
     if (_checkingDeviceAccess || _revokingSession) return;
     final SessionData? session = _session;
@@ -1213,8 +1167,6 @@ class AuthController extends ChangeNotifier {
     _session = blockedSession;
     _error = message;
     _info = 'اتصال فیلترشکن متوقف شد؛ برای پیگیری با پشتیبانی تماس بگیرید.';
-    // Disconnect immediately, before persistence or tray I/O can yield to a
-    // new sign-in or leave the old VPN tunnel running.
     try {
       onAccessRevoked?.call(message);
     } catch (_) {}
@@ -1261,11 +1213,9 @@ class AuthController extends ChangeNotifier {
     _info = 'پس از نمایش این اعلان از حساب خارج می شوید.';
     notifyListeners();
 
-    // اعلان و قطع تونل پیش از پاک شدن نشست انجام می شود تا کاربر علت خروج را ببیند.
     try {
       await onSessionRevoked?.call(message);
     } catch (_) {
-      // خروج محلی باید حتی اگر اعلان یا قطع اتصال خطا داد انجام شود.
     }
     if (notificationsEnabled) {
       try {
@@ -1284,15 +1234,10 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// اعلان و قطع اتصال برای سلب مجوز دستگاه (جدا از اتمام اشتراک).
   Future<void> Function(String reason)? onSessionRevoked;
 
-  /// وقتی دسترسی حساب از بین می رود (انقضا، مسدود شدن یا اتمام حجم) صدا زده
-  /// می شود تا اتصال فعال قطع شود. در main به VpnController وصل می شود.
   void Function(String reason)? onAccessRevoked;
 
-  /// دریافت اشتراک اختصاصی کاربر از طریق درگاه ربات (مسیر کمکی بدون هیچ منبع
-  /// عمومی، فقط برای خود حساب واردشده).
   Future<String?> fetchSubscriptionViaGateway() async {
     final SessionData? session = _session;
     if (session == null || session.token.isEmpty) {
@@ -1405,8 +1350,6 @@ class AuthController extends ChangeNotifier {
         next.effectiveExpiryDate != prev.effectiveExpiryDate;
   }
 
-  /// دریافت اعداد زندهٔ حساب فقط از درگاه احراز هویت شده سرور؛ هیچ درخواست
-  /// مستقیمی از برنامه به پنل مدیریتی ارسال نمی شود.
   Future<bool> refreshAccount({bool silent = false}) async {
     final SessionData? session = _session;
     if (session == null) {
@@ -1467,9 +1410,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// اعمال خودکار تغییرات دریافتی از ربات تلگرام و پنل سرور (وضعیت حساب،
-  /// مصرف، کنترل محتوا و وضعیت منوی اشتراک رایگان / نوروزی) بدون بستن یا
-  /// ورود مجدد.
   Future<void> _applyLiveServerState({
     Account? account,
     FilterSettings? filter,
@@ -1564,7 +1504,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// همگام سازی کاملاً خودکار پس زمینه (کنترل محتوا، هدیه ها، حساب و اعلان ها).
   DateTime? _lastAutoSyncAt;
   bool _autoSyncInFlight = false;
 
@@ -1585,13 +1524,11 @@ class AuthController extends ChangeNotifier {
         await refreshAccount(silent: true);
       }
     } catch (_) {
-      // همگام سازی پس زمینه کاملاً بی صداست و خطای موقت شبکه کاربر را آزار نمی دهد.
     } finally {
       _autoSyncInFlight = false;
     }
   }
 
-  /// همگام سازی خودکار و بی صدای کنترل محتوا با ربات تلگرام.
   Future<bool> syncFilter({bool silent = true}) async {
     final SessionData? session = _session;
     if (session == null || _syncingFilter || _savingFilter) {
@@ -1738,8 +1675,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// خرید یا تمدید از همان تعرفه/کیف پول ربات؛ checkout URL فقط پس از ساخت
-  /// سفارش سرورمحور برمی گردد و نتیجه پرداخت در callback زرین پال تایید می شود.
   Future<({String status, String checkoutUrl, String message})?>
       purchaseSubscriptionPlan(String month, {int? days, double? gb, int? quotedPrice}) async {
     final SessionData? session = _session;
@@ -1756,8 +1691,6 @@ class AuthController extends ChangeNotifier {
       String message = JsonX.text(result['message']);
       final String checkoutUrl = JsonX.text(result['checkout_url']);
       if (status == 'payment_required') {
-        // Show the pending order immediately, then fetch its server-issued
-        // cancellation token. Never manufacture a token from checkout data.
         _walletPaymentPending = true;
         _walletPendingId = '';
         _walletTopupPending = false;
@@ -1792,7 +1725,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// فعال سازی اشتراک رایگان (۳ گیگ / ۱ روز) یا نوروزی (۵ گیگ / ۱۳ روز) همگام با ربات.
   Future<String?> claimSubscriptionOffer(String type) async {
     final SessionData? session = _session;
     if (session == null || _claimingOffer) {
@@ -1879,13 +1811,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// ادغام اعلان های دریافتی از درگاه با تاریخچه ذخیره شده محلی.
-  ///
-  /// درگاه در حالت عادی فقط اعلان های تحویل نشده را برمی گرداند و بلافاصله
-  /// `Delivered_At` را پر می کند؛ بنابراین جایگزینی مستقیم لیست باعث پاک شدن
-  /// تمام اعلان های قبلی در درخواست بعدی می شد. این متد اعلان های قبلی را حفظ
-  /// می کند، وضعیت خوانده شدن هر اعلان را نگه می دارد، و اعلان های تاریخی
-  /// بازیابی شده (`delivered == true`) را بدون پخش مجدد صدا در فهرست قرار می دهد.
   static ({List<AppNotification> merged, List<AppNotification> fresh})
       mergeNotificationHistory({
     required List<AppNotification> existing,
@@ -1925,7 +1850,6 @@ class AuthController extends ChangeNotifier {
       }
 
       if (item.delivered == true) {
-        // اعلان قدیمی بازیابی شده از تاریخچه سرور: نمایش در فهرست بدون هشدار مجدد.
         byKey[key] = item.copyWith(read: true, clearDelivered: true);
         announced.add(key);
       } else {
@@ -2033,9 +1957,6 @@ class AuthController extends ChangeNotifier {
         session.token,
         includeHistory: includeHistory,
       ))
-          // A revoke warning can be queued immediately before this same device
-          // is re-approved. The gateway filters it too; keep older deployments
-          // and delayed responses from showing that stale warning after approval.
           .where((AppNotification item) => !_isStaleDeviceRevocation(item))
           .toList();
       if (_session?.token != session.token) return;
@@ -2059,7 +1980,6 @@ class AuthController extends ChangeNotifier {
       if (changed || includeHistory) {
         notifyListeners();
       }
-      // اعلان تازه باید هم صدا داشته باشد و هم در گوشه ویندوز دیده شود.
       if (result.fresh.isNotEmpty) {
         await _announce(result.fresh);
       }
@@ -2100,8 +2020,6 @@ class AuthController extends ChangeNotifier {
 
   static String _keyOf(AppNotification item) => item.identityKey;
 
-  /// ثبت اعلان مهم محلی (مثل اتمام اشتراک) در مرکز اعلان ها تا بعداً هم قابل
-  /// مشاهده باشد.
   void recordLocalNotification({
     required String title,
     String body = '',
@@ -2113,7 +2031,6 @@ class AuthController extends ChangeNotifier {
       return;
     }
     final DateTime now = DateTime.now();
-    // جلوگیری از ثبت تکراری یک اعلان محلی یکسان در بازه کوتاه.
     final bool duplicate = _notifications.any(
       (AppNotification item) =>
           item.id < 0 &&
@@ -2138,10 +2055,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// اعلام اعلان تازه: صدا و بالون سینی سیستم.
-  ///
-  /// چند اعلان همزمان فقط یک صدا می دهد تا گوش کاربر اذیت نشود؛ متن بالون
-  /// آخرین اعلان است.
   Future<void> _announce(List<AppNotification> fresh) async {
     for (final AppNotification item in fresh) {
       _announced.add(_keyOf(item));
@@ -2223,7 +2136,6 @@ class AuthController extends ChangeNotifier {
       try {
         await _gateway.signOut(token: session.token, challenge: challenge);
       } on ApiError {
-        // قطع نشست در سرور اختیاری است؛ خروج محلی در هر حال انجام می شود.
       }
     }
     _log.add('از حساب خارج شدید.');

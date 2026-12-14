@@ -13,10 +13,6 @@ import '../vpn/clash_api.dart';
 import 'auth_controller.dart';
 import 'security_allowlist.dart';
 
-/// سپر امنیتی همیشه فعال آمبرلا در اندروید:
-/// اپلیکیشن های نصب شده، فایل های دانلودی/تصاویر آلوده و لینک های باز شده را
-/// پایش می کند؛ بدافزارهای دانلودی و لینک های تروجانی را در لحظه حذف/مسدود کرده
-/// و اعلان فوری تلگرام برای کاربر ارسال می نماید.
 class SecurityScannerController extends ChangeNotifier {
   SecurityScannerController({
     required NativeBridge native,
@@ -33,19 +29,14 @@ class SecurityScannerController extends ChangeNotifier {
 
   final SecurityAllowlist _allowlist;
 
-  /// فهرست فایل ها و پوشه هایی که کاربر از اسکن معاف کرده است.
   SecurityAllowlist get allowlist => _allowlist;
 
-  /// حذف خودکار فایل های بدافزار و تصاویر آلوده هنگام کشف در پوشه دانلودها.
   final bool autoDeleteMaliciousDownloads;
 
-  /// تابعی برای بررسی فعال بودن تونل VPN (برای قطع فوری هنگام تشخیص تهدید).
   bool Function()? isVpnActive;
 
-  /// وقتی هنگام فعال بودن اتصال VPN تهدید جدی پیدا شود فراخوانی می شود.
   void Function(List<SecurityThreat> threats)? onThreatBlockedWhileConnected;
 
-  /// وقتی یک فایل بدافزار یا لینک تروجانی به صورت خودکار حذف یا مسدود شود فراخوانی می شود.
   void Function(NeutralizedSecurityEvent event)? onThreatNeutralized;
 
   static const Duration scanInterval = Duration(seconds: 45);
@@ -72,7 +63,6 @@ class SecurityScannerController extends ChangeNotifier {
       <NeutralizedSecurityEvent>[];
   final Map<String, DateTime> _recentBlockedLinks = <String, DateTime>{};
 
-  /// کلیدهایی که اخیراً به سرور گزارش شده اند تا پیش از تغییر وضعیت تکرار نشوند.
   Set<String> _reportedActiveKeys = <String>{};
   bool _hasCompletedInitialScan = false;
   bool _initialStateSynced = false;
@@ -322,7 +312,6 @@ class SecurityScannerController extends ChangeNotifier {
     SecurityScanResult rawResult, {
     required bool updateLastResult,
   }) async {
-    // موارد معاف کاربر پیش از هر حذف یا هشدار کنار گذاشته می شوند.
     await _allowlist.ready;
     rawResult = rawResult.copyWith(
       threats: rawResult.threats
@@ -427,7 +416,6 @@ class SecurityScannerController extends ChangeNotifier {
     onThreatNeutralized?.call(event);
   }
 
-  /// بررسی اتصالات زنده VPN و قطع فوری لینک ها یا دامنه های تروجانی در لحظه باز شدن.
   Future<int> inspectLiveConnections(
     List<CoreActivitySample> samples, {
     Future<bool> Function(String id)? closeConnection,
@@ -487,8 +475,6 @@ class SecurityScannerController extends ChangeNotifier {
     return blockedCount;
   }
 
-  /// ثبت خودکار مسدودسازی یک دامنه تروجانی/فیشینگ که در لحظه توسط هسته یا
-  /// سرور صفحه مسدودی آمبرلا رهگیری و متوقف شده است.
   Future<MaliciousLinkMatch?> handleObservedMaliciousHost(
     String rawHost, {
     String process = '',
@@ -552,7 +538,6 @@ class SecurityScannerController extends ChangeNotifier {
     await _syncServerAlertsIfNeeded(_lastResult);
   }
 
-  /// پیش از هر بار اتصال بررسی می کند دستگاه پاک باشد؛ اما هرگز اتصال را پشت اتمام اسکن کامل اولیه معطل نمی کند.
   Future<SecurityScanResult> ensureCleanBeforeConnect() async {
     if (_native.runtimeType == NativeBridge && !_lastResult.hasThreats) {
       SecurityScanResult? quick;
@@ -699,7 +684,6 @@ class SecurityScannerController extends ChangeNotifier {
         _pendingNeutralizedForTelegram.remove(sent);
       }
     } catch (_) {
-      // اگر شبکه موقتاً در دسترس نبود، در اسکن بعدی دوباره همگام می شود.
     }
   }
 

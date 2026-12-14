@@ -4,7 +4,6 @@ import '../../core/theme.dart';
 import '../../vpn/proxy_security.dart';
 import 'common.dart';
 
-/// Public nodes are never shown as the subscriber's own private servers.
 void showEmergencyList(BuildContext context, List<VpnNode> nodes, int unavailable) {
   showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
     title: const Text('فهرست مسیرهای اضطراری'),

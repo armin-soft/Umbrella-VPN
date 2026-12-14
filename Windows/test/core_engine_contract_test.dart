@@ -14,9 +14,6 @@ import 'package:umbrella_vpn/vpn/direct_profile.dart';
 import 'package:umbrella_vpn/vpn/runtime_config.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
-/// Exercises the actual bundled DLL through our native launcher. `build` only
-/// compiles configuration: it never starts a VPN, enrolls WARP or changes routes.
-/// Enabled explicitly after the native build/download stage in Windows CI.
 void main() {
   final String? binary = Platform.environment['UMBRELLA_CORE_SMOKE'];
   final bool enabled = Platform.isWindows && binary != null;
@@ -66,8 +63,6 @@ void main() {
         onFinished: (_) { process = null; },
       );
       if (startRuntime) {
-        // Verify level-2 cache hit (even with a different log-file path) spawns
-        // zero core subprocesses, enabling Hiddify-speed instant `srun`.
         int cacheHitSpawns = 0;
         final Map<String, dynamic> rotatedLogOptions =
             Map<String, dynamic>.from(options)
@@ -85,8 +80,6 @@ void main() {
         );
         expect(cacheHitSpawns, 0, reason: 'unchanged links+settings must hit runtime cache');
         expect(cachedOutput.path, output.path);
-        // Changing settings while links stay identical hits level-1 parsed cache
-        // (runs only `build`, skipping `parse`).
         int partialHitSpawns = 0;
         final Map<String, dynamic> mtuChanged =
             Map<String, dynamic>.from(rotatedLogOptions)..['mtu'] = 1420;
@@ -102,7 +95,6 @@ void main() {
           onStarted: (_) { partialHitSpawns++; },
         );
         expect(partialHitSpawns, 1, reason: 'settings-only change must reuse parsed.json');
-        // Restore original 1400-MTU runtime so downstream assertions check exact output.
         await settings.writeAsString(jsonEncode(options));
         await CoreRuntime.compile(
           executable: executable,
@@ -431,7 +423,6 @@ void main() {
         isTrue,
       );
 
-      // Actually boot sing-box (`srun`) with ALL 11 outbounds across all 9 protocols!
       final Process running = await Process.start(
         executable,
         <String>['srun', '-c', output.path, '-D', temp.path],
@@ -557,8 +548,6 @@ void main() {
         } on SocketException { await Future<void>.delayed(const Duration(milliseconds: 100)); }
       }
       expect(ready, true, reason: logs.toString());
-      // A VLESS server is NOT simulated here. Only prove the split transport
-      // reaches its hostname download endpoint, rather than failing in 1ms.
       final HttpClient client = HttpClient()..findProxy = (_) => 'PROXY 127.0.0.1:$port';
       try {
         final HttpClientRequest request = await client.getUrl(Uri.parse('http://192.0.2.1/test'));
@@ -733,10 +722,6 @@ void main() {
         final File settings = File('${temp.path}/settings.json');
         const String uuid = '00000000-0000-4000-8000-000000000077';
         const String realityPbk = 'm6fT6K1a5k8o0v3z7x9c2b4n6m8q1w3e5r7t9y1u3i4';
-        // Three distinct outbound profiles:
-        //  1) Plain-TCP VLESS+TLS with randomized uTLS (must get fragment, mixed SNI, padding, fixed chrome uTLS)
-        //  2) Streamed WS VLESS+TLS with firefox uTLS (must get fragment, mixed SNI, padding, preserve firefox uTLS)
-        //  3) VLESS+Reality (must never get tls_tricks or tls_fragment)
         await links.writeAsString(
           <String>[
             'vless://$uuid@192.0.2.10:443?security=tls&sni=plain-tls.example.invalid&fp=randomized&type=tcp#node-plain-tls',
@@ -910,9 +895,6 @@ void main() {
         expect(balancer['strategy'], 'sticky-sessions');
         expect(balancer['ttl'], '25m');
 
-        // Start srun live and verify sing-box accepts the entire config, enforces
-        // proxy auth on customMixedPort, honors ClashApi.selectOutbound/closeAll,
-        // and actively blocks Content Control & custom domains immediately!
         running = await Process.start(
           executable,
           <String>['srun', '-c', compiledFile.path, '-D', temp.path],
@@ -951,12 +933,6 @@ void main() {
           reason: logs.toString(),
         );
 
-        // Spin up a local loopback HTTP origin so we prove BOTH:
-        //  (a) unauthenticated proxy requests get 407,
-        //  (b) authenticated proxy requests to allowed private IP return 200 OK
-        //      (proving mixedPort + localProxyAuth + bypassLan live!), and
-        //  (c) authenticated proxy requests to all 4 Content Control categories
-        //      and custom subdomains are actively blocked by live sing-box!
         final HttpServer origin =
             await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         origin.listen((HttpRequest req) async {
@@ -967,7 +943,6 @@ void main() {
         final String basic =
             base64Encode(utf8.encode('${UmbrellaCore.id}:$proxySecret'));
         try {
-          // (a) Unauthenticated local proxy call must get 407 Proxy Auth Required.
           final HttpClient unauth = HttpClient()
             ..connectionTimeout = const Duration(seconds: 2)
             ..findProxy = (_) => 'PROXY 127.0.0.1:$customMixedPort';
@@ -983,7 +958,6 @@ void main() {
             unauth.close(force: true);
           }
 
-          // (b) Authenticated call to local origin must succeed with 200 OK via direct bypass.
           final HttpClient allowedClient = HttpClient()
             ..connectionTimeout = const Duration(seconds: 2)
             ..findProxy = (_) => 'PROXY 127.0.0.1:$customMixedPort';
@@ -1002,8 +976,6 @@ void main() {
             allowedClient.close(force: true);
           }
 
-          // (c) Authenticated HTTPS CONNECT to every blocked category & custom
-          // subdomain must be immediately rejected/dropped by sing-box.
           for (final String blockedHost in <String>[
             'pornhub.com',
             'www.1xbet.com',
@@ -1028,9 +1000,6 @@ void main() {
               final List<int> reply = await sock.first
                   .timeout(const Duration(milliseconds: 900));
               final String head = utf8.decode(reply, allowMalformed: true);
-              // A blocked CONNECT either closes with EOF/RST or returns non-200;
-              // if it returns 200 before sniffing/routing, reading the next byte
-              // immediately hits EOF because sing-box rejects the stream.
               expect(
                 head,
                 isNot(contains('407')),
@@ -1041,17 +1010,13 @@ void main() {
                 rejected = true;
               }
             } on StateError {
-              // Immediate EOF from sing-box reject action!
               rejected = true;
             } on SocketException {
-              // Immediate TCP RST from sing-box reject action!
               rejected = true;
             } finally {
               sock.destroy();
             }
             if (!rejected) {
-              // HTTP GET form gives sing-box the full Host on byte 0 so route
-              // rejection happens before any upstream dial.
               final HttpClient authed = HttpClient()
                 ..connectionTimeout = const Duration(seconds: 1)
                 ..findProxy = (_) => 'PROXY 127.0.0.1:$customMixedPort';
@@ -1317,7 +1282,6 @@ void main() {
         }
         expect(ready, isTrue, reason: logs.toString());
 
-        // 1) HTTP requests to adult, custom, and trojan domains receive 403 HTML block page!
         for (final ({String host, String expectedText}) testCase
             in const <({String host, String expectedText})>[
           (host: 'pornhub.com', expectedText: 'سپر کنترل محتوای آمبرلا فعال است'),
@@ -1354,7 +1318,6 @@ void main() {
           }
         }
 
-        // 2) HTTPS CONNECT to blocked gambling domain stops immediately and notifies ContentBlockServer.
         final Socket proxySock =
             await Socket.connect(InternetAddress.loopbackIPv4, mixedPort);
         try {
@@ -1363,8 +1326,6 @@ void main() {
           );
           await proxySock.flush();
 
-          // sing-box mixed inbound waits for the first tunneled byte (e.g. TLS
-          // ClientHello) before dialing/routing the outbound when CONNECT is used.
           final StreamIterator<List<int>> sockIt =
               StreamIterator<List<int>>(proxySock);
           final bool gotConnectReply = await sockIt
@@ -1375,13 +1336,11 @@ void main() {
                 utf8.decode(sockIt.current, allowMalformed: true);
             if (initialReply.contains('200')) {
               try {
-                // Minimal TLS-like ClientHello trigger bytes.
                 proxySock.add(const <int>[
                   0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01, 0x00,
                 ]);
                 await proxySock.flush();
               } catch (_) {}
-              // Wait for immediate tunnel termination from umbrella-block-page 403.
               while (await sockIt
                   .moveNext()
                   .timeout(const Duration(seconds: 3), onTimeout: () => false)) {}
@@ -1403,7 +1362,6 @@ void main() {
           reason: 'Expected intercepted 1xbet.com event; logs: $logs',
         );
 
-        // 3) Ad-only domains stay quietly rejected without opening browser tabs.
         final HttpClient adClient = HttpClient()
           ..connectionTimeout = const Duration(seconds: 3)
           ..findProxy = (_) => 'PROXY 127.0.0.1:$mixedPort';

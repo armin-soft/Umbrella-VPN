@@ -10,7 +10,6 @@ throw new RuntimeException('FAILED: ' . $Message);
 }
 }
 
-// Strict PHP 8.5 deprecation / warning / notice trap.
 $CapturedErrors = [];
 set_error_handler(static function (int $Severity, string $Message, string $File, int $Line) use (&$CapturedErrors): bool {
 if ((error_reporting() & $Severity) === 0) {
@@ -23,7 +22,6 @@ error_reporting(E_ALL);
 
 $Root = dirname(__DIR__);
 
-// 1. PHP 8.5 PDO MySQL init-command attribute must never emit E_DEPRECATED.
 require_once $Root . '/Core/Database/Database.php';
 $Attr = Database::mysqlInitCommandAttribute();
 assertOk($CapturedErrors === [], 'Database::mysqlInitCommandAttribute emitted zero warnings/deprecations: ' . implode(' | ', $CapturedErrors));
@@ -36,7 +34,6 @@ assertOk(is_int($Attr) && $Attr > 0, 'PHP 8.2/8.3 resolves legacy MySQL init com
 assertOk($Attr === null, 'Returns null cleanly when pdo_mysql extension is absent');
 }
 
-// Verify zero direct PDO::MYSQL_ATTR_* evaluation and zero setAccessible() across all files.
 $Iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($Root, FilesystemIterator::SKIP_DOTS));
 $ForbiddenInvisible = [
 "\u{200C}" => 'ZWNJ',
@@ -91,7 +88,6 @@ assertOk(!str_contains($Content, 'callback_data دکمه'), 'No English callback
 }
 }
 
-// 2. Helper Persian text & digit conversion tests.
 require_once $Root . '/Core/Support/Helper.php';
 assertOk(Helper::stripZwnj("دستگاه\u{200C}های   ثبت\u{200C}شده") === 'دستگاه های ثبت شده', 'stripZwnj replaces ZWNJ with clean single space');
 assertOk(Helper::stripZwnj("خط اول\nمی\u{200C}شود") === "خط اول\nمی شود", 'stripZwnj preserves line breaks');
@@ -125,7 +121,6 @@ assertOk(Helper::humanDuration(65) === '۱ دقیقه و ۵ ثانیه', 'humanD
 $FormattedDt = Helper::formatDateTimeText('2026-03-21 14:05:00');
 assertOk(preg_match('/[0-9]/', $FormattedDt) !== 1 && str_contains($FormattedDt, '۱۴:۰۵'), 'formatDateTimeText renders Persian Jalali date and time');
 
-// 3. TelegramClient strips ZWNJ and converts digits in prose/buttons while keeping Telegram user IDs in English digits.
 require_once $Root . '/Bot/Menu.php';
 require_once $Root . '/Core/Telegram/Telegram.php';
 $Rendered = TelegramClient::md("دستگاه\u{200C}های فعال: 3 از ٥ — کلید: <code>wg-key-99</code> — شناسه: <code>12345</code>");
@@ -135,7 +130,6 @@ $Kb = TelegramClient::inlineKeyboard([[['text' => "صفحه\u{200C}ی 2 از ٤"
 $BtnText = $Kb['inline_keyboard'][0][0]['text'] ?? '';
 assertOk($BtnText === 'صفحه ی ۲ از ۴' && ($Kb['inline_keyboard'][0][0]['callback_data'] ?? '') === 'page:2', 'inlineKeyboard removes ZWNJ and renders Persian digits without altering callback_data');
 
-// 4. ZarinPal messages are pure Persian, ZWNJ-free, with Persian digits.
 require_once $Root . '/Core/Payment/ZarinPal.php';
 foreach ([-9, -10, -11, -12, -13, -14, -15, -16, -17, -18, -19, -40, -41, -50, -51, -52, -53, -54, -55, -60, -61, -62, -63, 100, 101, -1000, -1001, -1002, -1003, -1004, -777] as $Code) {
 $Msg = Zarinpal::errorMessage($Code);

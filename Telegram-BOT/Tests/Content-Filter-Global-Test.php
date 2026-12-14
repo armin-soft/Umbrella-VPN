@@ -1,14 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/** Offline behavioral tests for administrator-wide content-filter policy. */
 $Root = dirname(__DIR__);
 
 final class Database {
 private static ?self $Instance = null;
-/** @var array<string, array<string, mixed>> */
 public array $FilterRows = [];
-/** @var array<string, string> */
 public array $Settings = [];
 
 public static function getInstance(): self {
@@ -91,8 +88,6 @@ $Check(!in_array('global.example', $Personal_After['custom_domains'], true), 'ad
 $Check(in_array('new-personal.example', $Personal_After['custom_domains'], true), 'app can still save personal domains');
 $Check(in_array('adult', $Saved['categories'], true) && in_array('global.example', $Saved['custom_domains'], true), 'saved response still enforces global policy');
 
-// Windows and Telegram expose the same three categories; app-only categories
-// remain stored even when their controls are not shown in the bot.
 $Check(array_key_exists('ads', AppFilter::BOT_CATEGORIES), 'ads is an optional bot category');
 $Windows_View = AppFilter::loadEffective('account-one');
 $Windows_View['categories'] = array_values(array_intersect($Windows_View['categories'], array_keys(AppFilter::BOT_CATEGORIES)));

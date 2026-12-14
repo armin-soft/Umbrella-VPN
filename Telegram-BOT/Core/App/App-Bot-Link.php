@@ -1,10 +1,8 @@
 <?php
 declare(strict_types=1);
 
-/** Short-lived, single-use capability: the app session and Telegram user both consent. */
 final class AppBotLink {
 private const TTL = 600;
-/** @var array<int, array{token: string, expires_at: int}> */
 private static array $pendingByUser = [];
 private function __construct() {}
 

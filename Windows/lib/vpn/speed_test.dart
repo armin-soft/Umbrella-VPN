@@ -20,8 +20,6 @@ class SpeedTestCancelled implements Exception {
   const SpeedTestCancelled();
 }
 
-/// Bounded active measurement, never falls back to a direct connection.
-/// Only synthetic bytes are uploaded; certificate validation stays enabled.
 class SpeedTestRunner {
   static const int downloadBytes = 4000000;
   static const int uploadBytes = 2000000;
@@ -41,7 +39,6 @@ class SpeedTestRunner {
   Future<SpeedTestResult> run({
     required int proxyPort,
     void Function(String phase)? onPhase,
-    // Explicit dependency injection for loopback tests; the UI cannot supply URLs.
     Uri? downloadEndpoint, Uri? uploadEndpoint,
     int downloadLimit = downloadBytes, int uploadLimit = uploadBytes,
     Duration timeout = const Duration(seconds: 20),

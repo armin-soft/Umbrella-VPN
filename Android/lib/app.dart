@@ -14,7 +14,6 @@ import 'ui/pages/login_page.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/widgets/shell_widgets.dart';
 
-/// ریشه برنامه: تم، زبان فارسی و راست چین، و دروازه ورود.
 class UmbrellaApp extends StatelessWidget {
   const UmbrellaApp({super.key, required this.windowService});
 
@@ -33,9 +32,6 @@ class UmbrellaApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
-      // تغییر تم باید در همان فریم و بدون وقفه انجام شود؛ انیمیشن میانی
-      // `ThemeData.lerp` در دسکتاپ باعث بازسازی مکرر کل درخت ویجت و گیر کردن
-      // لحظه ای هنگام جابه جایی بین تم روشن و تاریک می شد.
       themeAnimationDuration: Duration.zero,
       locale: const Locale('fa'),
       supportedLocales: const <Locale>[Locale('fa'), Locale('en')],
@@ -62,7 +58,6 @@ class UmbrellaApp extends StatelessWidget {
   }
 }
 
-/// نمایش صفحه معرف (یک بار)، سپس ورود، سپس برنامه اصلی.
 class RootGate extends StatelessWidget {
   const RootGate({super.key, required this.windowService});
 

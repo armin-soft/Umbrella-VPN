@@ -26,7 +26,6 @@ import '../widgets/share_app_dialog.dart';
 import '../widgets/shell_widgets.dart';
 import '../widgets/telegram_channel_dialog.dart';
 
-/// پوسته اصلی برنامه: ناوبری واکنش گرا در گوشی (نوار پایین) و تبلت (نوار کنار).
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.windowService});
 
@@ -166,13 +165,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {
-      // خطای احتمالی انبار محلی هرگز نباید کار پوسته اصلی را متوقف کند.
     } finally {
       _telegramPromptOpen = false;
     }
   }
 
-  /// نمایش پی در پی همه اعلان های تبلیغاتی که موعدشان رسیده است.
   Future<void> _showDuePromoAnnouncements(
     BuildContext context,
     AuthController auth,
@@ -217,8 +214,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     }
-    // فقط زمانی که تونل فعال نیست آی پی واقعی سیستم را بازخوانی کن تا آی پی
-    // خروجی سرور VPN جایگزین آی پی واقعی پیش از اتصال نشود.
     if (!accountOnly && !vpn.status.active && !vpn.status.busy) {
       unawaited(vpn.refreshIp());
     }
@@ -689,8 +684,6 @@ class _NotificationsDialog extends StatefulWidget {
   State<_NotificationsDialog> createState() => _NotificationsDialogState();
 }
 
-/// مرکز اعلان ها: نمایش اعلان های تازه و تمام اعلان های قبلی به ترتیب زمان،
-/// همراه با فیلتر «همه / خوانده نشده»، باز کردن متن کامل و به روز رسانی.
 class _NotificationsDialogState extends State<_NotificationsDialog> {
   bool _unreadOnly = false;
   final Set<String> _expandedKeys = <String>{};
@@ -793,7 +786,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // ── سرصفحه ──────────────────────────────────────────
                   Row(
                     children: <Widget>[
                       IconSquare(
@@ -849,7 +841,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   ),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فیلترها ─────────────────────────────────────────
                   Wrap(
                     spacing: AppMetrics.space2,
                     runSpacing: AppMetrics.space2,
@@ -894,7 +885,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   const Divider(height: AppMetrics.space1),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فهرست اعلان های تازه و قبلی ─────────────────────
                   Expanded(
                     child: items.isEmpty
                         ? EmptyState(
@@ -1074,7 +1064,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
   }
 }
 
-/// چیپ فیلتر اعلان ها با شمارنده.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.icon,

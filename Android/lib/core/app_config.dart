@@ -1,7 +1,6 @@
 import '../models/models.dart';
 import 'persian.dart';
 
-/// تنظیمات ثابت برنامه اندروید آمبرلا: نسخه، آدرس سرویس ها و منابع مجاز.
 class AppConfig {
   const AppConfig._();
 
@@ -9,10 +8,7 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.8';
   static const int buildNumber = 17;
-  /// برچسب پیش انتشار این build (مثلا `beta.8`). برای نسخه پایدار خالی است.
-  /// بدون این برچسب، نسخه بتا خودش را `1.0.7` می دید و بتای جدیدتر را نمی دید.
   static const String preRelease = '';
-  /// نسخه کامل نصب شده که با نسخه های منتشرشده مقایسه می شود.
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
 
@@ -35,7 +31,6 @@ class AppConfig {
     defaultValue: 'UmbrellaVPN_BOT',
   );
 
-  /// درگاه برنامه (همان AppGateway ربات تلگرام).
   static const String gatewayBase = String.fromEnvironment(
     'UMBRELLA_GATEWAY',
     defaultValue:

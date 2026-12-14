@@ -30,13 +30,10 @@ class SourceState {
   String error = '';
   int count = 0;
 
-  /// متن خام پاسخ. برای کلش مهم است: همان پیکربندی کامل پنل که mihomo اجرا
-  /// می کند و پدینگ و هدرها و ALPN گره ها در آن هست.
   String body = '';
 
   SubscriptionMetadata? metadata;
 
-  /// کد پاسخ آخرین دریافت؛ صفر یعنی درخواستی فرستاده نشده است.
   int lastStatus = 0;
   bool get unauthorized =>
       lastStatus == 401 || lastStatus == 403 || lastStatus == 404;
@@ -46,11 +43,6 @@ class SourceState {
   bool get personal => source.personal;
 }
 
-/// دانلود و به روز رسانی اشتراک اختصاصی کاربر.
-///
-/// هیچ منبع عمومی، رایگان یا اشتراکی در برنامه استفاده نمی شود: فقط نشانی
-/// اختصاصی `/sub/` حساب کاربر واردشده از مسیر بومی ویندوز (WinHTTP + Schannel)،
-/// مسیر پشتیبان کلاینت و در صورت محدودیت شبکه از درگاه امن حساب دریافت می شود.
 class SubscriptionController extends ChangeNotifier {
   SubscriptionController({
     required VpnController vpn,
@@ -145,17 +137,14 @@ class SubscriptionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// نشانی های اشتراک بدون ورود به حساب در دسترس نیستند (کد ۴۰۱/۴۰۳/۴۰۴).
   bool _needsLogin = false;
   bool get needsLogin => _needsLogin;
 
   List<SourceState> get sources => List<SourceState>.unmodifiable(_sources);
 
-  /// همه منابع اشتراک این کاربر که از سرور ساخته شده اند.
   List<SourceState> get personalSources =>
       _sources.where((SourceState item) => item.personal).toList();
 
-  /// منبع اصلی (ایکس ری) برای نمایش خلاصه در حساب کاربری.
   SourceState? get personalState {
     for (final SourceState state in personalSources) {
       if (state.source.format == SubscriptionFormat.xray) {
@@ -208,8 +197,6 @@ class SubscriptionController extends ChangeNotifier {
 
   int get okSources => _sources.where((SourceState item) => item.loaded).length;
 
-  /// فقط منبع اشتراک اختصاصی حساب واردشده را می سازد؛ هیچ منبع عمومی یا رایگان
-  /// هرگز اضافه نمی شود.
   bool _rebuildSources() {
     final List<SubscriptionSource> next = _auth.signedIn
         ? SubscriptionEndpoints.build(
@@ -265,7 +252,6 @@ class SubscriptionController extends ChangeNotifier {
     if (!hasPersonal || personalLoading) {
       return;
     }
-    // هر نشانی تازه اشتراک شخصی یک بار به صورت خودکار خوانده می شود.
     final String signature = personalSources
         .map((SourceState item) => item.source.url)
         .join('|');
@@ -279,15 +265,12 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> loadCached() async {
     await _vpn.bootstrap();
     if (!_auth.signedIn) {
-      // بدون ورود به حساب هیچ سرور ذخیره شده یا عمومی نگه داشته نمی شود.
       if (_vpn.nodes.isNotEmpty) {
         await _vpn.applyNodes(<VpnNode>[], measure: false);
       }
       return;
     }
     if (_vpn.nodes.isNotEmpty) {
-      // فقط گره های اشتراک اختصاصی کاربر (`user-sub`) نگه داشته می شوند؛ هر
-      // گره بازمانده از منابع عمومی یا پیش فرض نسخه های قبلی بی درنگ حذف می شود.
       final Set<String> allowedIds =
           personalSources.map((SourceState item) => item.source.id).toSet();
       final List<VpnNode> cleaned = _vpn.nodes
@@ -310,8 +293,6 @@ class SubscriptionController extends ChangeNotifier {
     }
   }
 
-  /// اشتراک اختصاصی کاربر را از سرور دریافت و به روز می کند (تک پروازی تا چند
-  /// فراخوانی هم زمان با هم تداخل نکنند و گزارش خطای تکراری ثبت نشود).
   Future<void> syncPersonal() {
     final Future<void>? active = _syncInFlight;
     if (active != null) {
@@ -359,8 +340,6 @@ class SubscriptionController extends ChangeNotifier {
     _BatchFetch batch = await _fetchMany(personal, logErrors: false);
     List<VpnNode> fetched = batch.nodes;
 
-    // اگر دسترسی مستقیم به دامنه پنل اشتراک محدود بود یا پاسخی نرسید، اشتراک
-    // اختصاصی همین کاربر از درگاه امن حساب (armin-soft.ir) خوانده می شود.
     if (!batch.settledSourceIds.contains(personal.first.source.id) && _auth.signedIn && !_disposed && _signature == syncSignature) {
       final SourceState primary = personal.first;
       final List<VpnNode> viaGateway = await _tryFetchViaGateway(primary);
@@ -370,8 +349,6 @@ class SubscriptionController extends ChangeNotifier {
       }
     }
 
-    // اگر هنوز دریافت نشد و پروفایل حساب تازه نشده بود، یک بار نشانی اشتراک را
-    // از درگاه به روز کن و در صورت تغییر نشانی دوباره امتحان کن.
     if (fetched.isEmpty && !refreshedAccount && _auth.signedIn && !_disposed && _signature == syncSignature) {
       final String previousUrl = personal.first.source.url;
       await _auth.refreshAccount(silent: true);
@@ -478,7 +455,6 @@ class SubscriptionController extends ChangeNotifier {
     }
   }
 
-  /// فقط اشتراک شخصی کاربر واردشده را بازخوانی می کند؛ منبع عمومی وجود ندارد.
   Future<void> fetchAll() async {
     if (!_auth.signedIn || _loadingAll) {
       return;
@@ -515,8 +491,6 @@ class SubscriptionController extends ChangeNotifier {
     }
   }
 
-  /// دریافت همزمان کنترل شده (تا ۳ منبع با هم) تا بازخوانی ۸ مسیر پنل به جای
-  /// ده ها ثانیه در چند ثانیه تمام شود و ترتیب منبع ها حفظ بماند.
   Future<_BatchFetch> _fetchMany(
     List<SourceState> items, {
     int concurrency = 3,
@@ -560,9 +534,6 @@ class SubscriptionController extends ChangeNotifier {
     return _BatchFetch(combined, settled);
   }
 
-  /// گره های تازه را با گره های منابع بازخوانی نشده جمع، گره های تکراری بین
-  /// قالب های هم پوشان پنل (`sub/`، `all.txt`، `sub64/`، کلش و سینگ باکس) را
-  /// یکی، و نتیجه تمیز را به کنترلر اتصال می دهد.
   Future<int> _applyNodes(
     List<VpnNode> fetched, {
     Set<String> refreshedSourceIds = const <String>{},
@@ -577,8 +548,6 @@ class SubscriptionController extends ChangeNotifier {
             !refreshedSourceIds.contains(node.sourceId) &&
             !fetchedIds.contains(node.id))
         .toList();
-    // تمام آیتم های معتبر اشتراک `/sub/` به همان ترتیب اصلی حفظ می شوند و هر
-    // سرور قدیمی از منابع قبلی کنار گذاشته می شود.
     final Set<String> seenIds = <String>{};
     final List<VpnNode> nextNodes = <VpnNode>[
       for (final VpnNode node in <VpnNode>[...fetched, ...keep])
@@ -592,9 +561,6 @@ class SubscriptionController extends ChangeNotifier {
     return nextNodes.length;
   }
 
-  /// حذف کپی های کاملاً یکسان یک سرور در قالب های مختلف پنل بدون ادغام کلاینت ها
-  /// یا مسیرهای متفاوت. لینک خام اصلی (`scheme://...`) همیشه بر بازسازی کلش یا
-  /// سینگ باکس اولویت دارد تا تمام پارامترهای دقیق سرور دست نخورده بماند.
   static List<VpnNode> deduplicateNodes(List<VpnNode> nodes) {
     if (nodes.length <= 1) {
       return List<VpnNode>.of(nodes);
@@ -630,8 +596,6 @@ class SubscriptionController extends ChangeNotifier {
   static bool _hasNativeShareLink(VpnNode node) =>
       node.raw.trim().contains('://');
 
-  /// کلید یکتای بدون اتلاف برای یک نقطه اتصال؛ هر تفاوتی در شناسه کاربر، رمز،
-  /// پورت، انتقال، مسیر، SNI، کلید ریلیتی یا تنظیمات XHTTP دو کلید جدا می سازد.
   static String endpointIdentity(VpnNode node) {
     final Map<String, dynamic> p = node.params;
     String norm(Object? value) => JsonX.text(value).trim();
@@ -692,8 +656,6 @@ class SubscriptionController extends ChangeNotifier {
     ].join('\x1f');
   }
 
-  /// آیا میزبان این نشانی قابل اعتماد است؟ فقط اشتراک شخصی کاربر از میزبان
-  /// رسمی پنل، میزبان درگاه یا پایه حساب تاییدشده مجاز است.
   bool _hostAllowed(Uri uri, {required bool personal}) {
     if (!personal) {
       return false;
@@ -774,9 +736,6 @@ class SubscriptionController extends ChangeNotifier {
     int attempts = 0;
     http.Response? fallbackError;
 
-    // ۱. مسیر بومی WinHTTP + Schannel ویندوز (در حالت وصل ابتدا از تونل فعال و
-    // در حالت قطع ابتدا مستقیم و سپس با پروکسی سیستم) برای سازگاری ۱۰۰ درصد با
-    // تمامی نسخه های ۶۴ بیتی ویندوز ۱۰ و ۱۱.
     final bool preferProxy = _vpn.status.active;
     if (_enableNativeTransport) {
       final List<bool> proxyOrder = preferProxy
@@ -831,7 +790,6 @@ class SubscriptionController extends ChangeNotifier {
       }
     }
 
-    // ۲. مسیر پشتیبان کلاینت دارت (مستقیم و با پروکسی سیستمی).
     final http.Client? proxyClient = _proxyClient;
     final List<http.Client> dartClients = preferProxy && proxyClient != null
         ? <http.Client>[proxyClient, _client]
@@ -875,12 +833,9 @@ class SubscriptionController extends ChangeNotifier {
       } on SocketException catch (error) {
         detectedProblem ??= DownloadProblem.fromStatusOrSignal(error: error);
       } on Object {
-        // مسیر بعدی بررسی می شود.
       }
     }
 
-    // ۳. مسیر پشتیبان هسته با uTLS کروم و گواهی ریشه Mozilla برای شبکه هایی که
-    // Schannel/WinHTTP یا TLS پیش فرض را مسدود می کنند.
     final CoreProvisioner? provisioner = _provisioner;
     if (fallbackError == null && Platform.isWindows && provisioner != null) {
       final String? engineExe =

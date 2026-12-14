@@ -48,7 +48,6 @@ object UmbrellaSecurityScanner {
     private const val MAX_CLEAN_CACHE_ENTRIES = 20000
     private const val MAX_LABEL_CACHE_ENTRIES = 4096
 
-    // In-memory clean-file and APK-label caches only store verified non-threat entries.
     private val cleanFileCache = ConcurrentHashMap<String, CleanFileStamp>()
     private val appLabelCache = ConcurrentHashMap<String, Pair<String, String>>()
     private val apkDropperCache = ConcurrentHashMap<String, Pair<Long, Boolean>>()
@@ -107,13 +106,11 @@ object UmbrellaSecurityScanner {
     private fun isTrustedOfficialAppPackage(pkgLower: String): Boolean {
         if (pkgLower.isBlank()) return false
         val trustedPrefixes = arrayOf(
-            // System & OEM vendors
             "com.google.android.", "com.google.ar.", "com.samsung.", "com.sec.",
             "com.miui.", "com.xiaomi.", "com.huawei.", "com.hihonor.",
             "com.oppo.", "com.coloros.", "com.heytap.", "com.realme.",
             "com.vivo.", "com.bbk.", "com.oneplus.", "com.motorola.",
             "com.sony.", "com.asus.", "com.lenovo.", "com.lge.", "com.microsoft.",
-            // Trusted global apps, browsers, password managers & security
             "org.telegram.", "org.thunderdog.challegram",
             "com.whatsapp", "com.instagram.", "com.facebook.", "com.zhiliaoapp.",
             "com.ss.android.", "com.twitter.", "com.discord", "com.snapchat.",
@@ -128,7 +125,6 @@ object UmbrellaSecurityScanner {
             "com.termux", "moe.shizuku.", "net.dinglisch.android.",
             "com.arlosoft.", "org.thoughtcrime.securesms", "com.viber.voip",
             "com.linkedin.android", "com.github.android",
-            // Trusted Iranian stores, messengers, superapps, banks & fintech
             "com.farsitel.bazaar", "ir.cafebazaar.", "ir.mservices.market",
             "ir.myket.", "ir.tgbs.android.iranapp", "ir.sibapp.",
             "ir.eitaa.", "ir.nasim", "ir.bale.", "app.rbmain.", "com.rubika.", "ir.rubika.",
@@ -453,8 +449,6 @@ object UmbrellaSecurityScanner {
     }
 
     fun closeConflictingVpns(context: Context): Map<String, Any> {
-        // Android automatically hands over and revokes any active third-party
-        // VpnService tunnel when Umbrella calls VpnService.prepare + Builder.establish.
         val vpnPackages = collectThirdPartyVpnPackages(context)
         val otherTunnelActive = isOtherVpnTransportActive(context)
         return mapOf(
@@ -707,7 +701,6 @@ object UmbrellaSecurityScanner {
             slice.indexOfFirst { it == 'P'.code.toByte() } >= 0 &&
             inspectZipBufferForPayloads(slice, false) != null
         if (hasApkPolyglot) return true
-        // Real ZIP polyglot embedded after startOffset only if structurally valid dangerous archive payload
         var pkHits = 0
         var pkPos = startOffset
         while (pkPos + 30 <= buf.size) {
@@ -764,7 +757,6 @@ object UmbrellaSecurityScanner {
                 val hRead = raf.read(hdr)
                 if (hRead < 4) return@use null
 
-                // 1. PNG Chunk Traversal + Post-IEND Binder Detection
                 if (lower.endsWith(".png") && hRead >= 8 &&
                     hdr[0] == 0x89.toByte() && hdr[1] == 0x50.toByte() &&
                     hdr[2] == 0x4E.toByte() && hdr[3] == 0x47.toByte() &&
@@ -835,7 +827,6 @@ object UmbrellaSecurityScanner {
                     return@use null
                 }
 
-                // 2. JPEG Marker Traversal (skips EXIF thumbnails) + Post-EOI Binder Detection
                 if ((lower.endsWith(".jpg") || lower.endsWith(".jpeg")) && hRead >= 3 &&
                     hdr[0] == 0xFF.toByte() && hdr[1] == 0xD8.toByte() && hdr[2] == 0xFF.toByte()
                 ) {
@@ -925,7 +916,6 @@ object UmbrellaSecurityScanner {
                     return@use null
                 }
 
-                // 3. BMP Declared Size Mismatch & GIF Post-Trailer Check
                 if (lower.endsWith(".bmp") && hRead >= 6 &&
                     hdr[0] == 'B'.code.toByte() && hdr[1] == 'M'.code.toByte()
                 ) {
@@ -986,7 +976,6 @@ object UmbrellaSecurityScanner {
                         }
                     }
                 }
-                // 4. WebP RIFF Container Size Mismatch (Appended Binder)
                 if (lower.endsWith(".webp") && hRead >= 12 &&
                     hdr[0] == 'R'.code.toByte() && hdr[1] == 'I'.code.toByte() &&
                     hdr[2] == 'F'.code.toByte() && hdr[3] == 'F'.code.toByte() &&
@@ -1047,7 +1036,6 @@ object UmbrellaSecurityScanner {
                     next == '['.code || next == '>'.code || next == ']'.code ||
                     next == '/'.code
                 if (!nextDelim) continue
-                // Skip URL paths such as https://cdn.example.com/js/app.js
                 if (next == '/'.code && tokenLower == "/js") continue
             }
             return true
@@ -1525,7 +1513,6 @@ object UmbrellaSecurityScanner {
             )
             return ratMarkers.any { containsAsciiCi(bytes, it) }
         }
-        // Disguised executable pretending to be doc/image/text inside archive
         val isDocOrMediaEntry = lowerEntry.endsWith(".jpg") || lowerEntry.endsWith(".jpeg") ||
             lowerEntry.endsWith(".png") || lowerEntry.endsWith(".gif") ||
             lowerEntry.endsWith(".webp") || lowerEntry.endsWith(".pdf") ||
@@ -1627,7 +1614,6 @@ object UmbrellaSecurityScanner {
         if (buf.size < 22) return null
         val validMethods = setOf(0, 8, 9, 12, 14, 93, 98, 99)
 
-        // 1. Prefer Central Directory (uncompressed metadata via EOCD PK\x05\x06) when tail is in buffer
         val minEocd = (buf.size - 65558).coerceAtLeast(0)
         var eocdPos = -1
         for (p in (buf.size - 22) downTo minEocd) {
@@ -1673,7 +1659,6 @@ object UmbrellaSecurityScanner {
             }
         }
 
-        // 2. Fallback: validated sequential/header Local File Headers (PK\x03\x04)
         var i = 0
         while (i + 30 < buf.size) {
             if (buf[i] == 'P'.code.toByte() && buf[i + 1] == 'K'.code.toByte() &&
@@ -2392,7 +2377,6 @@ object UmbrellaSecurityScanner {
             return null
         }
 
-        // Web/script downloads & phishing link payloads
         if (isScriptOrWeb) {
             if (hasPeHeaderAt(sample, 0) ||
                 hasElfHeaderAt(sample, 0) ||
@@ -2416,7 +2400,6 @@ object UmbrellaSecurityScanner {
             return null
         }
 
-        // Remaining / unknown / extensionless files & standalone executables
         val isWindowsInstaller = lower.endsWith(".exe") || lower.endsWith(".msi")
         val isLureExec = lower.endsWith(".scr") || lower.endsWith(".pif") ||
             lower.endsWith(".com") || lower.endsWith(".vbs") || lower.endsWith(".vbe") ||
@@ -2673,7 +2656,6 @@ object UmbrellaSecurityScanner {
         }
 
         if (!quick) {
-        // Recursive bounded scan across accessible app-private, downloads, Telegram, media, and documents folders
         val candidateDirs = candidateWatchDirectories(context, quick = quick)
         val dirMaxDepth = if (quick) 1 else 3
         val dirMaxFiles = if (quick) 200 else 800
@@ -2731,7 +2713,6 @@ object UmbrellaSecurityScanner {
             }
         }
 
-        // Scan user-approved Storage Access Framework (SAF) folders via DocumentsContract
         val safEntries = mutableListOf<SafDocumentEntry>()
         val safTrees = runCatching { context.contentResolver.persistedUriPermissions }.getOrDefault(emptyList())
         for (perm in safTrees) {
@@ -2784,7 +2765,6 @@ object UmbrellaSecurityScanner {
         }
         }
 
-        // Live conflicting VPN tunnel detection when Umbrella itself is disconnected
         if (isOtherVpnTransportActive(context)) {
             findings.putIfAbsent(
                 "vpn:active_other_tunnel",

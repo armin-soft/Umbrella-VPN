@@ -10,7 +10,6 @@ void main() {
     });
 
     test('موقعیت ناشناخته رشته خالی می دهد، نه «نامشخص»', () {
-      // خط تاریخ و موقعیت در صفحه اتصال نباید «نامشخص، نامشخص» بنویسد.
       expect(const GeoInfo().countryLabel, isEmpty);
       expect(const GeoInfo().flagEmojiFreeLabel, isEmpty);
       expect(const GeoInfo(city: 'Montreal').flagEmojiFreeLabel, 'Montreal');
@@ -36,8 +35,6 @@ void main() {
     });
 
     test('پرچم از منطقه زمانی گره خوانده می شود', () {
-      // نام سرورهای اشتراک «tls_h2 grpc CDN vless» است و هیچ نام کشوری در
-      // آن نیست؛ گزارش ۱٫۰۱۸ همین را نشان داد («چرا پرچم نمی دهد»).
       const VpnNode node = VpnNode(
         id: 'tz',
         name: 'سرور آمبرلا (خودکار) tls_h2 grpc CDN vless',
@@ -54,7 +51,6 @@ void main() {
       expect(countryNameFa('de'), 'آلمان');
       expect(countryNameFa('DE'), 'آلمان');
       expect(countryNameFa(''), isEmpty);
-      // کد ناشناخته نباید نام جعلی بسازد.
       expect(countryNameFa('zz'), isEmpty);
     });
 

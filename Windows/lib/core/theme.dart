@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// رنگ های برند، برداشته شده از آیکون برنامه: قرمز آتشین، زغالی و دود.
 class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
   const UmbrellaColors({
     required this.background,
@@ -169,21 +168,9 @@ extension UmbrellaThemeX on BuildContext {
       );
 }
 
-/// مقیاس یکدست اندازه های رابط کاربری.
-///
-/// پیش از این هر صفحه و هر ویجت عدد خودش را می نوشت: فاصله های ۱۰ و ۱۲ و ۱۴،
-/// گوشه های ۱۱ و ۱۴ و ۱۵، دکمه های ۴۸ و ۵۲ و ۵۴، کارت های ۲۰ و ۲۴ و ۲۸. در
-/// نتیجه منوها و بخش ها «یکسان» به نظر نمی رسیدند و هر بار که صفحه ای اضافه می
-/// شد یک عدد تازه می آمد. حالا همه اندازه ها از همین یک مقیاس می آیند؛ صفحه ها
-/// و ویجت ها فقط درجه مقیاس را انتخاب می کنند و عدد نمی نویسند.
-///
-/// مقیاس فاصله پایه ۴ پیکسل است (۴، ۸، ۱۲، ۱۶، ۲۰، ۲۴، ۲۸، ۳۲، ۴۰، ۴۸) و
-/// مقیاس گوشه هم ۶ تا ۳۰ پیکسل است. عددی که بین دو درجه است نباید نوشته شود؛
-/// به نزدیک ترین درجه گرد می شود.
 class AppMetrics {
   const AppMetrics._();
 
-  /// ── فاصله (پایه ۴ پیکسل) ──────────────────────────────────────────
   static const double space1 = 4;
   static const double space2 = 8;
   static const double space3 = 12;
@@ -195,13 +182,10 @@ class AppMetrics {
   static const double space9 = 40;
   static const double space10 = 48;
 
-  /// حاشیه داخلی صفحه (فاصله از لبه پنجره تا محتوا).
   static const EdgeInsets pagePadding = EdgeInsets.all(space6);
 
-  /// حاشیه داخلی کارت ها.
   static const EdgeInsets cardPadding = EdgeInsets.all(space5);
 
-  /// ── گردی گوشه ها ─────────────────────────────────────────────────
   static const double radiusXs = 6;
   static const double radiusSm = 8;
   static const double radiusMd = 12;
@@ -211,13 +195,8 @@ class AppMetrics {
   static const double radiusXxl = 24;
   static const double radiusHuge = 30;
 
-  /// گوشه ی کپسول (قرص) برای چیپ و نشان های کوچک.
   static const double radiusPill = 999;
 
-  /// ── اندازه متن ────────────────────────────────────────────────────
-  ///
-  /// متن های اصلی از `textTheme` می آیند؛ این مقادیر برای متن های کوچکِ
-  /// اندازه اشتباه (نشان، عدد شمارنده، برچسب ریز) هستند.
   static const double fontMicro = 10;
   static const double fontCaption = 11;
   static const double fontSmall = 12;
@@ -227,83 +206,59 @@ class AppMetrics {
   static const double fontDisplay = 28;
   static const double fontHero = 40;
 
-  /// ── اندازه آیکون ──────────────────────────────────────────────────
   static const double iconXs = 14;
   static const double iconSm = 16;
   static const double iconMd = 20;
   static const double iconLg = 24;
   static const double iconXl = 32;
 
-  /// اندازه جعبه مربعی دور آیکون (`IconSquare`).
   static const double iconBoxSm = 32;
   static const double iconBoxMd = 36;
   static const double iconBoxLg = 40;
   static const double iconBoxXl = 48;
   static const double iconBoxHero = 56;
 
-  /// ── قد کنترل ها ───────────────────────────────────────────────────
-  ///
-  /// دکمه اصلی ۵۲، دکمه کوچک ۴۴ و دکمه ی بزرگ (دکمه اتصال) ۵۶ پیکسل است —
-  /// روی ویندوز کمی بلندتر از حداقل لمسی ۴۴ پیکسل تا با تورفتگی ۲۰ پیکسل در
-  /// کارت ها جاری باشد.
   static const double controlHeight = 52;
   static const double controlHeightSmall = 44;
   static const double controlHeightLarge = 56;
 
-  /// دکمه آیکونی مربعی (نسخه ۴۰ در ۴۰ پیکسل).
   static const double iconButton = 40;
 
-  /// بیشینه پهنای دکمه ها تا در پنجره پهن بی اندازه کشیده نشوند.
   static const double buttonMaxWidth = 240;
   static const double controlMaxWidth = 420;
 
-  /// خانه منو در نوار کناری.
   static const double navItemHeight = 44;
 
-  /// ── نوار بالای پنجره ──────────────────────────────────────────────
   static const double titleBarHeight = 54;
   static const double windowButtonWidth = 48;
 
-  /// ── نوار کناری ───────────────────────────────────────────────────
-  ///
-  /// عرض نوار از عرض منطقی پنجره تعیین می شود؛ روی لپ تاپ کوچک
-  /// و DPI بالا حالت فشرده فضای بیشتری برای محتوای صفحه باقی می گذارد.
   static const double navWidthCompact = 72;
   static const double navWidthMedium = 188;
   static const double navWidthWide = 236;
 
-  /// مرزهای نوار کناری، بر حسب **عرض پنجره**.
   static const double breakpointNav = 1200;
   static const double breakpointNavWide = 1440;
 
-  /// ── مرزهای ریسپانسیو (عرض محتوا) ──────────────────────────────────
   static const double breakpointCompact = 560;
   static const double breakpointGrid = 720;
   static const double breakpointColumns = 820;
 
-  /// حداکثر پهنای محتوا تا در پنجره های بسیار پهن خط متن بی اندازه بلند
-  /// نشود و چیدمان منو ها در وسط بماند.
   static const double maxContentWidth = 1180;
 
-  /// حداکثر پهنای گفت و گو ها.
   static const double dialogMaxWidth = 560;
   static const double dialogMaxHeight = 620;
   static const double qrDialogWidth = 372;
   static const double qrCodeSize = 200;
 
-  /// ابعاد گفت و گوی عضویت در کانال تلگرام.
   static const double telegramDialogWidth = 360;
   static const double telegramHeaderHeight = 188;
   static const double telegramAvatarSize = 84;
 
-  /// کمینه پهنای نشان عددی (شمارنده اعلان ها).
   static const double badgeMinWidth = 14;
 
-  /// اندازه لوگوی برنامه در صفحه های معرفی، ورود و درباره.
   static const double logoMd = 64;
   static const double logoLg = 80;
 
-  /// اندازه پرچم کشورها.
   static const double flagWidth = 32;
   static const double flagWidthSmall = 28;
 }
@@ -388,9 +343,6 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: fontFamily,
-      // فونت وزیرمتن نمادهای یونیکد (مثل نشانگرها و علامت های ریاضی) را
-      // ندارد؛ بدون فونت جانشین، ویندوز آن ها را مربع یا خط تیره نشان می
-      // داد. Segoe UI Symbol همیشه روی ویندوز هست.
       fontFamilyFallback: const <String>[
         'Segoe UI',
         'Segoe UI Symbol',
@@ -727,7 +679,6 @@ class AppTheme {
   }
 }
 
-/// گیف های انیمیشنی وضعیت اتصال و تصاویر برند پوشه Image.
 class BrandAssets {
   const BrandAssets._();
 

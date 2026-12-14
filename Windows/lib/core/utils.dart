@@ -7,7 +7,6 @@ import 'persian.dart';
 
 export 'persian.dart';
 
-/// خطای لایه شبکه با پیام فارسی آماده نمایش.
 class ApiError implements Exception {
   const ApiError(this.code, this.message, {this.retryAfter, this.status});
 
@@ -28,21 +27,13 @@ class ApiError implements Exception {
   String toString() => '$code: $message';
 }
 
-/// جزئیات کامل یک خطا یا هشدار.
-///
-/// پیام کوتاه برای خواندن سریع است؛ این بخش همان چیزی است که برای فهمیدن
-/// «مشکلش چیست» لازم است: خروجی خام هسته، مسیر فایل ها، فرمان اجرا و آنچه در
-/// همان لحظه از سیستم خوانده شده. در صفحه گزارش ها زیر همان خط باز می شود و
-/// در فایل خروجی هم کامل می آید.
 class LogDetail {
   const LogDetail({this.title = '', required this.text});
 
-  /// عنوان کوتاه برای دکمه باز کردن (مثلاً «خروجی کامل هسته»).
   final String title;
 
   final String text;
 
-  /// شمار خطوط؛ برای نشان دادن حجم متن.
   int get lineCount => text.isEmpty ? 0 : text.split('\n').length;
 }
 
@@ -58,17 +49,13 @@ class LogLine {
   final String level;
   final DateTime time;
 
-  /// چند بار همین پیام پشت سر هم آمده است (۱ یعنی یک بار).
   int repeat = 1;
 
-  /// جزئیات کامل خطا؛ خالی یعنی همین پیام همه چیز است.
   final List<LogDetail> details;
 
-  /// آیا برای این خط چیزی برای باز کردن هست؟
   bool get hasDetails => details.any((LogDetail d) => d.text.trim().isNotEmpty);
 }
 
-/// تشخیص اپراتور از پیش شماره تلفن همراه.
 enum MobileOperator { mci, irancell, rightel, unknown }
 
 extension MobileOperatorX on MobileOperator {
@@ -124,13 +111,10 @@ extension MobileOperatorX on MobileOperator {
     }
   }
 
-  /// لوگوی رسمی اپراتور که همراه برنامه نصب می شود.
   String get logoAsset => 'assets/icons/operators/$assetName.png';
 
   bool get hasLogo => this != MobileOperator.unknown;
 
-  /// رنگ زمینه لوگو؛ لوگوی همراه اول و رایتل تیره است و روی زمینه روشن
-  /// خوانده می شود، ایرانسل زرد و روی زمینه تیره.
   Color get chipColor {
     switch (this) {
       case MobileOperator.mci:
@@ -185,7 +169,6 @@ class IranPhone {
     '0923': MobileOperator.rightel,
   };
 
-  /// همان قاعده سرور: ارقام لاتین، تبدیل +۹۸ و ۰۰۹۸ به ۰۹.
   static String normalize(String input) {
     String phone = Fa.toEn(input.trim());
     phone = phone.replaceAll(RegExp(r'[^\d+]'), '');
@@ -222,7 +205,6 @@ class IranPhone {
     );
   }
 
-  /// یکدست سازی نام فارسی (تبدیل حروف عربی به فارسی و حذف نیم فاصله اضافه).
   static String normalizeName(String value) {
     return value
         .replaceAll('\u200c', ' ')
@@ -355,7 +337,6 @@ class JsonX {
   }
 }
 
-/// شناسه پایدار برای هر گره بر اساس متن اشتراک.
 String stableId(String seed) {
   final List<int> bytes = utf8.encode(seed);
   return sha1.convert(bytes).toString().substring(0, 16);

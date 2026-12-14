@@ -5,7 +5,6 @@ require_once __DIR__ . '/../Core/Server/Umbrella-Server.php';
 require_once __DIR__ . '/../Core/App/System-Notifications.php';
 require_once __DIR__ . '/../Core/Telegram/Telegram.php';
 
-/** Only undo the suspension this channel policy actually applied. */
 final class ChannelMembership {
 private const REASON = '🚫قطع به دلیل عدم عضویت';
 private const PENDING_JOIN_KEY = 'App_Channel_Pending_Users';
@@ -16,10 +15,6 @@ $Code = (int)($Response['StatusCode'] ?? 0);
 return $Code >= 200 && $Code < 300;
 }
 
-/**
- * ذخیره وضعیت انتظار عضویت در کانال تا به محض پیوستن کاربر به کانال،
- * ربات بدون نیاز به زدن هیچ دکمه ای دسترسی را خودکار فعال کند.
- */
 public static function markPendingJoin(int $UserId, int $ChatId = 0, ?int $MessageId = null): void {
 if ($UserId <= 0 || !method_exists(Repository::class, 'getSetting') || !method_exists(Repository::class, 'setSetting')) return;
 $Lock = 'channel_pending_map';
@@ -69,7 +64,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** @return list<int> */
 public static function pendingUserIds(): array {
 $Map = self::readPendingJoinMap();
 if ($Map === []) return [];
@@ -87,7 +81,6 @@ $Map = self::readPendingJoinMap();
 return isset($Map[(string)$UserId]);
 }
 
-/** @return array<string, array{chat_id: int, message_id: int, at: int}> */
 private static function readPendingJoinMap(): array {
 if (!method_exists(Repository::class, 'getSetting')) return [];
 try {
@@ -115,9 +108,6 @@ return [];
 }
 }
 
-/**
- * فعال سازی خودکار منوی کاربر و درخواست های معلق به محض پیوستن کاربر به کانال.
- */
 public static function fulfillPendingJoin(int $UserId, bool $AlreadyRestored = false): bool {
 if ($UserId <= 0) return false;
 $Lock = 'channel_fulfill_' . $UserId;
@@ -254,7 +244,6 @@ if ($Client === '' || $Client === '_' || (int)($User['Channel_Client_Disabled_At
 || (int)($User['Expiration_Time_Stamp'] ?? 0) <= time() || str_contains((string)($User['Client_Status'] ?? ''), 'غیر')) return false;
 $Live = ServerClient::getUser($Client);
 $Data = $Live['Json'] ?? null;
-// Never take ownership of a client already disabled by another actor.
 if (!self::success($Live) || !is_array($Data) || !($Data['is_active'] ?? false) || !($Data['enable'] ?? true)) return false;
 $Response = ServerClient::updateUser($Client, ['is_active' => false, 'enable' => false]);
 if (!self::success($Response)) { error_log('[Umbrella-Bot][Channel-Suspend] server refused user=' . $UserId); return false; }
@@ -264,12 +253,6 @@ return true;
 finally { Repository::releaseCronLock($Lock); }
 }
 
-/**
- * وضعیت خلاصه عضویت کانال را برای برنامه محاسبه می کند و در صورت خروج،
- * مهلت ۵ دقیقه ای را شروع یا پس از اتمام مهلت کلاینت را متوقف می سازد.
- *
- * @return array{status: string, grace_remaining_seconds: int, disabled: bool, changed: bool}
- */
 public static function syncForApp(int $UserId, int $CooldownSeconds = 60): array {
 if ($UserId <= 0) {
 return ['status' => 'unknown', 'grace_remaining_seconds' => 0, 'disabled' => false, 'changed' => false];

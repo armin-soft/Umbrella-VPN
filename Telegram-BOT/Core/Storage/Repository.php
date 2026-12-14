@@ -59,11 +59,6 @@ $Row = Database::getInstance()->fetch(
 return $Row === null ? [] : $Row;
 }
 
-/**
- * The stored form of a number is not guaranteed — rows may hold the national
- * (`09…`), international (`+98…`/`0098…`) or bare form, with any separators —
- * so every common spelling is matched in one query.
- */
 private static function phoneVariants(string $Phone): array {
 $Local = \Helper::normalizePhone($Phone);
 
@@ -270,7 +265,6 @@ $Digits = '0' . $Digits;
 return (bool)preg_match('/^09\d{9}$/', $Digits) ? $Digits : '';
 }
 
-
 public static function updateUser(int $User_ID, array $Fields): void {
 $Set = [];
 $Params = [];
@@ -296,10 +290,6 @@ $Params
 );
 }
 
-/**
- * Same whitelist as updateUser, but keyed by client ID. Used by the full sync,
- * whose orphan rows may have no Telegram ID to key on.
- */
 public static function clearUsersByClientId(string $Client_ID, array $Fields): void {
 $Client_ID = trim($Client_ID);
 if ($Client_ID === '' || $Client_ID === '_') {
@@ -326,10 +316,6 @@ $Params
 );
 }
 
-/**
- * Writes a datetime column with the database clock (NOW()) instead of PHP's,
- * so every timestamp in the table shares one clock and day buckets stay exact.
- */
 public static function touchUserTime(int $User_ID, string $Column): void {
 if (!in_array($Column, ['Registered_At', 'Profile_Updated_At'], true)) return;
 Database::getInstance()->execute('UPDATE `Users` SET `' . $Column . '` = NOW() WHERE `Telegram_ID` = ?', [$User_ID]);
@@ -427,7 +413,6 @@ $Params
 );
 }
 
-
 public static function getBalance(int $User_ID): float {
 return (float)(Database::getInstance()->scalar(
 'SELECT `Balance` FROM `Users` WHERE `Telegram_ID` = ? LIMIT 1',
@@ -491,7 +476,6 @@ public static function allUserIds(): array {
 return array_column(Database::getInstance()->fetchAll('SELECT `Telegram_ID` FROM `Users`'), 'Telegram_ID');
 }
 
-
 public static function totalUsers(): int {
 return (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users`');
 }
@@ -543,16 +527,10 @@ return $Key === 'App_Gateway_Secret'
 || str_starts_with($Key, 'DailyNotice_');
 }
 
-
 public static function tehranToday(): string {
 return (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
 }
 
-/**
- * قفل اتمی حداکثر یک بار در روز (بر اساس تاریخ تهران) برای هر اعلان خودکار.
- * با INSERT IGNORE روی کلید اصلی Settings ثبت می شود تا حتی در اجرای هم زمان
- * چند وبهوک یا خطای تایم اوت شبکه، هیچ اعلان خودکاری در یک روز تکرار نشود.
- */
 public static function claimDailyNotice(string $Category, int|string $Target, ?string $Day = null): bool {
 $Category = trim($Category);
 $Target_Key = trim((string)$Target);
@@ -583,9 +561,6 @@ return false;
 }
 }
 
-/**
- * قفل اتمی یک بار برای هر رویداد یکتا (مانند هشدار یک مرز انقضای مشخص).
- */
 public static function claimOnceNotice(string $Key, string $Value = '1'): bool {
 $Key = trim($Key);
 
@@ -654,8 +629,6 @@ VALUES (?, ?, ?, ?, NOW())',
 );
 }
 
-
-
 public static function operatorDistribution(): array {
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Phone`, COUNT(*) AS `Count` FROM `Users` WHERE `Phone` IS NOT NULL AND `Phone` != '' GROUP BY `Phone`"
@@ -670,9 +643,6 @@ $Result[$Operator] = ($Result[$Operator] ?? 0) + (int)$Row['Count'];
 
 return $Result;
 }
-
-
-
 
 public static function subscriptionDistribution(): array {
 $Rows = Database::getInstance()->fetchAll(
@@ -725,8 +695,6 @@ return [
 'بیش از ۱ میلیون' => $VeryHigh,
 ];
 }
-
-
 
 public static function addTransaction(int $User_ID, string $Type, string $Amount, string $Balance_Before, string $Balance_After, ?string $Description = null, string $Source = 'admin'): void {
 Database::getInstance()->execute(
@@ -798,8 +766,6 @@ return [
 public static function countSubscriptionLogs(int $User_ID): int {
 return (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Subscription_Logs` WHERE `User_ID` = ?', [$User_ID]);
 }
-
-
 
 public static function globalStatistics(): array {
 $Total_Users = self::totalUsers();
@@ -911,7 +877,6 @@ Database::getInstance()->execute(
 );
 }
 
-
 public static function createTicket(int $User_ID, string $Subject, string $Category, string $Priority = 'medium'): int {
 Database::getInstance()->execute(
 'INSERT INTO `Tickets` (`User_ID`, `Subject`, `Category`, `Priority`) VALUES (?, ?, ?, ?)',
@@ -969,9 +934,6 @@ Database::getInstance()->execute(
 );
 }
 
-
-
-
 public static function pendingPayments(int $Limit = 50): array {
 return Database::getInstance()->fetchAll(
 'SELECT * FROM `Payment_Queue` WHERE `Status` = \'pending\' ORDER BY `ID` ASC LIMIT ' . max(1, $Limit)
@@ -985,8 +947,6 @@ Database::getInstance()->execute(
 );
 }
 
-/** Archive and clear one known-credit order atomically. A late payment is
- * credited to the shared wallet, never used to activate a cancelled plan. */
 public static function archivePendingPayment(int $User_ID, string $ExpectedHash): bool {
 return Database::getInstance()->transaction(static function ($Db) use ($User_ID, $ExpectedHash): bool {
 $Row = $Db->fetch('SELECT * FROM `User_Sessions` WHERE `Telegram_ID` = ? FOR UPDATE', [$User_ID]);
@@ -996,7 +956,6 @@ if (!hash_equals(hash('sha256', $Pending), $ExpectedHash)) throw new RuntimeExce
 $Parts = array_pad(explode('|', $Pending, 3), 3, '');
 $Amount = (float)$Parts[1];
 $Credit = (float)($Row['Pending_Topup'] ?? 0);
-// Legacy plan orders do not preserve the fee/credit amount. Never guess it.
 if (!Zarinpal::validAuthority($Parts[2]) || !is_finite($Amount) || $Amount <= 0 || !is_finite($Credit) || $Credit <= 0 || $Credit > $Amount) {
 throw new RuntimeException('payment_cannot_cancel_safely');
 }
@@ -1019,7 +978,6 @@ public static function touchCancelledPayment(int $User_ID, string $Authority): v
 Database::getInstance()->execute("UPDATE `App_Cancelled_Payments` SET `Checked_At` = NOW() WHERE `Telegram_ID` = ? AND `Authority` = ? AND `Status` = 'pending'", [$User_ID, $Authority]);
 }
 
-/** Claim receipt and credit together; retries and concurrent callbacks cannot double-credit. */
 public static function settleCancelledPayment(int $User_ID, string $Authority, string $Reference): bool {
 if (!preg_match('/^[1-9][0-9]*$/D', $Reference)) throw new InvalidArgumentException('Invalid receipt');
 return Database::getInstance()->transaction(static function ($Db) use ($User_ID, $Authority, $Reference): bool {
@@ -1035,7 +993,6 @@ return true;
 });
 }
 
-/** Commit receipt, wallet credit and claim together; database failures keep the order retryable. */
 public static function settleGatewayFunds(int $User_ID, array $Snapshot, float $Amount, string $Reference, float $Credit): bool {
 $Pending = (string)($Snapshot['Pending_Payment'] ?? '');
 if ($User_ID <= 0 || $Pending === '' || !is_finite($Amount) || $Amount <= 0
@@ -1056,7 +1013,6 @@ return true;
 });
 }
 
-/** سفارش پرداخت را به صورت اتمی تصاحب می کند؛ فقط یک مسیر تسویه می کند. */
 public static function claimPendingPayment(int $User_ID, string $Pending): bool {
 if ($User_ID <= 0 || $Pending === '') return false;
 
@@ -1066,7 +1022,6 @@ return Database::getInstance()->execute(
 )->rowCount() > 0;
 }
 
-/** کاربرانی که سفارش درگاه بازی دارند و چند دقیقه از آن گذشته است. */
 public static function sessionsAwaitingPayment(int $Limit = 15): array {
 return Database::getInstance()->fetchAll(
 "SELECT `Telegram_ID` FROM `User_Sessions`
@@ -1091,17 +1046,12 @@ $Template = (string)$Row['Template'];
 return method_exists('Helper', 'repairMojibake') ? Helper::repairMojibake($Template) : $Template;
 }
 
-
-
 public static function addNotification(?int $User_ID, string $Type, string $Title, ?string $Message = null): void {
 Database::getInstance()->execute(
 'INSERT INTO `Notifications` (`User_ID`, `Type`, `Title`, `Message`) VALUES (?, ?, ?, ?)',
 [$User_ID, $Type, $Title, $Message]
 );
 }
-
-
-
 
 public static function tryCronLock(string $Job_Name, int $Ttl_Seconds = 3600): bool {
 try {
@@ -1210,11 +1160,6 @@ public static function revenueCondition(): string {
 return "`Type` IN ('payment_success', 'topup')";
 }
 
-/**
- * Difference between the database clock (NOW()) and PHP's clock, cached for
- * the request. Every "today" filter is expressed in the database clock, so
- * day buckets stay correct even when MySQL and PHP run in different zones.
- */
 private static function dbClockSkew(): int {
 static $Skew = null;
 
@@ -1232,18 +1177,15 @@ $Skew = $Db_Now > 0 ? $Db_Now - time() : 0;
 return $Skew;
 }
 
-/** Start of today in Tehran, expressed in the database clock. */
 private static function tehranDayStart(int $Days_Back = 0): int {
 return (new DateTimeImmutable('today', new DateTimeZone('Asia/Tehran')))->getTimestamp()
 - ($Days_Back * 86400)
 + self::dbClockSkew();
 }
 
-/** SQL literal for a moment of the database clock. */
 private static function dbMoment(int $Timestamp): string {
 return 'FROM_UNIXTIME(' . $Timestamp . ')';
 }
-
 
 public static function addUserTotals(int $User_ID, float $Recharge = 0.0, float $Spent = 0.0): void {
 if ($User_ID <= 0 || ($Recharge === 0.0 && $Spent === 0.0)) return;
@@ -1282,10 +1224,6 @@ error_log('[Umbrella-Bot][Usage-Snapshot] rotate failed: ' . $Error->getMessage(
 }
 }
 
-/**
- * A client created after the daily rotation would otherwise be missing from
- * today's usage snapshot, so the daily report silently skipped its traffic.
- */
 public static function seedUsageSnapshot(int $User_ID): void {
 if ($User_ID <= 0) return;
 $Today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
@@ -1436,7 +1374,6 @@ $Result[(string)$Row['Day']] = (float)$Row['Used'];
 
 return $Result;
 }
-
 
 }
 ?>

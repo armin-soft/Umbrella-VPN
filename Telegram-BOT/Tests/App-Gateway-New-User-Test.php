@@ -1,14 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Regression suite for new-user sign-in reliability across Windows x64 clients:
- * - Form-encoded `_json` fallback & BOM handling in AppGateway::body()
- * - Resilient new-user flow when panel list has a transient hiccup
- * - Multi-table local UUID deduplication (Users, App_Devices, App_SignIn_Requests)
- * - Exact Hiddify v2 admin schema & retry handling in PanelClient::create()
- * - Multi-envelope list parsing in PanelClient::fullClientList()
- */
 
 $Gateway_Path = dirname(__DIR__) . '/Core/App/App-Gateway.php';
 $Panel_Path = dirname(__DIR__) . '/Core/Server/Umbrella-Panel.php';
@@ -31,7 +23,6 @@ exit(1);
 }
 };
 
-// 1. Zero ZWNJ in all modified gateway/panel files.
 foreach ([
 'App-Gateway.php' => $Gateway_Code,
 'Umbrella-Panel.php' => $Panel_Code,
@@ -40,11 +31,9 @@ foreach ([
 $Assert(!str_contains($Contents, "\u{200C}"), "{$Name} must not contain ZWNJ (U+200C)");
 }
 
-// 2. AppGateway::body() unwraps form-encoded `_json` and strips UTF-8 BOM.
 $Assert(str_contains($Gateway_Code, "\$_POST['_json']"), 'AppGateway::body() must accept form-encoded _json fallback');
 $Assert(str_contains($Gateway_Code, '"\xEF\xBB\xBF"'), 'AppGateway::body() must strip UTF-8 BOM');
 
-// 3. New users are not hard-blocked with 503 panel_unavailable at start().
 $Assert(
 !str_contains($Gateway_Code, 'refusing needs-profile while panel list is failing'),
 'start() must not refuse new users when panel list temporarily fails'
@@ -54,8 +43,6 @@ str_contains($Gateway_Code, 'proceeding with new-user flow'),
 'start() must log and continue new-user sign-in when panel list degrades'
 );
 
-// 4. Local DB deduplication checks Users, App_Devices, and App_SignIn_Requests,
-//    and preserves known UUIDs on transient non-404 panel get errors.
 $Assert(str_contains($Gateway_Code, 'FROM `App_Devices`'), 'findCustomerAccount() must check App_Devices');
 $Assert(str_contains($Gateway_Code, 'FROM `App_SignIn_Requests`'), 'findCustomerAccount() must check App_SignIn_Requests');
 $Assert(str_contains($Gateway_Code, 'PanelClient::lastGetStatus() !== 404'), 'findCustomerAccount() must preserve local UUID on non-404 panel errors');
@@ -79,9 +66,6 @@ $Assert(str_contains($Gateway_Code, '$PanelAccount = PanelClient::get($UUID);')
     && str_contains($Gateway_Code, "\$Payload['offers'] = self::offersPayload(\$UUID, \$LinkedTg, \$PanelAccount);"), 'heartbeat checks and passes the panel account to the offers payload');
 $Assert(str_contains($Gateway_Code, 'syncBotUserClientId'), 'AppGateway must sync newly minted UUID back to Users.Client_ID');
 
-// 5. PanelClient::create() matches Hiddify v2 admin schema (no bogus `phone`
-//    default field, includes start_date, added_by_uuid, current_usage_GB,
-//    telegram_id, and retries transient failures).
 $Assert(str_contains($Panel_Code, "unset(\$Payload['phone'])"), 'PanelClient::create() must not send unsupported phone key');
 $Assert(str_contains($Panel_Code, "'start_date' => \$Today"), 'PanelClient::create() must include start_date');
 $Assert(str_contains($Panel_Code, "'added_by_uuid' => Environment::getUmbrellaApiKey()"), 'PanelClient::create() must include added_by_uuid');
@@ -90,8 +74,6 @@ $Assert(str_contains($Panel_Code, "'results'"), 'PanelClient::fullClientList() m
 $Assert(str_contains($Panel_Code, "'records'"), 'PanelClient::fullClientList() must support records wrapper');
 $Assert(str_contains($Panel_Code, "'usage_limit_GB' => 3") && str_contains($Panel_Code, "'package_days' => 1"), 'new app-created panel users default to the free 3 GB / 1 day plan, not 30 days');
 
-// New app sign-ups receive the existing free plan only after SMS verification;
-// the UUID marker prevents another free claim through either app or Telegram.
 $Assert(str_contains($Gateway_Code, 'private const FREE_PLAN_GB = 3;') && str_contains($Gateway_Code, 'private const FREE_PLAN_DAYS = 1;'), 'the app free plan matches the 3 GB / 1 day offer');
 $Resolve_Start = strpos($Gateway_Code, 'private static function resolveAccount(');
 $Resolve_End = $Resolve_Start === false ? false : strpos($Gateway_Code, 'private static function syncBotUserClientId(', $Resolve_Start);
@@ -109,10 +91,8 @@ $Assert(str_contains($Subscription_Code, "App_Free_Claimed_' . \$Client_ID"), 'T
 $Assert(str_contains($Common_Code, "App_Free_Claimed_' . \$Client"), 'Telegram profile sync marks app-awarded free plans as claimed');
 $Assert(str_contains($User_Code, "App_Free_Claimed_' . \$Client_Uuid"), 'Telegram subscription menu hides the already-awarded free plan');
 
-// 6. ServerClient::listUsers() retries transient failures.
 $Assert(str_contains($Server_Code, 'public static function listUsers(int $Attempts = 2'), 'ServerClient::listUsers() must retry transient failures');
 
-// 7. Behavioral test of AppGateway::body() via Reflection on form-encoded _json.
 require_once dirname(__DIR__) . '/Core/Support/Helper.php';
 require_once $Gateway_Path;
 
@@ -136,7 +116,6 @@ $Assert(($Parsed['first_name'] ?? '') === 'امیر حسین', 'body() must deco
 $_GET = [];
 $_POST = [];
 
-// 8. Personal subscription URL normalization & authenticated gateway relay.
 $Assert(
 str_contains($Gateway_Code, "if (\$Route === 'subscription/fetch')"),
 'AppGateway must expose authenticated subscription/fetch route'

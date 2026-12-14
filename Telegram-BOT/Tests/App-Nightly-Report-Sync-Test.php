@@ -153,7 +153,6 @@ function assertSync(bool $Cond, string $Msg): void {
     }
 }
 
-// 1. Contract checks across gateway, bot menu, bot link, and nightly scheduler.
 assertSync(str_contains($GatewaySrc, "\$Route === 'account/nightly-report'"), 'gateway exposes account/nightly-report route');
 assertSync(str_contains($GatewaySrc, "'nightly_report'"), 'gateway ping advertises nightly_report feature');
 assertSync(str_contains($GatewaySrc, "\$Profile['nightly_report_enabled'] = self::isNightlyReportEnabled(\$UUID, \$LinkedTg);"), 'account payload includes nightly_report_enabled');
@@ -166,7 +165,6 @@ assertSync(str_contains($SchedulerSrc, "Repository::getSetting('Nightly_Report_A
 assertSync(str_contains($SchedulerSrc, "Repository::getSetting('Nightly_Report_App_' . \$Client_Key"), 'scheduler honors app nightly opt-out before dispatch');
 assertSync(!str_contains($SchedulerSrc, "SystemNotifications::queue(\$User_ID, 'گزارش شبانه مصرف'"), 'nightly report is never queued to Windows/Android app notifications');
 
-// 2. Runtime harness extracting isNightlyReportEnabled directly from App-Gateway.php.
 $Start = strpos($GatewaySrc, 'private static function isNightlyReportEnabled(');
 $End = strpos($GatewaySrc, 'private static function updateNightlyReport(');
 assertSync($Start !== false && $End !== false && $End > $Start, 'extract isNightlyReportEnabled from App-Gateway.php');
@@ -174,12 +172,10 @@ $MethodBody = substr($GatewaySrc, (int)$Start, (int)$End - (int)$Start);
 $PublicMethod = str_replace('private static function isNightlyReportEnabled', 'public static function isNightlyReportEnabled', $MethodBody);
 eval('final class NightlyGatewayHarness { ' . $PublicMethod . ' }');
 
-// Default enabled when nothing is stored.
 Repository::$Settings = [];
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 0) === true, 'default nightly report is enabled for unlinked app');
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 5) === true, 'default nightly report is enabled for linked user');
 
-// App opt-out before linking survives in gateway and migrates during AppBotLink::confirm.
 Repository::setSetting('Nightly_Report_App_uuid-nightly-1', '0');
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 0) === false, 'app opt-out reflected before link');
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 5) === false, 'app opt-out takes effect when Telegram setting unset');
@@ -195,7 +191,6 @@ AppBotLink::begin(new Context(5, 5), $Token);
 AppBotLink::confirm(new Context(5, 5), $Token);
 assertSync(Repository::nightlyReportEnabled(5) === false, 'confirming bot link migrates app nightly opt-out to Telegram user');
 
-// Linked Telegram user setting overrides stale app setting (bot <-> app sync).
 Repository::setNightlyReportEnabled(5, true);
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 5) === true, 'bot re-enable turns nightly report on in gateway payload');
 
@@ -203,7 +198,6 @@ Repository::setSetting('Nightly_Report_App_uuid-nightly-1', '0');
 Repository::setNightlyReportEnabled(5, false);
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-nightly-1', 5) === false, 'linked opt-out synchronized');
 
-// Unlinked app still respects its own UUID toggle independently.
 Repository::setSetting('Nightly_Report_App_uuid-other', '0');
 assertSync(NightlyGatewayHarness::isNightlyReportEnabled('uuid-other', 0) === false, 'unlinked app opt-out respected');
 Repository::setSetting('Nightly_Report_App_uuid-other', '1');

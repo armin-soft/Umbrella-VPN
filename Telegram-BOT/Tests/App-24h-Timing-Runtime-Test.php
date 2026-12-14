@@ -102,7 +102,6 @@ $TodayDate = (new DateTimeImmutable('@' . $ActivatedAt))->setTimezone($Zone)->fo
 $ExpectedExpiryDt = (new DateTimeImmutable('@' . $ActivatedAt))->setTimezone($Zone)->modify('+1 day');
 $ExpectedExpiry = $ExpectedExpiryDt->getTimestamp();
 
-// 1. Exact 24h free plan recorded at 16:00 Tehran survives date-only Hiddify sync.
 Repository::$Settings = [];
 Repository::$Users = [
     501 => [
@@ -118,7 +117,6 @@ Repository::$Users = [
 $Recorded = Common::recordSubscriptionTiming('uuid-free-24h', $ActivatedAt, 1, $TodayDate);
 check24h((int)($Recorded['expires_at'] ?? 0) === $ExpectedExpiry, 'recordSubscriptionTiming stores exact +1 day (24h) timestamp');
 
-// Panel only returns date-only start_date = YYYY-MM-DD and package_days = 1.
 ServerClient::$GetResponse = [
     'StatusCode' => 200,
     'Json' => [
@@ -144,14 +142,12 @@ check24h(
     '1-day plan lasts exact 86400 seconds (24 hours)'
 );
 
-// 2. Helper::formatExpirationDateTime outputs Jalali date + Persian 16:00 clock.
 $Formatted = Helper::formatExpirationDateTime($ExpectedExpiry);
 check24h(
     str_contains($Formatted, 'ساعت ۱۶:۰۰') && str_contains($Formatted, Helper::gregorianToJalali($ExpectedExpiryDt->format('Y-m-d'))),
     'Helper::formatExpirationDateTime formats Jalali date and exact 16:00 clock in Persian digits'
 );
 
-// 3. Recovery from existing Users.Expiration_Time_Stamp when Sub_Timing setting is absent.
 Repository::$Settings = [];
 $ResolvedFromUser = Common::resolveServerSubscriptionTiming(ServerClient::$GetResponse['Json'], Repository::$Users[501]);
 check24h(
@@ -163,7 +159,6 @@ check24h(
     'Sub_Timing setting is backfilled on recovery'
 );
 
-// 4. Historical past start dates without tracked timing still fall back to midnight consistently.
 Repository::$Settings = [];
 $Historical = Common::subscriptionFieldsFromServer([
     'uuid' => 'uuid-old',

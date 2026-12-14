@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'persian.dart';
 
-/// نتیجه شناسایی یک نشانی، دامنه یا فایل پیوند مخرب پیش از باز شدن.
 class MaliciousLinkMatch {
   const MaliciousLinkMatch({
     required this.key,
@@ -24,20 +23,9 @@ class MaliciousLinkMatch {
   final int riskScore;
 }
 
-/// سپر هوشمند بازرسی نشانی ها و دامنه ها (الگوهای امنیتی ۲۰۲۶):
-///
-/// پیش از باز شدن هر لینک در مرورگر یا ثبت ارتباط شبکه ای:
-/// ۱. پروتکل های مخرب و ClickFix / Fileless (`javascript:`, `mshta:`, `data:`, `blob:`, ...)
-/// ۲. جعل پسوند با RLO و فریب `@` Userinfo Spoofing
-/// ۳. دیکدر واقعی Punycode (RFC 3492) + تشخیص هموگراف سیریلیک/یونانی و Mixed-Script
-/// ۴. تشخیص آی پی مبهم (Decimal / Hex / Octal / Mapped IPv6) و پورت های C2/RAT
-/// ۵. جعل برند در ساب دامین، Combosquatting و Typosquatting (فاصله ویرایشی Damerau-Levenshtein)
-/// ۶. بازرسی بازگشتی پارامترهای Open-Redirect و Payload های Base64 پنهان در Query/Fragment
-/// ۷. امتیازدهی ریسک ساختاریافته (آنتروپی شانون DGA، چگالی عدد، TLD پرریسک و دامنه های مخرب)
 class MaliciousLinkGuard {
   const MaliciousLinkGuard._();
 
-  /// دامین های تله آی پی، ردیابی پنهان، تله لینک و فیشینگ شناخته شده.
   static const List<String> knownMaliciousDomains = <String>[
     'grabify.link',
     'iplogger.org',
@@ -87,7 +75,6 @@ class MaliciousLinkGuard {
     'burpcollaborator.net',
   ];
 
-  /// کوتاه کننده های پرکاربرد که باید قبل از بازشدن، مسیر تغییرجهتشان بازرسی شود.
   static const Set<String> shortenerDomains = <String>{
     'bit.ly',
     'tinyurl.com',
@@ -116,7 +103,6 @@ class MaliciousLinkGuard {
     't2m.io',
   };
 
-  /// پسوندهای دامنه پرخطر با سوءاستفاده بالا در کمپین های فیشینگ و بدافزار ۲۰۲۶.
   static const Set<String> _highRiskTlds = <String>{
     'tk',
     'ml',
@@ -144,7 +130,6 @@ class MaliciousLinkGuard {
     'skin',
   };
 
-  /// دامین های رسمی تاییدشده برای جلوگیری از خطای مثبت (False Positive).
   static const List<String> _trustedHostSuffixes = <String>[
     'armin-soft.ir',
     'umbrellavpn.ir',
@@ -572,7 +557,6 @@ class MaliciousLinkGuard {
     'speedtest.net',
   ];
 
-  /// نگاشت برندهای هدف فیشینگ به دامین های رسمی خودشان برای بررسی دقیق.
   static const Map<String, List<String>> _brandOfficialDomains =
       <String, List<String>>{
     'telegram': <String>[
@@ -766,7 +750,6 @@ class MaliciousLinkGuard {
     'umbrella': <String>['armin-soft.ir', 'umbrellavpn.ir', 'umbrella-vpn.example'],
   };
 
-  /// پسوندهای کشوری رسمی برای برندهای جهانی معتبر تا دامنه های منطقه ای اصلی مسدود نشوند.
   static const Set<String> _globalBrandBrands = <String>{
     'google',
     'microsoft',
@@ -816,7 +799,6 @@ class MaliciousLinkGuard {
     'nz',
   };
 
-  /// برندهای با طول حداقل ۶ حرف که برای تشخیص typosquatting فاصله ویرایشی ۱ بررسی می شوند.
   static const List<String> _typoTargetBrands = <String>[
     'telegram',
     'whatsapp',
@@ -833,7 +815,6 @@ class MaliciousLinkGuard {
     'umbrella',
   ];
 
-  /// واژگان مجاز لغوی که نباید به اشتباه با برندهای مشابه به عنوان typosquatting برچسب بخورند.
   static const Set<String> _benignDictionaryWords = <String>{
     'goggle',
     'goggles',
@@ -877,7 +858,6 @@ class MaliciousLinkGuard {
     'wallet-connect-fix',
   ];
 
-  /// عبارات فریبنده که در کنار نام یک برند معتبر در دامنه غیررسمی نشانه فیشینگ هستند.
   static const List<String> _phishingIntentTokens = <String>[
     'login',
     'signin',
@@ -913,7 +893,6 @@ class MaliciousLinkGuard {
     'mod',
   ];
 
-  /// کلیدواژه های قطعی فریب و احراز هویت در نشانی های فیشینگ.
   static const Set<String> _strongPhishingTokens = <String>{
     'login',
     'signin',
@@ -958,7 +937,6 @@ class MaliciousLinkGuard {
     'auth',
   ];
 
-  /// درگاه های نامتعارف C2/RAT که روی IP یا دامنه پرخطر مشکوک محسوب می شوند.
   static const Set<int> _suspiciousC2Ports = <int>{
     1337,
     2222,
@@ -977,7 +955,6 @@ class MaliciousLinkGuard {
     31337,
   };
 
-  /// کلیدهای پارامتر Query که غالباً برای حمله Open Redirect یا تغییرجهت پنهان استفاده می شوند.
   static const Set<String> _redirectParamKeys = <String>{
     'url',
     'u',
@@ -1000,7 +977,6 @@ class MaliciousLinkGuard {
     'to',
   };
 
-  /// در دسترس برای همگام سازی قوانین هسته.
   static List<String> get phishingPhrases => _phishingPrefixes;
 
   static const List<String> _dangerExeExts = <String>[
@@ -1038,9 +1014,7 @@ class MaliciousLinkGuard {
     '.txt.',
   ];
 
-  /// نگاشت هموگراف های سیریلیک، یونانی و کاراکترهای شبه همسان به معادل لاتین.
   static const Map<int, String> _homoglyphMap = <int, String>{
-    // Cyrillic lowercase & uppercase
     0x0430: 'a', 0x0410: 'a', // а / А
     0x0432: 'b', 0x0412: 'b', // в / В
     0x0435: 'e', 0x0415: 'e', // е / Е
@@ -1064,7 +1038,6 @@ class MaliciousLinkGuard {
     0x051B: 'q', 0x051A: 'q', // ԛ / Ԛ
     0x051D: 'w', 0x051C: 'w', // ԝ / Ԝ
     0x04E9: 'o', 0x04E8: 'o', // ө / Ө
-    // Greek lookalikes
     0x03B1: 'a', 0x0391: 'a', // α / Α
     0x03B2: 'b', 0x0392: 'b', // β / Β
     0x03B5: 'e', 0x0395: 'e', // ε / Ε
@@ -1080,7 +1053,6 @@ class MaliciousLinkGuard {
     0x03C4: 't', 0x03A4: 't', // τ / Τ
     0x03C5: 'u', 0x03A5: 'y', // υ / Υ
     0x03C7: 'x', 0x03A7: 'x', // χ / Χ
-    // Turkish & Latin extended confusables
     0x0131: 'i', // ı
     0x0130: 'i', // İ
     0x00E0: 'a', 0x00E1: 'a', 0x00E2: 'a', 0x00E3: 'a', 0x00E4: 'a', 0x00E5: 'a',
@@ -1114,7 +1086,6 @@ class MaliciousLinkGuard {
     return h == '127.0.0.1' || h == 'localhost' || h == '::1';
   }
 
-  /// بررسی می کند آیا هاست یک سرویس کوتاه کننده لینک است یا نه.
   static bool isShortenerHost(String rawHost) {
     final String host = _normalizeHost(rawHost);
     if (host.isEmpty) {
@@ -1148,7 +1119,6 @@ class MaliciousLinkGuard {
     return h;
   }
 
-  /// دیکدر استاندارد RFC 3492 (Punycode) برای برچسب های `xn--...`.
   static String? _decodePunycodeLabel(String label) {
     final String lower = label.toLowerCase();
     if (!lower.startsWith('xn--')) {
@@ -1236,7 +1206,6 @@ class MaliciousLinkGuard {
     return String.fromCharCodes(output);
   }
 
-  /// بررسی ترکیب الفبای لاتین با سیریلیک/یونانی درون یک برچسب واحد دامنه (قطعی هموگراف).
   static bool _hasMixedConfusableScript(String decodedLabel) {
     bool hasAsciiAlpha = false;
     bool hasCyrillicOrGreek = false;
@@ -1254,7 +1223,6 @@ class MaliciousLinkGuard {
     return false;
   }
 
-  /// تبدیل برچسب یونی کد به اسکلت لاتین برای کشف جعل هموگراف و لییت اسپیک.
   static String _toHomoglyphSkeleton(
     String input, {
     bool includeLeetspeak = false,
@@ -1307,7 +1275,6 @@ class MaliciousLinkGuard {
     return sb.toString();
   }
 
-  /// تشخیص آی پی مبهم (Decimal تک عددی، Hex یا Octal) که برای فریب استفاده می شود.
   static String? _detectObfuscatedIp(String host) {
     if (_isLoopbackHost(host)) {
       return null;
@@ -1341,7 +1308,6 @@ class MaliciousLinkGuard {
     return null;
   }
 
-  /// استخراج دامنه ثبتی و برچسب اصلی (SLD) با پشتیبانی از پسوندهای دوگانه رایج.
   static ({String registrable, String sld, String tld}) _splitDomainParts(
     String host,
   ) {
@@ -1363,7 +1329,6 @@ class MaliciousLinkGuard {
     return (registrable: registrable, sld: sld, tld: tld);
   }
 
-  /// فاصله ویرایشی Damerau-Levenshtein برای تشخیص Typosquatting دقیق.
   static int _damerauLevenshtein(String a, String b) {
     final int n = a.length;
     final int m = b.length;
@@ -1399,7 +1364,6 @@ class MaliciousLinkGuard {
     return d[n][m];
   }
 
-  /// محاسبه آنتروپی شانون یک رشته برای تشخیص دامنه های الگوریتمی (DGA).
   static double _shannonEntropy(String s) {
     if (s.isEmpty) {
       return 0.0;
@@ -1417,7 +1381,6 @@ class MaliciousLinkGuard {
     return entropy;
   }
 
-  /// بررسی اینکه آیا هاست یک نشانی محلی شبکه داخلی (mDNS/NetBIOS/LAN) است یا نه.
   static bool _isLocalOrPrivateHostName(String host) {
     if (_isLoopbackHost(host)) {
       return true;
@@ -1442,7 +1405,6 @@ class MaliciousLinkGuard {
     return false;
   }
 
-  /// استخراج توکن های مستقل دامنه با جداکننده نقطه و خط تیره.
   static List<String> _extractHostTokens(String value) {
     if (value.isEmpty) {
       return const <String>[];
@@ -1453,7 +1415,6 @@ class MaliciousLinkGuard {
         .toList(growable: false);
   }
 
-  /// بررسی ترکیب حروف و ارقام شبه حرفی درون یک توکن (مثل paypa1 یا g00gle).
   static bool _isMixedLetterDigitToken(String token) {
     bool hasLetter = false;
     bool hasDigit = false;
@@ -1470,7 +1431,6 @@ class MaliciousLinkGuard {
     return false;
   }
 
-  /// بررسی تطبیق دقیق توکن برند در دامنه یا زیردامنه بدون خطا روی کلمات عادی مثل pineapple یا snappy.
   static bool _matchesBrandInTokens(
     List<String> tokens,
     String brand, {
@@ -1511,7 +1471,6 @@ class MaliciousLinkGuard {
     return false;
   }
 
-  /// بررسی اینکه آیا هاست برای یک برند خاص جزو دامین های رسمی آن برند هست یا نه.
   static bool _isOfficialForBrand(String host, String brand) {
     final List<String>? official = _brandOfficialDomains[brand];
     if (official == null) {
@@ -1535,7 +1494,6 @@ class MaliciousLinkGuard {
     return false;
   }
 
-  /// بازرسی یک هاست (دامنه یا IP) بر اساس شاخص های ۲۰۲۶ بدون نیاز به ارسال شبکه ای.
   static MaliciousLinkMatch? inspectHost(String rawHost) {
     final String host = _normalizeHost(rawHost);
     if (host.isEmpty || _isLocalOrPrivateHostName(host)) {
@@ -1560,7 +1518,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 1. تشخیص آی پی مبهم (Decimal / Hex / Octal)
     final String? obfuscatedIpReason = _detectObfuscatedIp(host);
     if (obfuscatedIpReason != null) {
       return MaliciousLinkMatch(
@@ -1575,7 +1532,6 @@ class MaliciousLinkGuard {
       );
     }
 
-    // 2. دیکد Punycode + تشخیص هموگراف سیریلیک/یونانی و Mixed-Script
     final List<String> labels = host.split('.');
     for (final String label in labels) {
       final bool isPunycode = label.startsWith('xn--');
@@ -1638,7 +1594,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 3. کلیدواژه های مستقیم فیشینگ و کلاهبرداری
     for (final String phrase in _phishingPrefixes) {
       if (host.contains(phrase)) {
         return MaliciousLinkMatch(
@@ -1654,7 +1609,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 4. بررسی جعل برند در زیردامنه، Combosquatting و Typosquatting
     final ({String registrable, String sld, String tld}) parts =
         _splitDomainParts(host);
     final String subdomainPart = host.length > parts.registrable.length
@@ -1673,7 +1627,6 @@ class MaliciousLinkGuard {
         continue;
       }
 
-      // الف) قرار دادن دامنه کامل برند در زیردامنه: مثلا telegram.org.login-check.xyz
       for (final String officialDomain in entry.value) {
         if (subdomainPart == officialDomain ||
             subdomainPart.startsWith('$officialDomain.') ||
@@ -1691,7 +1644,6 @@ class MaliciousLinkGuard {
         }
       }
 
-      // ب) Combosquatting دقیق بر اساس توکن برند و نشانه فیشینگ در دامنه اصلی یا زیردامنه
       final bool brandInSld = _matchesBrandInTokens(
         sldTokens,
         brand,
@@ -1745,7 +1697,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // ج) Typosquatting فاصله ویرایشی ۱ روی برچسب اصلی دامنه (SLD) با حفظ خط تیره
     final String rawSld = parts.sld;
     final String sldClean = rawSld.replaceAll('-', '');
     final String sldLeet = _toHomoglyphSkeleton(
@@ -1782,7 +1733,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 5. بررسی آنتروپی شانون بسیار بالا + TLD پرریسک یا تراکم عدد (DGA)
     final double sldEntropy = _shannonEntropy(sldClean);
     int digits = 0;
     for (final int cu in sldClean.codeUnits) {
@@ -1811,7 +1761,6 @@ class MaliciousLinkGuard {
     return null;
   }
 
-  /// بررسی کامل یک نشانی اینترنتی قبل از باز کردن برای کاربر (فیشینگ، اجرای مخفی، ریدایرکت پنهان، تروجان).
   static MaliciousLinkMatch? inspectUrl(String rawInput, {int depth = 0}) {
     if (depth > 2) {
       return null;
@@ -1822,7 +1771,6 @@ class MaliciousLinkGuard {
     }
     final String lower = raw.toLowerCase();
 
-    // 1. اسکیماهای غیرمتعارف مخرب و اجرای کد از راه دور
     const List<String> dangerousSchemes = <String>[
       'javascript:',
       'vbscript:',
@@ -1884,7 +1832,6 @@ class MaliciousLinkGuard {
       );
     }
 
-    // 2. دستکاری ترتیب نوشتار برای فریب پسوند فایل (Bidi Controls)
     if (RegExp(r'[\u202A-\u202E\u2066-\u2069]').hasMatch(raw)) {
       return MaliciousLinkMatch(
         key: 'link:rlo:${raw.hashCode}',
@@ -1898,7 +1845,6 @@ class MaliciousLinkGuard {
       );
     }
 
-    // 3. تشخیص الگوهای اجرای فرمان پنهان داخل متن یا پارامتر لینک
     String decodedLower = lower;
     try {
       decodedLower = Uri.decodeFull(raw).toLowerCase();
@@ -1929,7 +1875,6 @@ class MaliciousLinkGuard {
     final String host = _normalizeHost(uri.host);
     final bool loopback = _isLoopbackHost(host);
 
-    // 4. فریب Userinfo (`@`) مانند https://telegram.org@evil.com/login
     if (!loopback && uri.userInfo.isNotEmpty) {
       final String ui = uri.userInfo.toLowerCase();
       final bool looksSpoofed = ui.contains('.') ||
@@ -1950,7 +1895,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // بررسی قوانین میزبان (مگر برای صفحه محلی خود برنامه یا دامین تاییدشده)
     final bool trusted = _isTrustedHost(host);
     if (!trusted && !loopback) {
       final MaliciousLinkMatch? hostHit = inspectHost(host);
@@ -1967,7 +1911,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 5. بررسی فایل های مخرب با پسوند دوگانه یا دانلود اجرایی روی IP / TLD پرریسک
     final String pathLower = uri.path.toLowerCase();
     final bool hasDoubleExt =
         _dangerExeExts.any(pathLower.endsWith) &&
@@ -2034,7 +1977,6 @@ class MaliciousLinkGuard {
       );
     }
 
-    // 6. درگاه های کنترل از راه دور غیرمعمول در پیوند بیرونی
     if (!loopback &&
         !trusted &&
         uri.hasPort &&
@@ -2052,7 +1994,6 @@ class MaliciousLinkGuard {
       );
     }
 
-    // 7. بازرسی بازگشتی پارامترهای ریدایرکت و کد اجرایی پنهان
     if (!loopback) {
       final MaliciousLinkMatch? redirectHit = _inspectQueryAndFragment(
         uri,
@@ -2065,7 +2006,6 @@ class MaliciousLinkGuard {
       }
     }
 
-    // 8. بررسی ترکیب چند شاخص قطعی فیشینگ (آی پی عمومی مستقیم + ورود/پرداخت، یا الگوی تصادفی + دامنه پرریسک)
     if (!loopback && !trusted && !isPrivateIp) {
       final int score = _computeUrlRiskScore(
         uri: uri,
@@ -2126,7 +2066,6 @@ class MaliciousLinkGuard {
       if (val.isEmpty) {
         continue;
       }
-      // نشانه باینری پنهان شده داخل پیوند (حساس به حروف بزرگ/کوچک Base64)
       if (val.contains('TVqQAAM') || val.startsWith('UEsDB')) {
         return MaliciousLinkMatch(
           key: 'link:b64_payload:$parentHost',

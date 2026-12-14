@@ -8,10 +8,6 @@ import '../ui/pages/logs_page.dart';
 import '../vpn/vpn_controller.dart';
 import 'native.dart';
 
-/// گزارش خودکار خطاهای پیش بینی نشده برای ربات مدیریت، بدون نیاز به کلیک کاربر.
-///
-/// همان محتوای «ارسال به پشتیبانی» را می فرستد. هر نوع خطا حداکثر هر ۱۰ دقیقه
-/// یک بار ارسال می شود و خطاهای خیلی زود (قبل از آماده شدن برنامه) صف می شوند.
 class SupportAutoReporter {
   SupportAutoReporter._();
 
@@ -25,7 +21,6 @@ class SupportAutoReporter {
   static final Map<String, DateTime> _lastSent = <String, DateTime>{};
   static final List<String> _queued = <String>[];
 
-  /// پس از ساخته شدن کنترلرها صدا زده می شود تا خطاهای صف شده هم ارسال شوند.
   static void attach({
     required AuthController auth,
     required VpnController vpn,
@@ -93,7 +88,6 @@ class SupportAutoReporter {
         recentLogs: payload.recentLogs,
       );
     } catch (_) {
-      // بهترین تلاش است؛ شکست گزارش نباید خطای تازه ای بسازد.
     }
   }
 }

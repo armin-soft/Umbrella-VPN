@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-// Offline behavioral tests: execute production classes with transport/storage fakes.
 $Count = 0;
 function check(bool $Ok, string $Message): void { global $Count; $Count++; if (!$Ok) throw new RuntimeException($Message); }
 function loadClass(string $Path): void {
@@ -93,7 +92,6 @@ check(SystemNotifications::queue(7, 'notice', 'hello', 'event-3') === 0 && count
 check(SystemNotifications::queue(0, 'notice', 'hello') === 0, 'invalid user rejected');
 Database::$Fail = true;
 check(SystemNotifications::queue(7, 'notice', 'hello') === 0, 'queue outage is contained');
-// Exercise the real wrapper, replacing only its dependency include and class name.
 $Source = file_get_contents(__DIR__ . '/../Core/Telegram/Telegram.php');
 $Start = strpos($Source, 'public static function sendSystemMessage(');
 $End = strpos($Source, 'public static function sendMessage(', $Start);
@@ -165,11 +163,9 @@ check(strpos($Dispatcher, "isset(\$Context->Raw['chat_member'])") < strpos($Disp
 check(str_contains($Scheduler, 'ChannelMembership::restore($User_ID)') && str_contains($User, 'ChannelMembership::restore($UserId)') && str_contains($User, 'ChannelMembership::restore($Context->UserId)'), 'scheduled, cached and manual checks share restoration policy');
 $Admin = file_get_contents(__DIR__ . '/../Bot/Admin.php');
 $Start = strpos($Admin, 'private static function deliver');
-// The manual-send implementation has separate transport selection, no blanket Telegram interception.
 check(str_contains($Admin, "TelegramClient::sendMessage((int)\$User['Chat_ID']"), 'manual delivery keeps normal Telegram transport');
 check(!str_contains(substr($Source, strpos($Source, 'public static function sendMessage('), 800), 'SystemNotifications::'), 'ordinary Telegram sends are not mirrored');
 check(str_contains($Scheduler, 'LIMIT 200') && str_contains($Scheduler, 'time() - 300'), 'pending membership checks bounded and retried independently of full scan interval');
-// Verify Telegram Bot stores complete multi-line text while Windows gateway gets crisp single-line summary.
 resetState();
 $FullNightly = "👋سلام کاربر گرامی\n📈<b>گزارش شبانه مصرف شما</b>\n➖➖➖➖➖➖➖➖\n📊<b>وضعیت مصرف:</b>\n████████░░░░ ۲۵٪ 🟢 عادی\n├─📦<b>سهمیه کل:</b> <b>۵۰ گیگابایت</b>\n├─📥<b>مصرف شده:</b> <b>۱۲٫۵ گیگابایت</b>\n└─📤<b>باقیمانده:</b> <b>۳۷٫۵ گیگابایت</b>\n⏳زمان باقیمانده اشتراک: *۱۸ روز*\n📅تاریخ انقضا: *۱۴۰۵/۰۹/۱۰*\n💡<b>نکته:</b> با مدیریت هوشمند مصرف، اتصال پایدارتری خواهید داشت.";
 check(SystemNotifications::queue(7, 'گزارش شبانه مصرف', $FullNightly, 'nightly-full') === 2, 'full nightly queued');

@@ -16,7 +16,6 @@ $Check = static function (bool $Ok, string $Why) use (&$Passed): void {
     $Passed++;
 };
 
-// 1. Zero ZWNJ across all modified PHP files.
 $Targets = [
     'Core/Server/Umbrella-Panel.php',
     'Core/Database/Schema-App.php',
@@ -35,7 +34,6 @@ foreach ($Targets as $Rel) {
     $Check(!str_contains($Src, "\u{200C}"), "{$Rel} must contain zero ZWNJ");
 }
 
-// 2. Test PanelClient::update & PanelClient::linkTelegramId with 204/no-uuid PATCH + GET verify.
 final class Helper {
     public static function normalizePhone(string $Phone): string { return $Phone; }
 }
@@ -108,7 +106,6 @@ $Check(
     'PanelClient::linkTelegramId writes and verifies numeric telegram_id on the panel'
 );
 
-// 3. Test AppSchema::deduplicateTrustedDevices coalesces old v1.0.1 duplicates across Windows & Android while keeping distinct devices.
 final class Database {
     private static ?self $Inst = null;
     public array $Devices = [];
@@ -176,35 +173,30 @@ $Db->Users = [
     ['Telegram_ID' => 1215191646, 'Client_ID' => 'uuid-ali', 'Phone' => '09184774930'],
 ];
 $Db->Devices = [
-    // Armin old v1.0.1 Windows entry (Persian platform label, phone only, older Last_Ts)
     [
         'ID' => 10, 'Device_ID' => 'dev-win-old-101', 'User_UUID' => 'uuid-armin', 'Client_ID' => 'uuid-armin',
         'Telegram_ID' => 0, 'Device_Name' => 'DESKTOP-ARMIN', 'Full_Name' => 'آرمین اسکندری',
         'Platform' => 'ویندوز ۱۱ • ۶۴ بیتی', 'App_Version' => '1.0.1', 'Phone' => '09358983854',
         'Push_Enabled' => 1, 'Last_IP' => '1.1.1.1', 'Is_Trusted' => 1, 'First_Ts' => 1700000000, 'Last_Ts' => 1700001000,
     ],
-    // Armin new v1.0.3 Windows entry (English 'Windows' platform, newer timestamp)
     [
         'ID' => 25, 'Device_ID' => 'dev-win-new-103', 'User_UUID' => 'uuid-armin', 'Client_ID' => '',
         'Telegram_ID' => 592526230, 'Device_Name' => 'DESKTOP-ARMIN', 'Full_Name' => '',
         'Platform' => 'Windows', 'App_Version' => '1.0.3', 'Phone' => '',
         'Push_Enabled' => 1, 'Last_IP' => '2.2.2.2', 'Is_Trusted' => 1, 'First_Ts' => 1700500000, 'Last_Ts' => 1700600000,
     ],
-    // Armin distinct Android phone (must NOT merge with Windows)
     [
         'ID' => 30, 'Device_ID' => 'dev-android-1', 'User_UUID' => 'uuid-armin', 'Client_ID' => 'uuid-armin',
         'Telegram_ID' => 592526230, 'Device_Name' => 'SM-A525F', 'Full_Name' => 'آرمین اسکندری',
         'Platform' => 'اندروید ۱۴ • آرم ۶۴ بیتی', 'App_Version' => '1.0.1', 'Phone' => '09358983854',
         'Push_Enabled' => 1, 'Last_IP' => '3.3.3.3', 'Is_Trusted' => 1, 'First_Ts' => 1700000000, 'Last_Ts' => 1700002000,
     ],
-    // Armin duplicate Android entry on v1.0.3 with brand prefix 'Samsung SM-A525F'
     [
         'ID' => 35, 'Device_ID' => 'dev-android-2', 'User_UUID' => 'uuid-armin', 'Client_ID' => 'uuid-armin',
         'Telegram_ID' => 592526230, 'Device_Name' => 'Samsung SM-A525F', 'Full_Name' => 'آرمین اسکندری',
         'Platform' => 'Android', 'App_Version' => '1.0.3', 'Phone' => '09358983854',
         'Push_Enabled' => 1, 'Last_IP' => '4.4.4.4', 'Is_Trusted' => 1, 'First_Ts' => 1700500000, 'Last_Ts' => 1700650000,
     ],
-    // Distinct Windows PC for another user (must NEVER merge across different device names or different users)
     [
         'ID' => 40, 'Device_ID' => 'dev-ali-home', 'User_UUID' => 'uuid-ali', 'Client_ID' => 'uuid-ali',
         'Telegram_ID' => 1215191646, 'Device_Name' => 'HOME-PC', 'Full_Name' => 'علیرضا',
@@ -243,7 +235,6 @@ $Check(
     'winner Windows device inherits missing Phone and Full_Name from old v1.0.1 row'
 );
 
-// 4. Static contract assertions for bot-link / panel sync / dedup across Bot & Gateway files.
 $BotLink = (string)file_get_contents($Root . '/Core/App/App-Bot-Link.php');
 $Gateway = (string)file_get_contents($Root . '/Core/App/App-Gateway.php');
 $Admin = (string)file_get_contents($Root . '/Bot/Admin.php');

@@ -445,7 +445,6 @@ void main() {
     expect(updates.showBanner, isFalse);
     expect(LocalStore.instance.read(StoreKeys.updateSkipped), isNull);
 
-    // حتی پس از بستن بنر صفحه اتصال، منوی به روز رسانی همچنان گزینه دانلود و نصب را دارد.
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -468,8 +467,6 @@ void main() {
     expect(find.text('بروز رسانی'), findsOneWidget);
     expect(find.textContaining('نصب مجدد'), findsNothing);
 
-    // با بازگشت از سینی یا بستن و باز کردن مجدد برنامه (حتی با کلید قدیمی updateSkipped)،
-    // اعلان به روز رسانی دوباره روی صفحه اتصال ظاهر می شود.
     updates.resetBannerDismissal();
     expect(updates.showBanner, isTrue);
     await tester.pumpWidget(
@@ -509,7 +506,6 @@ void main() {
     expect(relaunched.showBanner, isTrue);
     relaunched.dispose();
 
-    // وقتی آخرین نسخه پایدار قدیمی تر از نسخه نصب شده (بتا) است، پیشنهاد بروزرسانی نمی شود.
     final MockClient idleHttp = MockClient(
       (http.Request _) async => http.Response.bytes(
         utf8.encode(jsonEncode(<Map<String, dynamic>>[
@@ -698,7 +694,6 @@ void main() {
     await tester.tap(find.text('بستن'));
     await tester.pump();
 
-    // همچنین در کوچک ترین پنجره دسکتاپ (800x480) دیالوگ اشتراک گذاری بدون سرریز رندر می شود.
     tester.view.physicalSize = const Size(800, 480);
     await tester.tap(find.byKey(const ValueKey<String>('titlebar-share-button')));
     await tester.pump();

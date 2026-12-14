@@ -1,13 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Contract & regression suite for:
- * 1) Exact 24-hour (clock-preserving) free & 1-day subscription duration across
- *    Common, SubscriptionFlow, AppGateway, Scheduler, Windows, and Android.
- * 2) Complete Telegram bot notifications for app/desktop sign-up, claim,
- *    wallet/gateway purchase, short-term expiry warning, expiration, and quota exhaustion.
- */
 
 $Root = dirname(__DIR__);
 $ProjectRoot = dirname($Root);
@@ -50,7 +43,6 @@ $HelperSrc = (string)file_get_contents($Root . '/Core/Support/Helper.php');
 $AutoRenewSrc = (string)file_get_contents($Root . '/Core/Subscription/Auto-Renew.php');
 $AdminSrc = (string)file_get_contents($Root . '/Bot/Admin.php');
 
-// 1. Exact 24h / per-UUID timing persistence contracts across bot, panel sync, and gateway.
 $Check(
     str_contains($CommonSrc, 'function recordSubscriptionTiming(')
     && str_contains($CommonSrc, 'function resolveServerSubscriptionTiming(')
@@ -86,7 +78,6 @@ $Check(
     'AppGateway::userHasActivePlan checks exact expiration timestamp rather than midnight-only dates'
 );
 
-// 2. Clock-inclusive Persian formatting in Telegram bot & Flutter apps.
 $Check(
     str_contains($HelperSrc, 'function formatExpirationDateTime('),
     'Helper provides formatExpirationDateTime with date + Tehran HH:MM clock'
@@ -116,7 +107,6 @@ foreach (['Android', 'Windows'] as $Client) {
     );
 }
 
-// 3. Telegram bot notifications for app/desktop subscription lifecycle events.
 $Check(
     substr_count($GatewaySrc, 'self::appPaymentNotice(') === 4,
     'AppGateway retains exact 4 appPaymentNotice calls required by contract tests'

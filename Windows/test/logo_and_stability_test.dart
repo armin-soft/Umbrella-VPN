@@ -67,8 +67,6 @@ void main() {
         MaterialApp(
           theme: AppTheme.light(),
           home: Scaffold(
-            // Even when parent TickerMode is disabled (e.g. tray transition),
-            // StatusOrb keeps its image TickerMode enabled and gapless.
             body: TickerMode(
               enabled: false,
               child: SingleChildScrollView(
@@ -147,8 +145,6 @@ proxies:
 
     final List<VpnNode> unique = SubscriptionController.deduplicateNodes(combined);
     expect(unique.length, 2);
-    // Native share link wins over lossy Clash reconstruction even when Clash came first,
-    // and preserves `#fragment` so the core names each outbound accurately.
     expect(unique.first.sourceId, 'user-all.txt');
     expect(unique.first.raw, share);
     expect(unique.last.raw, secondClient);
@@ -193,9 +189,6 @@ proxies:
     expect(staleOnly.connectivity, CoreConnectivityState.waiting);
     expect(staleOnly.untestedCount, 2);
 
-    // Direct fresh leaf response (even before `lowest` settles or when ipinfo
-    // is still pending / cached) transitions connectivity to STARTED immediately,
-    // matching `hcore/connectivity.go`.
     final CoreProxySnapshot fastLeaf = ClashApi.parseProxies(
       <String, dynamic>{
         'proxies': <String, dynamic>{
@@ -250,7 +243,6 @@ proxies:
     expect(fastLeaf.exitIpInfo?.ip, '104.234.135.175');
     expect(fastLeaf.exitIpInfo?.countryCode, 'CA');
     expect(GeoInfo.fromJson(fastLeaf.exitIpInfo!.toGeoJson()).countryLabel, 'کانادا');
-    // Cached or IR ipinfo must never be surfaced as a live exit IP.
     final CoreProxySnapshot cachedIp = ClashApi.parseProxies(
       <String, dynamic>{
         'proxies': <String, dynamic>{
@@ -420,7 +412,6 @@ proxies:
       expect(cfg['balancer-strategy'], strategy);
     }
 
-    // User browsing hosts must not be forced onto direct DNS via connectionTestUrls.
     for (final String url in AppConfig.connectionTestUrls) {
       final String host = Uri.parse(url).host.toLowerCase();
       expect(host, isNot('www.google.com'));
@@ -475,7 +466,6 @@ proxies:
             200,
           );
         }
-        // Simulate rate-limited ipwho.is (HTTP 200 with success: false) and 429s.
         if (request.url.host == 'ipwho.is') {
           return http.Response(
             jsonEncode(<String, dynamic>{'ip': '5.120.10.20', 'success': false}),

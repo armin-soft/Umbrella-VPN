@@ -6,26 +6,13 @@ package hcore;
 option go_package = "github.com/hiddify/hiddify-core/v2/hcore";
 option java_package = "com.hiddify.core.api.v2.hcore";
 
-
-// The lifecycle is owned by the core: STOPPED -> STARTING -> WAITING -> STARTED, and STOPPING
-// from any running state. A start is accepted only from STOPPED. While the core runs, its
-// monitoring moves it between WAITING, STARTED and NO_AVAILABLE_PROXIES.
 enum CoreStates {
   STOPPED = 0;
-  // the background core is starting up completely
   STARTING = 1;
-  // the core is up and at least one proxy has a positive ping; a lost ping moves it back to
-  // WAITING
   STARTED = 2;
-  // a stop was requested: reported at once, and every queued start is dropped
   STOPPING = 3;
-  // the running core is applying a new config (HotReload); traffic keeps flowing
   HOT_RELOADING = 4;
-  // the core is up and no proxy has a ping yet (not tested, or the ping was lost); a positive
-  // ping moves it to STARTED
   WAITING = 5;
-  // the core is up and every proxy was tested and timed out; not an error, a positive ping
-  // moves it to STARTED
   NO_AVAILABLE_PROXIES = 6;
 }
 
@@ -45,8 +32,6 @@ enum MessageType {
   ERROR_PARSING_CONFIG = 12;
   ERROR_READING_CONFIG = 13;
   ERROR_EXTENSION = 14;
-  // HotReload could not apply the config (e.g. the TUN inbound changed); the running core is
-  // unchanged, restart it to apply the config
   HOT_RELOAD_FAILED = 15;
 }
 
@@ -66,7 +51,6 @@ message StartRequest {
   string config_name = 7; 
 }
 
-
 enum SetupMode {
     OLD = 0;
     GRPC_NORMAL = 1;
@@ -78,7 +62,6 @@ enum SetupMode {
 message CloseRequest {
   SetupMode mode = 1;
 }
-// Define the message equivalent of SetupParameters
 message SetupRequest {
     string base_path = 1;
     string working_dir = 2;
@@ -105,7 +88,6 @@ message SystemInfo {
   string current_profile = 11;
 }
 
-// Connection state of an outbound or endpoint (mirrors adapter.Status).
 enum Status {
   READY = 0;
   CONNECTING = 1;
@@ -224,8 +206,6 @@ message GenerateConfigResponse {
   string config_content = 1;
 }
 
-
-
 message SelectOutboundRequest {
   string group_tag = 1;
   string outbound_tag = 2;
@@ -253,8 +233,6 @@ message GenerateWarpConfigRequest {
 
 message SetSystemProxyEnabledRequest {
   bool is_enabled = 1;
-  // Where the system proxy points (host:port), when enabling: the local proxy of a core that runs
-  // as root and cannot set the user's system proxy itself.
   string address = 2;
   bool support_socks = 3;
 }
@@ -301,19 +279,13 @@ message ExportDiagnosticsRequest {
   string destination_path = 1;         // where to write the zip; empty is a file in the temp directory
   map<string, bytes> extra_files = 2;  // more files for the zip's sensitive part, by name (the app's logs, another core's dump)
   bool inline = 3;                     // also return the zip's bytes
-  // leave the sensitive part (config, logs, crashes, extra files) in the clear: for the user to
-  // look at, or for a zip that goes inside another core's report, which encrypts it
   bool unencrypted = 4;
-  // more files for the zip that are not sensitive, kept readable outside the encrypted part (the
-  // app's own exceptions with their stack traces)
   map<string, bytes> generic_files = 5;
 }
 
 message ExportDiagnosticsResponse {
   string path = 1;
   bytes content = 2;
-  // the sensitive part is sensitive.encrypted.age, encrypted to the build's diagnostics key; false
-  // when it was asked unencrypted or the build has no key
   bool encrypted = 3;
 }
 
@@ -322,11 +294,9 @@ message LANIPResponse {
 }
 
 message IsAdminResponse {
-  // True when the core process runs as Administrator (Windows) or root (Unix).
   bool is_admin = 1;
 }
 
-// --- admin_bgservice (Windows/Linux elevated background core) ---
 
 enum AdminPreference {
   ADMIN_PREFERENCE_UNSET = 0;
@@ -356,11 +326,9 @@ message AdminNeededProxy {
 }
 
 message NeedAdminBgServiceRequest {
-  // proxy | system-proxy | vpn
   string service_mode = 1;
   string hiddify_settings_json = 2;
   AdminPreference admin_preference = 3;
-  // True after an in-process start failed with a privilege error.
   bool privilege_error_remembered = 4;
 }
 
@@ -376,10 +344,8 @@ message EnsureAdminBgServiceRequest {
   map<string, bytes> resources = 4;
   bool disable_memory_limit = 5;
   int32 owner_pid = 6;
-  // Absolute path to this app's HiddifyCli / HiddifyCli.exe (used for elevate install).
   string cli_path = 7;
   string owner_user = 8;
-  // Runs the engine without its TUN: a proxy mode whose profile needs administrator rights.
   bool proxy_only = 9;
 }
 
@@ -390,49 +356,33 @@ message EnsureAdminBgServiceEvent {
 }
 
 message FetchUrlRequest {
-  // http or https
   string url = 1;
-  // Sent as is: servers pick the format of a subscription by it.
   string user_agent = 2;
-  // For the whole download, redirects included; 0 for the default (30 s).
   int32 timeout_ms = 3;
 }
 
 message HttpHeader {
-  // lower case
   string name = 1;
   string value = 2;
 }
 
-// Why a download got no answer from the server, for the app to tell the user what to try.
 enum FetchUrlError {
   FETCH_URL_ERROR_NONE = 0;
-  // no answer in time: the server is down, or the network drops its packets
   FETCH_URL_ERROR_TIMEOUT = 1;
-  // the server's name was not found
   FETCH_URL_ERROR_DNS = 2;
-  // nothing listens at the server's address and port
   FETCH_URL_ERROR_REFUSED = 3;
-  // the connection was cut while it was set up, often by a filter
   FETCH_URL_ERROR_RESET = 4;
-  // the device has no route to the server: it is offline
   FETCH_URL_ERROR_UNREACHABLE = 5;
-  // the TLS handshake failed
   FETCH_URL_ERROR_TLS = 6;
-  // the server's certificate is not valid for it
   FETCH_URL_ERROR_CERTIFICATE = 7;
   FETCH_URL_ERROR_OTHER = 8;
-  // the body is over the 16 MiB limit
   FETCH_URL_ERROR_TOO_LARGE = 9;
 }
 
 message FetchUrlResponse {
-  // 0 when there is an error
   int32 status_code = 1;
-  // One entry per value: a header sent twice comes twice.
   repeated HttpHeader headers = 2;
   bytes body = 3;
   FetchUrlError error = 4;
-  // the error in technical words, without the URL (it carries the user's token)
   string error_detail = 5;
 }

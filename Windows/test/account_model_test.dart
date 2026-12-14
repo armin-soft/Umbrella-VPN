@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/models/models.dart';
 
-/// آزمون نگاشت پروفایل کامل کاربر از سرور، همان ساختاری که در
-/// `docs/API.md` قرارداد شده است.
 void main() {
   const String uuid = '11111111-2222-3333-4444-555555555555';
 
@@ -119,19 +117,16 @@ void main() {
       'expiry_date': '2026-11-23T16:00:00+03:30',
     });
 
-    // At 00:05 Tehran the next night (midnight passed), 15h 55m still remain.
     final DateTime midnightTehranAsUtc =
         DateTime.utc(2026, 11, 23, 0, 5).subtract(const Duration(hours: 3, minutes: 30));
     expect(oneDay.isExpiredAt(midnightTehranAsUtc), isFalse);
     expect(oneDay.remainingDuration(midnightTehranAsUtc), const Duration(hours: 15, minutes: 55));
 
-    // At 15:59 Tehran the next afternoon, 1 minute remains.
     final DateTime beforeEndUtc =
         DateTime.utc(2026, 11, 23, 15, 59).subtract(const Duration(hours: 3, minutes: 30));
     expect(oneDay.isExpiredAt(beforeEndUtc), isFalse);
     expect(oneDay.remainingDuration(beforeEndUtc), const Duration(minutes: 1));
 
-    // Exactly at 16:00 Tehran the next afternoon (24h later), it expires.
     final DateTime exactEndUtc =
         DateTime.utc(2026, 11, 23, 16, 0).subtract(const Duration(hours: 3, minutes: 30));
     expect(oneDay.isExpiredAt(exactEndUtc), isTrue);

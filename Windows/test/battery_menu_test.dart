@@ -107,7 +107,6 @@ void main() {
       power.dispose();
       vpn.dispose();
       toasts.dispose();
-      // Avoid leaking the persisted disabled value into another test.
       await LocalStore.instance.remove(StoreKeys.settings);
     });
   }

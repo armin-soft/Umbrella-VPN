@@ -1,11 +1,3 @@
-; ---------------------------------------------------------------------------
-; Umbrella VPN 1.0.8
-; Windows 10 / 11 x64 only. Everything the operating system shows (setup text,
-; app name, shortcuts, folder and exe name) is English; the application itself
-; speaks Persian once it starts.
-;
-; Open this file in Inno Setup 6 and press Compile (requires Inno 6.0+).
-; ---------------------------------------------------------------------------
 
 #define AppName "Umbrella VPN"
 #define AppNameEn "Umbrella VPN"
@@ -39,11 +31,6 @@ SolidCompression=no
 WizardStyle=modern
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
-; Do not set AppMutex here: Inno checks AppMutex before PrepareToInstall and
-; shows a blocking "please close all instances" dialog (or aborts silent updates
-; with exit code 5). Instead we gracefully shut down and clean up all running
-; Umbrella VPN and core processes automatically in InitializeSetup/PrepareToInstall
-; and InitializeUninstall, backed up by Restart Manager force-close.
 CloseApplications=force
 CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
@@ -51,12 +38,9 @@ RestartApplications=no
 SignTool=signtool
 SignedUninstaller=yes
 #endif
-; Windows 10 (build 10240) is the oldest supported release, 11 is included.
 MinVersion=10.0
-; All 64-bit Windows 10 and Windows 11 editions (x64 and x64-capable 64-bit).
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Installing a VPN tunnel adapter and a firewall kill switch needs admin.
 PrivilegesRequired=admin
 VersionInfoVersion={#AppVersion}.0
 VersionInfoCompany={#AppPublisher}
@@ -65,7 +49,6 @@ VersionInfoProductName={#AppNameEn}
 VersionInfoProductVersion={#AppVersion}
 
 [Languages]
-; Installer language is English per the specification.
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -73,33 +56,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Name: "autostart"; Description: "Start {#AppNameEn} when Windows starts (minimised to the tray)"; GroupDescription: "Options:"; Flags: unchecked
 
 [Files]
-; Flutter release bundle: exe, flutter_windows.dll, plugin dll, data folder.
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-; The core must be prepared manually: put the engine library and its
-; dependency in cores\umbrella inside the release bundle, so the
-; rule above carries them into {app}\cores\umbrella, where the launchers load
-; them from. They stay in that folder on purpose: copying 109 MB twice would
-; only make the installer bigger.
-; ── فایل های اجرایی هسته، همین جا ساخته می شوند ──────────────────────────
-; UmbrellaCli.exe، UmbrellaAdmin.exe و UmbrellaCoreEngine.exe لانچرهای خود ما
-; هستند (native/umbrella_launcher.c) و همراه خروجی ساخت می آیند؛ قانون بالا
-; آن ها را در {app} می ریزد. هسته در cores\umbrella می ماند:
-;
-;   UmbrellaCore.dll          — خود موتور (۱۰۹ مگابایت)، با نام آمبرلا.
-;                               تغییر نامش بی خطر است چون لانچر ما کتابخانه را
-;                               با مسیر بار می کند، نه با پیوند نام.
-;   libcronet.dll             — کتابخانه وابسته هسته
-;
-; کپی دوباره این فایل ها در {app} فقط حجم فایل نصبی را دو برابر می کرد.
 
-; Optional Visual C++ runtime, put VC_redist.x64.exe in installer\redist to ship it.
 Source: "redist\VC_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall skipifsourcedoesntexist
 
 [Icons]
-; AppUserModelID links the shortcut to the process, so Windows keeps the app's
-; own icon in the taskbar, the Alt-Tab list and notification balloons. It must
-; stay identical to the value in windows/runner/main.cpp; without it the shell
-; groups the app under a generic host and draws an iconless notification.
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; AppUserModelID: "Umbrella.VPN.Desktop"
 Name: "{group}\Uninstall {#AppNameEn}"; Filename: "{uninstallexe}"; IconFilename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; AppUserModelID: "Umbrella.VPN.Desktop"; Tasks: desktopicon
@@ -109,16 +70,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{tmp}\VC_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ runtime..."; Flags: waituntilterminated skipifsilent skipifdoesntexist
-; The exe requires administrator rights (its manifest), so it must be started
-; with the elevated token Setup already holds. Inno's postinstall entries run as
-; the original, unelevated user by default, which fails with CreateProcess 740.
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent runascurrentuser
-; When launched from the in-app updater (/SILENT /RelaunchAfterUpdate=1),
-; automatically reopen the freshly upgraded application once copying finishes.
 Filename: "{app}\{#AppExe}"; Flags: nowait skipifnotsilent runascurrentuser; Check: ShouldRelaunchAfterUpdate
 
 [UninstallRun]
-; Only the rules this client created are removed, the rest of the firewall stays untouched.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-NetFirewallRule -DisplayName 'Umbrella-*' | Remove-NetFirewallRule -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveUmbrellaFirewallRules"
 
 [Code]
@@ -340,9 +295,6 @@ begin
 end;
 
 [InstallDelete]
-; نسخه های قبلی، پوشه هسته را با نام دیگری داشتند و کتابخانه را با نام دیگری
-; می ریختند؛ فایل اجرایی کهنه بدون کتابخانه اش با 0xC0000135 باز نمی شد. حالا
-; پوشه هسته و لانچرهای کهنه پاک می شوند تا فقط نسخه درست بماند.
 Type: filesandordirs; Name: "{app}\cores\hiddify"
 Type: filesandordirs; Name: "{app}\cores\umbrella"
 

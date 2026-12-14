@@ -5,14 +5,6 @@ require_once __DIR__ . '/Umbrella-Server.php';
 require_once dirname(__DIR__) . '/Support/Helper.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
-/**
- * Customer lookups against the panel that the bot did not already need.
- *
- * ServerClient covers "my own client" operations; this adds the two calls the
- * new sign-in path needs: find an account by phone number and create one when
- * the person is new. Both use the same key and the same base URL, so a
- * deployment only has to be configured once.
- */
 final class PanelClient {
 private static ?string $Last_List_Error = null;
 private static int $Last_List_Count = 0;
@@ -20,32 +12,18 @@ private static int $Last_Get_Status = 0;
 private function __construct() {
 }
 
-/** Human-readable reason the last panel list read failed, if it did. */
 public static function lastListError(): ?string {
 return self::$Last_List_Error;
 }
 
-/** How many customer rows the last panel list read returned. */
 public static function lastListCount(): int {
 return self::$Last_List_Count;
 }
 
-/** The v2 admin collection URL, derived from the configured user endpoint. */
 private static function usersUrl(): string {
-// The bot's env value is already the full `…/api/v2/admin/user/` endpoint.
 return rtrim(Environment::getUmbrellaBaseUrl(), '/') . '/';
 }
 
-/**
- * Finds a customer by mobile number.
- *
- * Deployments differ in where the number lives: some panels expose a real
- * `phone` field, but this deployment stores the mobile in `comment` and the
- * numeric Telegram id in `telegram_id` — so both are compared, normalised
- * the same way. The `search` parameter is deliberately not used (it misses
- * stored formats); the comparison runs over the full list instead — the same
- * list the usage cron walks.
- */
 public static function findByPhone(string $Phone): ?array {
 $Phone = \Helper::normalizePhone($Phone);
 
@@ -64,7 +42,6 @@ return $Row;
 return null;
 }
 
-/** Finds a customer by Telegram id, used when the bot already knows the user. */
 public static function findByTelegramId(int $Telegram_ID): ?array {
 if ($Telegram_ID <= 0) return null;
 
@@ -77,7 +54,6 @@ return $Row;
 return null;
 }
 
-/** One customer record by uuid, with automatic retry on transient errors. */
 public static function get(string $UUID): ?array {
 self::$Last_Get_Status = 0;
 $UUID = trim($UUID);
@@ -110,15 +86,10 @@ usleep(250000);
 return null;
 }
 
-/** HTTP status of the most recent get() call (0 on transport error). */
 public static function lastGetStatus(): int {
 return self::$Last_Get_Status;
 }
 
-/**
- * Creates a customer for an app sign-up using the exact Hiddify v2 admin user
- * schema proven in ServerClient::createUser(), with transient error retries.
- */
 public static function create(array $Payload): ?array {
 $Today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
 $Phone = trim((string)($Payload['phone'] ?? ''));
@@ -195,7 +166,6 @@ return $Json[$Key];
 return null;
 }
 
-/** PATCH the fields the bot is allowed to change. */
 public static function update(string $UUID, array $Payload): ?array {
 $UUID = trim($UUID);
 if ($UUID === '' || $Payload === []) return null;
@@ -245,10 +215,6 @@ error_log(
 return null;
 }
 
-/**
- * Ensures the numeric Telegram id is written to the panel account and read
- * back cleanly so bot, server, and apps stay synchronized.
- */
 public static function linkTelegramId(string $UUID, int $Telegram_Id, ?array $Current_Panel = null): ?array {
 $UUID = trim($UUID);
 if ($UUID === '' || $UUID === '_' || $Telegram_Id <= 0) {
@@ -303,11 +269,6 @@ error_log(
 return null;
 }
 
-/**
- * The full client list, parsed out of whichever shape the panel answers with.
- * No `search` parameter: it silently misses phones depending on how they are
- * stored, and the callers already normalise every row before comparing.
- */
 private static function fullClientList(): array {
 self::$Last_List_Error = null;
 self::$Last_List_Count = 0;
@@ -339,7 +300,6 @@ elseif (isset($Json['data']) && is_array($Json['data'])) $Rows = $Json['data'];
 elseif (isset($Json['results']) && is_array($Json['results'])) $Rows = $Json['results'];
 elseif (isset($Json['records']) && is_array($Json['records'])) $Rows = $Json['records'];
 
-// A bare list is also valid.
 if ($Rows === null && array_is_list($Json)) $Rows = $Json;
 
 if ($Rows === null) {
@@ -350,7 +310,6 @@ self::$Last_List_Count = count($Rows);
 return $Rows;
 }
 
-/** Configured subscription base URL including the panel's secret path slug. */
 public static function subscriptionLinkBase(): string {
 $Configured = '';
 
@@ -378,7 +337,6 @@ return rtrim($Clean, '/') . '/';
 return '';
 }
 
-/** The share-link base (before `<uuid>/sub/`) for a personal account. */
 public static function accountBase(array $Row): string {
 $Configured = self::subscriptionLinkBase();
 

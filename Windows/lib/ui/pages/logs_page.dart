@@ -19,7 +19,6 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
 
-/// گزارش دقیق برنامه: هر خطا، هشدار و رویداد با تاریخ شمسی و ساعت تهران.
 class LogsPage extends StatefulWidget {
   const LogsPage({super.key});
 
@@ -97,21 +96,15 @@ class LogsPage extends StatefulWidget {
 }
 
 class _LogsPageState extends State<LogsPage> {
-  /// فیلتر سطح گزارش؛ خالی یعنی همه.
   String _level = '';
   bool _exporting = false;
   bool _sendingSupport = false;
 
-  /// شماره خطوطی که جزئیاتشان باز است.
-  ///
-  /// کلید از زمان و پیام ساخته می شود، چون فهرست با هر گزارش تازه دوباره
-  /// ساخته می شود و شماره ردیف عوض می شود.
   final Set<String> _open = <String>{};
 
   static String _keyOf(LogLine line) =>
       '${line.time.microsecondsSinceEpoch}|${line.level}|${line.message}';
 
-  /// فقط خطاها و هشدارها؛ برای دکمه «باز کردن همه خطاها».
   static bool _hasDetail(LogLine line) => line.hasDetails;
 
   static const List<(String, String, IconData)> _levels =
@@ -130,7 +123,6 @@ class _LogsPageState extends State<LogsPage> {
     });
   }
 
-  /// متن کامل یک خط با همه جزئیاتش، برای کپی جداگانه.
   static String _detailText(LogLine line) => AppLogger.lineDetailText(line);
 
   AuthController? _maybeAuth(BuildContext context) {
@@ -284,8 +276,6 @@ class _LogsPageState extends State<LogsPage> {
                 onTap: () => _exportEncrypted(toasts),
               ),
               const SizedBox(width: AppMetrics.space3),
-              // باز کردن همه خطاها با یک کلیک؛ برای وقتی که کاربر می خواهد
-              // همه چیز را یک جا ببیند و بفرستد.
               ListenableBuilder(
                 listenable: AppLogger.instance,
                 builder: (BuildContext context, Widget? child) {
@@ -525,8 +515,6 @@ class _LogsPageState extends State<LogsPage> {
                                           color: colors.textPrimary,
                                         ),
                                       ),
-                                      // دکمه «جزئیات کامل» فقط وقتی که واقعا
-                                      // چیزی برای نشان دادن باشد.
                                       if (line.hasDetails)
                                         Padding(
                                           padding:
@@ -606,8 +594,6 @@ class _LogsPageState extends State<LogsPage> {
   }
 }
 
-/// پنل جزئیات یک خطا: هر بخش با عنوان و متن کامل و قابل انتخاب، به اضافه
-/// دکمه کپی همان بخش. کاربر نباید برای خواندن خروجی هسته به جای دیگری برود.
 class _DetailPanel extends StatelessWidget {
   const _DetailPanel({
     required this.line,
@@ -687,8 +673,6 @@ class _DetailPanel extends StatelessWidget {
                 color: colors.background.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
               ),
-              // متن خام هسته لاتین است و شماره سطر ندارد که فارسی شود؛ فقط
-              // همان طور که هست، انتخاب پذیر و کامل نشان داده می شود.
               child: SelectableText(
                 Fa.num(detail.text.trim()),
                 style: TextStyle(
@@ -706,7 +690,6 @@ class _DetailPanel extends StatelessWidget {
   }
 }
 
-/// کلید حالت عیب یابی ۱۰ دقیقه ای با شمارش معکوس زنده و بازگشت خودکار.
 class _DiagnosticSessionChip extends StatefulWidget {
   const _DiagnosticSessionChip();
 
@@ -789,7 +772,6 @@ class _DiagnosticSessionChipState extends State<_DiagnosticSessionChip> {
   }
 }
 
-/// A password is never persisted, copied, displayed in reports or sent.
 class _ReportPasswordDialog extends StatefulWidget {
   const _ReportPasswordDialog();
   @override

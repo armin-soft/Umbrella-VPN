@@ -11,7 +11,6 @@ import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/shell_widgets.dart';
 
-/// صفحه معرفی که فقط یک بار در اولین اجرا نمایش داده می شود.
 class LandingPage extends StatefulWidget {
   const LandingPage({super.key, required this.onStart});
 

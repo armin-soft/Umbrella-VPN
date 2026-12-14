@@ -1,14 +1,6 @@
 #ifndef UMBRELLA_SYSTEM_OPS_H_
 #define UMBRELLA_SYSTEM_OPS_H_
 
-// Windows helper layer for the Umbrella VPN client.
-//
-// Everything the Flutter side cannot do on its own lives here: elevation,
-// process supervision for the bundled cores, ICMP/TCP latency probes, the
-// full tunnel interface counters and the housekeeping that removes foreign
-// proxies before we connect. There is no firewall based kill switch: the
-// hiddify windows client does not use one either, and a half applied firewall
-// policy can leave the machine without internet.
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -17,8 +9,6 @@
 #define NOMINMAX
 #endif
 
-// winsock2 must come before windows.h so the Winsock 1 headers that older
-// SDKs pull in do not clash with the Winsock 2 declarations we need.
 #include <winsock2.h>
 #include <windows.h>
 
@@ -89,25 +79,17 @@ class SystemOps {
             const std::string& work_dir, bool hidden,
             const std::string& log_path = std::string());
 
-  /// متن آخرین خطای CreateProcess برای گزارش دقیق؛ خالی یعنی خطایی نبوده.
   std::string LastSpawnError() const;
   bool AttachCoreJob(int pid);
   int ShutdownOwnedCores(bool skip_if_clean = false);
   bool KillPid(int pid);
   int KillByName(const std::string& exe_name);
 
-  /// شناسه پردازش هایی که این پورت TCP را روی لوکال هاست گرفته اند.
-  ///
-  /// هسته ما دو پورت ثابت دارد (۱۷۰۷۸ و ۱۶۷۵۶) و راهی برای عوض کردنشان نیست؛
-  /// پس اگر برنامه دیگری گرفته باشد، باید همان برنامه بسته شود.
   std::vector<int> PidsHoldingPort(int port);
 
-  /// نام فایل اجرایی یک پردازش (بدون مسیر)، برای گزارش به کاربر.
   std::string ProcessNameOf(int pid);
-  /// نام پردازش پنجره پیش زمینه فعال برای رصد فعالیت فقط هنگام استفاده.
   std::string ForegroundProcessName();
 
-  /// مسیر کامل فایل اجرایی یک پردازش؛ خالی یعنی خوانده نشد.
   std::string ProcessPathOf(int pid);
   bool IsRunning(const std::string& exe_name);
   std::vector<std::string> ListRunningCores();

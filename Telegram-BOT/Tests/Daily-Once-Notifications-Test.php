@@ -235,7 +235,6 @@ $Expire = new ReflectionMethod(Scheduler::class, 'expireSubscription');
 $Exhausted = new ReflectionMethod(Scheduler::class, 'catchExhaustedSubscriptions');
 $AlertSync = new ReflectionMethod(Scheduler::class, 'alertUsageSyncFailure');
 
-// 1) Renewal warnings: 15 runs across 3d -> 2d -> 1d boundaries + server drift + ambiguous Telegram response + auto-renew low balance => STRICTLY 1/day!
 resetAll();
 Repository::$Day = '2026-11-17';
 $Now = time();
@@ -279,7 +278,6 @@ check(HttpClient::$SmsCalls === 1, 'renewal SMS strictly 1/day across all bounda
 check(count(TelegramClient::$AllByChat[11] ?? []) === 0, 'blocked user receives zero renewal notices');
 check(count(TelegramClient::$AllByChat[12] ?? []) === 0, 'disabled user receives zero renewal notices');
 
-// Next Tehran day: entering 1-day boundary sends strictly 1 more and zero repeats.
 Repository::$Day = '2026-11-18';
 for ($I = 0; $I < 5; $I++) {
 $SendExpiry->invoke(null);
@@ -289,7 +287,6 @@ check(count(TelegramClient::$AllByChat[10] ?? []) === 2, 'next day sends strictl
 check(count(SystemNotifications::$Queued[10] ?? []) === 2, 'next day sends strictly 1 renewal app notice');
 check(HttpClient::$SmsCalls === 2, 'next day sends strictly 1 renewal SMS');
 
-// 2) Auto-renew low balance runs BEFORE sendExpiryWarnings => still strictly 1 total/day!
 resetAll();
 Repository::$Day = '2026-11-17';
 Repository::$Users[20] = [
@@ -318,7 +315,6 @@ AutoRenew::processDue(3);
 }
 check(count(TelegramClient::$AllByChat[999] ?? []) === 1, 'missing plan price alerts admin strictly once per day');
 
-// 3) Nightly report: 5 runs even when Last_User_Usage_Report is lost mid-batch => strictly 1/day!
 resetAll();
 Repository::$Users[30] = [
 'Telegram_ID' => 30,
@@ -352,7 +348,6 @@ $SendNightly->invoke(null);
 check(count(TelegramClient::$AllByChat[30] ?? []) === 1, 'nightly Telegram strictly 1/day even after mid-batch crash');
 check(count(SystemNotifications::$Queued[30] ?? []) === 0, 'nightly report never queued as app notice, even after mid-batch crash');
 
-// 4) Channel leave/rejoin cycle repeated 5 times on same day => strictly 1/day!
 resetAll();
 for ($I = 0; $I < 5; $I++) {
 Repository::$Users[40] = [
@@ -377,7 +372,6 @@ check(count(TelegramClient::$AllByChat[40] ?? []) === 2, 'strictly 1 channel war
 check(count(SystemNotifications::$Queued[40] ?? []) === 2, 'strictly 1 channel warning + 1 channel restore app notice per day');
 check(HttpClient::$SmsCalls === 1, 'strictly 1 channel warning SMS per day');
 
-// 5) Expiry notices + server failure repeated 5 times on same day => strictly 1/day!
 resetAll();
 ServerClient::$UpdateStatus = 500;
 for ($I = 0; $I < 5; $I++) {
@@ -399,7 +393,6 @@ check(count(SystemNotifications::$Queued[50] ?? []) === 1, 'expiry app notice st
 check(HttpClient::$SmsCalls === 1, 'expiry SMS strictly 1/day');
 check(AdminFlow::$Errors === 1, 'expiry server error admin alert strictly 1/day per user');
 
-// 6) Exhausted quota sends app, Telegram, and SMS notices only once per quota event.
 resetAll();
 Repository::$Users[55] = [
 'Telegram_ID' => 55,
@@ -420,14 +413,12 @@ check(count(TelegramClient::$AllByChat[55] ?? []) === 1, 'exhausted quota Telegr
 check(count(SystemNotifications::$Queued[55] ?? []) === 1, 'exhausted quota app notice sent once');
 check(HttpClient::$SmsCalls === 1, 'exhausted quota SMS notification sent once');
 
-// 7) Usage sync failure alert repeated 5 times => strictly 1/day!
 resetAll();
 for ($I = 0; $I < 5; $I++) {
 $AlertSync->invoke(null, 502, 'bad gateway');
 }
 check(count(TelegramClient::$AllByChat[999] ?? []) === 1, 'usage sync failure alerts admin strictly 1/day');
 
-// 7) Static structural contracts.
 $Root = dirname(__DIR__);
 $RepoSource = (string)file_get_contents($Root . '/Core/Storage/Repository.php');
 $SchedSource = (string)file_get_contents($Root . '/Bot/Scheduler.php');

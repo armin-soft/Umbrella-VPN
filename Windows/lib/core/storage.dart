@@ -4,8 +4,6 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// انبار محلی: تنظیمات سبک در SharedPreferences و داده های بزرگ تر (فهرست
-/// گره ها و گزارش ها) در پرونده JSON کنار داده های برنامه.
 class LocalStore {
   LocalStore._();
 
@@ -131,13 +129,11 @@ class LocalStore {
         }
       }
     } on FileSystemException {
-      // نوشتن فایل اختیاری است؛ نبود آن نباید برنامه را متوقف کند.
       try {
         if (tmp != null && await tmp.exists()) {
           await tmp.delete();
         }
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
   }
@@ -149,7 +145,6 @@ class LocalStore {
         await target.delete();
       }
     } on FileSystemException {
-      // پاک کردن فایل اختیاری است؛ نبود یا قفل بودن آن برنامه را متوقف نمی کند.
     }
   }
 
@@ -194,13 +189,11 @@ class LocalStore {
           tmp.deleteSync();
         }
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
   }
 }
 
-/// کلیدهای ذخیره سازی در یک جا، تا غلط تایپی کلیدها پیش نیاید.
 class StoreKeys {
   const StoreKeys._();
 
@@ -223,13 +216,9 @@ class StoreKeys {
   static const String securityScanCache = 'security.scan.cache.v1';
   static const String nodesCache = 'nodes-cache.json';
 
-  /// پنجره Umbrella CLI هنگام اتصال باز شود.
   static const String showCli = 'cli.show';
 
-  /// مهلت بازگشت خودکار سطح گزارش به حالت پیش فرض (`warn`).
   static const String debugLogUntil = 'logs.debugUntil';
 
-  /// فایل قدیمی پروفایل کلش که در نسخه های پیشین ذخیره می شد و هنگام راه اندازی
-  /// پاک سازی می شود تا هیچ اثری از منابع اضافه باقی نماند.
   static const String legacyPanelProfile = 'panel-profile.yml';
 }

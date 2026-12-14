@@ -8,7 +8,6 @@ import '../../platform/services.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
 
-/// گفت و گوی تایید خروج و توقف سرویس VPN در اندروید.
 class ExitPage extends StatefulWidget {
   const ExitPage({
     super.key,

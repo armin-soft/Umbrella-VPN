@@ -37,8 +37,6 @@ extension _DeviceSectionX on _DeviceSection {
       };
 }
 
-/// صفحه اختصاصی «دستگاه من»: فقط اطلاعات سخت افزار، حافظه، سیستم عامل، شبکه محلی
-/// و شناسه یکتای همین رایانه (کاملاً مجزا از اطلاعات حساب کاربری و اشتراک).
 class DevicePage extends StatefulWidget {
   const DevicePage({super.key});
 
@@ -169,13 +167,11 @@ class _DevicePageState extends State<DevicePage> {
     context.read<ToastController>().success('$label کپی شد');
   }
 
-  /// نشانی اینترنتی باید به شکل دقیق و قابل کپی بماند.
   static String _technicalAddress(String raw) {
     final String clean = raw.trim();
     return clean.isEmpty ? 'شناسایی نشده' : clean;
   }
 
-  /// گزارش متنی کاملاً فارسی و اختصاصی مشخصات فنی همین رایانه.
   String _buildDeviceReport(
     DeviceProfile device,
     int cores,
@@ -216,7 +212,6 @@ class _DevicePageState extends State<DevicePage> {
 
   @override
   Widget build(BuildContext context) {
-    // آمار سرعتِ هر ثانیه روی این صفحه نمایش داده نمی شود.
     context.select<VpnController, (DeviceProfile, VpnStatus, String)>(
       (vpn) => (vpn.device, vpn.status, vpn.realIp),
     );
@@ -635,7 +630,6 @@ class _DevicePageState extends State<DevicePage> {
   }
 }
 
-/// کارت پایش زنده حافظه رم و فضای ذخیره سازی درایو سیستم ویندوز.
 class _MemoryAndStorageCard extends StatelessWidget {
   const _MemoryAndStorageCard({
     required this.device,
@@ -804,7 +798,6 @@ class _MemoryAndStorageCard extends StatelessWidget {
   }
 }
 
-/// کارت مشخصات پردازنده، سیستم عامل، نمایشگر، تغذیه و زمان روشن شدن شمسی.
 class _ProcessorAndSystemCard extends StatelessWidget {
   const _ProcessorAndSystemCard({
     required this.device,

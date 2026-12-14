@@ -2,16 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// آزمون واقعی تونل.
-///
-/// باز شدن پورت محلی هسته هیچ تضمینی نیست که ترافیک از سرور رد می شود؛
-/// هسته پورت را باز می کند حتی وقتی خروجی خراب است. اینجا یک درخواست
-/// کوچک واقعی از مسیر تونل فرستاده می شود و فقط اگر جواب بیاید اتصال
-/// «برقرار» اعلام می شود.
 class TunnelProbe {
   const TunnelProbe._();
 
-  /// نشانی اصلی سنجش؛ سبک و بدون تغییر مسیر.
   static const String probeUrl = 'http://connectivitycheck.gstatic.com/generate_204';
 
   static const List<String> _endpoints = <String>[
@@ -19,10 +12,6 @@ class TunnelProbe {
     'http://www.msftconnecttest.com/connecttest.txt',
   ];
 
-  /// بررسی عبور ترافیک.
-  ///
-  /// [proxyPort] بزرگ تر از صفر: درخواست از پروکسی محلی هسته رد می شود.
-  /// صفر: مسیر عادی سیستم (حالت تونل کارت شبکه مجازی).
   static Future<bool> check({
     int proxyPort = 0,
     int attempts = 1,
@@ -46,8 +35,6 @@ class TunnelProbe {
     return false;
   }
 
-  /// همه نشانی ها با هم امتحان می شوند؛ اولین جواب موفق کافی است. این طور
-  /// وصل شدن معطل یک سرور کند نمی شود.
   static Future<bool> _race(
     int proxyPort,
     Duration timeout, {
@@ -88,8 +75,6 @@ class TunnelProbe {
     );
   }
 
-  /// اندازه گیری تاخیر واقعی از طریق پروکسی محلی (یا مستقیم از تونل وقتی
-  /// `proxyPort == 0`)؛ میلی ثانیه یا -۱.
   static Future<int> latency({
     required int proxyPort,
     Duration timeout = const Duration(seconds: 6),
@@ -198,12 +183,6 @@ class TunnelProbe {
     }
   }
 
-  /// اتصال زنده به تونل: یک اتصال پایدار به هسته که برای سنجش پینگ و سرعت
-  /// دوباره و دوباره استفاده می شود.
-  ///
-  /// اندازه گیری هر بار با اتصال تازه TCP، عدد پینگ را چند برابر واقعیت نشان
-  /// می دهد (سه مرحله دست دادن)؛ همان کاری که کلاینت رسمی هسته می کند: اتصال
-  /// باز می ماند و زمان خواندن سرور روی همان اتصال سنجیده می شود.
   static Future<ProxyLink?> openLink(
     int port, {
     int timeoutSeconds = 6,
@@ -251,7 +230,6 @@ class TunnelProbe {
         port,
         timeout: timeout,
       );
-      // درخواست به شکل مطلق برای پروکسی HTTP.
       socket.add(
         utf8.encode(
           'GET $url HTTP/1.1\r\n'
@@ -289,7 +267,6 @@ class TunnelProbe {
     }
   }
 
-  /// خواندن سرآیند پاسخ (تا رسیدن خط خالی) با سقف حجم و زمان.
   static Future<String> _readHead(Socket socket, Duration timeout) async {
     final List<int> data = <int>[];
     final Completer<String> done = Completer<String>();
@@ -346,7 +323,6 @@ class TunnelProbe {
   }
 }
 
-/// اتصال باز به پروکسی محلی هسته؛ برای سنجش پینگ و سرعت زنده.
 class ProxyLink {
   ProxyLink._(
     this._socket, {
@@ -422,7 +398,6 @@ class ProxyLink {
     }
   }
 
-  /// یک درخواست در هر لحظه؛ پاسخ با رویداد سوکت، بدون polling دریافت می شود.
   Future<int> fetch(String url) async {
     if (_closed || _pending != null) return -1;
     final pending = Completer<int>();
@@ -449,7 +424,6 @@ class ProxyLink {
       final result = await pending.future.timeout(const Duration(seconds: 5));
       return result > 0 ? result : -1;
     } catch (_) {
-      // A late response cannot be mistaken for the next request.
       close();
       return -1;
     } finally {

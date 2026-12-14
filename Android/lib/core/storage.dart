@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// انبار محلی اندروید: تنظیمات سبک در SharedPreferences و داده های بزرگ تر در فایل JSON.
 class LocalStore {
   LocalStore._();
 
@@ -135,7 +134,6 @@ class LocalStore {
           await tmp.delete();
         }
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
   }
@@ -147,7 +145,6 @@ class LocalStore {
         await target.delete();
       }
     } on FileSystemException {
-      // نادیده گرفته می شود.
     }
   }
 
@@ -192,13 +189,11 @@ class LocalStore {
           tmp.deleteSync();
         }
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
   }
 }
 
-/// کلیدهای ذخیره سازی در یک جا.
 class StoreKeys {
   const StoreKeys._();
 

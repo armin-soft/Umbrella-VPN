@@ -7,8 +7,6 @@ import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/vpn/link_preparation.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
-/// آزمون خواندن اشتراکی که سرور می دهد: قالب از روی خود پاسخ تشخیص داده
-/// می شود و هیچ نشانی از کاربر گرفته نمی شود.
 void main() {
   const String uuid = '11111111-2222-3333-4444-555555555555';
 
@@ -260,8 +258,6 @@ AllowedIPs = 0.0.0.0/0
 
     test('خروجی کامل مسیر `/sub/` با هر ۹ پروتکل بدون اتلاف و بدون خطا خوانده و نرمال می شود', () async {
       const String subId = '00000000-0000-4000-8000-000000000042';
-      // Synthetic SS2022 key containing both `+` and `/` so base64 userInfo decoding
-      // never breaks host parsing.
       const String ssUser =
           'MjAyMi1ibGFrZTMtYWVzLTI1Ni1nY206Ky84K0FBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4dz06UC83N0Nnc01EUTRQRUJFU0V4UVZGaGNZR1JvYkhCMGVIeUFoSWlNa0pTWT0=';
       const String sshPk =
@@ -358,7 +354,6 @@ AllowedIPs = 0.0.0.0/0
         expect(VpnController.linkFor(node), isNotEmpty, reason: node.name);
       }
 
-      // NaiveProxy link strips `alpn` and `fp` (fatal in sing-box naive) while preserving `sni`.
       final VpnNode naive =
           report.nodes.firstWhere((VpnNode n) => n.protocol == NodeProtocol.naive);
       final Uri naiveUri = Uri.parse(VpnController.linkFor(naive));
@@ -366,8 +361,6 @@ AllowedIPs = 0.0.0.0/0
       expect(naiveUri.queryParameters.containsKey('fp'), isFalse);
       expect(naiveUri.queryParameters['sni'], 'direct.umbrella.invalid');
 
-      // Shadowsocks obfs-local folds split `obfs` and `obfs-host` into SIP002 `plugin`,
-      // and plain SS2022 translates `udp-over-tcp=true` to `uot=1`.
       final List<VpnNode> ssNodes = report.nodes
           .where((VpnNode n) => n.protocol == NodeProtocol.shadowsocks)
           .toList();
@@ -381,8 +374,6 @@ AllowedIPs = 0.0.0.0/0
       );
       expect(fakeTlsSsUri.queryParameters.containsKey('uot'), isFalse);
 
-      // DNS IP bootstrap resolves all 9 protocols while keeping TLS SNI untouched
-      // and never adding spurious `sni`/`host` parameters to `ss` or `ssh`.
       final PreparedLinks prepared = await LinkPreparation.prepare(
         report.nodes.map(VpnController.linkFor).toList(),
         lookup: (_) async => <InternetAddress>[InternetAddress('198.51.100.25')],

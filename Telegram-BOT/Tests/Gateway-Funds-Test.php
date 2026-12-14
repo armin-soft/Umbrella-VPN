@@ -1,7 +1,5 @@
 <?php
 declare(strict_types=1);
-// Executes the production repository against a transactional SQL double.
-// It validates rollback/control flow, not MySQL isolation or crash durability.
 $N=0;
 function check(bool $Ok,string $Why): void { global $N; $N++; if (!$Ok) throw new RuntimeException($Why); }
 final class Result { public function __construct(private int $Count) {} public function rowCount(): int { return $this->Count; } }

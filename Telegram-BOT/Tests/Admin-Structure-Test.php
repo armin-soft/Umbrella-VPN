@@ -3,8 +3,6 @@ declare(strict_types=1);
 $MediaSource = (string)file_get_contents(dirname(__DIR__) . '/Bot/Ticket-Media.php');
 eval(substr($MediaSource, strpos($MediaSource, 'final class TicketMedia {')));
 
-
-// Exercise production menu and routing methods with in-memory dependencies only.
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
 function mb_strlen(string $Text): int { return count(preg_split('//u', $Text, -1, PREG_SPLIT_NO_EMPTY) ?: []); }
@@ -139,8 +137,6 @@ public static function sendReadableMessage(int $ChatId, ?int $MessageId, string 
 public static function sendChatAction(int $ChatId): void {}
 public static function answerCallbackQuery(?string $Id, string $Text, bool $Alert = false): void {}
 }
-// Skip production require_once side effects, but evaluate the entire original
-// class declarations unchanged. Any unmocked dependency fails rather than doing I/O.
 foreach (['AdminFlow' => 'Admin.php', 'UserFlow' => 'User.php', 'Dispatcher' => 'Dispatcher.php'] as $Class => $File) {
 $Source = (string)file_get_contents(dirname(__DIR__) . '/Bot/' . $File);
 $Start = strpos($Source, 'final class ' . $Class . ' {');
@@ -237,7 +233,6 @@ $Expected = $Menus['menu'][2];
 $Expected[0] = $On ? 'خاموش کردن ربات' : 'روشن کردن ربات';
 check(calls() === $Expected, 'toggle stays on main admin menu');
 }
-// Direct home entry and legacy support button open the same ticket list.
 $Context->CallbackData = 'مدیریت تیکت ها';
 $Route->invoke(null, $Context);
 $DirectTickets = TelegramClient::$Last;
@@ -247,12 +242,10 @@ $Route->invoke(null, $Context);
 check(TelegramClient::$Last === $DirectTickets && TelegramClient::$Text === $DirectText, 'legacy support skips removed category');
 check(!str_contains($DirectText, 'پشتیبانی و تیکت ها'), 'removed support category is not rendered');
 check(TelegramClient::$Last['inline_keyboard'][0][0]['text'] === Menu::ADMIN_HOME_LABEL, 'ticket list retains correct admin home label');
-// Reset is still a confirmation screen; merely opening it must not reset anything.
 $Context->CallbackData = 'تنظیم مجدد دیتابیس';
 $Route->invoke(null, $Context);
 check(calls() === ['تایید تنظیم مجدد دیتابیس', 'منوی سیستم', 'مدیریت'], 'database reset confirmation is preserved');
 
-// Parent navigation on the existing leaf screens (whose live data is not mocked).
 $AdminSource = (string)file_get_contents(dirname(__DIR__) . '/Bot/Admin.php');
 $LeafParents = [
 'appDevicesMenu' => 'admin_devices_menu', 'deviceLimitMenu' => 'admin_devices_menu', 'twoStepMenu' => 'admin_devices_menu',
@@ -377,11 +370,9 @@ $NightlyMessageButtons = array_merge(...(TelegramClient::$Last['inline_keyboard'
 $NightlyMessageButton = array_values(array_filter($NightlyMessageButtons, static fn(array $Button): bool => ($Button['callback_data'] ?? '') === 'nightly_message_toggle'));
 check(count($NightlyMessageButton) === 1 && str_contains((string)$NightlyMessageButton[0]['text'], 'خاموش کردن'), 're-enabled report exposes the disable action');
 Repository::$User = [];
-// Old security callbacks now open account settings, never a separate category.
 $UserContext->CallbackData = 'user_security_menu';
 $Route->invoke(null, $UserContext);
 check(calls() === array_merge($UserMenus['accountMenu'][1], ['منوی خدمات ربات']), 'legacy security callback redirects to account');
-// Profile edit button is hidden until both Full_Name and Phone are recorded.
 Repository::$User = ['Full_Name' => 'سارا رضایی', 'Phone' => ''];
 UserFlow::accountMenu($UserContext);
 check(calls() === ['پروفایل کاربری', 'منوی خدمات ربات'], 'incomplete profile keeps edit button hidden');
@@ -442,7 +433,6 @@ check(str_contains($Body, "Menu::back('منوی قبلی', '{$Parent}')"), $Meth
 check(str_contains($Body, 'Menu::userHome()'), $Method . ': keeps user home');
 }
 }
-// Device cards: owner links, safe display, stable numbering and bounded pagination.
 AdminFlow::devicesMenu($Context);
 check(TelegramClient::$Text === "مدیریت دستگاه ها\n📌*بخش مورد نظر را انتخاب کنید:*", 'device category uses plain greeting section and separate prompt');
 check(calls() === ['admin_user_monitor', 'admin_devices', 'device_limit_menu', 'admin_2fa_menu', 'admin_devices_delete_all_menu', 'مدیریت'], 'device limit, 2FA control, and user monitor live in device management');
@@ -456,7 +446,6 @@ Database::$Devices[] = [
 'Is_Trusted' => 1,
 ];
 }
-// Inactive / untrusted devices must remain excluded from admin appDevicesMenu.
 Database::$Devices[] = [
 'ID' => 98, 'Device_ID' => str_repeat('x', 64),
 'Device_Name' => 'Inactive Hidden Device A', 'Platform' => 'Windows',
@@ -507,7 +496,6 @@ Database::$Devices = [];
 AdminFlow::appDevicesMenu($Context, 4);
 check(calls() === ['admin_devices_menu', 'مدیریت'], 'empty device list retains only parent and home');
 check(str_contains(TelegramClient::$Text, 'هنوز دستگاهی'), 'empty device message');
-// Both ticket panels must expose every ticket, including beyond old hard limits.
 for ($Id = 1; $Id <= 25; $Id++) Repository::$Tickets[] = ['ID' => $Id, 'Subject' => 'test', 'Status' => 'open', 'Priority' => 'medium'];
 foreach ([['UserFlow', 'ticketUserList', 'user_tickets_page:', 'ticket_user_view:'], ['AdminFlow', 'ticketAdminMenu', 'admin_tickets_page:', 'ticket_view:']] as [$Class, $Method, $Prefix, $View]) {
 foreach ([-1 => 0, 1 => 1, 99 => 3] as $Requested => $Page) {
@@ -539,7 +527,6 @@ check(TelegramClient::$Text === 'unchanged', 'ticket pagination cannot expose an
 TelegramClient::$Text = 'unchanged';
 AdminFlow::ticketAdminView($OtherUser, 42, 1);
 check(!str_contains(TelegramClient::$Text, 'متن متن'), 'admin thread pagination denies non-admin access');
-// Visibility and old-callback authorization share the same policy.
 $Base = ['Client_ID' => 'test', 'Subscription' => 'monthly', 'Is_Blocked' => 0,
 'Client_Status' => 'فعال', 'Expiration_Time_Stamp' => time() + 10 * 86400];
 $Live = ['uuid' => 'test', 'is_active' => true, 'enable' => true, 'usage_limit_GB' => 10, 'current_usage_GB' => 1];
@@ -615,7 +602,6 @@ UserFlow::subscriptionsMenu($UserContext);
 check(!in_array('منوی تمدید خودکار', calls(), true) && (string)Repository::$User['Auto_Renew_Plan'] === '1', 'hiding menu preserves existing renewal setting');
 UserFlow::disableAutoRenew($UserContext);
 check(Repository::$User['Auto_Renew_Plan'] === null, 'cancellation remains available through old callback outside window');
-// Verify one-time free claim & admin-controlled Nowruz menu synchronization.
 Repository::$User = ['Free_Plan_Claimed' => 1, 'Client_ID' => 'account-1'];
 Repository::$Settings['Nowruz_Menu_Enabled'] = '0';
 Repository::$Settings['Nowruz_Claimed_1'] = '0';

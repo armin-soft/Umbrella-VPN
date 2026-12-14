@@ -2,7 +2,6 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../Database/Database.php';
 
-/** Revokes every trusted app session when its panel account is deleted. */
 final class AppAccountRevocation {
     private function __construct() {}
 
@@ -12,13 +11,10 @@ final class AppAccountRevocation {
 
         try {
             Database::getInstance()->transaction(static function (Database $Db) use ($UUID): void {
-                // Revoke tokens first; the trusted-device guard then makes the
-                // desktop run its normal disconnect, sign-out and node cleanup.
                 $Db->execute(
                     'UPDATE `App_Sessions` SET `Revoked_At` = CURRENT_TIMESTAMP WHERE `User_UUID` = ? AND `Revoked_At` IS NULL',
                     [$UUID]
                 );
-                // Clear pending one-time links and sign-ins before unlinking device rows.
                 $Db->execute(
                     'DELETE FROM `App_Bot_Link_Requests` WHERE `User_UUID` = ? OR `Device_ID` IN (
                          SELECT `Device_ID` FROM `App_Devices` WHERE `User_UUID` = ?

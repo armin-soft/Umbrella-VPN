@@ -50,8 +50,6 @@ jobs:
           rm -rf release-assets
           mkdir -p release-assets
 
-          # If Android APK build or Windows installer draft is running on this commit,
-          # wait for those draft builds to complete before downloading their assets.
           if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
             sleep 10
           fi
@@ -71,11 +69,9 @@ jobs:
             exit 1
           fi
 
-          # 1. Latest Windows x64 installer from the v1.0.6-windows draft release
           gh release download v1.0.6-windows --repo "$SOURCE_REPO" -p 'UmbrellaVPN-Setup-1.0.6-x64.exe' --dir release-assets --clobber
           test -s release-assets/UmbrellaVPN-Setup-1.0.6-x64.exe
 
-          # 2. Latest signed Android APKs from the v1.0.6-android draft release
           gh release download v1.0.6-android --repo "$SOURCE_REPO" -p '*.apk' -p 'SHA256SUMS.txt' --dir release-assets --clobber
           (cd release-assets && sha256sum -c SHA256SUMS.txt)
           rm -f release-assets/SHA256SUMS.txt
@@ -88,7 +84,6 @@ jobs:
             test -s "release-assets/$apk"
           done
 
-          # 3. Unified SHA256SUMS.txt covering both Windows and Android installers
           (
             cd release-assets
             sha256sum \
@@ -319,8 +314,6 @@ jobs:
             exit 1
           fi
           if [[ "$CHANNEL" == 'stable' ]]; then
-            # Stable 1.0.7: no beta label; the installed app must carry an empty
-            # preRelease so that it sorts above every 1.0.7 beta.
             expected_pre=''
             tag="$version"
             title="Umbrella VPN ${version}"
@@ -333,8 +326,6 @@ jobs:
               exit 1
             fi
             beta_number="$BETA_NUM"
-            # The installed app must identify itself as this beta, otherwise
-            # users on earlier betas will not be offered this release.
             expected_pre="beta.${beta_number}"
             tag="${version}-beta.${beta_number}"
             title="Umbrella VPN ${version} Beta ${beta_number}"
@@ -350,8 +341,6 @@ jobs:
             exit 1
           fi
 
-          # Do not publish until both platform workflows for this exact commit
-          # have completed successfully, including their source-draft uploads.
           deadline=$(( $(date +%s) + 2700 ))
           while :; do
             runs_json=$(GH_TOKEN="$GH_TOKEN" gh api \

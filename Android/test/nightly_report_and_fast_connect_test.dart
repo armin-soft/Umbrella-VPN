@@ -313,7 +313,6 @@ void main() {
 
       addTearDown(cleanUp);
 
-      // 1. صفحه تنظیمات عمومی: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -343,7 +342,6 @@ void main() {
       );
       expect(find.textContaining('گزارش شبانه'), findsNothing);
 
-      // 2. صفحه حساب کاربری: کلید گزارش شبانه وجود ندارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -424,14 +422,12 @@ void main() {
       final SecurityScannerController security =
           SecurityScannerController(native: realNative);
 
-      // Start initial monitoring scan (remains pending / blue badge).
       final Future<SecurityScanResult> bgScan = security.scanNow(silent: true);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(security.scanning, isTrue);
       expect(security.hasCompletedInitialScan, isFalse);
       expect(security.shortBadgeLabel, 'در حال پایش امنیتی');
 
-      // Connect security check finishes immediately via quick scan without awaiting bgScan.
       final Stopwatch swQuick = Stopwatch()..start();
       final SecurityScanResult quickResult =
           await security.ensureCleanBeforeConnect();
@@ -441,7 +437,6 @@ void main() {
       expect(security.hasCompletedInitialScan, isTrue);
       expect(security.shortBadgeLabel, 'دستگاه ایمن است');
 
-      // Even if quick scan stalls, ensureCleanBeforeConnect times out quickly (~600ms) instead of blocking connect.
       holdQuickScan = true;
       final Stopwatch swTimeout = Stopwatch()..start();
       final SecurityScanResult fallbackResult =
@@ -450,7 +445,6 @@ void main() {
       expect(fallbackResult.hasThreats, isFalse);
       expect(swTimeout.elapsedMilliseconds, lessThan(1500));
 
-      // Clean up pending completers before disposing.
       stuckFullScan.complete(<String, Object?>{
         'clean': true,
         'scannedProcesses': 12,

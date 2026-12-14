@@ -2,7 +2,6 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../Storage/Repository.php';
 
-/** One-use, admin/chat-bound deletion of the exact device rows previewed. */
 final class DeviceDeletion {
 public static function prepare(int $Admin, int $Chat, array $Ids, int $Page): string {
 $Ids = array_values(array_unique(array_filter(array_map('intval', $Ids), static fn(int $Id): bool => $Id > 0)));
@@ -14,7 +13,6 @@ Repository::setSetting('DeviceDelete_' . $Admin, json_encode([
 return $Token;
 }
 
-/** Snapshot a monotonic row-ID watermark. Devices registered afterwards survive. */
 public static function prepareAll(int $Admin, int $Chat, int $LastId): string {
 if ($LastId <= 0) throw new InvalidArgumentException('Empty device selection');
 $Token = bin2hex(random_bytes(12));
@@ -48,7 +46,6 @@ $Rows = $Db->fetchAll('SELECT `ID`, `Device_ID`, `Telegram_ID`, `User_UUID` FROM
 }
 foreach ($Rows as $Row) {
 $Device = (string)$Row['Device_ID'];
-// A previously confirmed/pending challenge must not recreate this install.
 $Db->execute('DELETE FROM `App_SignIn_Requests` WHERE `Device_ID` = ?', [$Device]);
 $Db->execute('UPDATE `App_Sessions` SET `Revoked_At` = CURRENT_TIMESTAMP WHERE `Device_ID` = ? AND `Revoked_At` IS NULL', [$Device]);
 $Db->execute('DELETE FROM `App_Notifications` WHERE `Device_ID` = ?', [$Device]);

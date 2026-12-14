@@ -13,7 +13,6 @@ import '../../state/update_controller.dart';
 import '../shell/app_shell.dart';
 import '../widgets/common.dart';
 
-/// به روز رسانی کاملاً درون برنامه ای در دو کانال اصلی (پایدار) و بتا (آزمایشی).
 class UpdatesPage extends StatefulWidget {
   const UpdatesPage({super.key});
 
@@ -124,7 +123,6 @@ class _UpdatesPageState extends State<UpdatesPage> {
           ),
           const SizedBox(height: AppMetrics.space4),
 
-          // ── انتخاب کانال انتشار (اصلی / بتا) ────────────────────────────
           GlassCard(
             padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,
@@ -217,7 +215,6 @@ class _UpdatesPageState extends State<UpdatesPage> {
             ),
           ],
 
-          // ── کارت وضعیت و بروز رسانی درون برنامه ای ─────────────────────────
           const SizedBox(height: AppMetrics.space4),
           if (hasUpdate)
             GlassCard(
@@ -458,7 +455,6 @@ class _UpdatesPageState extends State<UpdatesPage> {
 
           const SizedBox(height: AppMetrics.space4),
 
-          // ── تاریخچه انتشارها ───────────────────────────────────────────
           GlassCard(
             padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,

@@ -13,11 +13,6 @@ import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/speed_test_card.dart';
 
-/// وضعیت اتصال: یک نگاه کوتاه به این که تونل زنده است یا نه.
-///
-/// چیدمان پیشین یک لیست بلند `InfoRow` بود که همه چیز را هم وزن نشان می داد.
-/// حالا بالای صفحه یک هدر وضعیت با آیکون بزرگ و رنگ روشن است، بعد چهار کارت
-/// آماری (پینگ، مدت، دریافتی، ارسالی) و در پایان دو کارت «سرور» و «برنامه».
 class ConnectionPage extends StatelessWidget {
   const ConnectionPage({super.key});
 
@@ -54,10 +49,8 @@ class ConnectionPage extends StatelessWidget {
           ),
           const SizedBox(height: AppMetrics.space4),
 
-          // ── چهار عدد اصلی ──────────────────────────────────────────
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              // در پنجره باریک دو به دو، در پهن هر چهار تا کنار هم.
               final int perRow = constraints.maxWidth < AppMetrics.breakpointGrid ? 2 : 4;
               final List<Widget> tiles = <Widget>[
                 StatTile(
@@ -101,7 +94,6 @@ class ConnectionPage extends StatelessWidget {
           const SpeedTestCard(),
           const SizedBox(height: AppMetrics.space4),
 
-          // ── سرور و برنامه ─────────────────────────────────────────
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final Widget server =
@@ -113,7 +105,6 @@ class ConnectionPage extends StatelessWidget {
                   children: <Widget>[server, const SizedBox(height: AppMetrics.space4), app],
                 );
               }
-              // دو کارت هم ارتفاع می شوند تا لبه پایین یکی نباشد.
               return IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,7 +132,6 @@ class ConnectionPage extends StatelessWidget {
   }
 }
 
-/// شبکه کارت های آماری با تعداد ستون مشخص.
 class _TileGrid extends StatelessWidget {
   const _TileGrid({required this.tiles, required this.perRow});
 
@@ -157,8 +147,6 @@ class _TileGrid extends StatelessWidget {
         i + perRow > tiles.length ? tiles.length : i + perRow,
       );
       rows.add(
-        // ارتفاع کارت ها برابر می شود؛ بدون IntrinsicHeight، stretch در
-        // Column بی نهایت (اسکرول) خطا می داد.
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -182,7 +170,6 @@ class _TileGrid extends StatelessWidget {
   }
 }
 
-/// پرچم کشور سرور متصل: اول از خود گره، بعد از کشور واقعی خروجی.
 String _flagCode(VpnController vpn) {
   final String fromNode = vpn.activeNode?.flagCode ?? '';
   if (fromNode.isNotEmpty) {
@@ -193,7 +180,6 @@ String _flagCode(VpnController vpn) {
 
 String _countryName(VpnController vpn) => CountryNames.fa(_flagCode(vpn));
 
-/// هدر وضعیت: آیکون بزرگ، برچسب وضعیت و راهنمای یک خطی.
 class _StatusHero extends StatelessWidget {
   const _StatusHero({
     required this.status,
@@ -314,7 +300,6 @@ class _StatusHero extends StatelessWidget {
   }
 }
 
-/// سرور فعال؛ نام سرور فقط همین جا و در گزارش ها دیده می شود.
 class _ServerCard extends StatelessWidget {
   const _ServerCard({
     required this.vpn,
@@ -382,7 +367,6 @@ class _ServerCard extends StatelessWidget {
   }
 }
 
-/// نسخه، حساب و وضعیت بررسی.
 class _AppCard extends StatelessWidget {
   const _AppCard({required this.auth, required this.colors});
 
@@ -434,7 +418,6 @@ class _AppCard extends StatelessWidget {
   }
 }
 
-/// راهنمای یک خطی زیر برچسب وضعیت.
 String _statusHint(VpnStatus status) {
   switch (status) {
     case VpnStatus.connected:

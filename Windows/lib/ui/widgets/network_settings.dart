@@ -11,7 +11,6 @@ import '../../vpn/vpn_controller.dart';
 import 'advanced_network_settings.dart';
 import 'common.dart';
 
-/// تنظیمات پیشرفته، خلوت و خوانای شبکه و DNS برای هسته آمبرلا.
 class NetworkSettings extends StatelessWidget {
   const NetworkSettings({super.key});
 

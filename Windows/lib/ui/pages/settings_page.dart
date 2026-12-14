@@ -20,7 +20,6 @@ import '../widgets/bypass_control.dart';
 import '../widgets/lan_sharing_dialog.dart';
 import '../widgets/security_shield_dialog.dart';
 
-/// دسته های تنظیمات برنامه؛ بهینه سازی باتری فقط روی لپ تاپ در دسترس است.
 enum SettingsCategory {
   general,
   routing,
@@ -126,7 +125,6 @@ extension SettingsCategoryX on SettingsCategory {
   }
 }
 
-/// صفحه تنظیمات آمبرلا برای پیکربندی اتصال و تجربه کاربری.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.initialSection});
 
@@ -225,7 +223,6 @@ class _SettingsPageState extends State<SettingsPage>
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final SettingsController settings = context.watch<SettingsController>();
-    // آمار اتصال هر ثانیه عوض می شود؛ تنظیمات فقط برای فرمان ها به vpn نیاز دارد.
     final VpnController vpn = context.read<VpnController>();
     final bool isLaptop = context.select<PowerController?, bool>(
       (power) => power?.isLaptop == true,
@@ -243,7 +240,6 @@ class _SettingsPageState extends State<SettingsPage>
     final SettingsCategory active =
         _section == SettingsCategory.battery && !isLaptop
             ? SettingsCategory.general : _section!;
-    // سربرگ و بازگشت همیشه در دسترس هستند، حتی پس از پیمایش گزینه های طولانی.
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
@@ -471,9 +467,6 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۱. عمومی
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildGeneralSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -689,7 +682,6 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildRoutingSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -1173,9 +1165,6 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۴. DNS
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildDnsSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -1270,9 +1259,6 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۵. ورودی
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildInboundSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -1501,9 +1487,6 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۶. ترفندهای اتصال امن
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildTlsTricksSection(
     BuildContext context,
     UmbrellaColors colors,

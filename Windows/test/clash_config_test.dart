@@ -5,12 +5,6 @@ import 'package:umbrella_vpn/core/app_config.dart';
 import 'package:umbrella_vpn/vpn/clash_config.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
 
-/// آزمون پیکربندی خود پنل و نام گره هایش.
-///
-/// هسته هیدیفای (تنها هسته نسخه) خودش کلش، ایکس ری، سینگ باکس و فایل لینک ها
-/// را می شناسد، پس دیگر لازم نیست پیکربندی برای هسته ای دیگر بازنویسی شود؛
-/// فقط نام گره های پنل خوانده می شود تا سرورهای فهرست با آن ها تطبیق داده
-/// شوند.
 void main() {
   const String panel = '''
 mixed-port: 7890
@@ -68,18 +62,13 @@ rules:
 
   group('پل به هسته هیدیفای', () {
     test('پروفایل پنل بدون تغییر به هسته داده می شود', () {
-      // هسته خودش کلش را می شناسد (`parseClashContent` در hiddify-core)، پس
-      // هیچ بازنویسی ای لازم نیست و پروفایل باید دست نخورده بماند.
       final String profile = panel;
       expect(profile.contains('fake-ip-range: 198.18.0.1/16'), isTrue);
       expect(profile.contains('ws-opts:'), isTrue);
-      // پورت پنل دست نمی خورد؛ هسته پورت خودش را جدا می سازد.
       expect(profile.contains('mixed-port: 7890'), isTrue);
     });
 
     test('فایل تنظیمات کامل است و دی ان اس خالی نمی ماند', () {
-      // کلیدها از `v2/config/hiddify_option.go` خود هسته گرفته شده اند و با
-      // خط تیره نوشته می شوند؛ کلید با زیرخط را هسته نادیده می گیرد.
       final Map<String, dynamic> settings = UmbrellaCore.settingsJson(
         tun: true,
         systemProxy: false,
@@ -89,41 +78,21 @@ rules:
       expect(settings.containsKey('enable-tun'), isTrue);
       expect(settings.containsKey('set-system-proxy'), isTrue);
       expect(settings['enable-tun'], isTrue);
-      // رابط کلش روشن است و پورتش مال خودمان است؛ خود هسته با همین رابط
-      // گره ها را می سنجد و سرور سالم را نگه می دارد.
       expect(settings['enable-clash-api'], isTrue);
-      // لاگ هسته در همان مسیری نوشته می شود که برنامه می خواند؛ خالی گذاشتنش
-      // (پیش فرض هسته `data/box.log` است) یعنی گزارش خطا همیشه خالی.
       expect(settings['log-file'], isNotEmpty);
       expect(settings['log-level'], isNotEmpty);
-      // پورت رابط کلش همان ثابت خود هسته است (در حالت run هم خودش همان را
-      // می گذارد)؛ عدد ساختگی جای آن گذاشته نمی شود.
       expect(settings['clash-api-port'], AppConfig.coreClashPort);
-      // رمز رابط کلش نمی تواند خالی بماند: خود هسته در `setExperimental`
-      // (`v2/config/builder.go`) برای `web-secret` خالی یک رمز ناشناس
-      // می سازد و پرسش ما از `/connections` ۴۰۱ می شود. در ۱٫۰۱۴ همین
-      // باعث شد پرسش از هسته هیچ وقت جواب ندهد.
       expect(settings['web-secret'], isNotEmpty);
       expect(settings['web-secret'], AppConfig.coreClashSecret);
-      // در حالت تونل، پروکسی سیستمی روشن نمی شود.
       expect(settings['set-system-proxy'], isFalse);
       expect(settings['mixed-port'], UmbrellaCore.port);
-      // اگر `-d` داده شود، هسته پیش فرض های خودش را کنار می گذارد و هر کلید
-      // نبوده را صفر می کند؛ دی ان اس خالی هسته را با «نشانی سرور نامعتبر»
-      // می بندد (خطای ۱٫۰۳). پس این کلیدها باید پر باشند.
       expect(settings['remote-dns-address'], isNotEmpty);
       expect(settings['direct-dns-address'], isNotEmpty);
-      // صفر گذاشتن این دو، تونل را بی بسته می کند.
       expect(settings['mtu'], greaterThan(0));
       expect(settings['tun-implementation'], isNotEmpty);
-      // و انتخاب ما (تونل) باید از فایل بیاید، نه از پرچم خط فرمان.
       expect(settings['enable-tun'], isTrue);
-      // حالت quick مشابه Hiddify؛ هسته زودتر از تمام شدن بررسی صدها گره
-      // بهترین های فعلی را انتخاب می کند و پس زمینه بقیه را ادامه می دهد.
       expect(settings['keep-top-quick'], isTrue);
       expect(settings['default-proxy'], 'lowest');
-      // کلیدهایی که هسته در `DefaultHiddifyOptions` می گذارد و اگر نباشند صفر
-      // می شوند؛ این فهرست همان قرارداد فایل تنظیمات است.
       for (final String key in <String>[
         'log-level',
         'log-file',
@@ -168,8 +137,6 @@ rules:
       ]) {
         expect(settings.containsKey(key), isTrue, reason: key);
       }
-      // هیچ کلیدی با زیرخط نیست؛ فقط مقادیر (مثل نشانی تست سرعت) می توانند
-      // زیرخط داشته باشند.
       for (final String key in settings.keys) {
         expect(key.contains('_'), isFalse, reason: key);
       }
@@ -186,9 +153,6 @@ rules:
       expect(args.first, 'run');
       expect(args.contains('-c'), isTrue);
       expect(args.contains('-d'), isTrue);
-      // با `-d` هسته فایل تنظیمات را روی ساختار خالی می خواند و پرچم ها را
-      // بازنویسی می کند؛ پس این پرچم ها نباید فرستاده شوند (۱٫۰٫۳ همین جا
-      // تونلش را از دست داد).
       expect(args.contains('--in-proxy-port'), isFalse);
       expect(args.contains('--tun'), isFalse);
       expect(args.contains('--system-proxy'), isFalse);
@@ -198,9 +162,6 @@ rules:
     });
 
     test('هیچ پرچمی بیرون از فهرست خود هسته فرستاده نمی شود', () {
-      // فهرست دقیق پرچم های دستور `run` در هسته ۵٫۹٫۱
-      // (`addHConfigFlags` در `cmd/cmd_config_build.go`). هر پرچم دیگری،
-      // هسته را با «unknown flag» می بندد — همان خطای ۱٫۰٫۵ با `--listen`.
       const Set<String> allowed = <String>{
         '-c',
         '--config',
@@ -256,7 +217,6 @@ rules:
       );
       expect(args.contains('--tun'), isTrue);
       expect(args.contains('--in-proxy-port'), isTrue);
-      // تونل و پروکسی سیستمی با هم نمی آیند.
       expect(args.contains('--system-proxy'), isFalse);
       expect(args.contains('-d'), isFalse);
     });

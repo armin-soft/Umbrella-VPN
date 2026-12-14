@@ -16,7 +16,6 @@ import '../core/utils.dart';
 import '../models/models.dart';
 import 'native.dart';
 
-/// پخش صداهای کوتاه برنامه (اتصال، قطع، خطا و اعلان).
 class SoundService {
   SoundService() {
     for (final AudioPlayer player in <AudioPlayer>[
@@ -118,11 +117,9 @@ class SoundService {
   }
 }
 
-/// هماهنگ کننده چرخه عمر برنامه و نوار وضعیت سیستم عامل اندروید.
 class WindowService {
   WindowService(this._native);
 
-  // نگه داشتن مرجع native برای هم راستا شدن سازنده با سایر کنترلرها.
   // ignore: unused_field
   final NativeBridge _native;
 
@@ -192,14 +189,12 @@ class WindowService {
       try {
         await before();
       } on Exception {
-        // خروج متوقف نمی شود.
       }
     }
     await SystemNavigator.pop();
   }
 }
 
-/// هماهنگ کننده وضعیت نوار اعلان و کاشی سریع اندروید.
 class TrayService {
   TrayService(this._native);
 
@@ -220,8 +215,6 @@ class TrayService {
     required String tooltip,
     required bool connected,
   }) async {
-    // اعلان نوار بالای اندروید دقیقاً هم تراز ویندوز است: عنوان «به آمبرلا متصل شد»
-    // و متن پینگ یا وضعیت امن، بنابراین با برچسب سرعت بازنویسی نمی شود.
   }
 
   Future<void> syncConnectedNotification({required String body}) async {
@@ -282,7 +275,6 @@ class TrayService {
   Future<void> destroy() async {}
 }
 
-/// بررسی آی پی و موقعیت دستگاه (کشور و شهر) پیش از اتصال.
 class IpService {
   IpService({http.Client? client})
       : _injectedClient = client != null,
@@ -304,8 +296,6 @@ class IpService {
     return IOClient(inner);
   }
 
-  /// خواندن آی پی و موقعیت؛ اگر تونل فعال است، درخواست از همان پروکسی محلی
-  /// می رود تا آی پی واقعی به جای آی پی خروجی گزارش نشود.
   Future<GeoInfo> fetch({
     bool force = false,
     String proxy = '',
@@ -443,7 +433,6 @@ class IpService {
   void dispose() => close();
 }
 
-/// سرویس بررسی، دانلود و نصب به روز رسانی فایل APK اندروید.
 class UpdateService {
   UpdateService({http.Client? client, String? preferredAbi})
       : _injectedClient = client != null,
@@ -649,7 +638,6 @@ class UpdateService {
     final RegExp? exactAbiPattern = abi.isNotEmpty
         ? RegExp('(^|[-_])${RegExp.escape(abi)}([-_.]|\$)')
         : null;
-    // Never guess that an unmarked or other-ABI APK is compatible.
     final RegExp universalApkPattern =
         RegExp(r'(^|[-_])universal([-_.]|$)');
     Map<String, dynamic>? universalApk;
@@ -880,20 +868,17 @@ class UpdateService {
       try {
         await sink?.close();
       } on Object {
-        // نادیده گرفته می شود.
       }
       try {
         if (partFile != null && await partFile.exists()) {
           await partFile.delete();
         }
       } on Object {
-        // نادیده گرفته می شود.
       }
       return null;
     }
   }
 
-  /// درخواست نصب فایل APK از طریق سیستم عامل اندروید پس از تایید مجدد SHA-256.
   Future<({bool ok, String reason})> installDetailed(
     File file,
     NativeBridge native, {
@@ -945,12 +930,10 @@ class UpdateService {
           try {
             await entity.delete();
           } on FileSystemException {
-            // نادیده گرفته می شود.
           }
         }
       }
     } on FileSystemException {
-      // نادیده گرفته می شود.
     }
   }
 
@@ -973,7 +956,6 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
-/// مناسبت های تقویم شمسی و میلادی به همراه مناسبت های قمری.
 class Occasion {
   const Occasion({
     required this.id,
@@ -1134,7 +1116,6 @@ class OccasionService {
   }
 }
 
-/// گزارش های برنامه برای صفحه «گزارش ها».
 class AppLogger extends ChangeNotifier {
   AppLogger._();
 

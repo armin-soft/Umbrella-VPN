@@ -109,7 +109,6 @@ function assertSync(bool $Ok, string $Message): void {
     $Passed++;
 }
 
-// 1. Two-way sync of profile, keys, status, dates, quota, and free marker.
 Repository::$Users = [
     101 => [
         'Telegram_ID' => 101,
@@ -163,7 +162,6 @@ assertSync(array_key_exists('Deactivation_Message', $Synced) && $Synced['Deactiv
 assertSync((int)($Synced['Free_Plan_Claimed'] ?? 0) === 1, 'propagates App_Free_Claimed marker to bot user');
 assertSync(count(ServerClient::$UpdateCalls) === 1 && (ServerClient::$UpdateCalls[0][1]['telegram_id'] ?? 0) === 101, 'pushes missing telegram_id back to panel');
 
-// 2. Placeholder panel name does not clobber real bot profile; instead bot profile is pushed to panel.
 Repository::$Users[202] = [
     'Telegram_ID' => 202,
     'Client_ID' => 'uuid-202',
@@ -195,7 +193,6 @@ assertSync(
     'pushes missing name, comment, and telegram_id from bot to panel'
 );
 
-// 3. Unlinked local user discovers existing panel account by Telegram ID.
 Repository::$Users[303] = [
     'Telegram_ID' => 303,
     'Client_ID' => '',
@@ -214,7 +211,6 @@ $Discovered = Common::syncSubscriptionFromServer(Repository::$Users[303]);
 assertSync(($Discovered['Client_ID'] ?? '') === 'uuid-303' && ($Discovered['Full_Name'] ?? '') === 'رضا نادری', 'discovers panel row by telegram_id when Client_ID is blank');
 PanelClient::$ByTg = null;
 
-// 4. Panel HTTP 404 revokes app sessions and wipes stale local subscription fields.
 Repository::$Users[404] = [
     'Telegram_ID' => 404,
     'Client_ID' => 'uuid-deleted',
@@ -231,7 +227,6 @@ assertSync(AppAccountRevocation::$Revoked === ['uuid-deleted'], '404 triggers ap
 assertSync(array_key_exists('Client_ID', $Deleted) && $Deleted['Client_ID'] === null && array_key_exists('WireGuard_PSK', $Deleted) && $Deleted['WireGuard_PSK'] === null, '404 wipes Client_ID and keys');
 assertSync(($Deleted['Client_Status'] ?? '') === '🚫حذف شده' && (int)($Deleted['Server_Is_Active'] ?? 1) === 0, '404 marks user deleted and inactive');
 
-// 5. Static contracts across PHP sync files.
 $Root = dirname(__DIR__);
 $Gateway = (string)file_get_contents($Root . '/Core/App/App-Gateway.php');
 $Panel = (string)file_get_contents($Root . '/Core/Server/Umbrella-Panel.php');

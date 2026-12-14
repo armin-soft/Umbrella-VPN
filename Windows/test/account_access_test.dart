@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/models/models.dart';
 
-/// قاعده دسترسی: اشتراک منقضی، مسدود، غیرفعال یا تمام شده حق اتصال ندارد.
 void main() {
   final DateTime future = DateTime.now().add(const Duration(days: 12));
   final DateTime past = DateTime.now().subtract(const Duration(days: 2));

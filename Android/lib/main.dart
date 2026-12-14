@@ -30,7 +30,6 @@ import 'vpn/clash_api.dart';
 import 'vpn/cores.dart';
 import 'vpn/vpn_controller.dart';
 
-/// نقطه شروع نسخه اندروید: آماده سازی انبار داده، هسته بومی، سرویس ها و کنترلرها.
 Future<void> main(List<String> arguments) async {
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -80,7 +79,6 @@ Future<void> main(List<String> arguments) async {
         );
       }
     } on Object {
-      // ادامه اجرا حتی در صورت محدودیت دسترسی به پوشه گزارش های سقوط.
     }
 
     final NativeBridge native = NativeBridge();

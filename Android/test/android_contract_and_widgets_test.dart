@@ -456,8 +456,6 @@ void main() {
       final String settings =
           File('lib/ui/pages/settings_page.dart').readAsStringSync();
 
-      // Usage Access (دسترسی ویژه، بدون دکمه) حذف شده است؛ Play Protect آن را
-      // روی بتا پرچم می زد. مالک هر اتصال از سیستم خوانده می شود.
       expect(manifest, isNot(contains('android.permission.PACKAGE_USAGE_STATS')));
       expect(methodHandler, isNot(contains('UsageStatsManager')));
       expect(methodHandler, isNot(contains('hasUsageStatsAccess')));
@@ -467,7 +465,6 @@ void main() {
       expect(controller, isNot(contains('foregroundProcess()')));
       expect(controller, contains('resolveAppLabels(missing)'));
       expect(controller, contains('requireForeground: false'));
-      // رصد فقط برای مدیریت در ربات تلگرام است؛ دکمه یا توضیح آن روی دستگاه نمایش داده نمی شود.
       expect(settings, isNot(contains('Usage Access')));
       expect(settings, isNot(contains('رصد فقط هنگام استفاده از برنامه')));
       expect(settings, isNot(contains('activity-usage-access-settings')));
@@ -1056,13 +1053,11 @@ void main() {
 
       final Finder phoneField = find.byType(TextField).first;
 
-      // Arabic-Indic digits from mobile keyboards must convert cleanly.
       await tester.enterText(phoneField, '٠٩٣٥١٢٣٤٥٦٧');
       await tester.pump();
       expect(find.text('۰۹۳۵۱۲۳۴۵۶۷'), findsOneWidget);
       expect(find.text('ایرانسل'), findsOneWidget);
 
-      // +98 formatted mobile numbers from Android clipboard/autofill (>14 chars) must not truncate.
       await tester.enterText(phoneField, '+98 912 345 6789');
       await tester.pump();
       expect(find.text('+۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹'), findsOneWidget);
@@ -1581,7 +1576,6 @@ void main() {
       expect(await compiled.readAsString(), contains('"outbounds"'));
       expect(okNative.parseCalls, 1);
 
-      // Second call with identical links reuses parsed.json via SHA-256 cache.
       final File cached = await CoreRuntime.compile(
         runDir: tempDir.path,
         linksPath: linksFile.path,
@@ -1593,7 +1587,6 @@ void main() {
       expect(cached.path, compiled.path);
       expect(okNative.parseCalls, 1);
 
-      // Modified links invalidate parsed.cache.sha256 and re-invoke parseConfig.
       await linksFile.writeAsString('${autoLinks.take(4).join('\n')}\n', flush: true);
       await CoreRuntime.compile(
         runDir: tempDir.path,
@@ -1605,8 +1598,6 @@ void main() {
       );
       expect(okNative.parseCalls, 2);
 
-      // Verify Android fast StartService settings omit remote .srs URLs & auto-rules,
-      // while RuntimeConfig.finalize injects bundled filter-ads + geoip-ir/geosite-ir offline.
       const AppSettings adAndIrSettings = AppSettings();
       final Map<String, dynamic> fastStartSettings = UmbrellaCore.settingsJson(
         tun: true,
@@ -1700,7 +1691,6 @@ void main() {
       ).readAsStringSync();
       expect(methodHandlerKt, contains('call.argument<Boolean>("quick")'));
 
-      // NativeBridge.quickScanDeviceSecurity returns null for test subclasses.
       expect(await NativeBridge.quickScanDeviceSecurity(okNative), isNull);
 
       final _TestCoreNative failNative = _TestCoreNative(
@@ -2141,7 +2131,6 @@ void main() {
         expect(clicks, 8);
         expect(sound.played.length, mutedCount);
 
-        // Verify AppShell bottom NavigationBar tab changes also play click sound.
         sound.enabled = true;
         sound.played.clear();
         final _FakeNative native = _FakeNative();
@@ -2258,7 +2247,6 @@ void main() {
     test('Android connected notification matches Windows logo/copy and Persian formatting', () async {
       final String root = Directory.current.path;
 
-      // ۱. وجود تصاویر لوگوی نوتیفیکیشن استخراج شده از آیکون های ویندوز
       for (final String name in <String>[
         'ic_notif_connected.png',
         'ic_notif_connecting.png',
@@ -2272,7 +2260,6 @@ void main() {
         expect(icon.lengthSync(), greaterThan(1000));
       }
 
-      // ۲. بررسی ساختار نوتیفیکیشن بومی اندروید (هماهنگ با بالون ویندوز و بدون افشای سرور یا سرعت انگلیسی)
       final String notifKt = File(
         '$root/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt',
       ).readAsStringSync();
@@ -2307,7 +2294,6 @@ void main() {
       expect(vpnDart, isNot(contains('profileName: _activeNode?.name')));
       expect(vpnDart, contains('_syncConnectedNotificationPing'));
 
-      // ۳. بررسی ارسال صحیح بالون و آپدیت زنده پینگ به کانال بومی
       const MethodChannel channel = MethodChannel('ir.umbrella.app/native');
       final List<MethodCall> calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -2351,7 +2337,6 @@ void main() {
         1,
       );
 
-      // ۴. نبود نیم فاصله و نبود سلب مسئولیت اشخاص ثالث در رابط کاربری و مدل ها
       final String connectDart = File(
         '$root/lib/ui/pages/connect_page.dart',
       ).readAsStringSync();
@@ -2727,7 +2712,6 @@ void main() {
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Instagram'), isTrue);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'app' && e['target'] == 'Google Chrome'), isTrue);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'youtube.com'), isTrue);
-      // Browser connection domains are distinct from app API traffic; background telemetry is excluded.
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'instagram.com'), isFalse);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'yektanet.com'), isFalse);
       expect(snapshot.any((Map<String, dynamic> e) => e['category'] == 'site' && e['target'] == 'prefetch.example.com'), isFalse);
@@ -3074,8 +3058,6 @@ void main() {
       });
       addTearDown(controller.dispose);
 
-      // Even before `securityGuard` finishes, `connect()` synchronously enters
-      // `VpnStatus.connecting` («در حال اتصال») so the UI shows immediate feedback.
       final Future<ConnectOutcome> pending = controller.connect();
       expect(controller.status, VpnStatus.connecting);
       expect(controller.status.label, 'در حال اتصال');
@@ -3087,7 +3069,6 @@ void main() {
       expect(outcome.ok, isFalse);
       expect(controller.status, VpnStatus.failed);
 
-      // Cancellation while `securityGuard` is still running resets cleanly to disconnected.
       final Completer<String> slowScan = Completer<String>();
       final VpnController cancellable = VpnController(
         native: native,
@@ -3181,9 +3162,6 @@ void main() {
       await tester.pump();
       expect(find.text('اتصال'), findsOneWidget);
 
-      // Phase 1: even when nodes are empty and `syncPersonal()` is pending,
-      // tapping Connect immediately displays `در حال اتصال` and `لغو اتصال`,
-      // and tapping Cancel resets immediately without waiting for network I/O.
       final Finder connectBtn = find.text('اتصال');
       await tester.ensureVisible(connectBtn);
       await tester.tap(connectBtn);
@@ -3197,9 +3175,6 @@ void main() {
       await tester.pump();
       expect(find.text('اتصال'), findsOneWidget);
 
-      // Phase 2: when nodes are already loaded, tapping Connect calls `vpn.connect()`
-      // which synchronously switches status to `VpnStatus.connecting` (`در حال اتصال`)
-      // before `securityGuard` (`scanGate`) finishes.
       await tester.runAsync(() => vpn.applyNodes(const <VpnNode>[
             VpnNode(
               id: 'n1',
@@ -3376,7 +3351,6 @@ void main() {
       expect(updates.showBanner, isFalse);
       expect(LocalStore.instance.read(StoreKeys.updateSkipped), isNull);
 
-      // حتی پس از بستن بنر صفحه اتصال، منوی به روز رسانی همچنان گزینه دانلود و نصب را دارد.
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -3399,8 +3373,6 @@ void main() {
       expect(find.text('بروز رسانی'), findsOneWidget);
       expect(find.textContaining('نصب مجدد'), findsNothing);
 
-      // با بازگشت از بستن موقت یا بستن و باز کردن مجدد برنامه (حتی با وجود کلید قدیمی updateSkipped)،
-      // اعلان به روز رسانی دوباره روی صفحه اتصال ظاهر می شود.
       updates.resetBannerDismissal();
       expect(updates.showBanner, isTrue);
       await tester.pumpWidget(
@@ -3441,7 +3413,6 @@ void main() {
       expect(relaunched.showBanner, isTrue);
       relaunched.dispose();
 
-      // وقتی آخرین نسخه پایدار قدیمی تر از نسخه نصب شده (بتا) است، پیشنهاد بروزرسانی نمی شود.
       final MockClient idleHttp = MockClient(
         (http.Request _) async => http.Response.bytes(
           utf8.encode(jsonEncode(<Map<String, dynamic>>[
@@ -3581,7 +3552,6 @@ void main() {
         config: rawRuntime,
       );
 
-      // Matching key patches new blockPagePort and coreLogPath in place.
       final File? loaded = await CoreRuntime.loadCachedRuntime(
         runDir: tempDir.path,
         runtimeKey: key,
@@ -3600,7 +3570,6 @@ void main() {
               .firstWhere((Map<String, dynamic> o) => o['tag'] == RuntimeConfig.blockPageOutboundTag);
       expect(blockOutbound['server_port'], 19091);
 
-      // Missing local .srs file invalidates cleanly.
       await ruleFile.delete();
       expect(
         await CoreRuntime.loadCachedRuntime(
@@ -3614,7 +3583,6 @@ void main() {
       );
       await ruleFile.writeAsBytes(List<int>.filled(64, 7), flush: true);
 
-      // Changed link invalidates key.
       final String changedKey = CoreRuntime.runtimeCacheKey(
         preparedLinks: <String>[links.first],
         fullSettings: fullSettings,
@@ -3633,7 +3601,6 @@ void main() {
         isNull,
       );
 
-      // Kotlin native wiring contract for enableRawConfig, notification close, and revoke.
       final String methodHandlerKt = File(
         '${Directory.current.path}/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt',
       ).readAsStringSync();
@@ -3675,7 +3642,6 @@ void main() {
       final VpnNode wg1 = makeNode('wg1', NodeProtocol.wireguard, ping: 110);
       final NodeBalancer balancer = NodeBalancer();
 
-      // Normal order keeps pool ahead of direct.
       expect(
         VpnController.buildAutoCandidates(
           personalNodes: <VpnNode>[v1, wg1],
@@ -3692,7 +3658,6 @@ void main() {
         <String>['v1', 'wg1'],
       );
 
-      // Once all pool nodes fail, direct WG promotes ahead of the failed pool.
       balancer.markFailed('v1');
       expect(
         VpnController.buildAutoCandidates(
@@ -3819,7 +3784,6 @@ void main() {
         ),
       ], measure: false);
 
-      // 1) Cold connect builds runtime-android.json via current-config.json.
       final ConnectOutcome initial = await controller.connect();
       expect(initial.ok, isTrue);
       expect(controller.status, VpnStatus.connected);
@@ -3831,8 +3795,6 @@ void main() {
       expect(tunnelSettings['enable-tun'], isTrue);
       expect(tunnelSettings['set-system-proxy'], isFalse);
 
-      // 2) Unexpected stop with EMPTY status message still triggers _reconnect(),
-      //    and the recovery boot uses 1-shot cached runtime-android.json with enableRawConfig: true and 0 hotReloads.
       native.coreStatus = <String, dynamic>{
         'status': 'Stopped',
         'active': false,
@@ -3858,7 +3820,6 @@ void main() {
       expect(native.startCalls[1].configPath, endsWith('runtime-android.json'));
       expect(native.hotReloadCallsOnRaw, 0);
 
-      // 3) Notification user_stopped disconnects cleanly without looping back into reconnect.
       native.coreStatus = <String, dynamic>{
         'status': 'Stopped',
         'active': false,
@@ -3885,7 +3846,6 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       expect(native.startCalls.length, 2);
 
-      // 4) Re-connect warm (still 1-shot enableRawConfig: true) then simulate OS vpn_revoked.
       final ConnectOutcome warm = await controller.connect();
       expect(warm.ok, isTrue);
       expect(native.startCalls.length, 3);
@@ -4078,7 +4038,6 @@ void main() {
   });
 
   group('Responsive full-app matrix (Android)', () {
-    // گوشی‌های رایج اندروید (dp) و تبلت/تاشو باز و صفحهٔ بزرگ؛ عمودی و افقی.
     const List<Size> sizes = <Size>[
       Size(320, 568),
       Size(360, 640),
@@ -4220,7 +4179,6 @@ void main() {
   });
 }
 
-/// تشخیص سرریز ردیف های افقی با زنجیرهٔ والدین، برای گزارش دقیق در CI.
 List<String> _rowOverflowReport(WidgetTester tester, String pageName) {
   final List<String> out = <String>[];
   for (final Element e in find.byType(Row).evaluate()) {

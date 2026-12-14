@@ -387,9 +387,6 @@ class MethodHandler(
         val configPath = call.argument<String>("configPath") ?: error("missing configPath")
         val settingsJson = call.argument<String>("settingsJson") ?: ""
         val profileName = call.argument<String>("profileName") ?: "فیلترشکن آمبرلا"
-        // Native callers from older releases may still submit `proxy`; never
-        // honor it. Also stop an already-running legacy proxy before requesting
-        // VPN permission so denial cannot leave that proxy connected.
         val modeChanged = Settings.enforceTunOnly()
         val normalizedMode = ServiceMode.VPN
         val enableRawConfig = call.argument<Boolean>("enableRawConfig") ?: false

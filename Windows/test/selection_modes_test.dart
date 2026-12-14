@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/vpn/balancer.dart';
 
-/// آزمون حالت های انتخاب سرور: هر حالت باید رفتار خودش را داشته باشد، نه
-/// اینکه همه یک نتیجه بدهند.
 void main() {
   VpnNode node(
     String id,

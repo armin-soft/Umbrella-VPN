@@ -8,8 +8,6 @@ import '../data/parsers.dart';
 import '../models/models.dart';
 import '../vpn/umbrella_core.dart';
 
-/// Untrusted, public feeds are kept separate from the subscriber's own nodes.
-/// They never receive the account token or subscription address.
 class EmergencyFeeds {
   const EmergencyFeeds._();
 
@@ -25,8 +23,6 @@ class EmergencyFeeds {
   static const int maxBytes = 512 * 1024;
   static const Duration timeout = Duration(seconds: 15);
 
-  /// Only share-link protocols represented faithfully by the existing parser.
-  /// WARP/Psiphon and serverless JSONC are not silently presented as working.
   static const Set<String> supported = <String>{
     'vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'hy2', 'tuic', 'anytls',
   };
@@ -89,7 +85,6 @@ class EmergencyFeeds {
           !(b[0] == 100 && b[1] >= 64 && b[1] <= 127) &&
           !(b[0] == 169 && b[1] == 254);
     }
-    // Reject unspecified, local unique and IPv4-mapped addresses.
     return value != '::' && (b[0] & 0xfe) != 0xfc &&
         !(b.take(10).every((int x) => x == 0) && b[10] == 0xff && b[11] == 0xff);
   }

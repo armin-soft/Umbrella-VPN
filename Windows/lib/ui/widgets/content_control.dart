@@ -11,8 +11,6 @@ import '../../state/toast_controller.dart';
 import '../shell/app_shell.dart';
 import 'common.dart';
 
-/// کنترل محتوا؛ دقیقاً هماهنگ با ربات تلگرام شامل دسته بندی ها و دامنه های سفارشی
-/// با ذخیره، همگام سازی و اعمال خودکار روی اتصال فعال.
 class ContentControlCard extends StatefulWidget {
   const ContentControlCard({super.key});
 
@@ -465,7 +463,6 @@ class _ContentControlCardState extends State<ContentControlCard> {
           ),
           const Divider(height: AppMetrics.space5),
 
-          // ── مدیریت دامنه های سفارشی (افزودن، جست وجو، حذف تکی و حذف همه) ──
           Row(
             children: <Widget>[
               IconSquare(

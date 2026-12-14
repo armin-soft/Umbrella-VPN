@@ -163,8 +163,6 @@ check(Database::$Queued === [], 'admin device permission revocation does not enq
 $Scheduler = (string)file_get_contents(dirname(__DIR__) . '/Bot/Scheduler.php');
 check(str_contains($Scheduler, 'if (!Repository::nightlyReportEnabled($User_ID)) continue;'), 'nightly scheduler observes persisted preference');
 
-// Manual targeted app sends allow admin test accounts (tagged as Level=manual)
-// and resolve phone-only or app-only users even without Users.Client_ID or Telegram_ID.
 Database::$Users = [
 99 => ['Telegram_ID' => 99, 'Chat_ID' => 99, 'Full_Name' => 'مدیر', 'Phone' => '09123456789', 'Client_ID' => 'admin-owner'],
 4 => ['Telegram_ID' => 4, 'Chat_ID' => 4, 'Full_Name' => 'کاربر موبایلی', 'Phone' => '09127776655', 'Client_ID' => '_'],

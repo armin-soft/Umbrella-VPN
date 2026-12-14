@@ -379,8 +379,6 @@ BOOL CALLBACK CloseUmbrellaCliWindowsProc(HWND hwnd, LPARAM /*param*/) {
   wchar_t cls[64] = {0};
   const int cls_len = GetClassNameW(hwnd, cls, 63);
   if (cls_len <= 0) return TRUE;
-  // Filter to console hosts first (kernel-local check) so we never touch
-  // hundreds of unrelated or unresponsive desktop windows during exit.
   if (wcscmp(cls, L"ConsoleWindowClass") != 0 &&
       wcscmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") != 0 &&
       wcscmp(cls, L"PseudoConsoleWindow") != 0) {
@@ -432,11 +430,6 @@ bool SystemOps::RunElevated(const std::string& exe, const std::string& args) {
   if (slash != std::wstring::npos && slash > 0) {
     work_dir = file.substr(0, slash);
   }
-  // Keep the installer's NTFS Zone.Identifier intact. Windows SmartScreen uses
-  // Mark-of-the-Web to show origin/reputation warnings for downloaded files.
-  // When launching an external installer from an already-elevated process,
-  // spawn it detached and outside our job/tree so quitting the app (or setup
-  // closing UmbrellaVPN.exe) never aborts the installer mid-flight.
   if (!is_core && IsElevated() && !file.empty()) {
     std::wstring cmdline = L"\"" + file + L"\"";
     if (!parameters.empty()) {
@@ -530,7 +523,6 @@ std::string SystemOps::LocalIpv4() {
       if (unicast->Address.lpSockaddr->sa_family != AF_INET) continue;
       auto* ipv4 =
           reinterpret_cast<sockaddr_in*>(unicast->Address.lpSockaddr);
-      // Skip the local TUN subnet (172.19.0.0/28) so physical LAN IP wins.
       if ((ntohl(ipv4->sin_addr.s_addr) & 0xFFFFFFF0u) == 0xAC130000u) {
         continue;
       }
@@ -899,7 +891,6 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
   startup.dwFlags = STARTF_USESHOWWINDOW;
   startup.wShowWindow = hidden ? SW_HIDE : SW_SHOWNORMAL;
 
-  // خروجی و خطای هسته در یک فایل ثبت می شود تا اگر اجرا نشد، دلیلش خوانده شود.
   HANDLE log = INVALID_HANDLE_VALUE;
   if (!log_path.empty()) {
     SECURITY_ATTRIBUTES security = {0};
@@ -1024,7 +1015,6 @@ int SystemOps::KillOwnedCoreTreeSinglePass() {
   }
   CloseHandle(snapshot);
 
-  // Expand all descendant processes from the same snapshot in O(N).
   for (size_t i = 0; i < queue.size(); ++i) {
     auto it = children.find(queue[i]);
     if (it == children.end()) continue;
@@ -1058,8 +1048,6 @@ void SystemOps::NotifyProxySettingsChangedFast() {
   list.pOptions = &option;
   InternetSetOptionW(nullptr, INTERNET_OPTION_PER_CONNECTION_OPTION, &list,
                      sizeof(list));
-  // Non-blocking broadcast notifies browsers and WinINet listeners immediately
-  // without stalling for seconds when any third-party window is hung.
   SendNotifyMessageW(
       HWND_BROADCAST, WM_SETTINGCHANGE, 0,
       reinterpret_cast<LPARAM>(
@@ -1173,8 +1161,6 @@ bool SystemOps::KillPid(int pid) {
     return false;
   }
   const DWORD target = static_cast<DWORD>(pid);
-  // Also terminate any direct child processes (e.g. CLI host -> UmbrellaCli.exe)
-  // so detached console sessions never outlive the parent request.
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snapshot != INVALID_HANDLE_VALUE) {
     PROCESSENTRY32W entry = {0};
@@ -1214,7 +1200,6 @@ std::vector<int> SystemOps::PidsHoldingPort(int port) {
   std::vector<int> pids;
   PMIB_TCPTABLE_OWNER_PID table = nullptr;
   DWORD size = 0;
-  // اولین فراخوانی اندازه را می دهد و شکست می خورد؛ این خطا طبیعی است.
   GetExtendedTcpTable(nullptr, &size, FALSE, AF_INET,
                       TCP_TABLE_OWNER_PID_LISTENER, 0);
   if (size == 0) return pids;
@@ -1225,7 +1210,6 @@ std::vector<int> SystemOps::PidsHoldingPort(int port) {
   if (result == ERROR_SUCCESS) {
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
       const MIB_TCPROW_OWNER_PID& row = table->table[i];
-      // پورت در ساختار شبکه به ترتیب بایت است.
       const int local = ntohs(static_cast<u_short>(row.dwLocalPort));
       if (local != port) continue;
       const int pid = static_cast<int>(row.dwOwningPid);
@@ -1327,7 +1311,6 @@ int SystemOps::TerminateForeignVpns(
     const std::vector<int>& exclude_pids) {
   int closed = 0;
 
-  // 1. Stop conflicting third-party VPN Windows services when permitted.
   static const wchar_t* kForeignServices[] = {
       L"CloudflareWARP",
       L"OpenVPNService",
@@ -1369,7 +1352,6 @@ int SystemOps::TerminateForeignVpns(
     CloseServiceHandle(scm);
   }
 
-  // 2. Disconnect any active Windows built-in RAS/IKEv2/L2TP/PPTP/SSTP VPN tunnel.
   HMODULE ras_mod = LoadLibraryW(L"rasapi32.dll");
   if (ras_mod != nullptr) {
     using RasEnumFn = DWORD(WINAPI*)(LPRASCONNW, LPDWORD, LPDWORD);
@@ -1403,7 +1385,6 @@ int SystemOps::TerminateForeignVpns(
     FreeLibrary(ras_mod);
   }
 
-  // 3. Terminate every running foreign VPN GUI, daemon, and core tree outside Umbrella dirs.
   std::unordered_set<std::string> targets;
   targets.reserve(sizeof(kForeignCores) / sizeof(kForeignCores[0]));
   for (const char* core : kForeignCores) {
@@ -1473,7 +1454,6 @@ int SystemOps::TerminateForeignVpns(
     }
   }
 
-  // 4. Clear any leftover system HTTP proxy enabled by another VPN.
   if (SystemProxyEnabled() && DisableSystemProxy()) {
     ++closed;
   }
@@ -1517,7 +1497,6 @@ bool SystemOps::DisableSystemProxy() {
   const LSTATUS disable_status = RegSetValueExW(
       key, L"ProxyEnable", 0, REG_DWORD,
       reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
-  // The bypass list was written by us when the tunnel came up.
   const bool had_override =
       RegDeleteValueW(key, L"ProxyOverride") == ERROR_SUCCESS;
   RegCloseKey(key);
@@ -1539,9 +1518,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   TunnelStats stats;
   ULONG flags = GAA_FLAG_INCLUDE_ALL_INTERFACES | GAA_FLAG_SKIP_ANYCAST |
                 GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-  // The first size is only a guess: with a VPN, Hyper-V and a few adapters the
-  // table easily passes 32 KB, and the call then fails with
-  // ERROR_BUFFER_OVERFLOW and reports nothing. Ask for the size it needs.
   ULONG size = 16384;
   std::vector<BYTE> buffer;
   auto* addresses = static_cast<IP_ADAPTER_ADDRESSES*>(nullptr);
@@ -1556,10 +1532,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   }
   if (addresses == nullptr) return stats;
 
-  // The TUN of the engine carries two addresses: 172.19.0.1/28 and
-  // fdfe:dcba:9876::1/126 (v2/config/builder.go). Either one identifies it,
-  // whichever the adapter kept. The address comes first because it is the
-  // engine's own; a name can also belong to an adapter an older install left.
   IP_ADAPTER_ADDRESSES* fallback = nullptr;
   for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
     for (auto* uni = adapter->FirstUnicastAddress; uni != nullptr;
@@ -1574,7 +1546,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
       } else if (uni->Address.lpSockaddr->sa_family == AF_INET6) {
         auto* sa6 = reinterpret_cast<sockaddr_in6*>(uni->Address.lpSockaddr);
         const BYTE* b = sa6->sin6_addr.s6_addr;
-        // fdfe:dcba:9876::/126
         if (b[0] == 0xfd && b[1] == 0xfe && b[2] == 0xdc && b[3] == 0xba &&
             b[4] == 0x98 && b[5] == 0x76 && (b[15] & 0xFC) == 0x00) {
           fallback = adapter;
@@ -1585,9 +1556,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
     if (fallback == adapter) break;
   }
 
-  // The tunnel address decides; the name hint is only a last resort (a TUN the
-  // engine named after itself, still coming up). A name alone is not enough:
-  // an adapter an older install left behind must not pass for the live tunnel.
   IP_ADAPTER_ADDRESSES* chosen = fallback;
   if (chosen == nullptr && !adapter_hint.empty()) {
     for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
@@ -1612,7 +1580,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
     return stats;
   }
 #endif
-  // Fallback for environments where GetIfEntry2 is unavailable.
   MIB_IFROW row = {};
   row.dwIndex = chosen->IfIndex;
   if (GetIfEntry(&row) != NO_ERROR) return stats;

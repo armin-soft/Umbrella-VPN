@@ -7,7 +7,6 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
 
-/// اعلان های شناور بالای وسط صفحه با رنگ و آیکون مناسب.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({super.key, required this.controller});
 
@@ -167,11 +166,6 @@ class _ToastCard extends StatelessWidget {
   }
 }
 
-/// نوار بالای پنجره: لوگو، وضعیت و دکمه های کوچک کردن، بزرگ کردن و بستن.
-///
-/// پنجره ویندوز بدون قاب پیش فرض ساخته می شود، پس این نوار روی همه صفحه ها —
-/// از جمله صفحه ورود و معرفی — باید وجود داشته باشد تا کاربر بتواند پنجره را
-/// جابه جا، کوچک یا بسته کند.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -196,7 +190,6 @@ class TitleBar extends StatelessWidget {
   final VoidCallback? onNotifications;
   final VoidCallback? onShare;
 
-  /// تغییر تم روشن و تاریک از نوار بالای پنجره (نه از تنظیمات).
   final VoidCallback? onToggleTheme;
   final bool darkTheme;
 
@@ -207,8 +200,6 @@ class TitleBar extends StatelessWidget {
     final Color tone =
         current == null ? colors.primary : VpnVisuals.color(context, current);
 
-    // چیدمان خواسته شده: وضعیت اتصال **وسط** نوار، و اعلان و تم در **سمت
-    // چپ** آن. دکمه های پنجره در لبه راست می مانند (چیدمان راست چین).
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(
@@ -217,12 +208,10 @@ class TitleBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          // ── راست: دکمه های پنجره ───────────────────────────────────
           _WindowButton(icon: Icons.close_rounded, onTap: onClose, danger: true),
           _WindowButton(icon: Icons.crop_square_rounded, onTap: onMaximize),
           _WindowButton(icon: Icons.remove_rounded, onTap: onMinimize),
 
-          // وضعیت اتصال در مرکز می ماند؛ نام برنامه در لبه چپ است.
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -261,7 +250,6 @@ class TitleBar extends StatelessWidget {
             ),
           ),
 
-          // ── چپ: اشتراک گذاری، اعلان و تم ──────────────────────────
           if (onShare != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
@@ -332,7 +320,6 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// دکمه گرد و مدرن نوار بالا (اعلان و تم) با عدد نشان.
 class _HeaderIconButton extends StatefulWidget {
   const _HeaderIconButton({
     super.key,
@@ -488,7 +475,6 @@ class NavDestination {
   final IconData activeIcon;
 }
 
-/// نوار کنار (سمت راست) با فهرست بخش ها.
 class SideNav extends StatelessWidget {
   const SideNav({
     super.key,
@@ -514,8 +500,6 @@ class SideNav extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        // ریسپانسیو: در پنجره باریک نوار کناری جمع و جور می شود و متن منوها در
-        // Tooltip می آید؛ در پنجره متوسط و پهن نام هر منو خوانا و مرتب می نشیند.
         final double windowWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
@@ -662,8 +646,6 @@ class SideNav extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppMetrics.space3),
-                    // پایین منوی کناری فقط شماره نسخه می آید، به شکل ساده
-                    // `1.0.18` — بدون کلمه «نسخه» و بدون نام سازنده.
                     if (compact)
                       Center(
                         child: Tooltip(
@@ -725,10 +707,8 @@ class _NavItem extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// در پنجره باریک فقط آیکون نشان داده می شود و متن در Tooltip می آید.
   final bool compact;
   final bool showDot;
-
 
   @override
   State<_NavItem> createState() => _NavItemState();

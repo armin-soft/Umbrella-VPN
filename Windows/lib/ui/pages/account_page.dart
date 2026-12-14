@@ -41,9 +41,6 @@ extension _AccountSectionX on _AccountSection {
       };
 }
 
-/// صفحه اختصاصی «حساب من»: پایش زنده حجم مصرفی، تقویم دقیق شمسی اشتراک،
-/// مشخصات مالک حساب از وب سرویس نسخه ۲ پنل و همگام سازی تلگرام (کاملاً مجزا
-/// از مشخصات سخت افزاری رایانه).
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
 
@@ -172,7 +169,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         unawaited(subs.syncPersonal());
       }
     } catch (_) {
-      // به روز رسانی پس زمینه کاملاً خودکار و بی صداست.
     } finally {
       _syncInFlight = false;
     }
@@ -671,7 +667,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     }
   }
 
-  /// باز کردن ربات رسمی حساب آمبرلا.
   Future<void> _openTelegramBot(ToastController toasts) async {
     final Uri uri = Uri.parse('https://t.me/UmbrellaVPN_BOT');
     try {
@@ -1338,8 +1333,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
 }
 
-
-/// کارت شاخص کلیدی ویژه حساب کاربری.
 class _AccountMetricTile extends StatelessWidget {
   const _AccountMetricTile({
     required this.icon,
@@ -1406,7 +1399,6 @@ class _AccountMetricTile extends StatelessWidget {
   }
 }
 
-/// کارت مصرف ترافیک: حلقه درصد، حجم مصرفی و باقی مانده، الگوی بازنشانی و آخرین بازنشانی.
 class _UsageCard extends StatelessWidget {
   const _UsageCard({
     required this.account,
@@ -1540,7 +1532,6 @@ class _UsageCard extends StatelessWidget {
   }
 }
 
-/// کارت تقویم دقیق هجری شمسی و زمان سنج زنده اعتبار سرویس.
 class _DaysCard extends StatelessWidget {
   const _DaysCard({
     required this.account,
@@ -1764,7 +1755,6 @@ String _walletMoney(double value) {
   return Fa.decimal(value, fraction: 1);
 }
 
-/// کارت کیف پول با نمایش موجودی، پرداخت های معلق و اقدام های امن.
 class _WalletCard extends StatelessWidget {
   const _WalletCard({
     required this.auth,
@@ -2080,7 +2070,6 @@ class _ActiveSubscriptionCard extends StatelessWidget {
   }
 }
 
-/// پلن های پولی از تعرفه ربات می آیند و خرید با همان کیف پول/تسویه مشترک انجام می شود.
 class _PaidPlansCard extends StatelessWidget {
   const _PaidPlansCard({
     required this.plans,
@@ -2290,8 +2279,6 @@ class _PaidPlansCard extends StatelessWidget {
   }
 }
 
-/// کارت فعال سازی اشتراک رایگان (یک بار مصرف) و اشتراک نوروزی (هنگام فعال بودن
-/// منوی نوروزی در ربات تلگرام).
 class _GiftPlansCard extends StatelessWidget {
   const _GiftPlansCard({
     required this.offers,
@@ -2316,7 +2303,7 @@ class _GiftPlansCard extends StatelessWidget {
           title: 'اشتراک رایگان',
           badge: 'هدیه اول',
           spec:
-              '${Fa.num(offers.freeGb)} گیگابایت ترافیک  •  ${Fa.num(offers.freeDays)} روز اعتبار',
+              '${Fa.num(offers.freeGb)} گیگابایت ترافیک •  ${Fa.num(offers.freeDays)} روز اعتبار',
           note:
               'یک بار برای شروع آشنایی با سرویس قابل دریافت است و پس از فعال سازی بسته می شود.',
           buttonLabel: 'دریافت اشتراک رایگان',
@@ -2331,7 +2318,7 @@ class _GiftPlansCard extends StatelessWidget {
           title: 'اشتراک نوروزی',
           badge: 'ویژه نوروز',
           spec:
-              '${Fa.num(offers.nowruzGb)} گیگابایت ترافیک  •  ${Fa.num(offers.nowruzDays)} روز اعتبار',
+              '${Fa.num(offers.nowruzGb)} گیگابایت ترافیک •  ${Fa.num(offers.nowruzDays)} روز اعتبار',
           note:
               'هدیه مناسبتی نوروز همگام با ربات تلگرام؛ با یک کلیک روی همین حساب فعال می شود.',
           buttonLabel: 'دریافت اشتراک نوروزی',
@@ -2487,7 +2474,6 @@ class _GiftOfferTile extends StatelessWidget {
   }
 }
 
-/// تنها ردیف ساعت هر ثانیه بازسازی می شود، نه همه کارت های حساب.
 class _TehranClockRow extends StatefulWidget {
   const _TehranClockRow();
 

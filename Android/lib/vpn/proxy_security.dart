@@ -1,8 +1,5 @@
 import '../models/models.dart';
 
-/// Conservative warnings based on parsed profile metadata, not a statement that
-/// an unmarked connection is secure. The core's authoritative security RPC is
-/// not exposed by our standalone srun process.
 class ProxySecurity {
   const ProxySecurity._();
 

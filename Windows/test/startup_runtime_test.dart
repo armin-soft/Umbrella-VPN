@@ -81,9 +81,6 @@ void main() {
     expect(config['experimental']['clash_api']['external_ui'], isNull);
     expect(config['log']['output'], isNull);
 
-    // Normal subscriptions (<= 128 nodes, e.g. 85 `/sub/` servers) match
-    // Hiddify default `keep-top: -1`: lazy outbounds stay active without any
-    // sequential batch barrier delaying the first live server.
     final Map<String, dynamic> regular = fixture();
     for (int i = 0; i < 84; i++) {
       (regular['outbounds'] as List<dynamic>)

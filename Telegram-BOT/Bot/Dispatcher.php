@@ -22,7 +22,6 @@ private const ROUTES = [
 'user_account_menu' => [UserFlow::class, 'accountMenu'],
 'user_device_menu' => [UserFlow::class, 'deviceMenu'],
 'user_security_shield' => [UserFlow::class, 'securityShieldMenu'],
-// سازگاری با پیام های قدیمی؛ دسته امنیت دیگر نمایش داده نمی شود.
 'user_security_menu' => [UserFlow::class, 'accountMenu'],
 'user_stats_menu' => [UserFlow::class, 'statsMenu'],
 'app_download_menu' => [UserFlow::class, 'appDownloadMenu'],
@@ -33,7 +32,6 @@ private const ROUTES = [
 'گزارش مصرف' => [UserFlow::class, 'usageAnalytics'],
 'ویرایش و ثبت پروفایل' => [ProfileFlow::class, 'begin'],
 'ویرایش پروفایل' => [ProfileFlow::class, 'begin'],
-// سازگاری با پیام های قدیمی؛ بخش «اشتراک من» حذف شده است.
 'اشتراک من' => [UserFlow::class, 'subscriptionsMenu'],
 'اشتراک رایگان اول' => [SubscriptionFlow::class, 'freePlan'],
 'اشتراک نوروزی اول' => [SubscriptionFlow::class, 'nowruzPlan'],
@@ -308,9 +306,6 @@ AppBotLink::confirm($Context, $Match[1]);
 return;
 }
 
-// ── device confirmation from the app ─────────────────────────────────────
-// Handled before the channel guard and the menus: a sign-in waiting for an
-// answer must always be answerable, whatever state the bot is in.
 if (str_starts_with($Data, 'app_approve:') || str_starts_with($Data, 'app_deny:')) {
 self::answerAppChallenge($Context, $Data);
 return;
@@ -402,7 +397,6 @@ match($Data) {
 'حساب آمبرلا' => AppFlow::menu($Context),
 'برنامه آمبرلا' => AppFlow::menu($Context),
 'app_menu' => AppFlow::menu($Context),
-// Legacy shortcut: the removed information/photo screen is never reopened.
 'app_device_info' => UserFlow::deviceMenu($Context),
 'app_filter' => AppFlow::filterMenu($Context),
 'app_2fa' => AppFlow::twoStepMenu($Context),
@@ -782,8 +776,6 @@ AppFlow::notificationView($Context, (int)($Parts[1] ?? 0), (int)($Parts[2] ?? 0)
 return;
 }
 
-// Old messages may still carry these callbacks. Clear any pending upload and
-// return to the remaining device controls without reading/sending an image.
 if (str_starts_with($Data, 'app_device_card:')
 || str_starts_with($Data, 'app_device_photo:')
 || str_starts_with($Data, 'app_device_art:')) {
@@ -816,13 +808,6 @@ return;
 }
 }
 
-/**
- * Answers a pending device sign-in.
- *
- * The app polls the challenge, so the decision is written to the row first and
- * the message is then rewritten to show what happened — the same button can
- * never answer twice in different directions.
- */
 private static function answerAppChallenge(Context $Context, string $Data): void {
 $Approved = str_starts_with($Data, 'app_approve:');
 $Raw = str_starts_with($Data, 'app_approve:')
@@ -995,7 +980,6 @@ if ($Flow === 'user:ticket_subject') { UserFlow::ticketCreate($Context, $Text); 
 if ($Flow === 'user:ticket_description') { UserFlow::ticketDescriptionInput($Context, $Text); return; }
 if ($Flow === 'user:ticket_media') { UserFlow::ticketMediaInput($Context); return; }
 if ($Flow === 'user:ticket_reply_text') { UserFlow::ticketUserReplySend($Context, $Text); return; }
-// انتخاب دسته تیکت فقط با دکمه انجام می شود؛ متن فرستاده شده دوباره همان صفحه را نشان می دهد.
 if ($Flow === 'user:ticket_category') {
 if ($Has_Media) UserFlow::ticketDescriptionInput($Context, $Text);
 else UserFlow::ticketCategoryMenu($Context);

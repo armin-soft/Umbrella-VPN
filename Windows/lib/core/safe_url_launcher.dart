@@ -8,23 +8,15 @@ import '../platform/services.dart';
 import '../vpn/umbrella_core.dart';
 import 'malicious_link_guard.dart';
 
-/// بازکننده ایمن نشانی های بیرونی (سپر لینک ۲۰۲۶):
-/// هر لینک را پیش از ارسال به مرورگر از لایه های بازرسی `MaliciousLinkGuard`
-/// و کنترل محتوای فعال (`FilterSettings`) عبور می دهد و برای پیوندهای کوتاه شده
-/// (bit.ly، tinyurl، yun.ir، gir.ink و ...) مسیر تغییرجهت را پیش از باز شدن بدون
-/// دنبال کردن خودکار بازرسی می کند تا نشانی های فیشینگ، تروجانی یا مسدودشده باز نشوند.
 class SafeUrlLauncher {
   const SafeUrlLauncher._();
 
   static const int _maxRedirectHops = 4;
 
-  /// قلاب سراسری برای ثبت رویداد مسدودی در سپر امنیتی و نمایش هشدار فوری.
   static void Function(MaliciousLinkMatch match)? onThreatBlocked;
 
-  /// قلاب سراسری برای نمایش هشدار هنگام مسدود شدن لینک توسط کنترل محتوای فعال.
   static void Function(MaliciousLinkMatch match)? onContentBlocked;
 
-  /// تامین کننده تنظیمات کنترل محتوای فعال برای بازرسی پیش از باز کردن لینک ها.
   static FilterSettings? Function()? activeFilterProvider;
 
   static MaliciousLinkMatch? _inspectContentFilter(
@@ -65,7 +57,6 @@ class SafeUrlLauncher {
     );
   }
 
-  /// بازرسی کامل یک نشانی پیش از باز کردن آن (شامل بررسی ساختار + کنترل محتوا + ردیابی امن کوتاه کننده ها).
   static Future<MaliciousLinkMatch?> inspectBeforeOpen(
     Uri uri, {
     Future<Uri?> Function(Uri current)? redirectResolver,
