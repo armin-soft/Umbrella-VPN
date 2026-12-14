@@ -363,7 +363,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 icon: Icons.verified_rounded,
                 title: 'برنامه به روز است',
                 subtitle: Fa.num(
-                  'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) در کانال ${updates.channel.label} استفاده می کنید.',
+                  updates.channel == UpdateChannel.beta &&
+                          AppConfig.preRelease.isEmpty
+                      ? 'نسخه پایدار نصب شده (${AppConfig.installedVersion}) از آخرین بتای کانال ${updates.channel.label} جدیدتر است.'
+                      : 'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) در کانال ${updates.channel.label} استفاده می کنید.',
                 ),
                 trailing: Pill(
                   label: 'به روز',
@@ -758,10 +761,19 @@ class _VersionRow extends StatelessWidget {
                   runSpacing: AppMetrics.space1,
                   children: <Widget>[
                     Text(
-                      Fa.num('نسخه $version'),
+                      'نسخه',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
+                    ),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        Fa.num(version),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                      ),
                     ),
                     Pill(
                       label: preRelease ? 'بتا' : 'پایدار',
