@@ -4,7 +4,7 @@ import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/ui/widgets/telegram_channel_dialog.dart';
 
-/// اندازه‌های واقعی: موبایل کوچک، موبایل، تبلت، دسکتاپ و حالت افقی موبایل.
+/// اندازه های واقعی: موبایل کوچک، موبایل، تبلت، دسکتاپ و حالت افقی موبایل.
 const List<Size> _sizes = <Size>[
   Size(320, 640),
   Size(360, 740),
@@ -18,14 +18,14 @@ const List<Size> _sizes = <Size>[
   Size(640, 360),
 ];
 
-/// ۱۰۰٪ معمولی و ۲۰۰٪ برای بزرگ‌نمایی مرورگر و فونت بزرگ سیستم (WCAG 2.2 - 1.4.4).
+/// ۱۰۰٪ معمولی و ۲۰۰٪ برای بزرگ نمایی مرورگر و فونت بزرگ سیستم (WCAG 2.2 - 1.4.4).
 const List<double> _textScales = <double>[1.0, 2.0];
 
 const PromoAnnouncement _longPromo = PromoAnnouncement(
   enabled: true,
   version: 3,
   title:
-      'فروش ویژه تابستانه آمبرلا با پهنای باند نامحدود و پشتیبانی شبانه‌روزی برای همه کاربران',
+      'فروش ویژه تابستانه آمبرلا با پهنای باند نامحدود و پشتیبانی شبانه روزی برای همه کاربران',
   body:
       'اشتراک های پرسرعت با تخفیف استثنایی همین حالا در دسترس است. مهلت این پیشنهاد محدود است و تا پایان هفته ادامه دارد.',
   buttonText: 'فعال سازی اشتراک ویژه همین حالا',
@@ -82,7 +82,7 @@ void main() {
         );
         await tester.pump();
 
-        // هر سرریز یا همپوشانی در Flutter خطای تست می‌شود.
+        // هر سرریز یا همپوشانی در Flutter خطای تست می شود.
         expect(tester.takeException(), isNull);
 
         final Size close =

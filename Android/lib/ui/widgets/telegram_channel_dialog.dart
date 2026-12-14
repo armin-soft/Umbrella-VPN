@@ -861,6 +861,8 @@ class PromoBannerBar extends StatelessWidget {
     );
     final double thumbSize = dense ? 40 : 48;
     final bool showAction = promo.hasButton && onAction != null;
+    // متن بزرگ (بیش از ۱۳۰٪) دکمه را زیر متن می برد؛ این آستانهٔ متن است، نه breakpoint صفحه.
+    final bool largeText = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
 
     final Widget actionButton = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: dense ? 104 : 132),
@@ -974,9 +976,10 @@ class PromoBannerBar extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
-              // در عرض کم (۳۲۰px و کمتر با متن بزرگ) دکمهٔ اقدام زیر متن
-              // می‌آید تا عنوان و توضیح عرض کافی داشته باشند.
-              final bool stacked = showAction && box.maxWidth < 300;
+              // در عرض کم یا با متن بزرگ، دکمهٔ اقدام زیر متن قرار می گیرد
+              // تا عنوان و توضیح عرض کافی داشته باشند (بازچینی برای WCAG 1.4.4).
+              final bool stacked =
+                  showAction && (box.maxWidth < 300 || largeText);
               final Widget thumb = _PromoThumbnail(
                 bytes: imageBytes,
                 size: thumbSize,
