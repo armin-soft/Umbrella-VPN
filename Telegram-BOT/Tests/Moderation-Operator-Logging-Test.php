@@ -103,7 +103,7 @@ $WebhookSource = file_get_contents(dirname(__DIR__) . '/Core/Telegram/Webhook.ph
 $CliGuard = strpos($IndexSource, "if (PHP_SAPI === 'cli') {");
 $SyncCommand = strpos($IndexSource, "if (\$Command === 'syncwebhook') {");
 $SyncCall = strpos($IndexSource, '\\Webhook::syncFromCli();');
-$CliEnd = $CliGuard === false ? false : strpos($IndexSource, "\n}\n\n// وبهوک", $CliGuard);
+$CliEnd = $CliGuard === false ? false : strpos($IndexSource, "\n}\n\ntry {", $CliGuard);
 check(
 $CliGuard !== false && $SyncCommand !== false && $SyncCall !== false && $CliEnd !== false
 && $SyncCommand > $CliGuard && $SyncCall > $SyncCommand && $SyncCall < $CliEnd

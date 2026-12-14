@@ -15,7 +15,7 @@ check(AppDeviceLimit::setMaxDevices(42, 999) === 99, 'upper bound is 99');
 check(AppDeviceLimit::setMaxDevices(42, 0) === 1, 'lower bound is 1');
 check(AppDeviceLimit::maxDevices(0) === 1, 'unlinked accounts remain restricted');
 $admin = (string)file_get_contents(__DIR__ . '/../Bot/Admin.php');
-$part = substr($admin, strpos($admin, 'public static function deviceLimitTarget'), strpos($admin, '/** Third step: persist', strpos($admin, 'public static function deviceLimitTarget')) - strpos($admin, 'public static function deviceLimitTarget'));
+$part = substr($admin, strpos($admin, 'public static function deviceLimitTarget'), strpos($admin, 'public static function deviceLimitSet(', strpos($admin, 'public static function deviceLimitTarget')) - strpos($admin, 'public static function deviceLimitTarget'));
 check(!str_contains($part, "'device_limit_set_"), 'numeric input presents no preset buttons');
 check(str_contains($part, 'Helper::toEnglish($Text)'), 'Persian digits are normalized');
 check(str_contains($part, '(int)$Number > 99'), 'out-of-range input is rejected');
