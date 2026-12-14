@@ -4229,6 +4229,7 @@ List<String> _rowOverflowReport(WidgetTester tester, String pageName) {
     final double width = (box.size.width as num).toDouble();
     double maxRight = 0;
     box.visitChildren((dynamic c) {
+      if (c.hasSize != true) return;
       final double cw = (c.size.width as num).toDouble();
       final double dx = ((c.parentData as dynamic).offset.dx as num).toDouble();
       if (dx + cw > maxRight) maxRight = dx + cw;
