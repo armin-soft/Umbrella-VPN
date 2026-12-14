@@ -1551,10 +1551,10 @@ class _CategoryNavTile extends StatelessWidget {
           horizontal: AppMetrics.space5,
           vertical: AppMetrics.space4,
         ),
-        child: LayoutBuilder(
-          builder: (BuildContext ctx, BoxConstraints c) {
+        child: Builder(
+          builder: (BuildContext ctx) {
             final double textScale = MediaQuery.textScalerOf(ctx).scale(1).clamp(1.0, 2.0).toDouble();
-            final bool stackBadge = badge != null && c.maxWidth / textScale < 300;
+            final bool stackBadge = badge != null && MediaQuery.sizeOf(ctx).width / textScale < 360;
             final Widget? badgeWidget = badge == null
                 ? null
                 : Pill(

@@ -617,10 +617,8 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        // در عرض کم یا متن بزرگ، نشان/کلید زیر عنوان می آید تا سرریز نشود.
-        final bool stackTrailing = trailing != null && constraints.maxWidth / scale < 300;
+    // در عرض کم یا متن بزرگ، نشان/کلید زیر عنوان می آید تا سرریز نشود.
+    final bool stackTrailing = trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
         final Widget titleRow = Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
@@ -680,8 +678,6 @@ class SectionHeader extends StatelessWidget {
             Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
           ],
         );
-      },
-    );
   }
 }
 
