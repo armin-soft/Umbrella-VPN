@@ -690,13 +690,15 @@ class Pill extends StatelessWidget {
             ),
             const SizedBox(width: AppMetrics.space1),
           ],
-          Text(
-            Fa.num(label),
-            style: TextStyle(
-              fontSize: dense ? AppMetrics.fontCaption : AppMetrics.fontSmall,
-              fontWeight: FontWeight.w700,
-              color: tone,
-              fontFamily: AppTheme.fontFamily,
+          Flexible(
+            child: Text(
+              Fa.num(label),
+              style: TextStyle(
+                fontSize: dense ? AppMetrics.fontCaption : AppMetrics.fontSmall,
+                fontWeight: FontWeight.w700,
+                color: tone,
+                fontFamily: AppTheme.fontFamily,
+              ),
             ),
           ),
         ],
