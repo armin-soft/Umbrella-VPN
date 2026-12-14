@@ -909,6 +909,8 @@ class PromoBannerBar extends StatelessWidget {
                     Text(
                       titleText,
                       softWrap: true,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: (dense
                               ? theme.textTheme.labelLarge
                               : theme.textTheme.titleSmall)
@@ -922,6 +924,8 @@ class PromoBannerBar extends StatelessWidget {
                       Text(
                         bodyText,
                         softWrap: true,
+                        maxLines: dense ? 2 : 3,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.textSecondary,
                           fontSize: dense ? AppMetrics.fontMicro : null,
@@ -947,7 +951,7 @@ class PromoBannerBar extends StatelessWidget {
                         horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
                         vertical: AppMetrics.space1,
                       ),
-                      minimumSize: Size(0, dense ? 30 : 34),
+                      minimumSize: const Size(0, 44),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
                       ),
@@ -976,7 +980,7 @@ class PromoBannerBar extends StatelessWidget {
                   key: const Key('promo_banner_dismiss_button'),
                   tooltip: 'بستن اعلان',
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                   padding: EdgeInsets.zero,
                   onPressed: withUiClick(context, onDismiss),
                   icon: Icon(
