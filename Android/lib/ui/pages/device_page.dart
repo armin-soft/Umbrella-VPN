@@ -538,9 +538,14 @@ class _DevicePageState extends State<DevicePage> {
 
     return DefaultTabController(
       length: _DeviceSection.values.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final bool compactHeight = constraints.maxHeight <
+              560 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          final Widget headerBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
           Padding(
             padding: pagePad,
             child: PageHeader(
@@ -634,6 +639,15 @@ class _DevicePageState extends State<DevicePage> {
               },
             ),
           ),
+          ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (compactHeight)
+                Flexible(child: SingleChildScrollView(child: headerBlock))
+              else
+                headerBlock,
           Expanded(
             child: Padding(
               padding: bodyPad,
@@ -677,7 +691,9 @@ class _DevicePageState extends State<DevicePage> {
               ),
             ),
           ),
-        ],
+          ],
+          );
+        },
       ),
     );
   }

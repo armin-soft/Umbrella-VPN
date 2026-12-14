@@ -763,7 +763,7 @@ class _ConnectPageState extends State<ConnectPage> {
         );
 
         if (landscapeSplit) {
-          return Padding(
+          return heightFloorScroll(context, outer, Padding(
             padding: pagePad,
             child: GlassCard(
               radius: AppMetrics.radiusXl,
@@ -834,10 +834,10 @@ class _ConnectPageState extends State<ConnectPage> {
                 ],
               ),
             ),
-          );
+          ));
         }
 
-        return Padding(
+        return heightFloorScroll(context, outer, Padding(
           padding: pagePad,
           child: GlassCard(
             radius: compactCard ? AppMetrics.radiusXl : AppMetrics.radiusHuge,
@@ -924,7 +924,7 @@ class _ConnectPageState extends State<ConnectPage> {
               ],
             ),
           ),
-        );
+        ));
       },
     );
   }

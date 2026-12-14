@@ -660,24 +660,23 @@ class _ChannelOptionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppMetrics.space2,
+                        runSpacing: AppMetrics.space1,
                         children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              Fa.num('کانال ${channel.label}'),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: colors.textPrimary,
-                                  ),
-                            ),
+                          Text(
+                            Fa.num('کانال ${channel.label}'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: colors.textPrimary,
+                                ),
                           ),
-                          if (selected) ...<Widget>[
-                            const SizedBox(width: AppMetrics.space2),
+                          if (selected)
                             Pill(label: 'فعال', color: accent, dense: true),
-                          ],
                         ],
                       ),
                       const SizedBox(height: AppMetrics.space1),

@@ -409,7 +409,7 @@ class _LogsPageState extends State<LogsPage> {
       child: LayoutBuilder(builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
         final compactHeight = constraints.maxHeight < 500 * scale;
-        return Column(
+        return heightFloorScroll(context, constraints, Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (compactHeight)
@@ -628,7 +628,7 @@ class _LogsPageState extends State<LogsPage> {
                 ),
           ),
         ],
-        );
+        ));
       }),
     );
   }
