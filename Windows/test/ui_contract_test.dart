@@ -130,7 +130,7 @@ void main() {
 
     test('هنگام سبز شدن، تونل سالم با یک سنجش تنها کشته نمی شود', () {
       final String controller = read('lib/vpn/vpn_controller.dart');
-      expect(controller.contains('اگر آی پی خوانده نشد، این هیچ چیزی را'), isTrue);
+      expect(controller.contains('if (geo.ip.isEmpty) {'), isTrue);
       expect(controller.contains('_tunnelFlowsNow'), isTrue);
     });
 
@@ -1235,7 +1235,7 @@ void main() {
       final String gateway = read('../Telegram-BOT/Core/App/App-Gateway.php');
       expect(gateway.contains('Database::getInstance()->transaction'), isTrue);
       expect(gateway.contains('FOR UPDATE'), isTrue);
-      expect(gateway.contains('queued revoke warning is stale after re-approval'), isTrue);
+      expect(gateway.contains("str_contains(\$Notice, 'مجوز این دستگاه لغو شد')"), isTrue);
     });
 
     test('۷. زیر پیام حساب آمبرلا منوی اصلی ناخواسته قرار نمی گیرد', () {

@@ -291,7 +291,7 @@ void main() {
         isNot(contains(RegExp(r'/T\s+/IM\s+UmbrellaVPN\.exe'))),
       );
       expect(iss, contains('/F /IM UmbrellaVPN.exe'));
-      expect(iss, contains('/SILENT'));
+      expect(iss, contains('{param:RelaunchAfterUpdate|0}'));
       expect(iss, contains('runascurrentuser'));
 
       final String ops =
