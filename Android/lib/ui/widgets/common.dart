@@ -644,7 +644,7 @@ class SectionHeader extends StatelessWidget {
         ),
         if (trailing != null) ...<Widget>[
           const SizedBox(width: AppMetrics.space3),
-          trailing!,
+          Flexible(child: trailing!),
         ],
       ],
     );

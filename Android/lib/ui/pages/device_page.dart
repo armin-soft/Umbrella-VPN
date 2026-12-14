@@ -798,17 +798,18 @@ class _MemoryAndStorageCard extends StatelessWidget {
             ),
           ),
           const Divider(height: AppMetrics.space5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppMetrics.space2,
+            runSpacing: AppMetrics.space1,
             children: <Widget>[
-              Flexible(
-                child: Text(
-                  'فضای ذخیره سازی دستگاه',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
+              Text(
+                'فضای ذخیره سازی دستگاه',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
               Text(
                 hasDisk ? Fa.percent(diskPct) : 'در حال بررسی',
