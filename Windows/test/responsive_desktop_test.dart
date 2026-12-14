@@ -129,8 +129,18 @@ void main() {
     expect(WindowService.fitWindowToWorkArea(const Size(1280, 820), null).initial, const Size(1280, 820));
   });
 
-  for (final size in <Size>[const Size(800, 480), const Size(1120, 720), const Size(1920, 1080)]) {
-    for (final textScale in <double>[1.0, 1.25]) {
+  // اندازه‌های دسکتاپ: کمینهٔ پنجرهٔ ویندوز (۱۰۸۰×۷۰۰)، نمایشگرهای رایج ۱۳۶۶ تا ۲۵۶۰ و متن ۲۰۰٪.
+  for (final size in <Size>[
+    const Size(800, 480),
+    const Size(1080, 700),
+    const Size(1120, 720),
+    const Size(1280, 720),
+    const Size(1366, 768),
+    const Size(1440, 900),
+    const Size(1920, 1080),
+    const Size(2560, 1440),
+  ]) {
+    for (final textScale in <double>[1.0, 1.25, 2.0]) {
       testWidgets('desktop screens at $size, text $textScale', (tester) async {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));

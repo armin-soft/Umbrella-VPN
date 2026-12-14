@@ -35,6 +35,7 @@ import 'package:umbrella_vpn/ui/pages/landing_page.dart';
 import 'package:umbrella_vpn/ui/pages/login_page.dart';
 import 'package:umbrella_vpn/ui/pages/logs_page.dart';
 import 'package:umbrella_vpn/ui/pages/connect_page.dart';
+import 'package:umbrella_vpn/ui/pages/connection_page.dart';
 import 'package:umbrella_vpn/ui/pages/settings_page.dart';
 import 'package:umbrella_vpn/ui/pages/updates_page.dart';
 import 'package:umbrella_vpn/ui/shell/app_shell.dart';
@@ -4074,6 +4075,147 @@ void main() {
       expect(methodKt.contains('proxyAuthenticator'), isTrue);
       expect(methodKt.contains('Credentials.basic(proxyUser, proxyPassword)'), isTrue);
     });
+  });
+
+  group('Responsive full-app matrix (Android)', () {
+    // گوشی‌های رایج اندروید (dp) و تبلت/تاشو باز و صفحهٔ بزرگ؛ عمودی و افقی.
+    const List<Size> sizes = <Size>[
+      Size(320, 568),
+      Size(360, 640),
+      Size(360, 780),
+      Size(375, 667),
+      Size(390, 844),
+      Size(412, 915),
+      Size(430, 932),
+      Size(640, 360),
+      Size(844, 390),
+      Size(915, 412),
+      Size(600, 960),
+      Size(768, 1024),
+      Size(800, 1280),
+      Size(820, 1180),
+      Size(1024, 1366),
+      Size(1280, 800),
+      Size(1366, 1024),
+      Size(1920, 1080),
+    ];
+    for (final Size size in sizes) {
+      for (final double scale in <double>[1.0, 2.0]) {
+        testWidgets(
+          'همه صفحه های اندروید در ${size.width.toInt()}×${size.height.toInt()} با متن ${(scale * 100).toInt()}٪ بدون خطای چیدمان',
+          (WidgetTester tester) async {
+            await tester.binding.setSurfaceSize(size);
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+            await tester.runAsync(() async {
+              SharedPreferences.setMockInitialValues(<String, Object>{});
+              await LocalStore.instance.init();
+            });
+            addTearDown(AppLogger.instance.clear);
+
+            final _ImmediateConnectNative native = _ImmediateConnectNative();
+            final _TestProvisioner provisioner =
+                _TestProvisioner('/tmp/umbrella_android_matrix');
+            await provisioner.init(native);
+            final _FakeSound sound = _FakeSound();
+            final VpnController vpn = VpnController(
+              native: native,
+              ipService: _FakeIpService(),
+              sound: sound,
+              tray: TrayService(native),
+              provisioner: provisioner,
+              settings: const AppSettings(),
+            );
+            final SettingsController settings = SettingsController(
+              native: native,
+              sound: sound,
+              window: _FakeWindow(),
+            );
+            final GatewayClient gateway = GatewayClient(
+              client: MockClient((http.Request _) async => http.Response('{"ok":false}', 200)),
+              enableNativeTransport: false,
+            );
+            final _ConnectSignedAuth auth = _ConnectSignedAuth(
+              native: native,
+              gateway: gateway,
+              store: LocalStore.instance,
+            );
+            final SubscriptionController subs = SubscriptionController(
+              vpn: vpn,
+              auth: auth,
+              client: MockClient((http.Request _) async => http.Response('[]', 200)),
+            );
+            final UpdateController updates = UpdateController(
+              native,
+              service: UpdateService(
+                client: MockClient((http.Request _) async => http.Response('[]', 200)),
+                preferredAbi: 'arm64-v8a',
+              ),
+            );
+            final ToastController toasts = ToastController();
+
+            final List<Widget> pages = <Widget>[
+              const AboutPage(),
+              const AccountPage(),
+              const ConnectPage(),
+              const ConnectionPage(),
+              const DevicePage(),
+              ExitPage(onExit: () async {}),
+              LandingPage(onStart: () {}),
+              const LoginPage(),
+              const LogsPage(),
+              const SettingsPage(),
+              const UpdatesPage(),
+            ];
+            final List<String> problems = <String>[];
+            for (final Widget page in pages) {
+              await tester.pumpWidget(
+                MultiProvider(
+                  providers: [
+                    Provider<NativeBridge>.value(value: native),
+                    Provider<SoundService>.value(value: sound),
+                    ChangeNotifierProvider<SettingsController>.value(value: settings),
+                    ChangeNotifierProvider<AuthController>.value(value: auth),
+                    ChangeNotifierProvider<SubscriptionController>.value(value: subs),
+                    ChangeNotifierProvider<VpnController>.value(value: vpn),
+                    ChangeNotifierProvider<UpdateController>.value(value: updates),
+                    ChangeNotifierProvider<ToastController>.value(value: toasts),
+                  ],
+                  child: MaterialApp(
+                    theme: AppTheme.dark(),
+                    builder: (BuildContext context, Widget? child) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        size: size,
+                        textScaler: TextScaler.linear(scale),
+                      ),
+                      child: Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: child!,
+                      ),
+                    ),
+                    home: Scaffold(body: page),
+                  ),
+                ),
+              );
+              await tester.pump();
+              final Object? problem = tester.takeException();
+              if (problem != null) {
+                problems.add('${page.runtimeType}: $problem');
+              }
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 10));
+            toasts.dispose();
+            updates.dispose();
+            subs.dispose();
+            auth.dispose();
+            settings.dispose();
+            vpn.dispose();
+            gateway.close();
+            expect(problems, isEmpty, reason: problems.join('\n'));
+          },
+        );
+      }
+    }
   });
 }
 
