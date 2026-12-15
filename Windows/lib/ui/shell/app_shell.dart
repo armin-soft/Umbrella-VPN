@@ -52,6 +52,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Timer? _telegramInitTimer;
   Timer? _telegramPeriodicTimer;
   Timer? _occasionTimer;
+  Timer? _occasionStartTimer;
   Occasion? _occasionToday;
   AuthController? _boundAuth;
 
@@ -81,7 +82,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _occasionTimer = Timer.periodic(const Duration(minutes: 20), (_) {
       unawaited(_refreshOccasion());
     });
-    Timer(const Duration(seconds: 3), () => unawaited(_refreshOccasion()));
+    _occasionStartTimer = Timer(
+      const Duration(seconds: 3),
+      () => unawaited(_refreshOccasion()),
+    );
     _telegramPeriodicTimer = Timer.periodic(const Duration(hours: 6), (_) {
       unawaited(_maybeShowTelegramChannelPrompt());
     });
@@ -141,6 +145,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _telegramInitTimer?.cancel();
     _telegramPeriodicTimer?.cancel();
     _occasionTimer?.cancel();
+    _occasionStartTimer?.cancel();
     super.dispose();
   }
 
