@@ -427,12 +427,14 @@ class _OccasionEffectPainter extends CustomPainter {
       } else if (effect == OccasionEffect.sparks) {
         canvas.drawCircle(Offset(x, y), radius * 0.6, glow);
       } else if (effect == OccasionEffect.pomegranate) {
-        // Pomegranate seed: a small translucent ruby with a light glint.
-        canvas.drawCircle(Offset(x, y), radius * 0.9, fill);
-        canvas.drawCircle(
-          Offset(x - radius * 0.3, y - radius * 0.3),
-          radius * 0.25,
-          Paint()..color = Colors.white.withValues(alpha: opacity * 0.6),
+        // Most particles are arils; every sixth is a whole small fruit with a crown.
+        _paintPomegranate(
+          canvas,
+          Offset(x, y),
+          radius,
+          color,
+          math.max(opacity, 0.6),
+          whole: i % 6 == 0,
         );
       } else if (effect == OccasionEffect.grass) {
         final double blade = 8 + radius * 3;
@@ -453,6 +455,37 @@ class _OccasionEffectPainter extends CustomPainter {
         );
         canvas.restore();
       }
+    }
+  }
+
+  void _paintPomegranate(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Color color,
+    double alpha, {
+    required bool whole,
+  }) {
+    final double r = whole ? radius * 2.4 : radius * 1.7;
+    final Paint body = Paint()..color = color.withValues(alpha: alpha);
+    final Paint edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = const Color(0xFF4A0010).withValues(alpha: alpha);
+    final Paint glint = Paint()..color = Colors.white.withValues(alpha: alpha * 0.75);
+    canvas.drawCircle(center, r, body);
+    canvas.drawCircle(center, r, edge);
+    canvas.drawCircle(center + Offset(-r * 0.35, -r * 0.35), r * 0.28, glint);
+    if (whole) {
+      final Path crown = Path()
+        ..moveTo(center.dx - r * 0.5, center.dy - r * 0.8)
+        ..lineTo(center.dx - r * 0.25, center.dy - r * 1.4)
+        ..lineTo(center.dx, center.dy - r * 0.95)
+        ..lineTo(center.dx + r * 0.25, center.dy - r * 1.4)
+        ..lineTo(center.dx + r * 0.5, center.dy - r * 0.8)
+        ..close();
+      canvas.drawPath(crown, body);
+      canvas.drawPath(crown, edge);
     }
   }
 
