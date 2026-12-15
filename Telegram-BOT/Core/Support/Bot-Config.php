@@ -8,7 +8,6 @@ require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
 final class BotConfig {
 public const KEY_VERSION = 'Robot_Version';
-public const KEY_EMERGENCY_SHOW = 'Emergency_Show';
 public const KEY_EMERGENCY_URL = 'Emergency_URL';
 public const KEY_NOWRUZ_MENU = 'Nowruz_Menu_Enabled';
 
@@ -23,13 +22,9 @@ $Stored = trim((string)Repository::getSetting(self::KEY_VERSION, ''));
 return $Stored !== '' ? $Stored : trim(Environment::getRobotVersion());
 }
 
+// The emergency toggle was removed from the bot, so only the environment setting
+// decides. A stale stored value must not keep the feature on.
 public static function showEmergency(): bool {
-$Stored = Repository::getSetting(self::KEY_EMERGENCY_SHOW, null);
-
-if ($Stored !== null && trim((string)$Stored) !== '') {
-return trim((string)$Stored) !== '0';
-}
-
 return Environment::showEmergencyConfig();
 }
 
@@ -41,10 +36,6 @@ return $Stored !== '' ? $Stored : Environment::getEmergencyConfigUrl();
 
 public static function setRobotVersion(string $Version): void {
 Repository::setSetting(self::KEY_VERSION, trim($Version));
-}
-
-public static function setShowEmergency(bool $Show): void {
-Repository::setSetting(self::KEY_EMERGENCY_SHOW, $Show ? '1' : '0');
 }
 
 public static function setEmergencyUrl(string $Url): void {
