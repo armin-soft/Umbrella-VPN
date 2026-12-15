@@ -957,13 +957,20 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
-/// Which precipitation effect an occasion uses on its exact day.
+/// Which falling effect an occasion uses on its exact day.
 enum OccasionEffect {
   snow,
-  rain;
+  rain,
+  petals,
+  leaves,
+  sparks,
+  grass;
 
   static OccasionEffect fromName(String value) {
-    return value == 'snow' ? OccasionEffect.snow : OccasionEffect.rain;
+    for (final OccasionEffect effect in values) {
+      if (effect.name == value) return effect;
+    }
+    return OccasionEffect.rain;
   }
 }
 

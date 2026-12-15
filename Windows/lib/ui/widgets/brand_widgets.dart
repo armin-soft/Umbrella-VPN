@@ -314,14 +314,14 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
       return const SizedBox.shrink();
     }
     final Occasion occasion = widget.occasion;
-    final bool snow = occasion.effect == OccasionEffect.snow;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
     return IgnorePointer(
       child: RepaintBoundary(
         child: CustomPaint(
           painter: _OccasionEffectPainter(
             progress: _progress,
-            snow: snow,
-            color: snow ? Colors.white : Color(occasion.tint),
+            effect: occasion.effect,
+            colors: _occasionColors(occasion.effect, dark),
             seed: occasion.id.length * 97 + occasion.month * 31 + occasion.day,
           ),
         ),
@@ -330,31 +330,62 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
   }
 }
 
+/// Colours chosen for each effect so it stays visible on dark and light themes.
+List<Color> _occasionColors(OccasionEffect effect, bool dark) {
+  switch (effect) {
+    case OccasionEffect.snow:
+      return dark
+          ? const <Color>[Colors.white]
+          : const <Color>[Color(0xFF5B7083)];
+    case OccasionEffect.rain:
+      return dark
+          ? const <Color>[Color(0xFFB3E5FC)]
+          : const <Color>[Color(0xFF1565C0)];
+    case OccasionEffect.sparks:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFFF176)]
+          : const <Color>[Color(0xFFE65100), Color(0xFFF9A825)];
+    case OccasionEffect.petals:
+      return dark
+          ? const <Color>[Color(0xFFF8BBD0), Color(0xFFFFFFFF)]
+          : const <Color>[Color(0xFFD81B60), Color(0xFFF48FB1)];
+    case OccasionEffect.leaves:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF8A65)]
+          : const <Color>[Color(0xFFBF360C), Color(0xFF8D6E63)];
+    case OccasionEffect.grass:
+      return dark
+          ? const <Color>[Color(0xFFA5D6A7), Color(0xFF81C784)]
+          : const <Color>[Color(0xFF2E7D32), Color(0xFF66BB6A)];
+  }
+}
+
 class _OccasionEffectPainter extends CustomPainter {
   _OccasionEffectPainter({
     required this.progress,
-    required this.snow,
-    required this.color,
+    required this.effect,
+    required this.colors,
     required this.seed,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
-  final bool snow;
-  final Color color;
+  final OccasionEffect effect;
+  final List<Color> colors;
   final int seed;
 
   static const int _particles = 46;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    if (size.isEmpty || colors.isEmpty) return;
     final double t = progress.value;
     final math.Random random = math.Random(seed);
-    final Paint flake = Paint()..color = color;
-    final Paint drop = Paint()
-      ..color = color
-      ..strokeWidth = 1.2
+    final Paint fill = Paint();
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
+    final Paint glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
     for (int i = 0; i < _particles; i++) {
       final double startX = random.nextDouble();
       final double phase = random.nextDouble();
@@ -362,29 +393,59 @@ class _OccasionEffectPainter extends CustomPainter {
       final double radius = 1.4 + random.nextDouble() * 2.4;
       final double opacity = 0.35 + random.nextDouble() * 0.5;
       final double sway = (random.nextDouble() - 0.5) * 0.06;
+      final double spin = random.nextDouble() * math.pi;
       final double fall = (phase + falls * t) % 1.0;
-      final double y = fall * (size.height + 40) - 20;
+      final double travel = size.height + 40;
+      // Sparks rise from the fire; everything else falls.
+      final double y = effect == OccasionEffect.sparks
+          ? size.height + 20 - fall * travel
+          : fall * travel - 20;
       final double x = startX * size.width +
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
-      if (snow) {
-        flake.color = color.withValues(alpha: opacity);
-        canvas.drawCircle(Offset(x, y), radius, flake);
-      } else {
+      final Color color = colors[i % colors.length].withValues(alpha: opacity);
+      fill.color = color;
+      line.color = color;
+      glow.color = color;
+      if (effect == OccasionEffect.snow) {
+        canvas.drawCircle(Offset(x, y), radius, fill);
+      } else if (effect == OccasionEffect.rain) {
         final double length = 10 + radius * 4;
-        drop.color = color.withValues(alpha: opacity * 0.6);
+        line
+          ..strokeWidth = 1.2
+          ..color = color.withValues(alpha: opacity * 0.6);
         canvas.drawLine(
           Offset(x, y),
           Offset(x - length * 0.25, y + length),
-          drop,
+          line,
         );
+      } else if (effect == OccasionEffect.sparks) {
+        canvas.drawCircle(Offset(x, y), radius * 0.6, glow);
+      } else if (effect == OccasionEffect.grass) {
+        final double blade = 8 + radius * 3;
+        line.strokeWidth = 1.6;
+        canvas.drawLine(Offset(x, y), Offset(x + blade * 0.2, y - blade), line);
+      } else {
+        final bool petal = effect == OccasionEffect.petals;
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(spin + (phase + t) * 2 * math.pi);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: petal ? radius * 1.5 : radius * 2.2,
+            height: petal ? radius * 2.2 : radius * 1.1,
+          ),
+          fill,
+        );
+        canvas.restore();
       }
     }
   }
 
   @override
   bool shouldRepaint(covariant _OccasionEffectPainter oldDelegate) {
-    return oldDelegate.snow != snow ||
-        oldDelegate.color != color ||
+    return oldDelegate.effect != effect ||
+        oldDelegate.colors != colors ||
         oldDelegate.seed != seed;
   }
 }

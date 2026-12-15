@@ -35,7 +35,7 @@
       "rule": "chaharshanbe_suri",
       "icon": "local_fire_department",
       "tint": "#EF6C00",
-      "effect": "rain"
+      "effect": "sparks"
     },
     {
       "id": "nowruz",
@@ -47,7 +47,7 @@
       "day": 1,
       "icon": "spa",
       "tint": "#2E7D32",
-      "effect": "rain"
+      "effect": "petals"
     },
     {
       "id": "sizdah_bedar",
@@ -59,7 +59,7 @@
       "day": 13,
       "icon": "forest",
       "tint": "#558B2F",
-      "effect": "rain"
+      "effect": "grass"
     },
     {
       "id": "mehregan",
@@ -71,7 +71,7 @@
       "day": 10,
       "icon": "favorite",
       "tint": "#AD1457",
-      "effect": "rain"
+      "effect": "leaves"
     }
   ]
 }
