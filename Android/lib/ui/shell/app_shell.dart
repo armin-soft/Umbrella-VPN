@@ -22,6 +22,7 @@ import '../pages/logs_page.dart';
 import '../pages/settings_page.dart';
 import '../pages/updates_page.dart';
 import '../widgets/common.dart';
+import '../widgets/occasion_effects.dart';
 import '../widgets/share_app_dialog.dart';
 import '../widgets/shell_widgets.dart';
 import '../widgets/telegram_channel_dialog.dart';
@@ -49,6 +50,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _telegramPromptOpen = false;
   Timer? _telegramInitTimer;
   Timer? _telegramPeriodicTimer;
+  Timer? _occasionTimer;
+  Occasion? _occasionToday;
   AuthController? _boundAuth;
 
   static const List<NavDestination> _destinations = <NavDestination>[
@@ -74,6 +77,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _telegramPeriodicTimer = Timer.periodic(const Duration(hours: 6), (_) {
       unawaited(_maybeShowTelegramChannelPrompt());
     });
+    _occasionToday = OccasionService.instance.activeAt(DateTime.now());
+    _occasionTimer = Timer.periodic(const Duration(minutes: 20), (_) {
+      unawaited(_refreshOccasion());
+    });
+    Timer(const Duration(seconds: 3), () => unawaited(_refreshOccasion()));
   }
 
   @override
@@ -128,6 +136,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _telegramInitTimer?.cancel();
     _telegramPeriodicTimer?.cancel();
+    _occasionTimer?.cancel();
     super.dispose();
   }
 
@@ -219,6 +228,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Updates today's occasion and sends its notice once per exact day.
+  Future<void> _refreshOccasion() async {
+    if (!mounted) return;
+    final DateTime now = DateTime.now();
+    final Occasion? today = OccasionService.instance.activeAt(now);
+    if (today?.id != _occasionToday?.id) {
+      setState(() => _occasionToday = today);
+    }
+    final Occasion? due = await OccasionService.instance.takeDueNotice(now);
+    if (due == null || !mounted) return;
+    final TrayService? tray = context.maybeRead<TrayService>();
+    await tray?.balloon(due.notice, due.subtitle);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final bool visible = AppShell.isLifecycleVisible(state);
@@ -236,6 +259,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       _triggerAutoSync(force: _index == 2);
+      unawaited(_refreshOccasion());
       final AuthController? auth = context.maybeRead<AuthController>();
       if (auth != null) {
         unawaited(auth.syncAnnouncement());
@@ -430,6 +454,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       (UpdateController u) => u.available != null,
     );
     final SettingsController settings = context.read<SettingsController>();
+    final bool occasionEffects = context.select<SettingsController, bool>(
+      (SettingsController s) => s.settings.occasionEffects,
+    );
     final UmbrellaColors colors = context.colors;
     final Size viewport = MediaQuery.sizeOf(context);
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
@@ -471,6 +498,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         : MenuPageBackdrop(
                             child: _buildActivePage(_index),
                           ),
+                  ),
+                if (_occasionToday != null && occasionEffects)
+                  Positioned.fill(
+                    child: OccasionEffectLayer(occasion: _occasionToday!),
                   ),
               ],
             ),

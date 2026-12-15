@@ -580,7 +580,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.auto_awesome_rounded,
               title: 'جلوه مناسبت ها',
-              subtitle: 'نمایش المان های تصویری مناسبتی در صفحه اتصال',
+              subtitle: 'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
               value: cfg.occasionEffects,
               onChanged: settings.setOccasionEffects,
             ),

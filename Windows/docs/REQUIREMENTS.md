@@ -32,7 +32,7 @@
 | ۴۲ | آزمون خودکار خواندن اشتراک و پروفایل | انجام شده | `test/subscription_parsing_test.dart`، `test/account_model_test.dart` |
 | ۳۱ | گرفتن کشور و شهر پیش از اتصال | انجام شده | `lib/platform/services.dart` (`IpService`)، `vpn.bootstrap` |
 | ۳۲ | بررسی خودکار آی پی اتصال | انجام شده | `IpService`، `VpnController.refreshIp`، `tunnelVerified` |
-| ۳۳ | مناسبت ها و جلوه ها | انجام شده | `assets/data/occasions.json`، `lib/platform/services.dart` (`OccasionService`)، `OccasionBanner` |
+| ۳۳ | مناسبت ها و جلوه ها | انجام شده | روز دقیق هر مناسبت (`assets/data/occasions.json`، `OccasionService.occursOn`)، اعلان یک‌بار در همان روز از طریق `TrayService.balloon`، بارش برف/باران تصویری روی صفحه‌ها (`OccasionEffectLayer`) بدون کارت بنر |
 | ۳۴ | ورود با شماره و تشخیص اپراتور با لوگو | انجام شده | `lib/core/utils.dart` (`IranPhone`)، `lib/ui/pages/login_page.dart`، `OperatorBadge` |
 | ۳۵ | پیامک و تایید تلگرام | انجام شده | `lib/state/auth_controller.dart`، `lib/ui/pages/login_page.dart` |
 | ۳۶ | تایید دومرحله ای و پروفایل ربات | سمت کلاینت انجام شده، منطق ربات سمت سرور | `AuthController` (مرحله `awaitingTelegram`)، پوشه `Telegram-BOT` |

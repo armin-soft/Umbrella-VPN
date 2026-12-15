@@ -9,12 +9,10 @@ import '../../models/models.dart';
 import '../../platform/services.dart';
 import '../../state/auth_controller.dart';
 import '../../state/security_controller.dart';
-import '../../state/settings_controller.dart';
 import '../../state/subscription_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
-import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
@@ -262,7 +260,6 @@ class _ConnectPageState extends State<ConnectPage> {
   Widget build(BuildContext context) {
     final VpnController vpn = context.watch<VpnController>();
     final AuthController auth = context.watch<AuthController>();
-    final SettingsController settings = context.watch<SettingsController>();
     final SubscriptionController subs = context.watch<SubscriptionController>();
     final SecurityScannerController? security =
         context.maybeWatch<SecurityScannerController>();
@@ -285,7 +282,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final String countryName = CountryNames.fa(flagCode);
     final bool hasAccessBanner = !account.canConnect;
     final bool hasSecurityBlock = security?.hasThreats ?? false;
-    final bool hasOccasionBanner = OccasionService.instance.active != null;
     final List<PromoAnnouncement> promoBanners = auth.promoBannerQueue();
 
     return LayoutBuilder(
@@ -493,14 +489,6 @@ class _ConnectPageState extends State<ConnectPage> {
                   updates: updates,
                   info: availableUpdate,
                   dense: phoneSized || landscapeSplit,
-                ),
-              ),
-            if (hasOccasionBanner && !landscapeSplit)
-              Padding(
-                padding: const EdgeInsets.only(top: AppMetrics.space2),
-                child: OccasionBanner(
-                  occasion: OccasionService.instance.active,
-                  enabled: settings.settings.occasionEffects,
                 ),
               ),
             for (final PromoAnnouncement promo in landscapeSplit

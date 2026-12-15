@@ -9,12 +9,10 @@ import '../../models/models.dart';
 import '../../platform/services.dart';
 import '../../state/auth_controller.dart';
 import '../../state/security_controller.dart';
-import '../../state/settings_controller.dart';
 import '../../state/subscription_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
-import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
@@ -264,7 +262,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final AuthController auth = context.watch<AuthController>();
     final SecurityScannerController? security =
         context.maybeWatch<SecurityScannerController>();
-    final SettingsController settings = context.watch<SettingsController>();
     final SubscriptionController subs = context.watch<SubscriptionController>();
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
@@ -433,15 +430,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           child: _UpdateBanner(
                             updates: updates,
                             info: availableUpdate,
-                          ),
-                        ),
-                      if (OccasionService.instance.active != null)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(top: AppMetrics.space3),
-                          child: OccasionBanner(
-                            occasion: OccasionService.instance.active,
-                            enabled: settings.settings.occasionEffects,
                           ),
                         ),
                       for (final PromoAnnouncement promo in promoBanners)

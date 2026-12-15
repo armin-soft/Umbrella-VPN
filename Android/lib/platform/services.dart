@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
 import '../core/utils.dart';
@@ -956,61 +957,89 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
+/// Which precipitation effect an occasion uses on its exact day.
+enum OccasionEffect {
+  snow,
+  rain;
+
+  static OccasionEffect fromName(String value) {
+    return value == 'snow' ? OccasionEffect.snow : OccasionEffect.rain;
+  }
+}
+
+/// A calendar occasion that is active on one exact day only.
+///
+/// `rule` decides how that day is found:
+/// * `jalali`: a fixed Persian (Solar Hijri) month and day, for example 30 Azar.
+/// * `gregorian`: a fixed Gregorian month and day, for example 25 December.
+/// * `chaharshanbe_suri`: the Tuesday night before the last Wednesday of Esfand.
 class Occasion {
   const Occasion({
     required this.id,
     required this.title,
     required this.subtitle,
+    required this.notice,
     required this.icon,
     required this.tint,
-    required this.startMonth,
-    required this.startDay,
-    required this.endMonth,
-    required this.endDay,
+    required this.rule,
+    required this.month,
+    required this.day,
+    this.effect = OccasionEffect.rain,
     this.secondaryTint,
     this.accentTint,
-    this.gregorian = false,
-    this.hijri = false,
   });
 
   final String id;
   final String title;
   final String subtitle;
+  final String notice;
   final String icon;
   final int tint;
   final int? secondaryTint;
   final int? accentTint;
-  final int startMonth;
-  final int startDay;
-  final int endMonth;
-  final int endDay;
-  final bool gregorian;
-  final bool hijri;
+  final String rule;
+  final int month;
+  final int day;
+  final OccasionEffect effect;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
-    final List<int> start = _split(JsonX.text(json['start']));
-    final List<int> end = _split(JsonX.text(json['end']));
+    final String title = JsonX.text(json['title']);
     return Occasion(
       id: JsonX.text(json['id']),
-      title: JsonX.text(json['title']),
+      title: title,
       subtitle: JsonX.text(json['subtitle']),
+      notice: JsonX.text(json['notice'], title),
       icon: JsonX.text(json['icon'], 'auto_awesome'),
       tint: _color(JsonX.text(json['tint'])),
       secondaryTint: _optionalColor(json['secondary_tint']),
       accentTint: _optionalColor(json['accent_tint']),
-      startMonth: start[0],
-      startDay: start[1],
-      endMonth: end[0],
-      endDay: end[1],
-      gregorian: JsonX.text(json['calendar']).toLowerCase() == 'gregorian',
-      hijri: JsonX.boolean(json['hijri']),
+      rule: JsonX.text(json['rule'], 'jalali'),
+      month: JsonX.integer(json['month'], 1),
+      day: JsonX.integer(json['day'], 1),
+      effect: OccasionEffect.fromName(JsonX.text(json['effect'], 'rain')),
     );
   }
 
-  static List<int> _split(String value) {
-    final List<String> parts = value.split('-');
-    if (parts.length != 2) return <int>[1, 1];
-    return <int>[int.tryParse(parts[0]) ?? 1, int.tryParse(parts[1]) ?? 1];
+  /// True only when [now] (device local time) is this occasion's exact day.
+  bool occursOn(DateTime now) {
+    final DateTime date = DateTime(now.year, now.month, now.day);
+    if (rule == 'gregorian') {
+      return date.month == month && date.day == day;
+    }
+    if (rule == 'chaharshanbe_suri') {
+      return _isChaharshanbeSuriEve(date);
+    }
+    final JalaliDate jalali = Fa.jalali(date);
+    return jalali.month == month && jalali.day == day;
+  }
+
+  static bool _isChaharshanbeSuriEve(DateTime date) {
+    if (date.weekday != DateTime.tuesday) return false;
+    final DateTime wednesday = DateTime(date.year, date.month, date.day + 1);
+    final DateTime nextWednesday =
+        DateTime(date.year, date.month, date.day + 8);
+    return Fa.jalali(wednesday).month == 12 &&
+        Fa.jalali(nextWednesday).month == 1;
   }
 
   static int _color(String value) {
@@ -1033,6 +1062,8 @@ class OccasionService {
   OccasionService._();
 
   static final OccasionService instance = OccasionService._();
+  static const String _shownKey = 'app.occasion.notices.v1';
+  static const int _keepShown = 60;
   List<Occasion> _items = <Occasion>[];
 
   List<Occasion> get items => _items;
@@ -1040,7 +1071,8 @@ class OccasionService {
   Future<void> load() async {
     if (_items.isNotEmpty) return;
     try {
-      final String raw = await rootBundle.loadString('assets/data/occasions.json');
+      final String raw =
+          await rootBundle.loadString('assets/data/occasions.json');
       final Map<String, dynamic> json = JsonX.asMap(jsonDecode(raw));
       _items = JsonX.asList(json['items'])
           .map((Object? item) => Occasion.fromJson(JsonX.asMap(item)))
@@ -1053,66 +1085,36 @@ class OccasionService {
   Occasion? get active => activeAt(DateTime.now());
 
   Occasion? activeAt(DateTime now) {
-    if (_items.isEmpty) return null;
-    final List<int> jalaliToday = <int>[
-      Fa.jalali(now).month,
-      Fa.jalali(now).day,
-    ];
-    final List<int> gregorianToday = <int>[now.month, now.day];
-    final int hijriMonth = _hijriMonth(now);
     for (final Occasion occasion in _items) {
-      if (occasion.hijri) {
-        if (hijriMonth == 9) return occasion;
-        continue;
-      }
-      final List<int> today = occasion.gregorian ? gregorianToday : jalaliToday;
-      if (_within(today, occasion.startMonth, occasion.startDay,
-          occasion.endMonth, occasion.endDay)) {
-        return occasion;
-      }
+      if (occasion.occursOn(now)) return occasion;
     }
     return null;
   }
 
-  bool _within(List<int> today, int sm, int sd, int em, int ed) {
-    final int value = today[0] * 100 + today[1];
-    final int start = sm * 100 + sd;
-    final int end = em * 100 + ed;
-    if (start <= end) {
-      return value >= start && value <= end;
-    }
-    return value >= start || value <= end;
+  /// Identifies one occasion notice, so each exact day notifies once.
+  static String noticeKey(Occasion occasion, DateTime now) {
+    return '${occasion.id}@${now.year}-${now.month}-${now.day}';
   }
 
-  static int _hijriMonth(DateTime time) {
-    int l = _julianDay(time) - 1948440 + 10632;
-    final int n = (l - 1) ~/ 10631;
-    l = l - 10631 * n + 354;
-    final int j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) +
-        (l ~/ 5670) * ((43 * l) ~/ 15238);
-    l = l -
-        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
-        (j ~/ 16) * ((15238 * j) ~/ 43) +
-        29;
-    final int month = (24 * l) ~/ 709;
-    return month.clamp(1, 12);
+  /// Today's occasion when its notice has not been shown yet, otherwise null.
+  Occasion? dueNotice(DateTime now, Set<String> shown) {
+    final Occasion? today = activeAt(now);
+    if (today == null || shown.contains(noticeKey(today, now))) return null;
+    return today;
   }
 
-  static int _julianDay(DateTime time) {
-    int year = time.year;
-    int month = time.month;
-    final int day = time.day;
-    if (month < 3) {
-      year -= 1;
-      month += 12;
-    }
-    final int a = year ~/ 100;
-    final int b = 2 - a + a ~/ 4;
-    return (365.25 * (year + 4716)).floor() +
-        (30.6001 * (month + 1)).floor() +
-        day +
-        b -
-        1524;
+  /// Returns the occasion whose notice should go out now and records it.
+  Future<Occasion?> takeDueNotice(DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    final Occasion? due = dueNotice(now, shown.toSet());
+    if (due == null) return null;
+    final List<String> next = <String>[...shown, noticeKey(due, now)];
+    await prefs.setStringList(
+      _shownKey,
+      next.length > _keepShown ? next.sublist(next.length - _keepShown) : next,
+    );
+    return due;
   }
 }
 
