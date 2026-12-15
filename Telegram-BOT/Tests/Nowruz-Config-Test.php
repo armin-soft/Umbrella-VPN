@@ -37,6 +37,6 @@ checkNowruz(BotConfig::isNowruzFirstDay($first), 'the first Farvardin day is det
 checkNowruz(!BotConfig::isNowruzFirstDay($last), 'the annual notice is limited to the first Farvardin day');
 checkNowruz(BotConfig::nowruzSeasonKey($first) === '1404', 'the gift claim key uses the Solar Hijri year');
 Repository::$Settings[BotConfig::KEY_NOWRUZ_MENU] = '0';
-checkNowruz(!BotConfig::isNowruzMenuEnabled($first), 'the admin can keep the seasonal menu disabled');
+checkNowruz(BotConfig::isNowruzMenuEnabled($first), 'the Nowruz menu is automatic even when an old disabled setting exists');
 
 echo "OK Nowruz Solar Hijri window\n";
