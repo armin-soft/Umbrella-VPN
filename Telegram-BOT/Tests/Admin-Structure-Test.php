@@ -167,7 +167,7 @@ $Menus = [
 'devicesMenu' => ['admin_devices_menu', 'مدیریت', ['admin_user_monitor', 'admin_devices', 'device_limit_menu', 'admin_2fa_menu', 'admin_devices_delete_all_menu']],
 'accountsMenu' => ['admin_accounts_menu', 'مدیریت', ['admin_users', 'حذف کاربر اول', 'منقضی اشتراک اول']],
 'serverClientsMenu' => ['عملیات کلاینت سرور', 'مدیریت', ['فعالسازی کلاینت اول', 'غیر فعالسازی کلاینت اول', 'بروز رسانی داده های کاربران اول']],
-'serverConfig' => ['پیکربندی سرور', 'مدیریت', ['وضعیت سرور', 'سرویس های سرور', 'بروز رسانی میزان استفاده اول', 'تنظیمات ربات']],
+'serverConfig' => ['پیکربندی سرور', 'مدیریت', ['وضعیت سرور', 'سرویس های سرور', 'بروز رسانی میزان استفاده اول']],
 'reportMenu' => ['منوی گزارش', 'مدیریت', ['آمار کلی', 'گزارش روزانه', 'گزارش مالی', 'رتبه بندی']],
 'smsMenu' => ['منوی پیامک', 'مدیریت', ['ارسال پیامک تکی اول', 'ارسال پیامک همگانی اول', 'اطلاع رسانی اول', 'اطلاع رسانی سفارشی اول', 'اطلاع رسانی عدم استفاده', 'admin_app_announcement']],
 'supportMenu' => ['admin_support_menu', 'مدیریت', []],
@@ -253,7 +253,7 @@ $LeafParents = [
 'globalStats' => 'منوی گزارش', 'dailyReport' => 'منوی گزارش',
 'financialReport' => 'منوی گزارش', 'userRanking' => 'منوی گزارش',
 'serverStatus' => 'پیکربندی سرور', 'serverServices' => 'پیکربندی سرور',
-'updateAllUsages' => 'پیکربندی سرور', 'configMenu' => 'پیکربندی سرور',
+'updateAllUsages' => 'پیکربندی سرور',
 'pricingMenu' => 'admin_subscriptions_menu', 'linksMenu' => 'admin_subscriptions_menu',
 'databaseBackup' => 'منوی سیستم', 'databaseReset' => 'منوی سیستم',
 'appPushStart' => 'منوی پیامک', 'notifyAllStart' => 'منوی پیامک',
@@ -614,19 +614,8 @@ check(in_array('اشتراک نوروزی اول', calls(), true), 'enabled Nowr
 Repository::$Settings['Nowruz_Claimed_1'] = '1';
 UserFlow::subscriptionsMenu($UserContext);
 check(!in_array('اشتراک نوروزی اول', calls(), true), 'claimed Nowruz plan hides Nowruz button even while menu enabled');
-AdminFlow::toggleNowruzMenu($Context);
-check(Repository::getSetting('Nowruz_Menu_Enabled') === '0', 'admin toggle turns Nowruz menu off');
-check(in_array('emergency_toggle', calls(), true), 'emergency has a switch');
-check(!in_array('emergency_url_start', calls(), true), 'emergency URL editor removed');
-check(!str_contains(TelegramClient::$Text, 'https://example.invalid/emg'), 'emergency URL not shown');
-AdminFlow::toggleEmergencyConfig($Context);
-check(BotConfig::showEmergency(), 'emergency switch enables flag');
-AdminFlow::toggleEmergencyConfig($Context);
 check(!BotConfig::showEmergency(), 'emergency switch disables flag');
 
-check(in_array('nowruz_menu_toggle', calls(), true), 'configMenu exposes Nowruz toggle button');
-AdminFlow::toggleNowruzMenu($Context);
-check(Repository::getSetting('Nowruz_Menu_Enabled') === '1', 'admin toggle turns Nowruz menu back on');
 Repository::$Settings['Nowruz_Menu_Enabled'] = '0';
 Repository::$Settings['Nowruz_Claimed_1'] = '0';
 

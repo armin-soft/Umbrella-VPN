@@ -52,14 +52,8 @@ Repository::setSetting(self::KEY_EMERGENCY_URL, trim($Url));
 }
 
 public static function isNowruzMenuConfigured(): bool {
-$Stored = Repository::getSetting(self::KEY_NOWRUZ_MENU, null);
-
-if ($Stored !== null && trim((string)$Stored) !== '') {
-$Normalized = strtolower(trim((string)$Stored));
-return $Normalized === '1' || $Normalized === 'true' || $Normalized === 'on';
-}
-
-return method_exists(Environment::class, 'showNowruzMenu') && Environment::showNowruzMenu();
+// The Nowruz menu is automatic: it is offered only during its season.
+return true;
 }
 
 public static function isNowruzMenuEnabled(?DateTimeImmutable $Now = null): bool {

@@ -4,9 +4,9 @@ import 'package:umbrella_vpn/models/models.dart';
 
 void main() {
   group('stable update identity', () {
-    test('the 1.0.9 beta build identifies itself as 1.0.9-beta.2', () {
-      expect(AppConfig.preRelease, 'beta.2');
-      expect(AppConfig.installedVersion, '1.0.9-beta.2');
+    test('the 1.0.9 beta build identifies itself as 1.0.9-beta.3', () {
+      expect(AppConfig.preRelease, 'beta.3');
+      expect(AppConfig.installedVersion, '1.0.9-beta.3');
       expect(AppConfig.version, '1.0.9');
     });
 

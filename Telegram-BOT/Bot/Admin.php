@@ -75,6 +75,7 @@ $Markup = Menu::rows([
 [['📨پیام رسانی و اطلاع رسانی', 'منوی پیامک']],
 [['🎫تیکت ها', 'مدیریت تیکت ها']],
 [['💰مدیریت تعرفه و اشتراک', 'admin_subscriptions_menu']],
+[['🎉مناسبت ها', 'occasion_menu']],
 [['🗄مدیریت دیتابیس', 'منوی سیستم']],
 [['🔄بروزرسانی نسخه', 'بروز رسانی']],
 ]);
@@ -3210,43 +3211,6 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 self::menu($Context);
 }
 
-public static function configMenu(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⚙️تنظیمات ربات در حال بارگذاری...', false);
-}
-
-$Show = BotConfig::showEmergency();
-$Nowruz_Configured = BotConfig::isNowruzMenuConfigured();
-$Nowruz_Show = BotConfig::isNowruzMenuEnabled();
-$Text = Helper::adminGreeting($Context, 'تنظیمات ربات')
-. Menu::section('🚱', 'کانفیگ اضطراری', [
-'وضعیت: *' . ($Show ? '🟢روشن' : '🔴خاموش') . '*',
-])
-. Menu::section('🌷', 'اشتراک نوروزی', [
-'تنظیم دستی: *' . ($Nowruz_Configured ? '🟢روشن' : '🔴خاموش') . '*',
-'وضعیت منو اکنون: *' . ($Nowruz_Show ? '🟢نمایش داده می شود' : '🔴نمایش داده نمی شود') . '*',
-'بازه نمایش: *۱ تا ۱۳ فروردین (تقویم شمسی)*',
-])
-. ($Show
-? "ℹ️تنظیم حالت اضطراری روشن است.\n"
-: "ℹ️تنظیم حالت اضطراری خاموش است.\n")
-. '📌*تنظیم مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
-$Markup = array_merge(Menu::rows([
-[['🚱روشن / خاموش کانفیگ اضطراری', 'emergency_toggle']],
-[['🌷روشن / خاموش اشتراک نوروزی', 'nowruz_menu_toggle']],
-[['🎉مناسبت ها', 'occasion_menu']],
-]), [Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome()]);
-self::logMenuProblems('settings', $Markup);
-
-if ($Context->IsCallback && $Context->MessageId !== null) {
-TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Markup));
-return;
-}
-TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Markup));
-}
-
 public static function occasionMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Options = BotConfig::occasionOptions();
@@ -3267,7 +3231,7 @@ $Rows = [
 foreach ($Options as $Option => $Label) {
 $Rows[] = [[($Option === $Key ? '✅ ' : '') . $Label, 'occasion_pick:' . $Option]];
 }
-$Markup = array_merge(Menu::rows($Rows), [Menu::back('منوی قبلی', 'تنظیمات ربات'), Menu::adminHome()]);
+$Markup = array_merge(Menu::rows($Rows), [Menu::adminHome()]);
 self::logMenuProblems('occasion', $Markup);
 if ($Context->IsCallback && $Context->MessageId !== null) {
 TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Markup));
@@ -3318,40 +3282,6 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '✅نوع مناسبت ثبت شد.', false);
 }
 self::occasionMenu($Context);
-}
-
-public static function toggleNowruzMenu(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-$Next = !BotConfig::isNowruzMenuConfigured();
-BotConfig::setNowruzMenuEnabled($Next);
-
-if ($Context->IsCallback && $Context->CallbackId !== null) {
-$Message = !$Next
-? '⛔️تنظیم منوی اشتراک نوروزی خاموش شد.'
-: (BotConfig::isNowruzSeasonActive()
-    ? '✅منوی اشتراک نوروزی روشن شد.'
-    : '✅تنظیم روشن شد؛ منو در بازه ۱ تا ۱۳ فروردین نمایش داده می شود.');
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Message, false);
-}
-
-self::configMenu($Context);
-}
-
-public static function toggleEmergencyConfig(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-$Next = !BotConfig::showEmergency();
-BotConfig::setShowEmergency($Next);
-
-if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '✅کانفیگ اضطراری روشن شد.' : '⛔️کانفیگ اضطراری خاموش شد.', false);
-}
-
-self::configMenu($Context);
-}
-
-private static function retireEmergencyUrlInput(Context $Context): void {
-Repository::updateUserSession($Context->UserId, ['Flow' => null]);
-self::configMenu($Context);
 }
 
 public static function pricingMenu(Context $Context): void {
@@ -4635,7 +4565,6 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
 [['📊وضعیت سرور', 'وضعیت سرور'], ['🔌سرویس های سرور', 'سرویس های سرور']],
 [['📊بروزرسانی مصرف', 'بروز رسانی میزان استفاده اول']],
-[['🚱کانفیگ اضطراری', 'تنظیمات ربات']],
 ]);
 self::categoryMenu($Context, 'مدیریت سرور', $Rows, 'مدیریت');
 }

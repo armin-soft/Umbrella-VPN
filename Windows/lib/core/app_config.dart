@@ -8,7 +8,7 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.9';
   static const int buildNumber = 18;
-  static const String preRelease = 'beta.2';
+  static const String preRelease = 'beta.3';
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
   static String get versionLabel => version;

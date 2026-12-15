@@ -420,13 +420,11 @@ match($Data) {
 'app_push_start' => AdminFlow::broadcastMenu($Context),
 'device_limit_menu' => AdminFlow::deviceLimitMenu($Context),
 'admin_devices_delete_all_menu' => AdminFlow::deleteAllDevicesMenu($Context),
-'تنظیمات ربات' => AdminFlow::configMenu($Context),
-'emergency_toggle' => AdminFlow::toggleEmergencyConfig($Context),
-'nowruz_menu_toggle' => AdminFlow::toggleNowruzMenu($Context),
+'تنظیمات ربات' => AdminFlow::serverConfig($Context),
 'occasion_menu' => AdminFlow::occasionMenu($Context),
 'occasion_toggle' => AdminFlow::toggleOccasion($Context),
 'occasion_test_toggle' => AdminFlow::toggleOccasionTest($Context),
-'emergency_url_start' => AdminFlow::configMenu($Context), // old inline keyboards
+'emergency_url_start' => AdminFlow::serverConfig($Context), // old inline keyboards
 'cfg_pricing' => AdminFlow::pricingMenu($Context),
 'cfg_links' => AdminFlow::linksMenu($Context),
 'notify_all_start' => AdminFlow::broadcastMenu($Context),
