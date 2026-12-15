@@ -379,85 +379,214 @@ class _OccasionEffectPainter extends CustomPainter {
   final List<Color> colors;
   final int seed;
 
-  static const int _particles = 46;
+  static const int _particles = 28;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || colors.isEmpty) return;
     final double t = progress.value;
     final math.Random random = math.Random(seed);
-    final Paint fill = Paint();
-    final Paint line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final Paint glow = Paint()
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
+    final bool rising = effect == OccasionEffect.sparks;
     for (int i = 0; i < _particles; i++) {
       final double startX = random.nextDouble();
       final double phase = random.nextDouble();
       final int falls = 1 + random.nextInt(2);
-      final double radius = 1.4 + random.nextDouble() * 2.4;
-      final double opacity = 0.35 + random.nextDouble() * 0.5;
+      final double scale = 4.5 + random.nextDouble() * 3.5;
+      final double opacity = 0.75 + random.nextDouble() * 0.25;
       final double sway = (random.nextDouble() - 0.5) * 0.06;
-      final double spin = random.nextDouble() * math.pi;
+      final double spin = random.nextDouble() * math.pi * 2;
       final double fall = (phase + falls * t) % 1.0;
       final double travel = size.height + 40;
       // Sparks rise from the fire; everything else falls.
-      final double y = effect == OccasionEffect.sparks
+      final double y = rising
           ? size.height + 20 - fall * travel
           : fall * travel - 20;
       final double x = startX * size.width +
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
       final Color color = colors[i % colors.length].withValues(alpha: opacity);
-      fill.color = color;
-      line.color = color;
-      glow.color = color;
-      if (effect == OccasionEffect.snow) {
-        canvas.drawCircle(Offset(x, y), radius, fill);
-      } else if (effect == OccasionEffect.rain) {
-        final double length = 10 + radius * 4;
-        line
-          ..strokeWidth = 1.2
-          ..color = color.withValues(alpha: opacity * 0.6);
-        canvas.drawLine(
-          Offset(x, y),
-          Offset(x - length * 0.25, y + length),
-          line,
-        );
-      } else if (effect == OccasionEffect.sparks) {
-        canvas.drawCircle(Offset(x, y), radius * 0.6, glow);
-      } else if (effect == OccasionEffect.pomegranate) {
-        // Most particles are arils; every sixth is a whole small fruit with a crown.
-        _paintPomegranate(
-          canvas,
-          Offset(x, y),
-          radius,
-          color,
-          math.max(opacity, 0.6),
-          whole: i % 6 == 0,
-        );
-      } else if (effect == OccasionEffect.grass) {
-        final double blade = 8 + radius * 3;
-        line.strokeWidth = 1.6;
-        canvas.drawLine(Offset(x, y), Offset(x + blade * 0.2, y - blade), line);
-      } else {
-        final bool petal = effect == OccasionEffect.petals;
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.rotate(spin + (phase + t) * 2 * math.pi);
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: petal ? radius * 1.5 : radius * 2.2,
-            height: petal ? radius * 2.2 : radius * 1.1,
-          ),
-          fill,
-        );
-        canvas.restore();
-      }
+      final double angle = spin + (phase + t) * math.pi;
+      _paintParticle(
+        canvas,
+        Offset(x, y),
+        scale,
+        color,
+        opacity,
+        angle,
+        whole: i % 6 == 0,
+      );
     }
   }
 
+  void _paintParticle(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double opacity,
+    double angle, {
+    required bool whole,
+  }) {
+    if (effect == OccasionEffect.snow) {
+      _paintSnowflake(canvas, center, scale, color, angle);
+    } else if (effect == OccasionEffect.sparks) {
+      _paintSpark(canvas, center, scale, color);
+    } else if (effect == OccasionEffect.petals) {
+      _paintBlossom(canvas, center, scale, color, angle);
+    } else if (effect == OccasionEffect.leaves) {
+      _paintLeaf(canvas, center, scale, color, angle);
+    } else if (effect == OccasionEffect.grass) {
+      _paintSprout(canvas, center, scale, color, angle);
+    } else if (effect == OccasionEffect.pomegranate) {
+      _paintPomegranate(
+        canvas,
+        center,
+        scale * 0.55,
+        color,
+        opacity,
+        whole: whole,
+      );
+    } else {
+      _paintRaindrop(canvas, center, scale, color);
+    }
+  }
+
+  /// Six-armed snow crystal with side branches.
+  void _paintSnowflake(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.1;
+    final Paint pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    for (int k = 0; k < 6; k++) {
+      canvas.rotate(math.pi / 3);
+      canvas.drawLine(Offset.zero, Offset(0, -r), pen);
+      canvas.drawLine(Offset(0, -r * 0.55), Offset(-r * 0.3, -r * 0.8), pen);
+      canvas.drawLine(Offset(0, -r * 0.55), Offset(r * 0.3, -r * 0.8), pen);
+    }
+    canvas.restore();
+  }
+
+  /// Fire spark: a bright core, a soft glow and a short trail below it.
+  void _paintSpark(Canvas canvas, Offset center, double scale, Color color) {
+    final Paint trail = Paint()
+      ..color = color.withValues(alpha: 0.35)
+      ..strokeWidth = scale * 0.45
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center, center + Offset(0, scale * 2.4), trail);
+    canvas.drawCircle(center, scale * 0.9, Paint()..color = color.withValues(alpha: 0.3));
+    canvas.drawCircle(center, scale * 0.45, Paint()..color = color);
+  }
+
+  /// Five-petal spring blossom with a soft centre.
+  void _paintBlossom(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.1;
+    final Paint petal = Paint()..color = color;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    for (int k = 0; k < 5; k++) {
+      canvas.save();
+      canvas.rotate(k * 2 * math.pi / 5);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(0, -r * 0.5),
+          width: r * 0.8,
+          height: r,
+        ),
+        petal,
+      );
+      canvas.restore();
+    }
+    canvas.drawCircle(Offset.zero, r * 0.22, Paint()..color = const Color(0xFFFFF59D));
+    canvas.restore();
+  }
+
+  /// Autumn leaf with a midrib and side veins.
+  void _paintLeaf(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.2;
+    final Path leaf = Path()
+      ..moveTo(0, -r)
+      ..quadraticBezierTo(r * 0.75, -r * 0.2, 0, r)
+      ..quadraticBezierTo(-r * 0.75, -r * 0.2, 0, -r)
+      ..close();
+    final Paint vein = Paint()
+      ..color = const Color(0x80000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    canvas.drawPath(leaf, Paint()..color = color);
+    canvas.drawLine(Offset(0, -r * 0.9), Offset(0, r * 0.85), vein);
+    for (final double side in <double>[-1, 1]) {
+      canvas.drawLine(Offset(0, -r * 0.2), Offset(side * r * 0.45, -r * 0.55), vein);
+      canvas.drawLine(Offset(0, r * 0.25), Offset(side * r * 0.4, -r * 0.05), vein);
+    }
+    canvas.restore();
+  }
+
+  /// Sabzeh sprout: three green blades rising from one base.
+  void _paintSprout(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.2;
+    final Paint blade = Paint()..color = color;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.5);
+    for (final double tilt in <double>[-0.45, 0, 0.45]) {
+      canvas.save();
+      canvas.rotate(tilt);
+      final Path path = Path()
+        ..moveTo(0, r * 0.2)
+        ..quadraticBezierTo(r * 0.38, -r * 0.5, 0, -r)
+        ..quadraticBezierTo(-r * 0.38, -r * 0.5, 0, r * 0.2)
+        ..close();
+      canvas.drawPath(path, blade);
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  /// Plain falling line, used only as the fallback for unknown effects.
+  void _paintRaindrop(Canvas canvas, Offset center, double scale, Color color) {
+    final double length = 10 + scale * 0.8;
+    final Paint line = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center, center + Offset(-length * 0.25, length), line);
+  }
+
+  /// Pomegranate: outlined seeds with a glint, and every sixth one a whole
+  /// small fruit with a crown.
   void _paintPomegranate(
     Canvas canvas,
     Offset center,
@@ -467,7 +596,7 @@ class _OccasionEffectPainter extends CustomPainter {
     required bool whole,
   }) {
     final double r = whole ? radius * 2.4 : radius * 1.7;
-    final Paint body = Paint()..color = color.withValues(alpha: alpha);
+    final Paint body = Paint()..color = color;
     final Paint edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9
