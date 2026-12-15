@@ -560,6 +560,7 @@ class GatewayClient {
     final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
     final Map<String, dynamic> promoMap =
         JsonX.asMap(json['promo_announcement']);
+    OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
     return SessionData(
       token: token,
       uuid: JsonX.text(JsonX.asMap(json['account'])['uuid']),
@@ -635,6 +636,7 @@ class GatewayClient {
     final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
     final Map<String, dynamic> promoMap =
         JsonX.asMap(json['promo_announcement']);
+    OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
     return (
       account: accountMap.isNotEmpty ? Account.fromJson(accountMap) : null,
       filter: filterMap.isNotEmpty ? FilterSettings.fromJson(filterMap) : null,
@@ -663,6 +665,7 @@ class GatewayClient {
       final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
       final Map<String, dynamic> promoMap =
           JsonX.asMap(json['promo_announcement']);
+      OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
       return (
         announcement:
             annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,

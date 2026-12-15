@@ -564,6 +564,7 @@ self::ok([
 'offers' => self::offersPayload($UUID, $LinkedTg, $Account),
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
+'occasion_control' => self::occasionControlPayload(),
 ]);
 }
 
@@ -878,6 +879,7 @@ self::ok([
 'channel_url' => BotConfig::getChannelUrl(),
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
+'occasion_control' => self::occasionControlPayload(),
 'checked_at' => gmdate('c'),
 ]);
 }
@@ -934,6 +936,7 @@ $Payload = [
 'channel_url' => BotConfig::getChannelUrl(),
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
+'occasion_control' => self::occasionControlPayload(),
 ];
 $LinkedTg = (int)($Session['Telegram_ID'] ?? 0);
 if ($UUID !== '' && $UUID !== '_') {
@@ -3376,6 +3379,7 @@ self::ok([
 'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report'],
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
+'occasion_control' => self::occasionControlPayload(),
 ]);
 }
 
@@ -3433,6 +3437,7 @@ $Channel = (class_exists('BotConfig') && method_exists('BotConfig', 'getChannelU
 self::ok([
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
+'occasion_control' => self::occasionControlPayload(),
 'channel_url' => $Channel,
 'checked_at' => gmdate('c'),
 ]);
@@ -4566,6 +4571,18 @@ return mb_substr(explode(',', $Value)[0], 0, 45);
 }
 
 return '';
+}
+
+private static function occasionControlPayload(): array {
+$Enabled = BotConfig::occasionEnabled();
+$Key = BotConfig::occasionKey();
+if (BotConfig::occasionTest() && $Key !== 'auto') {
+$Session = self::sessionRow(self::bearer(), true);
+if ($Session !== null && self::isAdministratorSession($Session)) {
+return ['enabled' => true, 'key' => $Key, 'test' => true];
+}
+}
+return ['enabled' => $Enabled, 'key' => $Key, 'test' => false];
 }
 
 private static function bearer(): string {

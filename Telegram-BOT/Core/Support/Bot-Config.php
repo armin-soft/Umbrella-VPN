@@ -76,6 +76,51 @@ $Date = self::jalaliDateParts($Now);
 return $Date['month'] === 1 && $Date['day'] === 1;
 }
 
+public static function occasionOptions(): array {
+return [
+'auto' => 'خودکار بر اساس تاریخ',
+'yalda' => 'شب یلدا',
+'christmas' => 'کریسمس',
+'chaharshanbe_suri' => 'چهارشنبه سوری',
+'nowruz' => 'نوروز',
+'sizdah_bedar' => 'سیزده بدر',
+'mehregan' => 'مهرگان',
+];
+}
+
+public static function occasionEnabled(): bool {
+return self::occasionFlag('Occasion_Enabled', true);
+}
+
+public static function setOccasionEnabled(bool $On): void {
+Repository::setSetting('Occasion_Enabled', $On ? '1' : '0');
+}
+
+public static function occasionTest(): bool {
+return self::occasionFlag('Occasion_Test', false);
+}
+
+public static function setOccasionTest(bool $On): void {
+Repository::setSetting('Occasion_Test', $On ? '1' : '0');
+}
+
+public static function occasionKey(): string {
+$Value = trim((string)Repository::getSetting('Occasion_Key', 'auto'));
+return array_key_exists($Value, self::occasionOptions()) ? $Value : 'auto';
+}
+
+public static function setOccasionKey(string $Key): void {
+if (array_key_exists($Key, self::occasionOptions())) {
+Repository::setSetting('Occasion_Key', $Key);
+}
+}
+
+private static function occasionFlag(string $Key, bool $Default): bool {
+$Raw = Repository::getSetting($Key, null);
+if ($Raw === null || trim((string)$Raw) === '') return $Default;
+return in_array(strtolower(trim((string)$Raw)), ['1', 'true', 'on'], true);
+}
+
 public static function setNowruzMenuEnabled(bool $Show): void {
 Repository::setSetting(self::KEY_NOWRUZ_MENU, $Show ? '1' : '0');
 }

@@ -3236,6 +3236,7 @@ $Text = Helper::adminGreeting($Context, 'تنظیمات ربات')
 $Markup = array_merge(Menu::rows([
 [['🚱روشن / خاموش کانفیگ اضطراری', 'emergency_toggle']],
 [['🌷روشن / خاموش اشتراک نوروزی', 'nowruz_menu_toggle']],
+[['🎉مناسبت ها', 'occasion_menu']],
 ]), [Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome()]);
 self::logMenuProblems('settings', $Markup);
 
@@ -3244,6 +3245,79 @@ TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, Te
 return;
 }
 TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Markup));
+}
+
+public static function occasionMenu(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Options = BotConfig::occasionOptions();
+$Key = BotConfig::occasionKey();
+$Text = Helper::adminGreeting($Context, 'تنظیمات مناسبت ها')
+. Menu::section('🎉', 'وضعیت مناسبت ها', [
+'نمایش در برنامه ها: *' . (BotConfig::occasionEnabled() ? '🟢روشن' : '🔴خاموش') . '*',
+'نوع انتخابی: *' . $Options[$Key] . '*',
+'تست برای حساب مدیر: *' . (BotConfig::occasionTest() ? '🟢روشن' : '🔴خاموش') . '*',
+])
+. "ℹ️ خاموش بودن، مناسبت ها را در همه برنامه ها پنهان می کند.\n"
+. "ℹ️ تست فقط روی دستگاه های حساب مدیر اعمال می شود و یک نوع مشخص لازم دارد.\n"
+. '📌*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+$Rows = [
+[['🔁روشن / خاموش نمایش مناسبت ها', 'occasion_toggle']],
+[['🧪روشن / خاموش تست برای مدیر', 'occasion_test_toggle']],
+];
+foreach ($Options as $Option => $Label) {
+$Rows[] = [[($Option === $Key ? '✅ ' : '') . $Label, 'occasion_pick:' . $Option]];
+}
+$Markup = array_merge(Menu::rows($Rows), [Menu::back('منوی قبلی', 'تنظیمات ربات'), Menu::adminHome()]);
+self::logMenuProblems('occasion', $Markup);
+if ($Context->IsCallback && $Context->MessageId !== null) {
+TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Markup));
+return;
+}
+TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Markup));
+}
+
+public static function toggleOccasion(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Next = !BotConfig::occasionEnabled();
+BotConfig::setOccasionEnabled($Next);
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '✅نمایش مناسبت ها در برنامه ها روشن شد.' : '⛔️نمایش مناسبت ها در برنامه ها خاموش شد.', false);
+}
+self::occasionMenu($Context);
+}
+
+public static function toggleOccasionTest(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Next = !BotConfig::occasionTest();
+if ($Next && BotConfig::occasionKey() === 'auto') {
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️ابتدا یک نوع مناسبت را انتخاب کنید.', true);
+}
+self::occasionMenu($Context);
+return;
+}
+BotConfig::setOccasionTest($Next);
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '🧪تست برای حساب مدیر روشن شد.' : '⛔️تست برای حساب مدیر خاموش شد.', false);
+}
+self::occasionMenu($Context);
+}
+
+public static function pickOccasion(Context $Context, string $Key): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+if (!array_key_exists($Key, BotConfig::occasionOptions())) {
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️نوع مناسبت نامعتبر است.', true);
+}
+self::occasionMenu($Context);
+return;
+}
+BotConfig::setOccasionKey($Key);
+if ($Key === 'auto') BotConfig::setOccasionTest(false);
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '✅نوع مناسبت ثبت شد.', false);
+}
+self::occasionMenu($Context);
 }
 
 public static function toggleNowruzMenu(Context $Context): void {

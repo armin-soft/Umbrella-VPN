@@ -423,6 +423,9 @@ match($Data) {
 'تنظیمات ربات' => AdminFlow::configMenu($Context),
 'emergency_toggle' => AdminFlow::toggleEmergencyConfig($Context),
 'nowruz_menu_toggle' => AdminFlow::toggleNowruzMenu($Context),
+'occasion_menu' => AdminFlow::occasionMenu($Context),
+'occasion_toggle' => AdminFlow::toggleOccasion($Context),
+'occasion_test_toggle' => AdminFlow::toggleOccasionTest($Context),
 'emergency_url_start' => AdminFlow::configMenu($Context), // old inline keyboards
 'cfg_pricing' => AdminFlow::pricingMenu($Context),
 'cfg_links' => AdminFlow::linksMenu($Context),
@@ -686,6 +689,9 @@ AdminFlow::userAppDevicesMenu($Context, (int)$Match[1], (int)$Match[2]); return;
 }
 if (preg_match('/^admin_udu:([1-9][0-9]*):([A-Za-z0-9_-]+):([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::toggleUserAppDevice($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^occasion_pick:([a-z_]+)$/D', $Data, $Match)) {
+AdminFlow::pickOccasion($Context, $Match[1]); return;
 }
 if (preg_match('/^admin_user_monitor_page:([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::userMonitorList($Context, (int)$Match[1]); return;

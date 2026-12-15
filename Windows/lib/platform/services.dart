@@ -1303,6 +1303,23 @@ class Occasion {
   }
 }
 
+/// Occasion switch sent by the server. [key] is 'auto' or one occasion id.
+class OccasionControl {
+  const OccasionControl({required this.enabled, required this.key});
+
+  final bool enabled;
+  final String key;
+
+  static OccasionControl? fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('enabled')) return null;
+    final String key = (json['key'] ?? '').toString().trim();
+    return OccasionControl(
+      enabled: json['enabled'] == true,
+      key: key.isEmpty ? 'auto' : key,
+    );
+  }
+}
+
 class OccasionService {
   OccasionService._();
 
@@ -1310,6 +1327,7 @@ class OccasionService {
   static const String _shownKey = 'app.occasion.notices.v1';
   static const int _keepShown = 60;
   List<Occasion> _items = <Occasion>[];
+  OccasionControl? _control;
 
   List<Occasion> get items => _items;
 
@@ -1327,9 +1345,24 @@ class OccasionService {
     }
   }
 
+  /// Applies the server switch; an empty map keeps the date-based rules.
+  void applyRemoteControl(Map<String, dynamic> json) {
+    _control = OccasionControl.fromJson(json);
+  }
+
   Occasion? get active => activeAt(DateTime.now());
 
   Occasion? activeAt(DateTime now) {
+    final OccasionControl? control = _control;
+    if (control != null) {
+      if (!control.enabled) return null;
+      if (control.key != 'auto') {
+        for (final Occasion occasion in _items) {
+          if (occasion.id == control.key) return occasion;
+        }
+        return null;
+      }
+    }
     for (final Occasion occasion in _items) {
       if (occasion.occursOn(now)) return occasion;
     }
