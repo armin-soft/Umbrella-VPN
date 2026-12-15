@@ -10,7 +10,7 @@ void main() {
 
   test('each occasion uses the effect that matches its tradition', () {
     final Map<String, OccasionEffect> expected = <String, OccasionEffect>{
-      'yalda': OccasionEffect.snow,
+      'yalda': OccasionEffect.pomegranate,
       'christmas': OccasionEffect.snow,
       'chaharshanbe_suri': OccasionEffect.sparks,
       'nowruz': OccasionEffect.petals,
@@ -28,5 +28,6 @@ void main() {
     expect(OccasionEffect.fromName('unknown'), OccasionEffect.rain);
     expect(OccasionEffect.fromName('petals'), OccasionEffect.petals);
     expect(OccasionEffect.fromName('grass'), OccasionEffect.grass);
+    expect(OccasionEffect.fromName('pomegranate'), OccasionEffect.pomegranate);
   });
 }

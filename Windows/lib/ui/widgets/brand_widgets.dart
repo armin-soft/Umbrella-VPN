@@ -353,6 +353,10 @@ List<Color> _occasionColors(OccasionEffect effect, bool dark) {
       return dark
           ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF8A65)]
           : const <Color>[Color(0xFFBF360C), Color(0xFF8D6E63)];
+    case OccasionEffect.pomegranate:
+      return dark
+          ? const <Color>[Color(0xFFFF8A80), Color(0xFFEF5350)]
+          : const <Color>[Color(0xFFB71C1C), Color(0xFF880E4F)];
     case OccasionEffect.grass:
       return dark
           ? const <Color>[Color(0xFFA5D6A7), Color(0xFF81C784)]
@@ -420,6 +424,14 @@ class _OccasionEffectPainter extends CustomPainter {
         );
       } else if (effect == OccasionEffect.sparks) {
         canvas.drawCircle(Offset(x, y), radius * 0.6, glow);
+      } else if (effect == OccasionEffect.pomegranate) {
+        // Pomegranate seed: a small translucent ruby with a light glint.
+        canvas.drawCircle(Offset(x, y), radius * 0.9, fill);
+        canvas.drawCircle(
+          Offset(x - radius * 0.3, y - radius * 0.3),
+          radius * 0.25,
+          Paint()..color = Colors.white.withValues(alpha: opacity * 0.6),
+        );
       } else if (effect == OccasionEffect.grass) {
         final double blade = 8 + radius * 3;
         line.strokeWidth = 1.6;

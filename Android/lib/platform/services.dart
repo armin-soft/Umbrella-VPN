@@ -964,7 +964,8 @@ enum OccasionEffect {
   petals,
   leaves,
   sparks,
-  grass;
+  grass,
+  pomegranate;
 
   static OccasionEffect fromName(String value) {
     for (final OccasionEffect effect in values) {
