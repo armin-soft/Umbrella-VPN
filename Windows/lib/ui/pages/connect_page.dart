@@ -18,7 +18,6 @@ import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/quick_connection_panel.dart';
 import '../widgets/security_shield_dialog.dart';
-import '../widgets/telegram_channel_dialog.dart';
 
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
@@ -280,7 +279,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final String shownIp = _deviceIp(vpn);
     final String flagCode = _flagForIp(vpn, connected, shownIp);
     final String countryName = CountryNames.fa(flagCode);
-    final List<PromoAnnouncement> promoBanners = auth.promoBannerQueue();
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -430,32 +428,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           child: _UpdateBanner(
                             updates: updates,
                             info: availableUpdate,
-                          ),
-                        ),
-                      for (final PromoAnnouncement promo in promoBanners)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(top: AppMetrics.space3),
-                          child: PromoBannerBar(
-                            promo: promo,
-                            imageBytes: auth.promoImageBytesFor(promo),
-                            onOpen: () => unawaited(
-                              PromoAnnouncementPrompt.show(
-                                context,
-                                promo: promo,
-                                initialImageBytes: auth.promoImageBytesFor(promo),
-                                loadImage: () => auth.loadPromoImageBytesFor(promo),
-                              ),
-                            ),
-                            onAction: promo.buttonUrl.trim().isNotEmpty
-                                ? () => unawaited(
-                                      TelegramChannelPrompt.openActionUrl(
-                                        promo.buttonUrl,
-                                      ),
-                                    )
-                                : null,
-                            onDismiss: () =>
-                                unawaited(auth.dismissPromoBanner(promo: promo)),
                           ),
                         ),
                     ],
