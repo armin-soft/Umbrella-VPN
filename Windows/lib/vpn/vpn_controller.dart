@@ -74,12 +74,8 @@ extension VpnStatusX on VpnStatus {
     }
   }
 
-  String get image {
-    final String base = _baseImage;
-    return busy
-        ? BrandAssets.forOccasion(base, OccasionService.instance.today.value?.id)
-        : base;
-  }
+  String get image =>
+      BrandAssets.forOccasion(_baseImage, OccasionService.instance.today.value?.id);
 
   String get _baseImage {
     switch (this) {

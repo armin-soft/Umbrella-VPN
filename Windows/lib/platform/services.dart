@@ -1433,6 +1433,8 @@ class OccasionService {
   /// Applies the server switch; an empty map keeps the date-based rules.
   void applyRemoteControl(Map<String, dynamic> json) {
     _control = OccasionControl.fromJson(json);
+    // The skin reads `today`, so a switch (or its removal) applies at once.
+    publishToday(activeAt(DateTime.now()));
   }
 
   Occasion? get active => activeAt(DateTime.now());

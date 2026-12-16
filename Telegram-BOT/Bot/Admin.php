@@ -3278,7 +3278,7 @@ $Text = Helper::adminGreeting($Context, 'مدیریت بروزرسانی اجب�
 'حداقل نسخه مجاز: *' . $Version . '*',
 ])
 . "ℹ️ وقتی روشن باشد، نرم افزار و اپلیکیشن اعلان بروزرسانی می دهند و تا نصب حداقل نسخه، اتصال مجاز نیست.\n"
-. 'ℹ️ دکمه تنظیم، حداقل نسخه را روی آخرین نسخه پایدار (' . BotConfig::LATEST_STABLE_VERSION . ') قرار می دهد.' . "\n"
+. 'ℹ️ دکمه تنظیم، حداقل نسخه را روی آخرین نسخه پایدار (' . BotConfig::latestStableVersion() . ') قرار می دهد.' . "\n"
 . '📌*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
 $Rows = [
 [['🔁روشن / خاموش بروزرسانی اجباری', 'force_update_toggle']],
@@ -3306,8 +3306,8 @@ self::forceUpdateMenu($Context);
 
 public static function setForceUpdateLatest(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-BotConfig::setForceUpdateVersion(BotConfig::LATEST_STABLE_VERSION);
-try { Repository::logAdminAction($Context->UserId, 'force_update_latest', null, 'version=' . BotConfig::LATEST_STABLE_VERSION); } catch (Throwable) {}
+BotConfig::setForceUpdateVersion(BotConfig::latestStableVersion());
+try { Repository::logAdminAction($Context->UserId, 'force_update_latest', null, 'version=' . BotConfig::latestStableVersion()); } catch (Throwable) {}
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '✅حداقل نسخه روی آخرین نسخه پایدار تنظیم شد.', false);
 }

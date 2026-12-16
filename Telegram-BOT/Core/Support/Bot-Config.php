@@ -5,6 +5,7 @@ require_once __DIR__ . '/../Storage/Repository.php';
 require_once __DIR__ . '/Helper.php';
 require_once __DIR__ . '/../Telegram/Telegram.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
+require_once __DIR__ . '/../App/Release-Catalog.php';
 
 final class BotConfig {
 public const KEY_VERSION = 'Robot_Version';
@@ -74,7 +75,19 @@ return [
 }
 
 /// Latest stable app version; the bot's "آخرین نسخه پایدار" button sets the minimum to this.
-public const LATEST_STABLE_VERSION = '1.0.8';
+public const LATEST_STABLE_FALLBACK = '1.0.8';
+
+/// Latest stable version read from GitHub releases (cached by ReleaseCatalog);
+/// the fallback is used only when GitHub cannot be read.
+public static function latestStableVersion(): string {
+foreach (['android', 'windows'] as $Platform) {
+$Tag = (string)(ReleaseCatalog::forPlatform($Platform)['stable']['tag'] ?? '');
+$Version = preg_replace('/^v/i', '', trim($Tag)) ?? '';
+$Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
+if (preg_match('/^\d+\.\d+\.\d+$/D', $Version) === 1) return $Version;
+}
+return self::LATEST_STABLE_FALLBACK;
+}
 
 public static function forceUpdateEnabled(): bool {
 $Raw = Repository::getSetting('Force_Update_Enabled', null);
@@ -87,8 +100,8 @@ Repository::setSetting('Force_Update_Enabled', $On ? '1' : '0');
 }
 
 public static function forceUpdateVersion(): string {
-$Value = trim((string)Repository::getSetting('Force_Update_Version', self::LATEST_STABLE_VERSION));
-return preg_match('/^\d+\.\d+\.\d+$/D', $Value) === 1 ? $Value : self::LATEST_STABLE_VERSION;
+$Value = trim((string)Repository::getSetting('Force_Update_Version', ''));
+return preg_match('/^\d+\.\d+\.\d+$/D', $Value) === 1 ? $Value : self::latestStableVersion();
 }
 
 public static function setForceUpdateVersion(string $Version): void {

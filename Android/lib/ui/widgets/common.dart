@@ -1245,19 +1245,7 @@ class _StatusOrbState extends State<StatusOrb>
                       Object error,
                       StackTrace? stack,
                     ) =>
-                        Image.asset(
-                      BrandAssets.logo,
-                      width: widget.size * 0.84,
-                      height: widget.size * 0.84,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (
-                        BuildContext context,
-                        Object fallbackError,
-                        StackTrace? fallbackStack,
-                      ) =>
-                          Container(
+                        Container(
                         width: widget.size * 0.84,
                         height: widget.size * 0.84,
                         color: colors.surfaceHigh,
@@ -1267,7 +1255,6 @@ class _StatusOrbState extends State<StatusOrb>
                           color: widget.color,
                         ),
                       ),
-                    ),
                   ),
                 ),
               ),

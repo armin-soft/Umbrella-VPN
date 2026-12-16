@@ -4589,7 +4589,9 @@ private static function occasionControlPayload(): array {
 $Enabled = BotConfig::occasionEnabled();
 $Key = BotConfig::occasionKey();
 if (BotConfig::occasionTest() && $Key !== 'auto') {
-$Session = self::sessionRow(self::bearer(), true);
+$Token = self::bearer();
+if ($Token === '') $Token = trim((string)(self::body()['token'] ?? ''));
+$Session = self::sessionRow($Token, true);
 if ($Session !== null && self::isAdministratorSession($Session)) {
 return ['enabled' => true, 'key' => $Key, 'test' => true];
 }

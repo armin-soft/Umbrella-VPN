@@ -90,6 +90,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       const Duration(seconds: 3),
       () => unawaited(_refreshOccasion()),
     );
+    OccasionService.instance.today.addListener(_onOccasionChanged);
   }
 
   @override
@@ -146,6 +147,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _telegramPeriodicTimer?.cancel();
     _occasionTimer?.cancel();
     _occasionStartTimer?.cancel();
+    OccasionService.instance.today.removeListener(_onOccasionChanged);
     super.dispose();
   }
 
@@ -250,6 +252,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       warning: true,
     );
     if (sent) _forceUpdateNoticed = true;
+  }
+
+  void _onOccasionChanged() {
+    if (!mounted) return;
+    final Occasion? today = OccasionService.instance.today.value;
+    if (today?.id != _occasionToday?.id) setState(() => _occasionToday = today);
   }
 
   /// Updates today's occasion and sends its notice once per exact day.
