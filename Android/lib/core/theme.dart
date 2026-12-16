@@ -1,5 +1,18 @@
 import 'package:flutter/material.dart';
 
+/// Colours an occasion gives the whole app while it is active.
+class OccasionSkin {
+  const OccasionSkin({
+    required this.primary,
+    required this.secondary,
+    required this.accent,
+  });
+
+  final Color primary;
+  final Color secondary;
+  final Color accent;
+}
+
 class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
   const UmbrellaColors({
     required this.background,
@@ -351,9 +364,49 @@ class AppTheme {
     ),
   );
 
-  static ThemeData dark() => _darkCache;
+  static ThemeData dark({OccasionSkin? skin}) =>
+      skin == null ? _darkCache : _skinned(skin, Brightness.dark);
 
-  static ThemeData light() => _lightCache;
+  static ThemeData light({OccasionSkin? skin}) =>
+      skin == null ? _lightCache : _skinned(skin, Brightness.light);
+
+  /// Builds the app theme with an occasion's colours. Dark themes use lighter
+  /// tones so the colours stay readable on dark backgrounds.
+  static ThemeData _skinned(OccasionSkin skin, Brightness brightness) {
+    final bool dark = brightness == Brightness.dark;
+    final UmbrellaColors base = dark ? UmbrellaColors.dark : UmbrellaColors.light;
+    final Color primary = dark
+        ? Color.lerp(skin.primary, Colors.white, 0.18)!
+        : skin.primary;
+    final Color secondary = dark
+        ? Color.lerp(skin.secondary, Colors.white, 0.12)!
+        : skin.secondary;
+    final Color accent = dark
+        ? Color.lerp(skin.accent, Colors.white, 0.08)!
+        : skin.accent;
+    final Color soft = dark
+        ? Color.lerp(base.background, primary, 0.22)!
+        : Color.lerp(Colors.white, primary, 0.1)!;
+    final Color deep = Color.lerp(primary, Colors.black, dark ? 0.35 : 0.25)!;
+    final UmbrellaColors palette = base.copyWith(
+      primary: primary,
+      primarySoft: soft,
+      primaryDeep: deep,
+    );
+    final ColorScheme scheme =
+        (dark ? _darkCache : _lightCache).colorScheme.copyWith(
+      primary: primary,
+      onPrimary: _onSkinColor(primary),
+      secondary: secondary,
+      onSecondary: _onSkinColor(secondary),
+      tertiary: accent,
+      onTertiary: _onSkinColor(accent),
+    );
+    return _base(palette: palette, brightness: brightness, scheme: scheme);
+  }
+
+  static Color _onSkinColor(Color color) =>
+      color.computeLuminance() > 0.4 ? const Color(0xFF10131C) : Colors.white;
 
   static ThemeData _base({
     required UmbrellaColors palette,

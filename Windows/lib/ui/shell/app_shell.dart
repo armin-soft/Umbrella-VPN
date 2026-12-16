@@ -79,6 +79,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       unawaited(_maybeShowTelegramChannelPrompt());
     });
     _occasionToday = OccasionService.instance.activeAt(DateTime.now());
+    scheduleMicrotask(
+      () => OccasionService.instance.publishToday(_occasionToday),
+    );
     _occasionTimer = Timer.periodic(const Duration(minutes: 20), (_) {
       unawaited(_refreshOccasion());
     });
@@ -261,6 +264,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (today?.id != _occasionToday?.id) {
       setState(() => _occasionToday = today);
     }
+    OccasionService.instance.publishToday(today);
     final Occasion? due = await OccasionService.instance.takeDueNotice(now);
     if (due == null || !mounted) return;
     final TrayService? tray = context.maybeRead<TrayService>();

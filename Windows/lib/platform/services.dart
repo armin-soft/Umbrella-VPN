@@ -1339,6 +1339,13 @@ class OccasionService {
 
   List<Occasion> get items => _items;
 
+  /// Today's occasion, shared with the app root so the whole skin follows it.
+  final ValueNotifier<Occasion?> today = ValueNotifier<Occasion?>(null);
+
+  void publishToday(Occasion? occasion) {
+    if (today.value?.id != occasion?.id) today.value = occasion;
+  }
+
   Future<void> load() async {
     if (_items.isNotEmpty) return;
     try {

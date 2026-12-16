@@ -26,11 +26,15 @@ class UmbrellaApp extends StatelessWidget {
     );
     final ToastController toasts = context.read<ToastController>();
 
-    return MaterialApp(
-      title: AppConfig.appName,
+    return ValueListenableBuilder<Occasion?>(
+      valueListenable: OccasionService.instance.today,
+      builder: (BuildContext context, Occasion? occasion, Widget? _) {
+        final OccasionSkin? skin = _skinFor(occasion);
+        return MaterialApp(
+          title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(skin: skin),
+          darkTheme: AppTheme.dark(skin: skin),
       themeMode: themeMode,
       themeAnimationDuration: Duration.zero,
       locale: const Locale('fa'),
@@ -55,7 +59,18 @@ class UmbrellaApp extends StatelessWidget {
         ],
       ),
     );
+      },
+    );
   }
+}
+
+OccasionSkin? _skinFor(Occasion? occasion) {
+  if (occasion == null) return null;
+  return OccasionSkin(
+    primary: Color(occasion.tint),
+    secondary: Color(occasion.secondaryTint ?? occasion.tint),
+    accent: Color(occasion.accentTint ?? occasion.tint),
+  );
 }
 
 class RootGate extends StatelessWidget {

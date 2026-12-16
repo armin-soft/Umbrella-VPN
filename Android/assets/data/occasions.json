@@ -10,8 +10,10 @@
       "month": 9,
       "day": 30,
       "icon": "nightlight",
-      "tint": "#C2185B",
-      "effect": "pomegranate"
+      "tint": "#B71C1C",
+      "effect": "pomegranate",
+      "secondary_tint": "#7F0F1A",
+      "accent_tint": "#FFB300"
     },
     {
       "id": "christmas",
@@ -34,8 +36,10 @@
       "subtitle": "آتش و شادی؛ امن و بی خطر",
       "rule": "chaharshanbe_suri",
       "icon": "local_fire_department",
-      "tint": "#EF6C00",
-      "effect": "sparks"
+      "tint": "#E65100",
+      "effect": "sparks",
+      "secondary_tint": "#C62828",
+      "accent_tint": "#FFD54F"
     },
     {
       "id": "nowruz",
@@ -47,7 +51,9 @@
       "day": 1,
       "icon": "spa",
       "tint": "#2E7D32",
-      "effect": "petals"
+      "effect": "petals",
+      "secondary_tint": "#6A1B9A",
+      "accent_tint": "#FFD54F"
     },
     {
       "id": "sizdah_bedar",
@@ -59,7 +65,9 @@
       "day": 13,
       "icon": "forest",
       "tint": "#558B2F",
-      "effect": "grass"
+      "effect": "grass",
+      "secondary_tint": "#33691E",
+      "accent_tint": "#AFB42B"
     },
     {
       "id": "mehregan",
@@ -70,8 +78,10 @@
       "month": 7,
       "day": 10,
       "icon": "favorite",
-      "tint": "#AD1457",
-      "effect": "leaves"
+      "tint": "#BF360C",
+      "effect": "leaves",
+      "secondary_tint": "#6D4C41",
+      "accent_tint": "#F9A825"
     }
   ]
 }
