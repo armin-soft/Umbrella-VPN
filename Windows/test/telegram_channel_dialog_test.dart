@@ -498,6 +498,9 @@ void main() {
       final SettingsController settings = _makeSettings();
       addTearDown(settings.dispose);
       await settings.load();
+      // The default now follows the device; this test exercises the explicit dark theme.
+      expect(settings.settings.theme, ThemePreference.system);
+      await settings.setTheme(ThemePreference.dark);
       expect(settings.resolveBrightness(Brightness.light), Brightness.dark);
 
       await tester.pumpWidget(

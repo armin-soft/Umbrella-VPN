@@ -16,6 +16,7 @@ void main() {
       'nowruz': OccasionEffect.petals,
       'sizdah_bedar': OccasionEffect.trees,
       'mehregan': OccasionEffect.leaves,
+      'ramadan': OccasionEffect.crescent,
     };
     final Map<String, OccasionEffect> actual = <String, OccasionEffect>{
       for (final Occasion item in OccasionService.instance.items)
