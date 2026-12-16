@@ -343,8 +343,8 @@ List<Color> _occasionColors(OccasionEffect effect, bool dark) {
           : const <Color>[Color(0xFF1565C0)];
     case OccasionEffect.sparks:
       return dark
-          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFFF176)]
-          : const <Color>[Color(0xFFE65100), Color(0xFFF9A825)];
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF7043)]
+          : const <Color>[Color(0xFFE65100), Color(0xFFC62828)];
     case OccasionEffect.petals:
       return dark
           ? const <Color>[Color(0xFFF8BBD0), Color(0xFFFFFFFF)]
@@ -357,10 +357,14 @@ List<Color> _occasionColors(OccasionEffect effect, bool dark) {
       return dark
           ? const <Color>[Color(0xFFFF8A80), Color(0xFFEF5350)]
           : const <Color>[Color(0xFFB71C1C), Color(0xFF880E4F)];
-    case OccasionEffect.grass:
+    case OccasionEffect.trees:
       return dark
           ? const <Color>[Color(0xFFA5D6A7), Color(0xFF81C784)]
-          : const <Color>[Color(0xFF2E7D32), Color(0xFF66BB6A)];
+          : const <Color>[Color(0xFF2E7D32), Color(0xFF558B2F)];
+    case OccasionEffect.crescent:
+      return dark
+          ? const <Color>[Color(0xFFFFE082), Color(0xFFFFD54F)]
+          : const <Color>[Color(0xFFB8860B), Color(0xFFD4A017)];
   }
 }
 
@@ -377,7 +381,18 @@ class _OccasionEffectPainter extends CustomPainter {
   final List<Color> colors;
   final int seed;
 
-  static const int _particles = 28;
+  /// Fewer, larger symbols for the fruit, trees and moon so they read clearly.
+  int get _count {
+    switch (effect) {
+      case OccasionEffect.pomegranate:
+        return 10;
+      case OccasionEffect.trees:
+      case OccasionEffect.crescent:
+        return 12;
+      default:
+        return 26;
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -385,7 +400,8 @@ class _OccasionEffectPainter extends CustomPainter {
     final double t = progress.value;
     final math.Random random = math.Random(seed);
     final bool rising = effect == OccasionEffect.sparks;
-    for (int i = 0; i < _particles; i++) {
+    final int count = _count;
+    for (int i = 0; i < count; i++) {
       final double startX = random.nextDouble();
       final double phase = random.nextDouble();
       final int falls = 1 + random.nextInt(2);
@@ -395,7 +411,7 @@ class _OccasionEffectPainter extends CustomPainter {
       final double spin = random.nextDouble() * math.pi * 2;
       final double fall = (phase + falls * t) % 1.0;
       final double travel = size.height + 40;
-      // Sparks rise from the fire; everything else falls.
+      // Flames rise from the fire; every other symbol falls.
       final double y = rising
           ? size.height + 20 - fall * travel
           : fall * travel - 20;
@@ -403,48 +419,43 @@ class _OccasionEffectPainter extends CustomPainter {
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
       final Color color = colors[i % colors.length].withValues(alpha: opacity);
       final double angle = spin + (phase + t) * math.pi;
-      _paintParticle(
-        canvas,
-        Offset(x, y),
-        scale,
-        color,
-        opacity,
-        angle,
-        whole: i % 6 == 0,
-      );
+      _paintSymbol(canvas, Offset(x, y), scale, color, angle);
     }
   }
 
-  void _paintParticle(
+  /// Draws only the active occasion's own symbol, never a generic dot.
+  void _paintSymbol(
     Canvas canvas,
     Offset center,
     double scale,
     Color color,
-    double opacity,
-    double angle, {
-    required bool whole,
-  }) {
-    if (effect == OccasionEffect.snow) {
-      _paintSnowflake(canvas, center, scale, color, angle);
-    } else if (effect == OccasionEffect.sparks) {
-      _paintSpark(canvas, center, scale, color);
-    } else if (effect == OccasionEffect.petals) {
-      _paintBlossom(canvas, center, scale, color, angle);
-    } else if (effect == OccasionEffect.leaves) {
-      _paintLeaf(canvas, center, scale, color, angle);
-    } else if (effect == OccasionEffect.grass) {
-      _paintSprout(canvas, center, scale, color, angle);
-    } else if (effect == OccasionEffect.pomegranate) {
-      _paintPomegranate(
-        canvas,
-        center,
-        scale * 0.55,
-        color,
-        opacity,
-        whole: whole,
-      );
-    } else {
-      _paintRaindrop(canvas, center, scale, color);
+    double angle,
+  ) {
+    switch (effect) {
+      case OccasionEffect.snow:
+        _paintSnowflake(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.sparks:
+        _paintFlame(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.petals:
+        _paintBlossom(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.leaves:
+        _paintLeaf(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.trees:
+        _paintTree(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.crescent:
+        _paintCrescent(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.pomegranate:
+        _paintPomegranate(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.rain:
+        _paintRaindrop(canvas, center, scale, color);
+        break;
     }
   }
 
@@ -474,15 +485,34 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Fire spark: a bright core, a soft glow and a short trail below it.
-  void _paintSpark(Canvas canvas, Offset center, double scale, Color color) {
-    final Paint trail = Paint()
-      ..color = color.withValues(alpha: 0.35)
-      ..strokeWidth = scale * 0.45
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(center, center + Offset(0, scale * 2.4), trail);
-    canvas.drawCircle(center, scale * 0.9, Paint()..color = color.withValues(alpha: 0.3));
-    canvas.drawCircle(center, scale * 0.45, Paint()..color = color);
+  /// Fire: a teardrop flame with a bright inner core.
+  void _paintFlame(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double h = scale * 2.2;
+    final double w = scale * 0.9;
+    final Path outer = Path()
+      ..moveTo(0, -h)
+      ..quadraticBezierTo(w * 1.2, -h * 0.2, w * 0.6, h * 0.5)
+      ..quadraticBezierTo(0, h * 0.9, -w * 0.6, h * 0.5)
+      ..quadraticBezierTo(-w * 1.2, -h * 0.2, 0, -h)
+      ..close();
+    final Path inner = Path()
+      ..moveTo(0, -h * 0.45)
+      ..quadraticBezierTo(w * 0.55, h * 0.05, w * 0.3, h * 0.5)
+      ..quadraticBezierTo(0, h * 0.7, -w * 0.3, h * 0.5)
+      ..quadraticBezierTo(-w * 0.55, h * 0.05, 0, -h * 0.45)
+      ..close();
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.25);
+    canvas.drawPath(outer, Paint()..color = color);
+    canvas.drawPath(inner, Paint()..color = const Color(0xFFFFF59D));
+    canvas.restore();
   }
 
   /// Five-petal spring blossom with a soft centre.
@@ -546,8 +576,8 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Sabzeh sprout: three green blades rising from one base.
-  void _paintSprout(
+  /// Sizdah Bedar tree: a brown trunk with a round green crown.
+  void _paintTree(
     Canvas canvas,
     Offset center,
     double scale,
@@ -555,21 +585,87 @@ class _OccasionEffectPainter extends CustomPainter {
     double angle,
   ) {
     final double r = scale * 1.2;
-    final Paint blade = Paint()..color = color;
     canvas.save();
     canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle * 0.5);
-    for (final double tilt in <double>[-0.45, 0, 0.45]) {
-      canvas.save();
-      canvas.rotate(tilt);
-      final Path path = Path()
-        ..moveTo(0, r * 0.2)
-        ..quadraticBezierTo(r * 0.38, -r * 0.5, 0, -r)
-        ..quadraticBezierTo(-r * 0.38, -r * 0.5, 0, r * 0.2)
-        ..close();
-      canvas.drawPath(path, blade);
-      canvas.restore();
+    canvas.rotate(angle * 0.15);
+    canvas.drawRect(
+      Rect.fromLTWH(-r * 0.12, r * 0.2, r * 0.24, r * 0.9),
+      Paint()..color = const Color(0xFF6D4C41),
+    );
+    final Paint crown = Paint()..color = color;
+    canvas.drawCircle(Offset(0, -r * 0.2), r * 0.62, crown);
+    canvas.drawCircle(Offset(-r * 0.36, r * 0.02), r * 0.42, crown);
+    canvas.drawCircle(Offset(r * 0.36, r * 0.02), r * 0.42, crown);
+    canvas.restore();
+  }
+
+  /// Ramadan crescent moon with a small five-point star.
+  void _paintCrescent(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.3;
+    final Path full = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: r));
+    final Path cut = Path()
+      ..addOval(Rect.fromCircle(center: Offset(r * 0.5, -r * 0.2), radius: r * 0.85));
+    final Path moon = Path.combine(PathOperation.difference, full, cut);
+    final Path star = Path();
+    for (int k = 0; k < 10; k++) {
+      final double rad = k.isEven ? r * 0.38 : r * 0.16;
+      final double a = -math.pi / 2 + k * math.pi / 5;
+      final Offset p = Offset(
+        r * 1.15 + math.cos(a) * rad,
+        -r * 0.95 + math.sin(a) * rad,
+      );
+      if (k == 0) {
+        star.moveTo(p.dx, p.dy);
+      } else {
+        star.lineTo(p.dx, p.dy);
+      }
     }
+    star.close();
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.12);
+    canvas.drawPath(moon, Paint()..color = color);
+    canvas.drawPath(star, Paint()..color = color);
+    canvas.restore();
+  }
+
+  /// Whole pomegranate with a crown: the only symbol for Yalda.
+  void _paintPomegranate(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.25;
+    final Paint body = Paint()..color = color;
+    final Paint edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = const Color(0xFF4A0010).withValues(alpha: 0.85);
+    final Paint glint = Paint()..color = Colors.white.withValues(alpha: 0.6);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.2);
+    canvas.drawCircle(Offset.zero, r, body);
+    canvas.drawCircle(Offset.zero, r, edge);
+    canvas.drawCircle(Offset(-r * 0.35, -r * 0.35), r * 0.25, glint);
+    final Path crown = Path()
+      ..moveTo(-r * 0.45, -r * 0.8)
+      ..lineTo(-r * 0.2, -r * 1.35)
+      ..lineTo(0, -r * 0.95)
+      ..lineTo(r * 0.2, -r * 1.35)
+      ..lineTo(r * 0.45, -r * 0.8)
+      ..close();
+    canvas.drawPath(crown, body);
+    canvas.drawPath(crown, edge);
     canvas.restore();
   }
 
@@ -581,39 +677,6 @@ class _OccasionEffectPainter extends CustomPainter {
       ..strokeWidth = 1.4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(center, center + Offset(-length * 0.25, length), line);
-  }
-
-  /// Pomegranate: outlined seeds with a glint, and every sixth one a whole
-  /// small fruit with a crown.
-  void _paintPomegranate(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-    double alpha, {
-    required bool whole,
-  }) {
-    final double r = whole ? radius * 2.4 : radius * 1.7;
-    final Paint body = Paint()..color = color;
-    final Paint edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9
-      ..color = const Color(0xFF4A0010).withValues(alpha: alpha);
-    final Paint glint = Paint()..color = Colors.white.withValues(alpha: alpha * 0.75);
-    canvas.drawCircle(center, r, body);
-    canvas.drawCircle(center, r, edge);
-    canvas.drawCircle(center + Offset(-r * 0.35, -r * 0.35), r * 0.28, glint);
-    if (whole) {
-      final Path crown = Path()
-        ..moveTo(center.dx - r * 0.5, center.dy - r * 0.8)
-        ..lineTo(center.dx - r * 0.25, center.dy - r * 1.4)
-        ..lineTo(center.dx, center.dy - r * 0.95)
-        ..lineTo(center.dx + r * 0.25, center.dy - r * 1.4)
-        ..lineTo(center.dx + r * 0.5, center.dy - r * 0.8)
-        ..close();
-      canvas.drawPath(crown, body);
-      canvas.drawPath(crown, edge);
-    }
   }
 
   @override

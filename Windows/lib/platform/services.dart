@@ -409,9 +409,10 @@ class TrayService {
     }
   }
 
-  Future<void> balloon(String title, String body, {bool warning = false}) async {
+  /// Returns true only when the balloon was actually handed to the tray.
+  Future<bool> balloon(String title, String body, {bool warning = false}) async {
     if (!_initialized) {
-      return;
+      return false;
     }
     final String cleanTitle = AppNotification.summarizeTitle(title, body);
     final String cleanBody =
@@ -421,6 +422,7 @@ class TrayService {
       body: cleanBody,
       warning: warning,
     );
+    return true;
   }
 
   Future<void> promoBalloon({
@@ -1209,7 +1211,8 @@ enum OccasionEffect {
   petals,
   leaves,
   sparks,
-  grass,
+  trees,
+  crescent,
   pomegranate;
 
   static OccasionEffect fromName(String value) {
@@ -1237,6 +1240,7 @@ class Occasion {
     required this.rule,
     required this.month,
     required this.day,
+    this.year = 0,
     this.effect = OccasionEffect.rain,
     this.secondaryTint,
     this.accentTint,
@@ -1253,6 +1257,8 @@ class Occasion {
   final String rule;
   final int month;
   final int day;
+  /// Gregorian year, used only by the exact rule (0 otherwise).
+  final int year;
   final OccasionEffect effect;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
@@ -1269,6 +1275,7 @@ class Occasion {
       rule: JsonX.text(json['rule'], 'jalali'),
       month: JsonX.integer(json['month'], 1),
       day: JsonX.integer(json['day'], 1),
+      year: JsonX.integer(json['year'], 0),
       effect: OccasionEffect.fromName(JsonX.text(json['effect'], 'rain')),
     );
   }
@@ -1276,6 +1283,9 @@ class Occasion {
   /// True only when [now] (device local time) is this occasion's exact day.
   bool occursOn(DateTime now) {
     final DateTime date = DateTime(now.year, now.month, now.day);
+    if (rule == 'exact') {
+      return date.year == year && date.month == month && date.day == day;
+    }
     if (rule == 'gregorian') {
       return date.month == month && date.day == day;
     }
@@ -1312,6 +1322,66 @@ class Occasion {
 }
 
 /// Occasion switch sent by the server. [key] is 'auto' or one occasion id.
+/// Server-driven minimum app version. While enabled and the installed version is
+/// older than [minVersion], connecting is blocked until the user updates.
+class ForceUpdateControl {
+  ForceUpdateControl._();
+
+  static final ForceUpdateControl instance = ForceUpdateControl._();
+  static const String _storageKey = 'app.force_update.v1';
+
+  bool _enabled = false;
+  String _minVersion = '';
+
+  bool get enabled => _enabled;
+  String get minVersion => _minVersion;
+
+  /// True when this installed version is below the required minimum.
+  bool get requiresUpdate =>
+      _enabled &&
+      _minVersion.isNotEmpty &&
+      UpdateInfo.compareVersions(AppConfig.version, _minVersion) < 0;
+
+  /// Restores the last value the server sent, so an offline start keeps the rule.
+  Future<void> load() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_storageKey);
+      if (raw == null || raw.isEmpty) return;
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      _enabled = decoded['enabled'] == true;
+      _minVersion = JsonX.text(decoded['min_version']).trim();
+    } catch (_) {
+      // A damaged saved value must never block startup; the next server reply fixes it.
+    }
+  }
+
+  /// Applies the `force_update` block of a gateway response. An absent block keeps
+  /// the previous value, so older servers do not switch the rule off by accident.
+  void apply(Map<String, dynamic> json) {
+    if (json.isEmpty) return;
+    final bool enabled = json['enabled'] == true;
+    final String minVersion = JsonX.text(json['min_version']).trim();
+    if (enabled == _enabled && minVersion == _minVersion) return;
+    _enabled = enabled;
+    _minVersion = minVersion;
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _storageKey,
+        jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
+      );
+    } catch (_) {
+      // Keeping the in-memory value is enough for this session.
+    }
+  }
+}
+
 class OccasionControl {
   const OccasionControl({required this.enabled, required this.key});
 
@@ -1396,18 +1466,24 @@ class OccasionService {
     return today;
   }
 
-  /// Returns the occasion whose notice should go out now and records it.
-  Future<Occasion?> takeDueNotice(DateTime now) async {
+  /// Returns the occasion notice that still has to go out. Nothing is recorded
+  /// here: the caller records it with [markNoticeShown] only after the taskbar
+  /// or notification was really sent, so a failed send is retried later.
+  Future<Occasion?> pendingNotice(DateTime now) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
-    final Occasion? due = dueNotice(now, shown.toSet());
-    if (due == null) return null;
-    final List<String> next = <String>[...shown, noticeKey(due, now)];
+    return dueNotice(now, shown.toSet());
+  }
+
+  /// Records that [occasion]'s notice for [now]'s day was delivered.
+  Future<void> markNoticeShown(Occasion occasion, DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    final List<String> next = <String>[...shown, noticeKey(occasion, now)];
     await prefs.setStringList(
       _shownKey,
       next.length > _keepShown ? next.sublist(next.length - _keepShown) : next,
     );
-    return due;
   }
 }
 

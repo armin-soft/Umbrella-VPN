@@ -73,6 +73,31 @@ return [
 ];
 }
 
+/// Latest stable app version; the bot's "آخرین نسخه پایدار" button sets the minimum to this.
+public const LATEST_STABLE_VERSION = '1.0.8';
+
+public static function forceUpdateEnabled(): bool {
+$Raw = Repository::getSetting('Force_Update_Enabled', null);
+if ($Raw === null || trim((string)$Raw) === '') return false;
+return in_array(strtolower(trim((string)$Raw)), ['1', 'true', 'on'], true);
+}
+
+public static function setForceUpdateEnabled(bool $On): void {
+Repository::setSetting('Force_Update_Enabled', $On ? '1' : '0');
+}
+
+public static function forceUpdateVersion(): string {
+$Value = trim((string)Repository::getSetting('Force_Update_Version', self::LATEST_STABLE_VERSION));
+return preg_match('/^\d+\.\d+\.\d+$/D', $Value) === 1 ? $Value : self::LATEST_STABLE_VERSION;
+}
+
+public static function setForceUpdateVersion(string $Version): void {
+$Clean = trim($Version);
+if (preg_match('/^\d+\.\d+\.\d+$/D', $Clean) === 1) {
+Repository::setSetting('Force_Update_Version', $Clean);
+}
+}
+
 public static function occasionEnabled(): bool {
 return self::occasionFlag('Occasion_Enabled', true);
 }

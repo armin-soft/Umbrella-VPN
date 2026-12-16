@@ -65,7 +65,7 @@
       "day": 13,
       "icon": "forest",
       "tint": "#558B2F",
-      "effect": "grass",
+      "effect": "trees",
       "secondary_tint": "#33691E",
       "accent_tint": "#AFB42B"
     },
@@ -82,6 +82,21 @@
       "effect": "leaves",
       "secondary_tint": "#6D4C41",
       "accent_tint": "#F9A825"
+    },
+    {
+      "id": "ramadan",
+      "title": "ماه رمضان",
+      "notice": "امروز آغاز ماه مبارک رمضان است",
+      "subtitle": "ماه مبارک رمضان؛ آرامش، همدلی و مهربانی",
+      "rule": "exact",
+      "year": 2027,
+      "month": 2,
+      "day": 8,
+      "icon": "nightlight",
+      "tint": "#4A148C",
+      "effect": "crescent",
+      "secondary_tint": "#311B92",
+      "accent_tint": "#FFD54F"
     }
   ]
 }

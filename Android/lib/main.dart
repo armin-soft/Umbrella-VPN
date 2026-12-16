@@ -335,6 +335,7 @@ Future<void> main(List<String> arguments) async {
       auth.setAppVisible(visible);
     };
     await OccasionService.instance.load();
+    await ForceUpdateControl.instance.load();
 
     SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
 

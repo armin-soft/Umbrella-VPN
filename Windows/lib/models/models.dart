@@ -2845,7 +2845,7 @@ class NetworkDns {
 
 class AppSettings {
   const AppSettings({
-    this.theme = ThemePreference.dark,
+    this.theme = ThemePreference.system,
     this.autoConnect = false,
     this.killSwitch = false,
     this.freeCorePorts = true,
@@ -3085,6 +3085,7 @@ class AppSettings {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'theme': theme.name,
+        'themeDefaultVersion': 2,
         'autoConnect': autoConnect,
         'killSwitch': killSwitch,
         'freeCorePorts': freeCorePorts,
@@ -3180,7 +3181,10 @@ class AppSettings {
         LanSharing.isValidPassword(rawSecret) ? rawSecret : '';
 
     return AppSettings(
-      theme: pick(ThemePreference.values, json['theme'], ThemePreference.dark),
+      // Older saves carried the old dark default; follow the device once.
+      theme: json['themeDefaultVersion'] == 2
+          ? pick(ThemePreference.values, json['theme'], ThemePreference.system)
+          : ThemePreference.system,
       autoConnect: json['autoConnectPreferenceVersion'] ==
               currentAutoConnectPreferenceVersion &&
           JsonX.boolean(json['autoConnect']),

@@ -78,6 +78,7 @@ $Markup = Menu::rows([
 [['🎉مناسبت ها', 'occasion_menu']],
 [['🗄مدیریت دیتابیس', 'منوی سیستم']],
 [['🔄بروزرسانی نسخه', 'بروز رسانی']],
+[['🔒مدیریت بروزرسانی اجباری', 'force_update_menu']],
 ]);
 array_unshift($Markup, [Menu::button($Robot_On ? '🔴خاموش کردن ربات' : '🟢روشن کردن ربات', $Robot_On ? 'خاموش کردن ربات' : 'روشن کردن ربات')]);
 
@@ -3265,6 +3266,52 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '🧪تست برای حساب مدیر روشن شد.' : '⛔️تست برای حساب مدیر خاموش شد.', false);
 }
 self::occasionMenu($Context);
+}
+
+public static function forceUpdateMenu(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Enabled = BotConfig::forceUpdateEnabled();
+$Version = BotConfig::forceUpdateVersion();
+$Text = Helper::adminGreeting($Context, 'مدیریت بروزرسانی اجباری')
+. Menu::section('🔒', 'وضعیت بروزرسانی اجباری', [
+'اعلان و قفل اتصال: *' . ($Enabled ? '🟢روشن' : '🔴خاموش') . '*',
+'حداقل نسخه مجاز: *' . $Version . '*',
+])
+. "ℹ️ وقتی روشن باشد، نرم افزار و اپلیکیشن اعلان بروزرسانی می دهند و تا نصب حداقل نسخه، اتصال مجاز نیست.\n"
+. 'ℹ️ دکمه تنظیم، حداقل نسخه را روی آخرین نسخه پایدار (' . BotConfig::LATEST_STABLE_VERSION . ') قرار می دهد.' . "\n"
+. '📌*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+$Rows = [
+[['🔁روشن / خاموش بروزرسانی اجباری', 'force_update_toggle']],
+[['⬆️تنظیم روی آخرین نسخه پایدار', 'force_update_latest']],
+];
+$Markup = array_merge(Menu::rows($Rows), [Menu::adminHome()]);
+self::logMenuProblems('force_update', $Markup);
+if ($Context->IsCallback && $Context->MessageId !== null) {
+TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Markup));
+return;
+}
+TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Markup));
+}
+
+public static function toggleForceUpdate(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$Next = !BotConfig::forceUpdateEnabled();
+BotConfig::setForceUpdateEnabled($Next);
+try { Repository::logAdminAction($Context->UserId, 'force_update_toggle', null, 'enabled=' . (int)$Next); } catch (Throwable) {}
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '🔒بروزرسانی اجباری روشن شد.' : '🔓بروزرسانی اجباری خاموش شد.', false);
+}
+self::forceUpdateMenu($Context);
+}
+
+public static function setForceUpdateLatest(Context $Context): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+BotConfig::setForceUpdateVersion(BotConfig::LATEST_STABLE_VERSION);
+try { Repository::logAdminAction($Context->UserId, 'force_update_latest', null, 'version=' . BotConfig::LATEST_STABLE_VERSION); } catch (Throwable) {}
+if ($Context->IsCallback && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, '✅حداقل نسخه روی آخرین نسخه پایدار تنظیم شد.', false);
+}
+self::forceUpdateMenu($Context);
 }
 
 public static function pickOccasion(Context $Context, string $Key): void {

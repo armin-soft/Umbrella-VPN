@@ -85,4 +85,10 @@ void main() {
     );
     expect(service.dueNotice(DateTime(2026, 12, 22, 9), <String>{}), isNull);
   });
+
+  test('Ramadan starts on 8 February 2027 only (1 Ramadan 1448, may shift by sighting)', () {
+    expect(_occasionOn(DateTime(2027, 2, 7)), isNot('ramadan'));
+    expect(_occasionOn(DateTime(2027, 2, 8, 9)), 'ramadan');
+    expect(_occasionOn(DateTime(2027, 2, 9)), isNot('ramadan'));
+  });
 }

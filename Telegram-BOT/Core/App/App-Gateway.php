@@ -565,6 +565,7 @@ self::ok([
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
+'force_update' => self::forceUpdatePayload(),
 ]);
 }
 
@@ -880,6 +881,7 @@ self::ok([
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
+'force_update' => self::forceUpdatePayload(),
 'checked_at' => gmdate('c'),
 ]);
 }
@@ -937,6 +939,7 @@ $Payload = [
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
+'force_update' => self::forceUpdatePayload(),
 ];
 $LinkedTg = (int)($Session['Telegram_ID'] ?? 0);
 if ($UUID !== '' && $UUID !== '_') {
@@ -3380,6 +3383,7 @@ self::ok([
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
+'force_update' => self::forceUpdatePayload(),
 ]);
 }
 
@@ -3438,6 +3442,7 @@ self::ok([
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
+'force_update' => self::forceUpdatePayload(),
 'channel_url' => $Channel,
 'checked_at' => gmdate('c'),
 ]);
@@ -4571,6 +4576,13 @@ return mb_substr(explode(',', $Value)[0], 0, 45);
 }
 
 return '';
+}
+
+private static function forceUpdatePayload(): array {
+return [
+'enabled' => BotConfig::forceUpdateEnabled(),
+'min_version' => BotConfig::forceUpdateVersion(),
+];
 }
 
 private static function occasionControlPayload(): array {

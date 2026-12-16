@@ -424,6 +424,9 @@ match($Data) {
 'occasion_menu' => AdminFlow::occasionMenu($Context),
 'occasion_toggle' => AdminFlow::toggleOccasion($Context),
 'occasion_test_toggle' => AdminFlow::toggleOccasionTest($Context),
+'force_update_menu' => AdminFlow::forceUpdateMenu($Context),
+'force_update_toggle' => AdminFlow::toggleForceUpdate($Context),
+'force_update_latest' => AdminFlow::setForceUpdateLatest($Context),
 'emergency_url_start' => AdminFlow::serverConfig($Context), // old inline keyboards
 'cfg_pricing' => AdminFlow::pricingMenu($Context),
 'cfg_links' => AdminFlow::linksMenu($Context),

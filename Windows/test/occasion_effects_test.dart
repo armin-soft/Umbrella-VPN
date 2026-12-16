@@ -14,7 +14,7 @@ void main() {
       'christmas': OccasionEffect.snow,
       'chaharshanbe_suri': OccasionEffect.sparks,
       'nowruz': OccasionEffect.petals,
-      'sizdah_bedar': OccasionEffect.grass,
+      'sizdah_bedar': OccasionEffect.trees,
       'mehregan': OccasionEffect.leaves,
     };
     final Map<String, OccasionEffect> actual = <String, OccasionEffect>{
@@ -27,7 +27,8 @@ void main() {
   test('unknown effect names fall back to rain', () {
     expect(OccasionEffect.fromName('unknown'), OccasionEffect.rain);
     expect(OccasionEffect.fromName('petals'), OccasionEffect.petals);
-    expect(OccasionEffect.fromName('grass'), OccasionEffect.grass);
+    expect(OccasionEffect.fromName('trees'), OccasionEffect.trees);
+    expect(OccasionEffect.fromName('crescent'), OccasionEffect.crescent);
     expect(OccasionEffect.fromName('pomegranate'), OccasionEffect.pomegranate);
   });
 }

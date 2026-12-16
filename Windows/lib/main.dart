@@ -350,6 +350,7 @@ Future<void> main(List<String> arguments) async {
       }
     };
     await OccasionService.instance.load();
+    await ForceUpdateControl.instance.load();
 
     SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
 

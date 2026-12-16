@@ -52,6 +52,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Timer? _telegramPeriodicTimer;
   Timer? _occasionTimer;
   Timer? _occasionStartTimer;
+  bool _forceUpdateNoticed = false;
   Occasion? _occasionToday;
   AuthController? _boundAuth;
 
@@ -236,6 +237,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  /// Tells the user, once the tray is ready, that a required update blocks connecting.
+  Future<void> _refreshForceUpdate() async {
+    if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
+      return;
+    }
+    final TrayService? tray = context.maybeRead<TrayService>();
+    if (tray == null) return;
+    final bool sent = await tray.balloon(
+      'بروزرسانی لازم است',
+      'برای اتصال، نرم افزار را به آخرین نسخه پایدار بروزرسانی کنید.',
+      warning: true,
+    );
+    if (sent) _forceUpdateNoticed = true;
+  }
+
   /// Updates today's occasion and sends its notice once per exact day.
   Future<void> _refreshOccasion() async {
     if (!mounted) return;
@@ -245,10 +261,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       setState(() => _occasionToday = today);
     }
     OccasionService.instance.publishToday(today);
-    final Occasion? due = await OccasionService.instance.takeDueNotice(now);
+    unawaited(_refreshForceUpdate());
+    final Occasion? due = await OccasionService.instance.pendingNotice(now);
     if (due == null || !mounted) return;
     final TrayService? tray = context.maybeRead<TrayService>();
-    await tray?.balloon(due.notice, due.subtitle);
+    final bool sent = tray != null && await tray.balloon(due.notice, due.subtitle);
+    // Recorded only after the taskbar/notification really went out; otherwise
+    // the next refresh (timer or app resume) retries the same notice.
+    if (sent) await OccasionService.instance.markNoticeShown(due, now);
   }
 
   @override

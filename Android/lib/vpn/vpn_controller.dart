@@ -1285,6 +1285,12 @@ class VpnController extends ChangeNotifier {
     bool isAutoReconnect = false,
     bool emergency = false,
   }) async {
+    if (ForceUpdateControl.instance.requiresUpdate) {
+      return const ConnectOutcome(
+        ok: false,
+        message: 'برای اتصال باید نرم افزار را به آخرین نسخه پایدار بروزرسانی کنید.',
+      );
+    }
     if (_connectInFlight) {
       return const ConnectOutcome(
         ok: false,
