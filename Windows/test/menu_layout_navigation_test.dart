@@ -40,6 +40,9 @@ class _Window implements WindowService {
 class _Vpn extends ChangeNotifier implements VpnController {
   @override
   VpnStatus get status => VpnStatus.disconnected;
+
+  @override
+  String get orbImage => status.image;
   @override
   FilterSettings get contentFilter => FilterSettings.empty;
   @override

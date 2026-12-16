@@ -35,6 +35,9 @@ class _Vpn extends ChangeNotifier implements VpnController {
   VpnStatus get status => VpnStatus.disconnected;
 
   @override
+  String get orbImage => status.image;
+
+  @override
   Future<void> refreshIp() async {}
 
   @override

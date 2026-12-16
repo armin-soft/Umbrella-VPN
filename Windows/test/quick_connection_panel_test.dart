@@ -46,6 +46,9 @@ class _Vpn extends ChangeNotifier implements VpnController {
   int reloads = 0;
   @override
   VpnStatus get status => current;
+
+  @override
+  String get orbImage => status.image;
   @override
   void scheduleLiveReload() { reloads++; }
   @override

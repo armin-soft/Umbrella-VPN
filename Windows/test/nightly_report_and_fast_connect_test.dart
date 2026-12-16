@@ -78,6 +78,9 @@ class _TestVpn extends ChangeNotifier implements VpnController {
   VpnStatus get status => VpnStatus.disconnected;
 
   @override
+  String get orbImage => status.image;
+
+  @override
   bool get httpsCaTrusted => false;
 
   @override

@@ -78,6 +78,9 @@ class _TestVpn extends ChangeNotifier implements VpnController {
   VpnStatus get status => VpnStatus.disconnected;
 
   @override
+  String get orbImage => status.image;
+
+  @override
   DeviceProfile get device => const DeviceProfile(hostname: 'Android Phone');
 
   @override
