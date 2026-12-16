@@ -460,7 +460,7 @@ class _ConnectPageState extends State<ConnectPage> {
                               alignment: Alignment.center,
                               children: <Widget>[
                                 StatusOrb(
-                                  image: status.image,
+                                  image: vpn.orbImage,
                                   color: tone,
                                   size: orb,
                                   active: status.busy,

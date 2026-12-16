@@ -785,7 +785,6 @@ class BrandAssets {
   static const String reconnecting = 'assets/images/Reconnecting.gif';
   static const String switching = 'assets/images/Switching-Server.gif';
   static const String killSwitch = 'assets/images/Kill-Switch.gif';
-  static const String maxProtection = 'assets/images/Max-Protection.gif';
   static const String noInternet = 'assets/images/No-Internet.gif';
   static const String turbo = 'assets/images/Turbo-Speed.gif';
   static const String weakSignal = 'assets/images/Weak-Signal.gif';
@@ -818,7 +817,6 @@ class BrandAssets {
     reconnecting,
     switching,
     killSwitch,
-    maxProtection,
     noInternet,
     turbo,
     weakSignal,

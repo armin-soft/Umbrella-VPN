@@ -634,6 +634,29 @@ class VpnController extends ChangeNotifier {
 
   bool _waitingForNetwork = false;
   bool get waitingForNetwork => _waitingForNetwork;
+
+  /// Image for the connect orb. Busy states keep their own GIF. While connected,
+  /// the kill-switch and turbo settings and a weak link pick their state GIF;
+  /// with no network while disconnected, the No-Internet GIF is shown.
+  String get orbImage {
+    final String? occasionId = OccasionService.instance.today.value?.id;
+    if (_status == VpnStatus.connected) {
+      if (_settings.killSwitch) {
+        return BrandAssets.forOccasion(BrandAssets.killSwitch, occasionId);
+      }
+      if (_settings.turboMode) {
+        return BrandAssets.forOccasion(BrandAssets.turbo, occasionId);
+      }
+      if (activePingMs >= 450) {
+        return BrandAssets.forOccasion(BrandAssets.weakSignal, occasionId);
+      }
+    }
+    if ((_status == VpnStatus.disconnected || _status == VpnStatus.failed) &&
+        _waitingForNetwork) {
+      return BrandAssets.forOccasion(BrandAssets.noInternet, occasionId);
+    }
+    return _status.image;
+  }
   bool _lastNetworkOnline = true;
   String _lastNetworkFingerprint = '';
   Timer? _networkWatchTimer;
