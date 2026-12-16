@@ -753,6 +753,23 @@ class BrandAssets {
   static const String securityShield = 'assets/images/Security-Shield.png';
   static const String securityAlert = 'assets/images/Security-Alert.png';
 
+  static const Set<String> occasionGifIds = <String>{
+    'yalda',
+    'christmas',
+    'chaharshanbe_suri',
+    'nowruz',
+    'sizdah_bedar',
+    'mehregan',
+    'ramadan',
+  };
+
+  /// Busy-state animation for the active occasion, e.g. Connecting-yalda.gif.
+  static String forOccasion(String base, String? occasionId) {
+    if (occasionId == null || !occasionGifIds.contains(occasionId)) return base;
+    final String stem = base.substring(base.lastIndexOf('/') + 1, base.lastIndexOf('.'));
+    return 'assets/images/$stem-$occasionId.gif';
+  }
+
   static const List<String> connectionStates = <String>[
     connected,
     connecting,
