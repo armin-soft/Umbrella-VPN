@@ -195,6 +195,9 @@ class _FakeVpn extends ChangeNotifier implements VpnController {
   VpnStatus get status => current;
 
   @override
+  String get orbImage => status.image;
+
+  @override
   Future<void> disconnect({bool silent = false}) async {
     disconnectCalls++;
     current = VpnStatus.disconnected;

@@ -269,6 +269,9 @@ class _FakeVpn extends ChangeNotifier implements VpnController {
   VpnStatus get status => current;
 
   @override
+  String get orbImage => status.image;
+
+  @override
   DeviceProfile get device => currentDevice;
 
   @override
