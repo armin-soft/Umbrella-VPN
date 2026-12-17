@@ -295,7 +295,7 @@ void main() {
       expect(src, isNot(contains('emergencyOnlyNow')));
       expect(src, contains('String get hostCheckSummary => _hostCheckSummary;'));
       final int emergencyAt = src.indexOf('final List<VpnNode> emPool = emergencyNodes');
-      final int directAt = src.indexOf('stages\n        ..addAll(pinnedDirect)');
+      final int directAt = src.indexOf('..addAll(pinnedDirect)');
       expect(emergencyAt, greaterThan(0));
       expect(directAt, greaterThan(0));
       expect(directAt, lessThan(emergencyAt));
