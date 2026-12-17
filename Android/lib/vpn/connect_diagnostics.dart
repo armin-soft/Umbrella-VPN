@@ -30,7 +30,7 @@ class ProbeStep {
       };
 }
 
-/// یک نقطه‌ی بررسی (میزبان و پورت) با نتیجه‌ی DNS و TCP.
+/// یک نقطه ی بررسی (میزبان و پورت) با نتیجه ی DNS و TCP.
 class ConnectEndpointCheck {
   const ConnectEndpointCheck({
     required this.label,
@@ -326,6 +326,24 @@ class ConnectDiagnostics {
         ms: watch.elapsedMilliseconds,
         detail: _short(error.toString(), 160),
       );
+    }
+  }
+
+  /// متن کوتاه و فارسی برای نمایش روی صفحه ی اتصال، از روی گزارش.
+  static String summaryFor(Map<String, dynamic> report) {
+    switch (report['verdict']) {
+      case 'no_internet':
+        return 'بررسی شبکه: اینترنت این دستگاه در دسترس نیست؛ مشکل از سرور نیست.';
+      case 'likely_filtered':
+        return 'بررسی شبکه: سرور از این شبکه پاسخ نمی دهد؛ احتمال دارد اپراتور نشانی سرور را مسدود کرده باشد.';
+      case 'tcp_open_protocol_failed':
+        return 'بررسی شبکه: سرور از این شبکه در دسترس است؛ احتمالاً خطا در پروتکل یا تنظیمات اتصال است.';
+      case 'server_refused':
+        return 'بررسی شبکه: سرور اتصال را رد می کند؛ احتمالاً سرور خاموش است یا پورت آن بسته است.';
+      case 'dns_issue':
+        return 'بررسی شبکه: نام سرور در این شبکه پاسخ نداد؛ احتمال دارد مشکل DNS باشد.';
+      default:
+        return 'بررسی شبکه: نتیجه ی مشخصی به دست نیامد.';
     }
   }
 

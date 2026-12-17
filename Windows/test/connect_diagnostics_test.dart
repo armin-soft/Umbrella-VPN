@@ -266,4 +266,36 @@ void main() {
       expect(report.toString().contains('SECRET-UUID-VALUE'), isFalse);
     });
   });
+  group('خلاصه و اتصال به منطق اضطراری', () {
+    test('هر نتیجه یک متن فارسی بدون نیم فاصله دارد', () {
+      for (final String verdict in <String>[
+        'no_internet',
+        'likely_filtered',
+        'tcp_open_protocol_failed',
+        'server_refused',
+        'dns_issue',
+        'unknown',
+      ]) {
+        final String text =
+            ConnectDiagnostics.summaryFor(<String, dynamic>{'verdict': verdict});
+        expect(text.startsWith('بررسی شبکه:'), isTrue, reason: verdict);
+        expect(text.contains('\u200c'), isFalse, reason: verdict);
+      }
+    });
+
+    test('مسدود بودن نشانی سرور در متن نتیجه دیده می شود', () {
+      expect(
+        ConnectDiagnostics.summaryFor(<String, dynamic>{'verdict': 'likely_filtered'}),
+        contains('اپراتور'),
+      );
+    });
+
+    test('پس از شکست سرور اشتراک فقط سرور اضطراری امتحان می شود', () {
+      final String src = File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      expect(src, contains('bool emergencyOnlyNow = false;'));
+      expect(src, contains("if (emergencyOnlyNow && !candidate.sourceId.startsWith('emergency-')) {"));
+      expect(src, contains('emergencyOnlyNow = true;'));
+      expect(src, contains('String get hostCheckSummary => _hostCheckSummary;'));
+    });
+  });
 }

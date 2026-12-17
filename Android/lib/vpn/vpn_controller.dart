@@ -1618,10 +1618,12 @@ class VpnController extends ChangeNotifier {
       if (_cancelRequested) return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
 
       _unusableInThisRun.clear();
+      _hostCheckSummary = '';
       final DateTime connectDeadline = DateTime.now().add(_connectBudget);
       String lastMessage = '';
       int attempted = 0;
       final List<VpnNode> failedNodes = <VpnNode>[];
+      bool emergencyOnlyNow = false;
       for (int index = 0; index < candidates.length; index++) {
         if (_cancelRequested) {
           return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
@@ -1636,6 +1638,9 @@ class VpnController extends ChangeNotifier {
           break;
         }
         final VpnNode candidate = candidates[index];
+        if (emergencyOnlyNow && !candidate.sourceId.startsWith('emergency-')) {
+          continue;
+        }
         if (candidates.length > 1) {
           final String stageLabel = candidate.sourceId.startsWith('emergency-')
               ? 'اضطراری'
@@ -1664,6 +1669,16 @@ class VpnController extends ChangeNotifier {
         lastMessage = attempt.message;
         _balancer.markFailed(candidate.id);
         failedNodes.add(candidate);
+        if (requested == null &&
+            !_emergencySession &&
+            !candidate.sourceId.startsWith('emergency-') &&
+            !emergencyOnlyNow) {
+          emergencyOnlyNow = true;
+          _log.add(
+            'سرورهای اشتراک پاسخ ندادند؛ از این پس فقط سرور اضطراری امتحان می شود.',
+            level: 'warning',
+          );
+        }
         if (attempt.unusable) {
           _unusableInThisRun.add(candidate.id);
         }
@@ -4936,15 +4951,19 @@ class VpnController extends ChangeNotifier {
   }
 
   DateTime? _lastConnectDiagnosticAt;
-  static const Duration _connectDiagnosticGap = Duration(minutes: 10);
+  static const Duration _connectDiagnosticGap = Duration(minutes: 2);
+  String _hostCheckSummary = '';
 
-  /// بعد از شکست اتصال به سرورهای غیراضطراری، وضعیت شبکه را می سنجد و
-  /// گزارش آن را برای پشتیبانی می فرستد. در حالت اضطراری یا با فاصله ی کمتر از
-  /// ده دقیقه از آخرین گزارش، کاری انجام نمی شود.
+  /// نتیجه ی بررسی میزبان بعد از شکست اتصال به سرورهای غیراضطراری، به زبان
+  /// فارسی. وقتی اتصال جدیدی شروع شود خالی می شود.
+  String get hostCheckSummary => _hostCheckSummary;
+
+  /// بعد از شکست اتصال به سرورهای غیراضطراری، وضعیت شبکه را می سنجد، نتیجه را
+  /// روی صفحه ی اتصال نشان می دهد و گزارش آن را برای پشتیبانی می فرستد. در
+  /// حالت اضطراری یا با فاصله ی کمتر از دو دقیقه از آخرین بررسی، کاری انجام
+  /// نمی شود.
   void _scheduleConnectDiagnostic(List<VpnNode> failed, String reason) {
-    final Future<void> Function(Map<String, dynamic> report)? send =
-        onConnectFailureDiagnostic;
-    if (send == null || _emergencySession || _disposed) return;
+    if (_emergencySession || _disposed) return;
     final List<VpnNode> targets = failed
         .where((VpnNode node) => !node.sourceId.startsWith('emergency-'))
         .toList(growable: false);
@@ -4953,11 +4972,10 @@ class VpnController extends ChangeNotifier {
     final DateTime? last = _lastConnectDiagnosticAt;
     if (last != null && now.difference(last) < _connectDiagnosticGap) return;
     _lastConnectDiagnosticAt = now;
-    unawaited(_runConnectDiagnostic(send, targets, reason));
+    unawaited(_runConnectDiagnostic(targets, reason));
   }
 
   Future<void> _runConnectDiagnostic(
-    Future<void> Function(Map<String, dynamic> report) send,
     List<VpnNode> targets,
     String reason,
   ) async {
@@ -4968,7 +4986,12 @@ class VpnController extends ChangeNotifier {
         lastError: reason,
         deviceOnline: netState?.online ?? true,
       );
-      await send(report);
+      if (_disposed) return;
+      _hostCheckSummary = ConnectDiagnostics.summaryFor(report);
+      notifyListeners();
+      final Future<void> Function(Map<String, dynamic> report)? send =
+          onConnectFailureDiagnostic;
+      if (send != null) await send(report);
     } catch (_) {}
   }
 

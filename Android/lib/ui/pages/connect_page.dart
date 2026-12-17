@@ -599,6 +599,17 @@ class _ConnectPageState extends State<ConnectPage> {
                           : Theme.of(context).textTheme.bodyMedium)
                       ?.copyWith(color: colors.textSecondary),
                 ),
+              if (!connected && vpn.hostCheckSummary.isNotEmpty) ...<Widget>[
+                SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
+                Text(
+                  Fa.num(vpn.hostCheckSummary),
+                  textAlign: TextAlign.center,
+                  style: (dense
+                          ? Theme.of(context).textTheme.bodySmall
+                          : Theme.of(context).textTheme.bodyMedium)
+                      ?.copyWith(color: colors.textSecondary),
+                ),
+              ],
             ],
           );
         }

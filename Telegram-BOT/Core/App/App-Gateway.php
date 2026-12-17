@@ -3347,11 +3347,11 @@ $DeviceRowId = (int)(is_array($DeviceRow) ? ($DeviceRow['ID'] ?? 0) : 0);
 $Verdict = (string)$Diag['verdict'];
 
 $VerdictLabels = [
-'no_internet' => '🔴 اینترنت دستگاه یا شبکه‌ی محلی در دسترس نیست؛ فیلتر سرور قابل تشخیص نیست',
+'no_internet' => '🔴 اینترنت دستگاه یا شبکه ی محلی در دسترس نیست؛ فیلتر سرور قابل تشخیص نیست',
 'likely_filtered' => '🟠 احتمال فیلتر IP یا پورت سرور توسط اپراتور',
-'tcp_open_protocol_failed' => '🟡 TCP به سرور باز است؛ خطا احتمالاً در پروتکل یا فیلتر لایه‌ی بالاتر است',
-'server_refused' => '🟠 سرور اتصال را رد می‌کند (پورت بسته یا سرور خاموش)',
-'dns_issue' => '🟠 نام دامنه‌ی سرور در شبکه‌ی کاربر پاسخ نداد (احتمال مشکل DNS)',
+'tcp_open_protocol_failed' => '🟡 TCP به سرور باز است؛ خطا احتمالاً در پروتکل یا فیلتر لایه ی بالاتر است',
+'server_refused' => '🟠 سرور اتصال را رد می کند (پورت بسته یا سرور خاموش)',
+'dns_issue' => '🟠 نام دامنه ی سرور در شبکه ی کاربر پاسخ نداد (احتمال مشکل DNS)',
 ];
 $VerdictText = $VerdictLabels[$Verdict] ?? '⚪️ نامشخص';
 
@@ -3442,7 +3442,7 @@ self::ok([
 private static function connectDiagOutcome(array $Step): string {
 $Labels = [
 'ok' => '✅ برقرار',
-'timeout' => '⏱ تایم‌اوت',
+'timeout' => '⏱ تایم اوت',
 'reset' => '⛔️ ریست شد',
 'refused' => '🚫 رد شد',
 'unreachable' => '🚫 مسیر نیست',
