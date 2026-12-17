@@ -1546,7 +1546,6 @@ class VpnController extends ChangeNotifier {
       String lastMessage = '';
       int attempted = 0;
       final List<VpnNode> failedNodes = <VpnNode>[];
-      bool emergencyOnlyNow = false;
       for (int index = 0; index < candidates.length; index++) {
         if (_cancelRequested) {
           return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
@@ -1561,9 +1560,6 @@ class VpnController extends ChangeNotifier {
           break;
         }
         final VpnNode candidate = candidates[index];
-        if (emergencyOnlyNow && !candidate.sourceId.startsWith('emergency-')) {
-          continue;
-        }
         if (candidates.length > 1) {
           final String stageLabel = candidate.sourceId.startsWith('emergency-')
               ? 'اضطراری'
@@ -1592,16 +1588,6 @@ class VpnController extends ChangeNotifier {
         lastMessage = attempt.message;
         _balancer.markFailed(candidate.id);
         failedNodes.add(candidate);
-        if (requested == null &&
-            !_emergencySession &&
-            !candidate.sourceId.startsWith('emergency-') &&
-            !emergencyOnlyNow) {
-          emergencyOnlyNow = true;
-          _log.add(
-            'سرورهای اشتراک پاسخ ندادند؛ از این پس فقط سرور اضطراری امتحان می شود.',
-            level: 'warning',
-          );
-        }
         if (attempt.unusable) {
           _unusableInThisRun.add(candidate.id);
         }
