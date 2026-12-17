@@ -41,6 +41,8 @@ class _Sound implements SoundService {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 class _Vpn extends VpnController {
+  @override
+  String get hostCheckSummary => '';
   _Vpn(NativeBridge native, SoundService sound)
       : super(native: native, ipService: IpService(), sound: sound,
           tray: TrayService(native), provisioner: CoreProvisioner(),

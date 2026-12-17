@@ -178,6 +178,8 @@ class _FakeWindow implements WindowService {
 }
 
 class _FakeVpn extends ChangeNotifier implements VpnController {
+  @override
+  String get hostCheckSummary => '';
   VpnStatus current = VpnStatus.disconnected;
   int disconnectCalls = 0;
   int reloadCalls = 0;

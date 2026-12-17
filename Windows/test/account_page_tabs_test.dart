@@ -77,6 +77,8 @@ class _TestAuth extends ChangeNotifier implements AuthController {
 
 class _TestVpn extends ChangeNotifier implements VpnController {
   @override
+  String get hostCheckSummary => '';
+  @override
   List<VpnNode> get nodes => const <VpnNode>[];
 
   @override

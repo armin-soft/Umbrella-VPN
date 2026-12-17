@@ -69,6 +69,8 @@ class _TestWindow implements WindowService {
 
 class _TestVpn extends ChangeNotifier implements VpnController {
   @override
+  String get hostCheckSummary => '';
+  @override
   FilterSettings get contentFilter => FilterSettings.empty;
 
   @override

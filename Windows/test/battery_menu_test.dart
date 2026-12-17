@@ -37,6 +37,8 @@ class _Window implements WindowService {
 }
 class _Vpn extends ChangeNotifier implements VpnController {
   @override
+  String get hostCheckSummary => '';
+  @override
   FilterSettings get contentFilter => FilterSettings.empty;
 
   @override

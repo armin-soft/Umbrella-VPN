@@ -42,6 +42,8 @@ class _Window implements WindowService {
 }
 
 class _Vpn extends ChangeNotifier implements VpnController {
+  @override
+  String get hostCheckSummary => '';
   VpnStatus current = VpnStatus.disconnected;
   int reloads = 0;
   @override

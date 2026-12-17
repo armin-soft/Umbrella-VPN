@@ -75,6 +75,8 @@ class _TestNative implements NativeBridge {
 
 class _TestVpn extends ChangeNotifier implements VpnController {
   @override
+  String get hostCheckSummary => '';
+  @override
   VpnStatus get status => VpnStatus.disconnected;
 
   @override

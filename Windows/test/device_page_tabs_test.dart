@@ -22,6 +22,8 @@ class _Native extends NativeBridge {
 
 class _Vpn extends ChangeNotifier implements VpnController {
   @override
+  String get hostCheckSummary => '';
+  @override
   DeviceProfile get device => const DeviceProfile(
         hostname: 'test-pc',
         machineId: '12345678',

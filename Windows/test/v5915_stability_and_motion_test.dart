@@ -63,6 +63,8 @@ class _StubNative extends NativeBridge {
 }
 
 class _FakeVpn extends ChangeNotifier implements VpnController {
+  @override
+  String get hostCheckSummary => '';
   int reloads = 0;
   @override
   void scheduleLiveReload() => reloads++;
