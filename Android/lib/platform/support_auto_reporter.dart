@@ -29,11 +29,33 @@ class SupportAutoReporter {
     _auth = auth;
     _vpn = vpn;
     _native = native;
+    vpn.onConnectFailureDiagnostic = _sendConnectDiagnostic;
     final List<String> pending = List<String>.of(_queued);
     _queued.clear();
     for (final String reason in pending) {
       unawaited(_send(reason));
     }
+  }
+
+  static Future<void> _sendConnectDiagnostic(
+    Map<String, dynamic> report,
+  ) async {
+    final AuthController? auth = _auth;
+    if (auth == null) return;
+    try {
+      final String deviceId = auth.deviceId.isNotEmpty
+          ? auth.deviceId
+          : (auth.device.machineId.isNotEmpty
+              ? auth.device.machineId
+              : auth.device.deviceName);
+      await auth.gateway.sendConnectDiagnostic(
+        token: auth.session?.token ?? '',
+        deviceId: deviceId,
+        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        appVersion: AppConfig.version,
+        diagnostic: report,
+      );
+    } catch (_) {}
   }
 
   static void reportUnexpected(Object error, {required String source}) {

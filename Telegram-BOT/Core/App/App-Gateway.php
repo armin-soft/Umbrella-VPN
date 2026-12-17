@@ -84,6 +84,7 @@ if ($Route === 'wallet/cancel') { self::walletCancel(self::body()); return; }
 if ($Route === 'app/notifications') { self::notifications(); return; }
 if ($Route === 'app/activity') { self::recordActivityRoute(self::body()); return; }
 if ($Route === 'app/support-report') { self::supportReport(self::body()); return; }
+if ($Route === 'app/connect-diagnostic') { self::connectDiagnostic(self::body()); return; }
 if ($Route === 'app/announcement') { self::announcement(); return; }
 if ($Route === 'app/promo-image') { self::promoImage(); return; }
 if ($Route === 'app/security-alert') { self::securityAlert(self::body()); return; }
@@ -3311,6 +3312,161 @@ self::ok([
 'sent' => true,
 'message' => 'مشخصات دستگاه و گزارش خطاها بلافاصله برای پشتیبانی ارسال شد.',
 ]);
+}
+
+private static function connectDiagnostic(array $Body): void {
+$Token = trim((string)($Body['token'] ?? self::bearer()));
+$DeviceId = trim((string)($Body['device_id'] ?? ''));
+$Platform = trim((string)($Body['platform'] ?? ''));
+$AppVersion = trim((string)($Body['app_version'] ?? ''));
+$Diag = is_array($Body['diagnostic'] ?? null) ? $Body['diagnostic'] : [];
+if ($Diag === [] || !isset($Diag['verdict'])) {
+self::fail(422, 'empty_diagnostic', 'گزارش تشخیص اتصال معتبر نیست.');
+}
+
+$Sender = self::resolveSupportSender($Token, $DeviceId, '');
+$EffectiveDeviceId = $DeviceId !== '' ? $DeviceId : (string)($Sender['device_id'] ?? '');
+$RateKey = 'app_conn_diag_' . md5(($EffectiveDeviceId !== '' ? $EffectiveDeviceId : 'ip') . '|' . self::clientIp());
+$LastSent = (int)Repository::getSetting($RateKey, '0');
+$Now = time();
+if ($LastSent > 0 && ($Now - $LastSent) < 60) {
+self::fail(429, 'rate_limited', 'گزارش تشخیص اتصال به تازگی ارسال شده است.');
+}
+
+$Admins = self::administratorTelegramIds();
+if ($Admins === []) {
+self::fail(503, 'admin_unavailable', 'حساب مدیریت در ربات تلگرام تنظیم نشده است.');
+}
+
+$UserRow = $Sender['user'] ?? null;
+$DeviceRow = $Sender['device_row'] ?? null;
+$TgId = (int)($Sender['telegram_id'] ?? 0);
+$UserName = trim((string)($UserRow['Full_Name'] ?? ($UserRow['First_Name'] ?? '')));
+$DeviceName = is_array($DeviceRow) ? trim((string)($DeviceRow['Device_Name'] ?? '')) : '';
+$DeviceRowId = (int)(is_array($DeviceRow) ? ($DeviceRow['ID'] ?? 0) : 0);
+$Verdict = (string)$Diag['verdict'];
+
+$VerdictLabels = [
+'no_internet' => '🔴 اینترنت دستگاه یا شبکه‌ی محلی در دسترس نیست؛ فیلتر سرور قابل تشخیص نیست',
+'likely_filtered' => '🟠 احتمال فیلتر IP یا پورت سرور توسط اپراتور',
+'tcp_open_protocol_failed' => '🟡 TCP به سرور باز است؛ خطا احتمالاً در پروتکل یا فیلتر لایه‌ی بالاتر است',
+'server_refused' => '🟠 سرور اتصال را رد می‌کند (پورت بسته یا سرور خاموش)',
+'dns_issue' => '🟠 نام دامنه‌ی سرور در شبکه‌ی کاربر پاسخ نداد (احتمال مشکل DNS)',
+];
+$VerdictText = $VerdictLabels[$Verdict] ?? '⚪️ نامشخص';
+
+$Lines = [];
+$Lines[] = '🧪 <b>تشخیص اتصال ناموفق از برنامه آمبرلا</b>';
+$Lines[] = '🕒 زمان ثبت: <b>' . self::supportEsc(Helper::formatPersianDate($Now, true)) . '</b>';
+$Lines[] = '';
+$Lines[] = '📌 <b>نتیجه:</b> ' . self::supportEsc($VerdictText);
+$Lines[] = '';
+if ($UserName !== '') {
+$Lines[] = '👤 کاربر: ' . ($TgId > 0 ? '<a href="tg://user?id=' . $TgId . '">' . self::supportEsc($UserName) . '</a>' : '<b>' . self::supportEsc($UserName) . '</b>');
+} else {
+$Lines[] = '👤 کاربر: <i>مهمان / پیش از ورود</i>';
+}
+if ($TgId > 0) $Lines[] = '• آیدی تلگرام: <code>' . $TgId . '</code>';
+$Lines[] = '💻 دستگاه: ' . self::supportEsc($DeviceName !== '' ? $DeviceName : '-')
+. ' | نسخه ' . self::supportEsc($AppVersion !== '' ? $AppVersion : '-')
+. ' | ' . self::supportEsc($Platform !== '' ? $Platform : '-');
+$Lines[] = '🌐 اینترنت دستگاه هنگام آزمایش: ' . (!empty($Diag['device_online']) ? 'متصل' : 'قطع');
+
+$Lines[] = '';
+$Lines[] = '🛰 <b>نقاط کنترل:</b>';
+foreach (array_slice((array)($Diag['controls'] ?? []), 0, 6) as $Control) {
+if (!is_array($Control)) continue;
+$Lines[] = '• ' . self::supportEsc((string)($Control['label'] ?? '')) . ' <code>' . self::supportEsc((string)($Control['host'] ?? '')) . ':' . (int)($Control['port'] ?? 0) . '</code> — TCP: ' . self::connectDiagOutcome((array)($Control['tcp'] ?? []));
+}
+
+$Lines[] = '';
+$Lines[] = '🎯 <b>سرورهای مقصد:</b>';
+$TargetCount = 0;
+foreach (array_slice((array)($Diag['targets'] ?? []), 0, 6) as $Target) {
+if (!is_array($Target)) continue;
+$TargetCount++;
+$Protocol = trim((string)($Target['protocol'] ?? ''));
+$Lines[] = '• <code>' . self::supportEsc((string)($Target['host'] ?? '')) . ':' . (int)($Target['port'] ?? 0) . '</code>'
+. ($Protocol !== '' ? ' (' . self::supportEsc($Protocol) . ')' : '')
+. ' — DNS: ' . self::connectDiagOutcome((array)($Target['dns'] ?? []))
+. ' | TCP: ' . self::connectDiagOutcome((array)($Target['tcp'] ?? []))
+. ' → ' . self::connectDiagTargetVerdict((string)($Target['verdict'] ?? ''));
+}
+if ($TargetCount === 0) $Lines[] = '• <i>سرور غیراضطراری برای آزمایش وجود نداشت.</i>';
+
+$LastError = trim((string)($Diag['last_error'] ?? ''));
+if ($LastError !== '') {
+$Clip = function_exists('mb_substr') ? mb_substr($LastError, 0, 300, 'UTF-8') : substr($LastError, 0, 300);
+$Lines[] = '';
+$Lines[] = '❌ <b>خطای نهایی برنامه:</b>';
+$Lines[] = '<pre>' . self::supportEsc($Clip) . '</pre>';
+}
+
+$KeyboardRows = [];
+if ($TgId > 0) {
+$KeyboardRows[] = [
+['text' => '👁رصد این کاربر', 'callback_data' => 'admin_monitor_view:t:' . $TgId . ':0:all:0'],
+['text' => '👤مشاهده کاربر', 'callback_data' => 'admin_user_view:' . $TgId . ':0'],
+];
+} elseif ($DeviceRowId > 0) {
+$KeyboardRows[] = [
+['text' => '👁رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
+];
+}
+$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'admin_home']];
+
+$Message = implode("\n", $Lines);
+$Delivered = false;
+foreach ($Admins as $AdminId) {
+if ($AdminId <= 0) continue;
+try {
+if (TelegramClient::sendReadableMessage($AdminId, null, $Message, ['inline_keyboard' => $KeyboardRows])) {
+$Delivered = true;
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][ConnectDiagnostic] send failed: ' . $Error->getMessage());
+}
+}
+
+if (!$Delivered) {
+self::fail(502, 'telegram_failed', 'ارسال گزارش تشخیص به ربات تلگرام ناموفق بود.');
+}
+
+Repository::setSetting($RateKey, (string)$Now);
+self::ok([
+'sent' => true,
+'message' => 'گزارش تشخیص اتصال برای پشتیبانی ارسال شد.',
+]);
+}
+
+private static function connectDiagOutcome(array $Step): string {
+$Labels = [
+'ok' => '✅ برقرار',
+'timeout' => '⏱ تایم‌اوت',
+'reset' => '⛔️ ریست شد',
+'refused' => '🚫 رد شد',
+'unreachable' => '🚫 مسیر نیست',
+'dns_failed' => '❌ DNS ناموفق',
+'skipped' => '— انجام نشد',
+'error' => '❓ خطا',
+];
+$Key = (string)($Step['outcome'] ?? '');
+$Text = $Labels[$Key] ?? '❓';
+if (isset($Step['ms']) && (int)$Step['ms'] > 0) {
+$Text .= ' (' . (int)$Step['ms'] . ' ms)';
+}
+return $Text;
+}
+
+private static function connectDiagTargetVerdict(string $Verdict): string {
+$Labels = [
+'tcp_open' => 'TCP باز است',
+'tcp_blocked_suspect' => 'احتمال فیلتر',
+'refused' => 'پورت بسته یا سرور خاموش',
+'unreachable' => 'مسیر به سرور نیست',
+'dns_failed' => 'مشکل DNS',
+];
+return self::supportEsc($Labels[$Verdict] ?? 'نامشخص');
 }
 
 private static function resolveSupportSender(string $Token, string $DeviceId, string $Phone): array {

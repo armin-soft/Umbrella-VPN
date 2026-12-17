@@ -1,0 +1,336 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../core/app_config.dart';
+import '../models/models.dart';
+
+/// نتیجه یک آزمایش شبکه (DNS یا TCP) برای تشخیص علت اتصال ناموفق.
+class ProbeStep {
+  const ProbeStep({
+    required this.outcome,
+    this.address = '',
+    this.ms = 0,
+    this.detail = '',
+  });
+
+  /// `ok`، `timeout`، `reset`، `refused`، `unreachable`، `dns_failed`،
+  /// `skipped` یا `error`.
+  final String outcome;
+  final String address;
+  final int ms;
+  final String detail;
+
+  bool get ok => outcome == 'ok';
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'outcome': outcome,
+        if (address.isNotEmpty) 'address': address,
+        if (ms > 0) 'ms': ms,
+        if (detail.isNotEmpty) 'detail': detail,
+      };
+}
+
+/// یک نقطه‌ی بررسی (میزبان و پورت) با نتیجه‌ی DNS و TCP.
+class ConnectEndpointCheck {
+  const ConnectEndpointCheck({
+    required this.label,
+    required this.host,
+    required this.port,
+    required this.dns,
+    required this.tcp,
+    this.protocol = '',
+  });
+
+  final String label;
+  final String host;
+  final int port;
+  final String protocol;
+  final ProbeStep dns;
+  final ProbeStep tcp;
+
+  /// `tcp_open`، `tcp_blocked_suspect`، `refused`، `unreachable` یا `dns_failed`.
+  String get verdict {
+    if (dns.outcome != 'ok') return 'dns_failed';
+    if (tcp.ok) return 'tcp_open';
+    switch (tcp.outcome) {
+      case 'timeout':
+      case 'reset':
+        return 'tcp_blocked_suspect';
+      case 'refused':
+        return 'refused';
+      default:
+        return 'unreachable';
+    }
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'label': label,
+        'host': host,
+        'port': port,
+        if (protocol.isNotEmpty) 'protocol': protocol,
+        'dns': dns.toJson(),
+        'tcp': tcp.toJson(),
+        'verdict': verdict,
+      };
+}
+
+/// لایه ورودی/خروجی شبکه. در آزمون ها با نسخه ی ساختگی جایگزین می شود.
+class ConnectProbeIo {
+  const ConnectProbeIo();
+
+  Future<List<InternetAddress>> lookup(String host, Duration timeout) =>
+      InternetAddress.lookup(host).timeout(timeout);
+
+  Future<void> connect(
+    InternetAddress address,
+    int port,
+    Duration timeout,
+  ) async {
+    final Socket socket = await Socket.connect(address, port, timeout: timeout);
+    socket.destroy();
+  }
+}
+
+class _Endpoint {
+  const _Endpoint({
+    required this.label,
+    required this.host,
+    required this.port,
+    this.protocol = '',
+  });
+
+  final String label;
+  final String host;
+  final int port;
+  final String protocol;
+}
+
+/// تشخیص وقتی اتصال به سرورهای غیراضطراری برقرار نمی شود.
+///
+/// روش، شبیه OONI Web Connectivity است: ابتدا DNS، بعد TCP به IP. نتیجه ی
+/// سرورها با چند نقطه ی کنترل (اینترنت عمومی و پنل خود آمبرلا) مقایسه می شود
+/// تا معلوم شود قطعی از سمت اینترنت است یا فقط سرور مقصد از این شبکه باز نیست.
+/// هیچ اطلاعات محرمانه ای (UUID، رمز، پارامتر پروتکل) در گزارش نمی آید.
+class ConnectDiagnostics {
+  ConnectDiagnostics._();
+
+  static const int maxTargets = 4;
+  static const Duration dnsTimeout = Duration(seconds: 5);
+  static const Duration tcpTimeout = Duration(seconds: 5);
+  static const int maxLastErrorLength = 300;
+
+  /// خطای سیستمی به یکی از نتیجه های ثابت تبدیل می شود.
+  static String classifyError(Object error) {
+    if (error is TimeoutException) return 'timeout';
+    if (error is TlsException) return 'error';
+    if (error is SocketException) {
+      final int code = error.osError?.errorCode ?? 0;
+      final String text =
+          '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();
+      if (const <int>{110, 10060}.contains(code) ||
+          text.contains('timed out') ||
+          text.contains('timeout')) {
+        return 'timeout';
+      }
+      if (const <int>{104, 10054}.contains(code) || text.contains('reset')) {
+        return 'reset';
+      }
+      if (const <int>{111, 10061}.contains(code) ||
+          text.contains('refused')) {
+        return 'refused';
+      }
+      if (const <int>{101, 113, 10051, 10065}.contains(code) ||
+          text.contains('unreachable') ||
+          text.contains('no route')) {
+        return 'unreachable';
+      }
+      if (text.contains('failed host lookup') || text.contains('no address')) {
+        return 'dns_failed';
+      }
+      return 'error';
+    }
+    return 'error';
+  }
+
+  /// وضعیت کلی شبکه از روی نتیجه ی نقاط کنترل و سرورهای مقصد.
+  static String overallVerdict(
+    List<ConnectEndpointCheck> controls,
+    List<ConnectEndpointCheck> targets,
+  ) {
+    if (!controls.any((ConnectEndpointCheck c) => c.tcp.ok)) return 'no_internet';
+    if (targets.any((ConnectEndpointCheck t) => t.tcp.ok)) {
+      return 'tcp_open_protocol_failed';
+    }
+    if (targets.any((ConnectEndpointCheck t) => t.verdict == 'tcp_blocked_suspect')) {
+      return 'likely_filtered';
+    }
+    if (targets.any((ConnectEndpointCheck t) => t.verdict == 'refused')) {
+      return 'server_refused';
+    }
+    if (targets.any((ConnectEndpointCheck t) => t.verdict == 'dns_failed')) {
+      return 'dns_issue';
+    }
+    return 'unknown';
+  }
+
+  static Future<Map<String, dynamic>> run({
+    required List<VpnNode> nodes,
+    required String lastError,
+    required bool deviceOnline,
+    ConnectProbeIo io = const ConnectProbeIo(),
+  }) async {
+    final List<_Endpoint> targets = _targetsFrom(nodes);
+    final Future<List<ConnectEndpointCheck>> controlFuture = Future.wait(
+      _controls().map((_Endpoint e) => _check(e, io)),
+    );
+    final Future<List<ConnectEndpointCheck>> targetFuture = Future.wait(
+      targets.map((_Endpoint e) => _check(e, io)),
+    );
+    final List<ConnectEndpointCheck> controlChecks = await controlFuture;
+    final List<ConnectEndpointCheck> targetChecks = await targetFuture;
+    return <String, dynamic>{
+      'version': 1,
+      'verdict': overallVerdict(controlChecks, targetChecks),
+      'device_online': deviceOnline,
+      'node_count': nodes.length,
+      'last_error': _short(lastError, maxLastErrorLength),
+      'checked_at': DateTime.now().toUtc().toIso8601String(),
+      'controls': controlChecks
+          .map((ConnectEndpointCheck c) => c.toJson())
+          .toList(growable: false),
+      'targets': targetChecks
+          .map((ConnectEndpointCheck t) => t.toJson())
+          .toList(growable: false),
+    };
+  }
+
+  static List<_Endpoint> _controls() {
+    final List<_Endpoint> list = <_Endpoint>[
+      const _Endpoint(label: 'cloudflare', host: '1.1.1.1', port: 443),
+      const _Endpoint(label: 'google-dns', host: '8.8.8.8', port: 443),
+    ];
+    final String panelHost =
+        Uri.tryParse(AppConfig.gatewayBase)?.host.toLowerCase() ?? '';
+    if (panelHost.isNotEmpty) {
+      list.add(_Endpoint(label: 'panel', host: panelHost, port: 443));
+    }
+    return list;
+  }
+
+  /// سرورهای اشتراک و اضطراری بدون تکرار. سرورهای اضطراری کنار گذاشته می شوند.
+  static List<_Endpoint> _targetsFrom(List<VpnNode> nodes) {
+    final Set<String> seen = <String>{};
+    final List<_Endpoint> out = <_Endpoint>[];
+    for (final VpnNode node in nodes) {
+      if (node.sourceId.startsWith('emergency-')) continue;
+      final String host = node.host
+          .trim()
+          .toLowerCase()
+          .replaceAll(RegExp(r'^\[|\]$'), '');
+      if (host.isEmpty || node.port <= 0 || node.port > 65535) continue;
+      if (!seen.add('$host:${node.port}')) continue;
+      out.add(
+        _Endpoint(
+          label: 'server',
+          host: host,
+          port: node.port,
+          protocol: node.protocol.label,
+        ),
+      );
+      if (out.length >= maxTargets) break;
+    }
+    return out;
+  }
+
+  static Future<ConnectEndpointCheck> _check(
+    _Endpoint endpoint,
+    ConnectProbeIo io,
+  ) async {
+    final ProbeStep dns;
+    if (InternetAddress.tryParse(endpoint.host) != null) {
+      dns = ProbeStep(outcome: 'ok', address: endpoint.host, detail: 'ip');
+    } else {
+      dns = await _lookup(endpoint.host, io);
+    }
+    final ProbeStep tcp;
+    if (dns.outcome != 'ok' || dns.address.isEmpty) {
+      tcp = const ProbeStep(outcome: 'skipped');
+    } else {
+      tcp = await _tcp(dns.address, endpoint.port, io);
+    }
+    return ConnectEndpointCheck(
+      label: endpoint.label,
+      host: endpoint.host,
+      port: endpoint.port,
+      protocol: endpoint.protocol,
+      dns: dns,
+      tcp: tcp,
+    );
+  }
+
+  static Future<ProbeStep> _lookup(String host, ConnectProbeIo io) async {
+    final Stopwatch watch = Stopwatch()..start();
+    try {
+      final List<InternetAddress> found = await io.lookup(host, dnsTimeout);
+      watch.stop();
+      if (found.isEmpty) {
+        return ProbeStep(
+          outcome: 'dns_failed',
+          ms: watch.elapsedMilliseconds,
+          detail: 'no_records',
+        );
+      }
+      final InternetAddress first = found.firstWhere(
+        (InternetAddress a) => a.type == InternetAddressType.IPv4,
+        orElse: () => found.first,
+      );
+      return ProbeStep(
+        outcome: 'ok',
+        address: first.address,
+        ms: watch.elapsedMilliseconds,
+      );
+    } catch (error) {
+      watch.stop();
+      final String kind = classifyError(error);
+      return ProbeStep(
+        outcome: kind == 'timeout' ? 'timeout' : 'dns_failed',
+        ms: watch.elapsedMilliseconds,
+        detail: _short(error.toString(), 160),
+      );
+    }
+  }
+
+  static Future<ProbeStep> _tcp(
+    String address,
+    int port,
+    ConnectProbeIo io,
+  ) async {
+    final InternetAddress? target = InternetAddress.tryParse(address);
+    if (target == null) {
+      return const ProbeStep(outcome: 'error', detail: 'bad_address');
+    }
+    final Stopwatch watch = Stopwatch()..start();
+    try {
+      await io.connect(target, port, tcpTimeout);
+      watch.stop();
+      return ProbeStep(
+        outcome: 'ok',
+        address: address,
+        ms: watch.elapsedMilliseconds,
+      );
+    } catch (error) {
+      watch.stop();
+      return ProbeStep(
+        outcome: classifyError(error),
+        address: address,
+        ms: watch.elapsedMilliseconds,
+        detail: _short(error.toString(), 160),
+      );
+    }
+  }
+
+  static String _short(String text, int max) {
+    final String clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean.length > max ? clean.substring(0, max) : clean;
+  }
+}

@@ -28,6 +28,7 @@ import 'startup_verification.dart';
 import 'cli_session.dart';
 import 'cores.dart';
 import 'umbrella_core.dart';
+import 'connect_diagnostics.dart';
 import 'core_ping.dart';
 import 'link_preparation.dart';
 import 'ping.dart';
@@ -245,6 +246,9 @@ class VpnController extends ChangeNotifier {
   final AppLogger _log = AppLogger.instance;
 
   final ValueChanged<AppSettings>? onSettingsChanged;
+  /// گزارش تشخیص اتصال ناموفق به سرورهای غیراضطراری را برای پشتیبانی می فرستد.
+  Future<void> Function(Map<String, dynamic> report)?
+      onConnectFailureDiagnostic;
   final VoidCallback? onRequireElevation;
   VoidCallback? onTunnelConnected;
   Future<void> Function(List<CoreActivitySample> samples)?
@@ -1540,6 +1544,7 @@ class VpnController extends ChangeNotifier {
       final DateTime connectDeadline = DateTime.now().add(_connectBudget);
       String lastMessage = '';
       int attempted = 0;
+      final List<VpnNode> failedNodes = <VpnNode>[];
       for (int index = 0; index < candidates.length; index++) {
         if (_cancelRequested) {
           return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
@@ -1581,6 +1586,7 @@ class VpnController extends ChangeNotifier {
         }
         lastMessage = attempt.message;
         _balancer.markFailed(candidate.id);
+        failedNodes.add(candidate);
         if (attempt.unusable) {
           _unusableInThisRun.add(candidate.id);
         }
@@ -1594,6 +1600,10 @@ class VpnController extends ChangeNotifier {
       }
 
       await _failAndCleanup(
+        lastMessage.isEmpty ? 'اتصال برقرار نشد.' : lastMessage,
+      );
+      _scheduleConnectDiagnostic(
+        failedNodes,
         lastMessage.isEmpty ? 'اتصال برقرار نشد.' : lastMessage,
       );
       return ConnectOutcome(ok: false, message: lastMessage);
@@ -5365,6 +5375,43 @@ class VpnController extends ChangeNotifier {
       }
     } on FileSystemException {
     }
+  }
+
+  DateTime? _lastConnectDiagnosticAt;
+  static const Duration _connectDiagnosticGap = Duration(minutes: 10);
+
+  /// بعد از شکست اتصال به سرورهای غیراضطراری، وضعیت شبکه را می سنجد و
+  /// گزارش آن را برای پشتیبانی می فرستد. در حالت اضطراری یا با فاصله ی کمتر از
+  /// ده دقیقه از آخرین گزارش، کاری انجام نمی شود.
+  void _scheduleConnectDiagnostic(List<VpnNode> failed, String reason) {
+    final Future<void> Function(Map<String, dynamic> report)? send =
+        onConnectFailureDiagnostic;
+    if (send == null || _emergencySession || _disposed) return;
+    final List<VpnNode> targets = failed
+        .where((VpnNode node) => !node.sourceId.startsWith('emergency-'))
+        .toList(growable: false);
+    if (targets.isEmpty) return;
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastConnectDiagnosticAt;
+    if (last != null && now.difference(last) < _connectDiagnosticGap) return;
+    _lastConnectDiagnosticAt = now;
+    unawaited(_runConnectDiagnostic(send, targets, reason));
+  }
+
+  Future<void> _runConnectDiagnostic(
+    Future<void> Function(Map<String, dynamic> report) send,
+    List<VpnNode> targets,
+    String reason,
+  ) async {
+    try {
+      final netState = await _native.networkState();
+      final Map<String, dynamic> report = await ConnectDiagnostics.run(
+        nodes: targets,
+        lastError: reason,
+        deviceOnline: netState?.online ?? true,
+      );
+      await send(report);
+    } catch (_) {}
   }
 
   Future<void> _failAndCleanup(String reason) async {

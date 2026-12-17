@@ -875,6 +875,26 @@ class GatewayClient {
     );
   }
 
+  Future<String> sendConnectDiagnostic({
+    String token = '',
+    required String deviceId,
+    required String platform,
+    required String appVersion,
+    required Map<String, dynamic> diagnostic,
+  }) async {
+    final Map<String, dynamic> json = await _post('app/connect-diagnostic', <String, dynamic>{
+      if (token.isNotEmpty) 'token': token,
+      'device_id': deviceId,
+      'platform': platform,
+      'app_version': appVersion,
+      'diagnostic': diagnostic,
+    });
+    return JsonX.text(
+      json['message'],
+      'گزارش تشخیص اتصال برای پشتیبانی ارسال شد.',
+    );
+  }
+
   Future<FilterSettings> getFilter(String token) async {
     final Map<String, dynamic> json = await _post('filter/get', <String, dynamic>{
       'token': token,
