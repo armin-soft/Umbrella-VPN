@@ -35,7 +35,7 @@ jobs:
       matrix:
         php: ['8.3', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -111,7 +111,7 @@ jobs:
       DB_USER: root
       DB_PASSWORD: test-password
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -128,10 +128,10 @@ jobs:
         shell: pwsh
         working-directory: Windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Prepare Flutter scaffold without replacing the custom runner
@@ -289,7 +289,7 @@ jobs:
           Get-FileHash $files[0].FullName -Algorithm SHA256
       - name: Upload installer artifact
         if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip-draft]')) }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: UmbrellaVPN-Setup-1.0.9-x64
           path: Windows/installer/output/*.exe

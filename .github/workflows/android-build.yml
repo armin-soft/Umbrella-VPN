@@ -38,10 +38,10 @@ jobs:
         shell: bash
         working-directory: Android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Install Dart/Flutter dependencies
@@ -98,7 +98,7 @@ jobs:
         shell: bash
         working-directory: Android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -150,7 +150,7 @@ jobs:
           tail -n 20 "$RUNNER_TEMP/sdkmanager.log"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - name: Prepare Gradle wrapper and dependencies
@@ -308,7 +308,7 @@ jobs:
           cat dist/SHA256SUMS.txt
       - name: Upload APK build artifacts
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'artifact' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: UmbrellaVPN-Android-APKs
           path: Android/dist/*

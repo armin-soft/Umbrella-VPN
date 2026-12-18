@@ -29,6 +29,8 @@ class ConnectPage extends StatefulWidget {
 class _ConnectPageState extends State<ConnectPage> {
   bool _updatePopupOpen = false;
   String _updatePopupVersion = '';
+  String _securityPopupKey = '';
+  bool _securityPopupOpen = false;
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
 
@@ -93,6 +95,26 @@ class _ConnectPageState extends State<ConnectPage> {
       }
     }
     return value.toLowerCase().startsWith('fe80') || value == '::1';
+  }
+
+  void _scheduleSecurityPopup(SecurityScannerController security) {
+    final String key = security.threats.map((SecurityThreat t) => t.name).join('|');
+    if (_securityPopupOpen || key == _securityPopupKey) {
+      return;
+    }
+    _securityPopupOpen = true;
+    _securityPopupKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _securityPopupOpen = false;
+        return;
+      }
+      unawaited(
+        SecurityShieldDialog.show(context).whenComplete(() {
+          _securityPopupOpen = false;
+        }),
+      );
+    });
   }
 
   void _scheduleUpdatePopup(UpdateController updates, UpdateInfo info) {
@@ -312,6 +334,10 @@ class _ConnectPageState extends State<ConnectPage> {
     if (updates != null && availableUpdate != null && updates.showBanner) {
       // The update notice is a popup, so it never shrinks the page layout.
       _scheduleUpdatePopup(updates, availableUpdate);
+    }
+    if (security != null && security.hasThreats) {
+      // A blocking security finding is a popup, not an inline banner.
+      _scheduleSecurityPopup(security);
     }
     final ToastController toasts = context.read<ToastController>();
     final UmbrellaColors colors = context.colors;
