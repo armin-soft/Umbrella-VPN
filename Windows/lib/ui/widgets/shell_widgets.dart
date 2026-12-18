@@ -344,10 +344,7 @@ class _SecurityHeaderButton extends StatelessWidget {
         icon: threats > 0 ? Icons.gpp_maybe_rounded : Icons.shield_rounded,
         tooltip: security.shortBadgeLabel,
         badge: threats,
-        onTap: withUiClick(
-          context,
-          () => unawaited(SecurityShieldDialog.show(context)),
-        ),
+        onTap: () => unawaited(SecurityShieldDialog.show(context)),
       ),
     );
   }

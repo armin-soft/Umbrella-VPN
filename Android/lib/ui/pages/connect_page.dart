@@ -127,7 +127,11 @@ class _ConnectPageState extends State<ConnectPage> {
                 return AlertDialog(
                   contentPadding: const EdgeInsets.all(AppMetrics.space3),
                   content: SingleChildScrollView(
-                    child: _UpdateBanner(updates: updates, info: info),
+                    child: _UpdateBanner(
+                      updates: updates,
+                      info: info,
+                      dense: true,
+                    ),
                   ),
                 );
               },
