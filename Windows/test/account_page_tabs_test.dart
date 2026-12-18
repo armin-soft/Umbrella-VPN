@@ -250,8 +250,8 @@ void main() {
     expect(find.textContaining('موجودی کیف پول:'), findsOneWidget);
 
     await selectTab(3);
-    expect(find.text('شناسه یکتای حساب'), findsOneWidget);
-    expect(find.text('abcd1234-5678-9876'), findsOneWidget);
+    expect(find.text('شناسه یکتای حساب'), findsNothing);
+    expect(find.text('abcd1234-5678-9876'), findsNothing);
     expect(find.text('شناسه عددی تلگرام'), findsOneWidget);
     expect(find.text('1234567'), findsOneWidget);
     expect(find.text('10.90.0.3'), findsOneWidget);

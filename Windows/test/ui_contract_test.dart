@@ -816,12 +816,15 @@ void main() {
       }
       final String settingsText = read('lib/ui/pages/settings_page.dart');
       for (final String title in <String>[
-        "title: 'انتخاب سرور'",
         "title: 'اعلان ها و صدا'",
         "title: 'عیب یابی'",
       ]) {
         expect(settingsText.contains(title), isTrue, reason: title);
       }
+      expect(settingsText.contains("title: 'انتخاب سرور'"), isFalse);
+      final String quickPanel =
+          read('lib/ui/widgets/quick_connection_panel.dart');
+      expect(quickPanel.contains("'quick-selection-mode'"), isTrue);
       expect(settingsText.contains('title: \'انتخاب سرور، اعلان'), isFalse);
       final String shell = read('lib/ui/shell/app_shell.dart');
       expect(shell.contains('SizedBox.expand('), isTrue);
@@ -1194,8 +1197,8 @@ void main() {
       final String account = read('lib/ui/pages/account_page.dart');
       expect(account.contains('technicalValue: true'), isTrue);
       expect(account.contains('value: account.telegramId'), isTrue);
-      expect(account.contains('value: account.wgIpv4'), isTrue);
-      expect(account.contains('value: account.awgIpv4'), isTrue);
+      expect(account.contains('value: account.wgIpv4'), isFalse);
+      expect(account.contains('value: account.awgIpv4'), isFalse);
       final String login = read('lib/ui/pages/login_page.dart');
       expect(login.contains('auth.gatewayHost,'), isTrue);
       expect(login.contains('textDirection: TextDirection.ltr'), isTrue);
@@ -1275,11 +1278,11 @@ void main() {
       expect(auth.contains('await _store.write(StoreKeys.lastPhone, phone);'), isTrue);
     });
 
-    test('۱۱. پرچم و نام کشور از کد یکسان در کنار IP نمایش داده می شوند', () {
+    test('۱۱. پرچم از کد یکسان در کنار IP نمایش داده می شود و عنوان آی پی اتصال حذف شده است', () {
       final String page = read('lib/ui/pages/connect_page.dart');
       expect(page.contains('FlagView(code: flagCode'), isTrue);
       expect(page.contains('vpn.geo.ip == ip'), isTrue);
-      expect(page.contains('CountryNames.fa(flagCode)'), isTrue);
+      expect(page.contains('آی پی اتصال'), isFalse);
     });
 
     test('۱۲. تاریخ و ساعت از صفحه دستگاه من حذف شده است', () {
