@@ -27,6 +27,8 @@ class ConnectPage extends StatefulWidget {
 }
 
 class _ConnectPageState extends State<ConnectPage> {
+  bool _updatePopupOpen = false;
+  String _updatePopupVersion = '';
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
 
@@ -91,6 +93,49 @@ class _ConnectPageState extends State<ConnectPage> {
       }
     }
     return value.toLowerCase().startsWith('fe80') || value == '::1';
+  }
+
+  void _scheduleUpdatePopup(UpdateController updates, UpdateInfo info) {
+    if (_updatePopupOpen || _updatePopupVersion == info.version) {
+      return;
+    }
+    _updatePopupOpen = true;
+    _updatePopupVersion = info.version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _updatePopupOpen = false;
+        return;
+      }
+      showDialog<void>(
+        context: context,
+        barrierDismissible: !info.mandatory,
+        builder: (BuildContext dialogContext) {
+          return PopScope(
+            canPop: !info.mandatory,
+            child: ListenableBuilder(
+              listenable: updates,
+              builder: (BuildContext innerContext, Widget? child) {
+                if (!updates.showBanner &&
+                    !updates.downloading &&
+                    !updates.installing) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).maybePop();
+                    }
+                  });
+                }
+                return AlertDialog(
+                  contentPadding: const EdgeInsets.all(AppMetrics.space3),
+                  content: SingleChildScrollView(
+                    child: _UpdateBanner(updates: updates, info: info),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ).whenComplete(() => _updatePopupOpen = false);
+    });
   }
 
   @override
@@ -264,6 +309,10 @@ class _ConnectPageState extends State<ConnectPage> {
     final SubscriptionController subs = context.watch<SubscriptionController>();
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
+    if (updates != null && availableUpdate != null && updates.showBanner) {
+      // The update notice is a popup, so it never shrinks the page layout.
+      _scheduleUpdatePopup(updates, availableUpdate);
+    }
     final ToastController toasts = context.read<ToastController>();
     final UmbrellaColors colors = context.colors;
     final bool preConnecting =
@@ -417,15 +466,6 @@ class _ConnectPageState extends State<ConnectPage> {
                                     ? 'اشتراک شما اجازه اتصال ندارد'
                                     : 'حساب شما مسدود شده است'),
                             message: account.accessReason,
-                          ),
-                        ),
-                      if (updates != null && availableUpdate != null && updates.showBanner)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(top: AppMetrics.space3),
-                          child: _UpdateBanner(
-                            updates: updates,
-                            info: availableUpdate,
                           ),
                         ),
                     ],

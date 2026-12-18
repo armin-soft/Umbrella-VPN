@@ -419,7 +419,7 @@ void main() {
             ),
           ),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey<String>('connect-update-banner')),
           findsOneWidget,
@@ -439,7 +439,7 @@ void main() {
         find.byKey(const ValueKey<String>('connect-update-dismiss-button'));
     await tester.ensureVisible(dismissBtn);
     await tester.tap(dismissBtn);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('connect-update-banner')), findsNothing);
     expect(updates.available, isNotNull);
     expect(updates.showBanner, isFalse);
@@ -489,7 +489,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('connect-update-banner')), findsOneWidget);
 
     await tester.runAsync(() => LocalStore.instance.write(StoreKeys.updateSkipped, '9.9.9'));
