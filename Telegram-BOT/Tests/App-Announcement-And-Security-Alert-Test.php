@@ -614,4 +614,7 @@ check($Res6['neutralized_count'] === 10 && $Res6['notified'] === true, 'bulk neu
 $BulkMsg = TelegramClient::$SentReadable[count(TelegramClient::$SentReadable) - 1][1] ?? '';
 check(str_contains($BulkMsg, '… و ۲ مورد دیگر'), 'overflow count in Telegram security alert uses Persian digits');
 
+$GatewaySource = (string)file_get_contents(dirname(__DIR__) . '/Core/App/App-Gateway.php');
+check(substr_count($GatewaySource, "if (\$Category === 'conflicting_vpn') {") === 2, 'conflicting VPN findings are skipped in both security alert loops');
+
 echo "OK app announcement & security alert tests ({$Passed} assertions)\n";

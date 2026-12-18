@@ -3729,6 +3729,9 @@ continue;
 }
 $SeenKeys[$Key] = true;
 $Category = strtolower(trim((string)($Item['category'] ?? 'malware')));
+if ($Category === 'conflicting_vpn') {
+continue; // another VPN app running is normal and is not reported as a threat
+}
 if (!in_array($Category, $AllowedCategories, true)) {
 $Category = 'malware';
 }
@@ -3761,6 +3764,9 @@ continue;
 }
 $SeenNeutralized[$Key] = true;
 $Category = strtolower(trim((string)($Item['category'] ?? 'malicious_download')));
+if ($Category === 'conflicting_vpn') {
+continue;
+}
 if (!in_array($Category, $AllowedCategories, true)) {
 $Category = 'malicious_download';
 }
