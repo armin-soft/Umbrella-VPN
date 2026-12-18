@@ -489,7 +489,7 @@ $ResFail = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
 'threats' => [
-['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'conflicting_vpn', 'severity' => 'high', 'target' => 'psiphon3.exe'],
+['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'suspicious', 'severity' => 'high', 'target' => 'psiphon3.exe'],
 ],
 ]);
 check($ResFail['stored'] === 1 && $ResFail['notified'] === false, 'failed Telegram send does not claim notified=true');
@@ -499,7 +499,7 @@ $Res1 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
 'threats' => [
-['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'conflicting_vpn', 'severity' => 'high', 'target' => 'psiphon3.exe'],
+['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'suspicious', 'severity' => 'high', 'target' => 'psiphon3.exe'],
 ['key' => 'vpn:jumpjump', 'name' => 'JumpJump VPN', 'category' => 'malware', 'severity' => 'critical', 'target' => 'jumpjump.exe'],
 ],
 ]);
@@ -512,7 +512,7 @@ $Res2 = $ProcessAlert->invoke(null, [
 'token' => $Token,
 'device_id' => $DeviceId,
 'threats' => [
-['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'conflicting_vpn', 'severity' => 'high', 'target' => 'psiphon3.exe'],
+['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'suspicious', 'severity' => 'high', 'target' => 'psiphon3.exe'],
 ['key' => 'vpn:jumpjump', 'name' => 'JumpJump VPN', 'category' => 'malware', 'severity' => 'critical', 'target' => 'jumpjump.exe'],
 ],
 ]);
@@ -525,7 +525,7 @@ $Res3 = $ProcessAlert->invoke(null, [
 'device_id' => $DeviceId,
 'sync_all' => true,
 'threats' => [
-['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'conflicting_vpn', 'severity' => 'high', 'target' => 'psiphon3.exe'],
+['key' => 'vpn:psiphon', 'name' => 'Psiphon', 'category' => 'suspicious', 'severity' => 'high', 'target' => 'psiphon3.exe'],
 ],
 ]);
 check((int)Database::$Alerts[$DeviceId . '|vpn:jumpjump']['Resolved'] === 1, 'sync_all marks removed threat resolved');
@@ -613,6 +613,16 @@ $Res6 = $ProcessAlert->invoke(null, [
 check($Res6['neutralized_count'] === 10 && $Res6['notified'] === true, 'bulk neutralized threats (>8) trigger notification');
 $BulkMsg = TelegramClient::$SentReadable[count(TelegramClient::$SentReadable) - 1][1] ?? '';
 check(str_contains($BulkMsg, '… و ۲ مورد دیگر'), 'overflow count in Telegram security alert uses Persian digits');
+
+$ResVpnOnly = $ProcessAlert->invoke(null, [
+'token' => $Token,
+'device_id' => $DeviceId,
+'threats' => [
+['key' => 'vpn:otherapp', 'name' => 'Other VPN', 'category' => 'conflicting_vpn', 'severity' => 'high', 'target' => 'other.exe'],
+],
+]);
+check($ResVpnOnly['stored'] === 0 && $ResVpnOnly['notified'] === false, 'other-VPN findings are not stored or sent to Telegram');
+check(!isset(Database::$Alerts[$DeviceId . '|vpn:otherapp']), 'other-VPN finding leaves no alert row');
 
 $GatewaySource = (string)file_get_contents(dirname(__DIR__) . '/Core/App/App-Gateway.php');
 check(substr_count($GatewaySource, "if (\$Category === 'conflicting_vpn') {") === 2, 'conflicting VPN findings are skipped in both security alert loops');
