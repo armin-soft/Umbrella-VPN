@@ -3352,6 +3352,7 @@ void main() {
       await tester.tap(dismissBtn);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byKey(const ValueKey<String>('connect-update-banner')), findsNothing);
       expect(updates.available, isNotNull);
       expect(updates.showBanner, isFalse);
