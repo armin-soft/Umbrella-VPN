@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
 import '../../core/persian.dart';
 import '../../core/theme.dart';
+import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
+import 'security_shield_dialog.dart';
 
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({super.key, required this.controller});
@@ -340,6 +344,7 @@ class TitleBar extends StatelessWidget {
                     onTap: onNotifications!,
                   ),
                 ),
+              const _SecurityHeaderButton(),
               if (onToggleTheme != null)
                 Padding(
                   padding: EdgeInsetsDirectional.only(
@@ -356,6 +361,34 @@ class TitleBar extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shield button beside the theme toggle. It replaces the inline security
+/// banner on the connect page and opens the same security dialog.
+class _SecurityHeaderButton extends StatelessWidget {
+  const _SecurityHeaderButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final SecurityScannerController? security =
+        context.maybeWatch<SecurityScannerController>();
+    if (security == null) {
+      return const SizedBox.shrink();
+    }
+    final int threats = security.threats.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
+      child: _HeaderIconButton(
+        icon: threats > 0 ? Icons.gpp_maybe_rounded : Icons.shield_rounded,
+        tooltip: security.shortBadgeLabel,
+        badge: threats,
+        onTap: withUiClick(
+          context,
+          () => unawaited(SecurityShieldDialog.show(context)),
         ),
       ),
     );

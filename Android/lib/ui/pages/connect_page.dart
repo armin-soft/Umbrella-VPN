@@ -328,7 +328,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final String shownIp = _deviceIp(vpn);
     final String flagCode = _flagForIp(vpn, connected, shownIp);
     final bool hasAccessBanner = !account.canConnect;
-    final bool hasSecurityBlock = security?.hasThreats ?? false;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints outer) {
@@ -499,17 +498,6 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                 ),
             ],
-            if (hasSecurityBlock)
-              Padding(
-                padding: EdgeInsets.only(
-                  top: landscapeSplit ? AppMetrics.space1 : AppMetrics.space2,
-                ),
-                child: _SecurityBlockBanner(
-                  threats: security!.threats,
-                  dense: phoneSized || landscapeSplit,
-                  onOpenShield: () => SecurityShieldDialog.show(context),
-                ),
-              ),
             if (hasAccessBanner)
               Padding(
                 padding: EdgeInsets.only(
@@ -1131,90 +1119,6 @@ class _PingLine extends StatelessWidget {
               ),
         ),
       ],
-    );
-  }
-}
-
-class _SecurityBlockBanner extends StatelessWidget {
-  const _SecurityBlockBanner({
-    required this.threats,
-    required this.onOpenShield,
-    this.dense = false,
-  });
-
-  final List<SecurityThreat> threats;
-  final VoidCallback onOpenShield;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final String names = threats.take(2).map((SecurityThreat t) => t.name).join('، ');
-    final String extra = threats.length > 2
-        ? ' و ${Fa.num(threats.length - 2)} مورد دیگر'
-        : '';
-    return Container(
-      key: const ValueKey<String>('connect-security-banner'),
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.danger.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-        border: Border.all(color: colors.danger.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        children: <Widget>[
-          SecurityShieldLogo(
-            danger: true,
-            size: dense ? AppMetrics.iconLg : AppMetrics.iconBoxSm,
-          ),
-          const SizedBox(width: AppMetrics.space2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  'سپر امنیتی اتصال را مسدود کرده است',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontSize: dense ? AppMetrics.fontCaption : null,
-                        fontWeight: FontWeight.w800,
-                        color: colors.danger,
-                      ),
-                ),
-                Text(
-                  Fa.num('برنامه ناسازگار یا مخرب شناسایی شد: $names$extra'),
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppMetrics.space2),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onPrimary,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-              ),
-              visualDensity: VisualDensity.standard,
-              minimumSize: const Size(64, 44),
-            ),
-            icon: const Icon(
-              Icons.cleaning_services_rounded,
-              size: AppMetrics.iconSm,
-            ),
-            label: const Text('حذف و رفع مسدودی'),
-            onPressed: onOpenShield,
-          ),
-        ],
-      ),
     );
   }
 }

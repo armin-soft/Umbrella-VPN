@@ -304,9 +304,9 @@ class _ConnectPageState extends State<ConnectPage> {
   Widget build(BuildContext context) {
     final VpnController vpn = context.watch<VpnController>();
     final AuthController auth = context.watch<AuthController>();
+    final SubscriptionController subs = context.watch<SubscriptionController>();
     final SecurityScannerController? security =
         context.maybeWatch<SecurityScannerController>();
-    final SubscriptionController subs = context.watch<SubscriptionController>();
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
     if (updates != null && availableUpdate != null && updates.showBanner) {
@@ -445,16 +445,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           ),
                         ],
                       ),
-                      if (security != null && security.hasThreats)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(top: AppMetrics.space3),
-                          child: _SecurityBlockBanner(
-                            threats: security.threats,
-                            onOpenShield: () =>
-                                SecurityShieldDialog.show(context),
-                          ),
-                        ),
                       if (!account.canConnect)
                         Padding(
                           padding:
@@ -1045,75 +1035,6 @@ class _UpdateBanner extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SecurityBlockBanner extends StatelessWidget {
-  const _SecurityBlockBanner({
-    required this.threats,
-    required this.onOpenShield,
-  });
-
-  final List<SecurityThreat> threats;
-  final VoidCallback onOpenShield;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final String names = threats.take(2).map((SecurityThreat t) => t.name).join('، ');
-    final String extra = threats.length > 2
-        ? ' و ${Fa.num(threats.length - 2)} مورد دیگر'
-        : '';
-    return Container(
-      key: const ValueKey<String>('connect-security-banner'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppMetrics.space3,
-        vertical: AppMetrics.space2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.danger.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-        border: Border.all(color: colors.danger.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        children: <Widget>[
-          const SecurityShieldLogo(danger: true, size: AppMetrics.iconBoxSm),
-          const SizedBox(width: AppMetrics.space3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  'سپر امنیتی اتصال را مسدود کرده است',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: colors.danger,
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                Text(
-                  Fa.num('مورد شناسایی شده: $names$extra'),
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: colors.textPrimary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppMetrics.space2),
-          FilledButton(
-            key: const ValueKey<String>('connect-security-cleanup-button'),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onPrimary,
-            ),
-            onPressed: onOpenShield,
-            child: const Text('حذف و پاکسازی'),
-          ),
         ],
       ),
     );
