@@ -3599,7 +3599,9 @@ class VpnController extends ChangeNotifier {
     _log.add('پروکسی سیستمی برداشته شد.');
   }
 
-  static const Duration _tunnelTimeout = Duration(seconds: 25);
+  // A working tunnel is confirmed well before this; a failing candidate gives
+  // up sooner so the next server is tried without a long wait.
+  static const Duration _tunnelTimeout = Duration(seconds: 20);
 
   static const Duration _connectBudget = Duration(minutes: 5);
 

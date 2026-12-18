@@ -3308,7 +3308,9 @@ class VpnController extends ChangeNotifier {
     _proxyPort = 0;
   }
 
-  static const Duration _tunnelTimeout = Duration(seconds: 35);
+  // A working tunnel is confirmed well before this; a failing candidate gives
+  // up sooner so the next server is tried without a long wait.
+  static const Duration _tunnelTimeout = Duration(seconds: 20);
   static const Duration _connectBudget = Duration(minutes: 5);
 
   Future<_TunnelWaitOutcome> _waitForTunnel(LaunchPlan plan) async {
