@@ -1258,6 +1258,7 @@ enum OccasionEffect {
 /// * `jalali`: a fixed Persian (Solar Hijri) month and day, for example 30 Azar.
 /// * `gregorian`: a fixed Gregorian month and day, for example 25 December.
 /// * `chaharshanbe_suri`: the Tuesday night before the last Wednesday of Esfand.
+/// * `hijri`: a fixed Islamic (Hijri) month and day every year, for example 1 Ramadan.
 class Occasion {
   const Occasion({
     required this.id,
@@ -1321,9 +1322,42 @@ class Occasion {
     if (rule == 'chaharshanbe_suri') {
       return _isChaharshanbeSuriEve(date);
     }
+    if (rule == 'hijri') {
+      final (int hijriMonth, int hijriDay) = _tabularHijri(date);
+      return hijriMonth == month && hijriDay == day;
+    }
     final JalaliDate jalali = Fa.jalali(date);
     return jalali.month == month && jalali.day == day;
   }
+
+  /// Tabular (arithmetic) Islamic calendar: the Hijri month and day of [date].
+  /// Ramadan starts on the day that returns (9, 1). Moon sighting can move the
+  /// real day by one, so this is an estimate that repeats every Islamic year.
+  static (int, int) _tabularHijri(DateTime date) {
+    final int dayNumber = DateTime.utc(date.year, date.month, date.day)
+            .millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay +
+        2440587;
+    int year = (30 * (dayNumber - 1948438)) ~/ 10631 + 1;
+    while (_hijriDayNumber(year, 1, 1) > dayNumber) {
+      year--;
+    }
+    while (_hijriDayNumber(year + 1, 1, 1) <= dayNumber) {
+      year++;
+    }
+    int month = 1;
+    for (int m = 1; m <= 12; m++) {
+      if (_hijriDayNumber(year, m, 1) <= dayNumber) month = m;
+    }
+    return (month, dayNumber - _hijriDayNumber(year, month, 1) + 1);
+  }
+
+  static int _hijriDayNumber(int year, int month, int day) =>
+      day +
+      (59 * (month - 1) + 1) ~/ 2 +
+      (year - 1) * 354 +
+      (3 + 11 * year) ~/ 30 +
+      1948438;
 
   static bool _isChaharshanbeSuriEve(DateTime date) {
     if (date.weekday != DateTime.tuesday) return false;

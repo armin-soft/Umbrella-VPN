@@ -36,6 +36,16 @@ void main() {
     expect(OccasionEffect.fromName('crescent'), OccasionEffect.crescent);
     expect(OccasionEffect.fromName('pomegranate'), OccasionEffect.pomegranate);
   });
+  test('ramadan recurs on 1 Ramadan of every Islamic year', () {
+    final Occasion ramadan = OccasionService.instance.items
+        .firstWhere((Occasion item) => item.id == 'ramadan');
+    expect(ramadan.occursOn(DateTime(2027, 2, 8)), isTrue);
+    expect(ramadan.occursOn(DateTime(2027, 2, 7)), isFalse);
+    expect(ramadan.occursOn(DateTime(2027, 2, 9)), isFalse);
+    expect(ramadan.occursOn(DateTime(2028, 1, 28)), isTrue);
+    expect(ramadan.occursOn(DateTime(2029, 1, 16)), isTrue);
+  });
+
   test('each occasion has its own colour family (distinct primary hues)', () {
     final List<dynamic> items = (jsonDecode(
       File('assets/data/occasions.json').readAsStringSync(),
