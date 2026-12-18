@@ -37,7 +37,7 @@ void main() {
     expect(OccasionEffect.fromName('pomegranate'), OccasionEffect.pomegranate);
   });
   test('each occasion has its own colour family (distinct primary hues)', () {
-    final List<Map<String, dynamic>> items = (jsonDecode(
+    final List<dynamic> items = (jsonDecode(
       File('assets/data/occasions.json').readAsStringSync(),
     ) as Map<String, dynamic>)['items'] as List<dynamic>;
     final Map<String, double> hues = <String, double>{};
