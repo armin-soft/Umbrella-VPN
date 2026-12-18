@@ -828,7 +828,7 @@ class UpdateService {
         // The server ignored the range or it no longer fits: start over.
         await streamed.stream.drain<void>();
         await partFile.delete();
-        return download(
+        return await download(
           info,
           onProgress: onProgress,
           isCancelled: isCancelled,

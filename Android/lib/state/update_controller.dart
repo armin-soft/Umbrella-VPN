@@ -315,7 +315,7 @@ class UpdateController extends ChangeNotifier {
       );
       if (!installRes.ok) {
         _activeDownloadVersion = '';
-        return _handleInstallFailure(
+        return await _handleInstallFailure(
           reason: installRes.reason,
           file: file,
           expectedSha256: info.sha256,
