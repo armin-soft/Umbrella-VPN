@@ -963,6 +963,7 @@ class _DigestCapture implements Sink<Digest> {
 enum OccasionEffect {
   snow,
   rain,
+  fish,
   petals,
   leaves,
   sparks,

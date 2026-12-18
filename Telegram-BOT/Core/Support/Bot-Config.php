@@ -71,6 +71,7 @@ return [
 'nowruz' => 'نوروز',
 'sizdah_bedar' => 'سیزده بدر',
 'mehregan' => 'مهرگان',
+'ramadan' => 'ماه رمضان',
 ];
 }
 

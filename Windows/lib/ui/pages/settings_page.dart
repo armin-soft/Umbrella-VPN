@@ -528,48 +528,11 @@ class _SettingsPageState extends State<SettingsPage>
             ),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
-              icon: Icons.swap_horiz_rounded,
-              title: 'جابه جایی خودکار سرور',
-              subtitle: 'انتخاب بی وقفه سرور سالم هنگام افت مسیر فعال',
-              value: cfg.autoFailover,
-              onChanged: (bool v) =>
-                  _applyRuntime(vpn, () => settings.setAutoFailover(v)),
-            ),
-            const Divider(height: AppMetrics.space3),
-            ToggleRow(
               icon: Icons.cleaning_services_rounded,
               title: 'آزادسازی خودکار پورت ها',
               subtitle: 'بستن پردازش های مانده روی پورت هسته پیش از اتصال',
               value: cfg.freeCorePorts,
               onChanged: settings.setFreeCorePorts,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppMetrics.space5),
-        _Section(
-          icon: Icons.alt_route_rounded,
-          title: 'انتخاب سرور',
-          subtitle: 'پروکسی پیش فرض که هنگام اتصال استفاده می شود',
-          children: <Widget>[
-            AnchoredSelectField<SelectionMode>(
-              label: 'پروکسی پیش فرض',
-              leadingIcon: Icons.alt_route_rounded,
-              value: SelectionModeList.visible.contains(cfg.selectionMode)
-                  ? cfg.selectionMode
-                  : SelectionMode.auto,
-              options: <SelectOption<SelectionMode>>[
-                for (final SelectionMode mode in SelectionModeList.visible)
-                  SelectOption<SelectionMode>(
-                    value: mode,
-                    label: mode.label,
-                    subtitle: mode.description,
-                    icon: mode.icon,
-                  ),
-              ],
-              onChanged: (SelectionMode picked) => _applyRuntime(
-                vpn,
-                () => settings.setSelectionMode(picked),
-              ),
             ),
           ],
         ),

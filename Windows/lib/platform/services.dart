@@ -1208,6 +1208,7 @@ class UpdateService {
 enum OccasionEffect {
   snow,
   rain,
+  fish,
   petals,
   leaves,
   sparks,

@@ -13,7 +13,7 @@ void main() {
       'yalda': OccasionEffect.pomegranate,
       'christmas': OccasionEffect.snow,
       'chaharshanbe_suri': OccasionEffect.sparks,
-      'nowruz': OccasionEffect.petals,
+      'nowruz': OccasionEffect.fish,
       'sizdah_bedar': OccasionEffect.trees,
       'mehregan': OccasionEffect.leaves,
       'ramadan': OccasionEffect.crescent,

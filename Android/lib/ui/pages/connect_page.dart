@@ -278,7 +278,6 @@ class _ConnectPageState extends State<ConnectPage> {
 
     final String shownIp = _deviceIp(vpn);
     final String flagCode = _flagForIp(vpn, connected, shownIp);
-    final String countryName = CountryNames.fa(flagCode);
     final bool hasAccessBanner = !account.canConnect;
     final bool hasSecurityBlock = security?.hasThreats ?? false;
 
@@ -367,7 +366,6 @@ class _ConnectPageState extends State<ConnectPage> {
         final Widget ipBadge = _IpChip(
           ip: shownIp,
           flagCode: flagCode,
-          country: connected ? countryName : '',
           connected: connected,
           dense: phoneSized || landscapeSplit,
         );
@@ -1435,23 +1433,18 @@ class _IpChip extends StatelessWidget {
   const _IpChip({
     required this.ip,
     required this.flagCode,
-    required this.country,
     required this.connected,
     this.dense = false,
   });
 
   final String ip;
   final String flagCode;
-  final String country;
   final bool connected;
   final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    final String caption = connected
-        ? (country.isNotEmpty ? 'آی پی اتصال · $country' : 'آی پی اتصال')
-        : 'آی پی دستگاه';
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? AppMetrics.space2 + 2 : AppMetrics.space3,
@@ -1483,17 +1476,6 @@ class _IpChip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
-                  Fa.num(caption),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: dense ? AppMetrics.fontMicro : null,
-                        color:
-                            connected ? colors.success : colors.textSecondary,
-                        fontWeight:
-                            connected ? FontWeight.w700 : FontWeight.w600,
-                      ),
-                ),
-                SizedBox(height: dense ? 1 : AppMetrics.space1),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,

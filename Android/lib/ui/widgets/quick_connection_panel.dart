@@ -112,6 +112,34 @@ class QuickConnectionPanel extends StatelessWidget {
               ),
             ),
           ),
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.all(AppMetrics.space4),
+            child: AnchoredSelectField<SelectionMode>(
+              key: const ValueKey<String>('quick-selection-mode'),
+              label: 'پروکسی پیش فرض',
+              leadingIcon: Icons.alt_route_rounded,
+              value: SelectionModeList.visible.contains(cfg.selectionMode)
+                  ? cfg.selectionMode
+                  : SelectionMode.auto,
+              enabled: enabled && !vpn.status.busy,
+              options: <SelectOption<SelectionMode>>[
+                for (final SelectionMode mode in SelectionModeList.visible)
+                  SelectOption<SelectionMode>(
+                    value: mode,
+                    label: mode.label,
+                    subtitle: mode.description,
+                    icon: mode.icon,
+                  ),
+              ],
+              onChanged: (SelectionMode picked) async {
+                await settings.setSelectionMode(picked);
+                if (vpn.status.active) {
+                  vpn.scheduleLiveReload();
+                }
+              },
+            ),
+          ),
           if (cfg.chain.position != ChainPosition.off &&
               cfg.chain.transport == ChainTransport.psiphon) ...<Widget>[
             Divider(height: 1, color: colors.border),

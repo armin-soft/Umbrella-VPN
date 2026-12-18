@@ -1257,25 +1257,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                           ),
                         ),
                 ),
-                const Divider(height: AppMetrics.space2),
-                InfoRow(
-                  icon: Icons.fingerprint_rounded,
-                  label: 'شناسه یکتای حساب',
-                  value: account.uuid.trim().isEmpty
-                      ? 'نامشخص'
-                      : account.uuid.trim(),
-                  ltr: account.uuid.trim().isNotEmpty,
-                  technicalValue: account.uuid.trim().isNotEmpty,
-                  trailing: account.uuid.isEmpty
-                      ? null
-                      : IconAction(
-                          icon: Icons.copy_rounded,
-                          tooltip: 'کپی شناسه حساب',
-                          size: AppMetrics.iconBoxSm,
-                          onTap: () =>
-                              _copy(toasts, 'شناسه حساب', account.uuid),
-                        ),
-                ),
                 if (account.telegramId.isNotEmpty) ...<Widget>[
                   const Divider(height: AppMetrics.space2),
                   InfoRow(
@@ -1292,46 +1273,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                         toasts,
                         'شناسه تلگرام',
                         account.telegramId,
-                      ),
-                    ),
-                  ),
-                ],
-                if (account.wgIpv4.isNotEmpty) ...<Widget>[
-                  const Divider(height: AppMetrics.space2),
-                  InfoRow(
-                    icon: Icons.hub_rounded,
-                    label: 'نشانی اختصاصی تونل استاندارد',
-                    value: account.wgIpv4,
-                    ltr: true,
-                    technicalValue: true,
-                    trailing: IconAction(
-                      icon: Icons.copy_rounded,
-                      tooltip: 'کپی نشانی تونل استاندارد',
-                      size: AppMetrics.iconBoxSm,
-                      onTap: () => _copy(
-                        toasts,
-                        'نشانی تونل استاندارد',
-                        account.wgIpv4,
-                      ),
-                    ),
-                  ),
-                ],
-                if (account.awgIpv4.isNotEmpty) ...<Widget>[
-                  const Divider(height: AppMetrics.space2),
-                  InfoRow(
-                    icon: Icons.auto_fix_high_rounded,
-                    label: 'نشانی اختصاصی تونل پیشرفته',
-                    value: account.awgIpv4,
-                    ltr: true,
-                    technicalValue: true,
-                    trailing: IconAction(
-                      icon: Icons.copy_rounded,
-                      tooltip: 'کپی نشانی تونل پیشرفته',
-                      size: AppMetrics.iconBoxSm,
-                      onTap: () => _copy(
-                        toasts,
-                        'نشانی تونل پیشرفته',
-                        account.awgIpv4,
                       ),
                     ),
                   ),
@@ -1520,21 +1461,6 @@ class _UsageCard extends StatelessWidget {
           ),
           const Divider(height: AppMetrics.space5),
           InfoRow(
-            icon: Icons.autorenew_rounded,
-            label: 'الگوی بازنشانی حجم',
-            value: account.modeLabelFa,
-          ),
-          const Divider(height: AppMetrics.space2),
-          InfoRow(
-            icon: Icons.history_rounded,
-            label: 'آخرین بازنشانی ترافیک',
-            value: account.lastResetTime == null
-                ? 'بازنشانی نشده'
-                : Fa.tehranFullDateTime(account.lastResetTime, seconds: false),
-            tooltip: true,
-          ),
-          const Divider(height: AppMetrics.space2),
-          InfoRow(
             icon: Icons.verified_user_rounded,
             label: 'وضعیت مجوز حساب',
             value: account.statusLabelFa,
@@ -1678,7 +1604,6 @@ class _DaysCard extends StatelessWidget {
             tooltip: true,
           ),
           const Divider(height: AppMetrics.space2),
-          const _TehranClockRow(),
         ],
       ),
     );
@@ -2488,45 +2413,3 @@ class _GiftOfferTile extends StatelessWidget {
   }
 }
 
-class _TehranClockRow extends StatefulWidget {
-  const _TehranClockRow();
-
-  @override
-  State<_TehranClockRow> createState() => _TehranClockRowState();
-}
-
-class _TehranClockRowState extends State<_TehranClockRow> {
-  DateTime _now = DateTime.now();
-  Timer? _timer;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _timer?.cancel();
-    _timer = null;
-    if (TickerMode.of(context)) {
-      _now = DateTime.now();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _now = DateTime.now());
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = Fa.toTehran(_now);
-    return InfoRow(
-      icon: Icons.today_rounded,
-      label: 'تقویم و ساعت رسمی ایران',
-      value: '${Fa.fullDate(now)} • ساعت ${Fa.clock(now)}',
-      valueColor: context.colors.primary,
-      tooltip: true,
-    );
-  }
-}

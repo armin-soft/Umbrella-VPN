@@ -2765,24 +2765,6 @@ object UmbrellaSecurityScanner {
         }
         }
 
-        if (isOtherVpnTransportActive(context)) {
-            findings.putIfAbsent(
-                "vpn:active_other_tunnel",
-                mutableMapOf(
-                    "key" to "vpn:active_other_tunnel",
-                    "name" to "تونل وی پی ان فعال دیگر در سیستم",
-                    "category" to "conflicting_vpn",
-                    "severity" to "high",
-                    "target" to "سرویس وی پی ان فعال دیگر در اندروید",
-                    "detail" to "یک فیلترشکن دیگر هم اکنون در اندروید فعال است؛ هنگام اتصال تونل آمبرلا اتصال قبلی خودکار بسته می شود، مگر اینکه وی پی ان همیشه روشن سیستم فعال باشد.",
-                    "remediationKind" to "vpn_settings",
-                    "active" to true,
-                    "signedValid" to true,
-                    "blockedByPolicy" to true,
-                ),
-            )
-        }
-
         val sortedThreats = findings.values.sortedWith(
             compareBy<Map<String, Any>> {
                 when (it["severity"]) {

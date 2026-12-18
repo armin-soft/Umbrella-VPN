@@ -347,6 +347,10 @@ List<Color> _occasionColors(OccasionEffect effect, bool dark) {
       return dark
           ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF7043)]
           : const <Color>[Color(0xFFE65100), Color(0xFFC62828)];
+    case OccasionEffect.fish:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFB3E5FC)]
+          : const <Color>[Color(0xFFE65100), Color(0xFF1565C0)];
     case OccasionEffect.petals:
       return dark
           ? const <Color>[Color(0xFFF8BBD0), Color(0xFFFFFFFF)]
@@ -421,7 +425,11 @@ class _OccasionEffectPainter extends CustomPainter {
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
       final Color color = colors[i % colors.length].withValues(alpha: opacity);
       final double angle = spin + (phase + t) * math.pi;
-      _paintSymbol(canvas, Offset(x, y), scale, color, angle);
+      if (effect == OccasionEffect.fish && i % 3 == 0) {
+        _paintGoldfish(canvas, Offset(x, y), scale, color, angle);
+      } else {
+        _paintSymbol(canvas, Offset(x, y), scale, color, angle);
+      }
     }
   }
 
@@ -456,9 +464,42 @@ class _OccasionEffectPainter extends CustomPainter {
         _paintPomegranate(canvas, center, scale, color, angle);
         break;
       case OccasionEffect.rain:
+      case OccasionEffect.fish:
         _paintRaindrop(canvas, center, scale, color);
         break;
     }
+  }
+
+  /// Small goldfish: an oval body, a forked tail and an eye (Nowruz haft-sin).
+  void _paintGoldfish(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(math.sin(angle) * 0.35);
+    final double w = scale * 2.6;
+    final double h = scale * 1.5;
+    final Paint body = Paint()..color = color;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: w, height: h),
+      body,
+    );
+    final Path tail = Path()
+      ..moveTo(-w * 0.42, 0)
+      ..lineTo(-w * 0.85, -h * 0.72)
+      ..lineTo(-w * 0.85, h * 0.72)
+      ..close();
+    canvas.drawPath(tail, body);
+    canvas.drawCircle(
+      Offset(w * 0.22, -h * 0.12),
+      scale * 0.16,
+      Paint()..color = const Color(0xFF1B1B1B),
+    );
+    canvas.restore();
   }
 
   /// Six-armed snow crystal with side branches.
