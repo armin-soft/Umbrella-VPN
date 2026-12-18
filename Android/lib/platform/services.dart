@@ -811,25 +811,44 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
+      // An interrupted download leaves its partial file; continue from there.
+      final int existing =
+          await partFile.exists() ? await partFile.length() : 0;
 
       final http.Request req = http.Request('GET', downloadUri)
         ..headers.addAll(<String, String>{
           'Accept': 'application/octet-stream',
           'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+          if (existing > 0) 'Range': 'bytes=$existing-',
         });
       final http.StreamedResponse streamed =
           await _client.send(req).timeout(const Duration(seconds: 30));
+      if (existing > 0 &&
+          (streamed.statusCode == 200 || streamed.statusCode == 416)) {
+        // The server ignored the range or it no longer fits: start over.
+        await streamed.stream.drain<void>();
+        await partFile.delete();
+        return download(
+          info,
+          onProgress: onProgress,
+          isCancelled: isCancelled,
+          targetDir: targetDir,
+        );
+      }
       if (streamed.statusCode >= 300) {
         return null;
       }
-      final int total = (streamed.contentLength ?? 0) > 0
-          ? streamed.contentLength!
-          : info.sizeBytes;
-      int received = 0;
-      final IOSink activeSink = partFile.openWrite();
+      final bool resuming = existing > 0 && streamed.statusCode == 206;
+      final int total = resuming
+          ? (_rangeTotal(streamed.headers['content-range']) ??
+              existing + (streamed.contentLength ?? 0))
+          : ((streamed.contentLength ?? 0) > 0
+              ? streamed.contentLength!
+              : info.sizeBytes);
+      int received = resuming ? existing : 0;
+      final IOSink activeSink = partFile.openWrite(
+        mode: resuming ? FileMode.append : FileMode.write,
+      );
       sink = activeSink;
       await for (final List<int> chunk
           in streamed.stream.timeout(const Duration(seconds: 45))) {
@@ -850,9 +869,7 @@ class UpdateService {
       sink = null;
 
       if (received <= 0 || (total > 0 && received < total)) {
-        if (await partFile.exists()) {
-          await partFile.delete();
-        }
+        // Incomplete: keep the partial file so the next attempt resumes it.
         return null;
       }
 
@@ -872,14 +889,16 @@ class UpdateService {
         await sink?.close();
       } on Object {
       }
-      try {
-        if (partFile != null && await partFile.exists()) {
-          await partFile.delete();
-        }
-      } on Object {
-      }
       return null;
     }
+  }
+
+  /// Full size from a `Content-Range: bytes a-b/total` header, if present.
+  static int? _rangeTotal(String? header) {
+    if (header == null) return null;
+    final int slash = header.lastIndexOf('/');
+    if (slash < 0) return null;
+    return int.tryParse(header.substring(slash + 1).trim());
   }
 
   Future<({bool ok, String reason})> installDetailed(

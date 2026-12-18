@@ -1066,26 +1066,53 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
+      // An interrupted download leaves its partial file; continue from there.
+      final int existing =
+          await partFile.exists() ? await partFile.length() : 0;
 
       final http.Request request = http.Request('GET', downloadUri);
       request.headers['User-Agent'] = 'Umbrella-Windows/${AppConfig.version}';
+      if (existing > 0) {
+        request.headers['Range'] = 'bytes=$existing-';
+      }
       final http.StreamedResponse response =
           await _client.send(request).timeout(const Duration(seconds: 30));
+      if (existing > 0 &&
+          (response.statusCode == 200 || response.statusCode == 416)) {
+        // The server ignored the range or it no longer fits: start over.
+        await response.stream.drain<void>();
+        await partFile.delete();
+        return download(
+          info,
+          onProgress: onProgress,
+          isCancelled: isCancelled,
+          targetDir: targetDir,
+        );
+      }
       if (response.statusCode >= 300) {
         return null;
       }
-      final int total = (response.contentLength ?? 0) > 0
-          ? response.contentLength!
-          : info.sizeBytes;
-      final IOSink activeSink = partFile.openWrite();
-      sink = activeSink;
+      final bool resuming = existing > 0 && response.statusCode == 206;
+      final int total = resuming
+          ? (_rangeTotal(response.headers['content-range']) ??
+              existing + (response.contentLength ?? 0))
+          : ((response.contentLength ?? 0) > 0
+              ? response.contentLength!
+              : info.sizeBytes);
       final _DigestCapture capture = _DigestCapture();
       final ByteConversionSink hashSink =
           sha256.startChunkedConversion(capture);
-      int received = 0;
+      if (resuming) {
+        // The digest covers the whole file, so hash the bytes already on disk.
+        await for (final List<int> chunk in partFile.openRead()) {
+          hashSink.add(chunk);
+        }
+      }
+      final IOSink activeSink = partFile.openWrite(
+        mode: resuming ? FileMode.append : FileMode.write,
+      );
+      sink = activeSink;
+      int received = resuming ? existing : 0;
 
       await for (final List<int> chunk
           in response.stream.timeout(const Duration(seconds: 45))) {
@@ -1113,9 +1140,7 @@ class UpdateService {
       hashSink.close();
 
       if (received <= 0 || (total > 0 && received < total)) {
-        if (await partFile.exists()) {
-          await partFile.delete();
-        }
+        // Incomplete: keep the partial file so the next attempt resumes it.
         return null;
       }
 
@@ -1138,13 +1163,16 @@ class UpdateService {
       try {
         await sink?.close();
       } on Object catch (_) {}
-      try {
-        if (partFile != null && await partFile.exists()) {
-          await partFile.delete();
-        }
-      } on Object catch (_) {}
       return null;
     }
+  }
+
+  /// Full size from a `Content-Range: bytes a-b/total` header, if present.
+  static int? _rangeTotal(String? header) {
+    if (header == null) return null;
+    final int slash = header.lastIndexOf('/');
+    if (slash < 0) return null;
+    return int.tryParse(header.substring(slash + 1).trim());
   }
 
   Future<bool> install(

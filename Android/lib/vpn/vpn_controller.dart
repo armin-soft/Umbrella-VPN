@@ -595,7 +595,9 @@ class VpnController extends ChangeNotifier {
   }
 
   int get activePingMs {
-    if (_livePing > 0) {
+    // The live value belongs to the current connection only. After a
+    // disconnect it must not stay on screen as if it were still measured.
+    if (_livePing > 0 && _status == VpnStatus.connected) {
       return _livePing;
     }
     if (_status.busy || _status == VpnStatus.failed) {
