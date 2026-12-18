@@ -254,8 +254,8 @@ void main() {
     expect(find.text('abcd1234-5678-9876'), findsNothing);
     expect(find.text('شناسه عددی تلگرام'), findsOneWidget);
     expect(find.text('1234567'), findsOneWidget);
-    expect(find.text('10.90.0.3'), findsOneWidget);
-    expect(find.text('10.91.0.3'), findsOneWidget);
+    expect(find.text('10.90.0.3'), findsNothing);
+    expect(find.text('10.91.0.3'), findsNothing);
     expect(find.text('شماره کاربری در پنل'), findsNothing);
     expect(find.textContaining('کاربر شماره'), findsNothing);
     expect(
