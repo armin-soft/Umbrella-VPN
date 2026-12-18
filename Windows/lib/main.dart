@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'core/app_config.dart';
 import 'core/malicious_link_guard.dart';
-import 'core/persian.dart';
 import 'core/safe_url_launcher.dart';
 import 'core/storage.dart';
 import 'core/utils.dart';

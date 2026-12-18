@@ -796,7 +796,6 @@ void main() {
         'about_page',
         'account_page',
         'connect_page',
-        'connection_page',
         'device_page',
         'exit_page',
         'landing_page',

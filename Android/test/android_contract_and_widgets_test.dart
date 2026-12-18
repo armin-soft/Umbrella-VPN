@@ -17,7 +17,6 @@ import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/core/ui_formatters.dart';
 import 'package:umbrella_vpn/core/utils.dart';
 import 'package:umbrella_vpn/data/gateway_client.dart';
-import 'package:umbrella_vpn/models/advanced_network.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
 import 'package:umbrella_vpn/platform/services.dart';
@@ -35,7 +34,6 @@ import 'package:umbrella_vpn/ui/pages/landing_page.dart';
 import 'package:umbrella_vpn/ui/pages/login_page.dart';
 import 'package:umbrella_vpn/ui/pages/logs_page.dart';
 import 'package:umbrella_vpn/ui/pages/connect_page.dart';
-import 'package:umbrella_vpn/ui/pages/connection_page.dart';
 import 'package:umbrella_vpn/ui/pages/settings_page.dart';
 import 'package:umbrella_vpn/ui/pages/updates_page.dart';
 import 'package:umbrella_vpn/ui/shell/app_shell.dart';
@@ -4133,7 +4131,6 @@ void main() {
               const AboutPage(),
               const AccountPage(),
               const ConnectPage(),
-              const ConnectionPage(),
               const DevicePage(),
               ExitPage(onExit: () async {}),
               LandingPage(onStart: () {}),

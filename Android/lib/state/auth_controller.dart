@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../core/app_config.dart';
-import '../core/persian.dart';
 import '../core/storage.dart';
 import '../core/utils.dart';
 import '../data/gateway_client.dart';
