@@ -3350,6 +3350,7 @@ void main() {
           find.byKey(const ValueKey<String>('connect-update-dismiss-button'));
       await tester.ensureVisible(dismissBtn);
       await tester.tap(dismissBtn);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byKey(const ValueKey<String>('connect-update-banner')), findsNothing);
       expect(updates.available, isNotNull);
