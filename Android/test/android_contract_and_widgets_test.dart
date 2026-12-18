@@ -424,6 +424,16 @@ void main() {
     });
   });
 
+  group('Logs page layout', () {
+    test('logs are grouped by Tehran day with a date heading', () {
+      final String page =
+          File('lib/ui/pages/logs_page.dart').readAsStringSync();
+      expect(page.contains('Fa.tehranDate(entry.time)'), isTrue);
+      expect(page.contains('final List<Object> rows'), isTrue);
+      expect(page.contains('row is String'), isTrue);
+    });
+  });
+
   group('Android native & manifest contracts', () {
     test('MethodHandler.kt covers every NativeBridge channel method', () {
       final String nativeDart =

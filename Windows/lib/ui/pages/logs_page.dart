@@ -424,11 +424,40 @@ class _LogsPageState extends State<LogsPage> {
                       ),
                     );
                   }
+                  // Newest first, with a date heading before each day's entries.
+                  final List<Object> rows = <Object>[];
+                  String currentDay = '';
+                  for (final LogLine entry in lines) {
+                    final String day = Fa.tehranDate(entry.time);
+                    if (day != currentDay) {
+                      currentDay = day;
+                      rows.add(day);
+                    }
+                    rows.add(entry);
+                  }
                   return ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: AppMetrics.space2),
-                    itemCount: lines.length,
+                    itemCount: rows.length,
                     itemBuilder: (BuildContext context, int index) {
-                      final LogLine line = lines[index];
+                      final Object row = rows[index];
+                      if (row is String) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppMetrics.space3,
+                            AppMetrics.space3,
+                            AppMetrics.space3,
+                            AppMetrics.space1,
+                          ),
+                          child: Text(
+                            Fa.num(row),
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: colors.textSecondary,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        );
+                      }
+                      final LogLine line = row as LogLine;
                       final String key = _keyOf(line);
                       final bool open = _open.contains(key);
                       final Color tone = switch (line.level) {

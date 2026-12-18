@@ -447,6 +447,13 @@ void main() {
       expect(controller.contains('کجای نصب را بگردید'), isTrue);
     });
 
+    test('گزارش ها به تفکیک روز با سربرگ تاریخ نمایش داده می شوند', () {
+      final String page = read('lib/ui/pages/logs_page.dart');
+      expect(page.contains('Fa.tehranDate(entry.time)'), isTrue);
+      expect(page.contains('final List<Object> rows'), isTrue);
+      expect(page.contains('row is String'), isTrue);
+    });
+
     test('صفحه گزارش ها جزئیات را باز می کند و کپی می کند', () {
       final String page = read('lib/ui/pages/logs_page.dart');
       expect(page.contains('_DetailPanel'), isTrue);
