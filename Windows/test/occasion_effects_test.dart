@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/platform/services.dart';
 
@@ -31,5 +35,27 @@ void main() {
     expect(OccasionEffect.fromName('trees'), OccasionEffect.trees);
     expect(OccasionEffect.fromName('crescent'), OccasionEffect.crescent);
     expect(OccasionEffect.fromName('pomegranate'), OccasionEffect.pomegranate);
+  });
+  test('each occasion has its own colour family (distinct primary hues)', () {
+    final List<Map<String, dynamic>> items = (jsonDecode(
+      File('assets/data/occasions.json').readAsStringSync(),
+    ) as Map<String, dynamic>)['items'] as List<dynamic>;
+    final Map<String, double> hues = <String, double>{};
+    for (final dynamic raw in items) {
+      final Map<String, dynamic> item = raw as Map<String, dynamic>;
+      final String hex = (item['tint'] as String).replaceFirst('#', '');
+      final Color color = Color(int.parse('FF$hex', radix: 16));
+      hues[item['id'] as String] = HSVColor.fromColor(color).hue;
+    }
+    expect(hues.length, 7);
+    final List<String> ids = hues.keys.toList();
+    for (int i = 0; i < ids.length; i++) {
+      for (int j = i + 1; j < ids.length; j++) {
+        final double raw = (hues[ids[i]]! - hues[ids[j]]!).abs();
+        final double distance = raw > 180 ? 360 - raw : raw;
+        expect(distance, greaterThanOrEqualTo(25),
+            reason: '${ids[i]} and ${ids[j]} look alike');
+      }
+    }
   });
 }

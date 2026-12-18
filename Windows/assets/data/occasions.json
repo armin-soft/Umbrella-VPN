@@ -10,9 +10,9 @@
       "month": 9,
       "day": 30,
       "icon": "nightlight",
-      "tint": "#B71C1C",
+      "tint": "#8E1B3A",
       "effect": "pomegranate",
-      "secondary_tint": "#7F0F1A",
+      "secondary_tint": "#C62828",
       "accent_tint": "#FFB300"
     },
     {
@@ -36,24 +36,24 @@
       "subtitle": "آتش و شادی؛ امن و بی خطر",
       "rule": "chaharshanbe_suri",
       "icon": "local_fire_department",
-      "tint": "#E65100",
+      "tint": "#FF3D00",
       "effect": "sparks",
-      "secondary_tint": "#C62828",
+      "secondary_tint": "#FF9100",
       "accent_tint": "#FFD54F"
     },
     {
       "id": "nowruz",
       "title": "نوروز",
       "notice": "امروز جشن نوروز است",
-      "subtitle": "سال نو مبارک؛ سبز و تازه مثل بهار",
+      "subtitle": "سال نو مبارک؛ ماهی و باران، تازگی بهار",
       "rule": "jalali",
       "month": 1,
       "day": 1,
       "icon": "spa",
-      "tint": "#2E7D32",
+      "tint": "#00838F",
       "effect": "fish",
-      "secondary_tint": "#6A1B9A",
-      "accent_tint": "#FFD54F"
+      "secondary_tint": "#1565C0",
+      "accent_tint": "#FFB300"
     },
     {
       "id": "sizdah_bedar",
@@ -64,10 +64,10 @@
       "month": 1,
       "day": 13,
       "icon": "forest",
-      "tint": "#558B2F",
+      "tint": "#7CB342",
       "effect": "trees",
       "secondary_tint": "#33691E",
-      "accent_tint": "#AFB42B"
+      "accent_tint": "#FDD835"
     },
     {
       "id": "mehregan",
@@ -78,10 +78,10 @@
       "month": 7,
       "day": 10,
       "icon": "favorite",
-      "tint": "#BF360C",
+      "tint": "#A67C00",
       "effect": "leaves",
       "secondary_tint": "#6D4C41",
-      "accent_tint": "#F9A825"
+      "accent_tint": "#FFCA28"
     },
     {
       "id": "ramadan",
