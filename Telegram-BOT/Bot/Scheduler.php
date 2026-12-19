@@ -334,7 +334,7 @@ $Event = implode(':', [$User_ID, $Exp_Stamp, $Days]);
 $App_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':app');
 if (!self::hasSetting($App_Key) && self::claimDaily('renewal_app', $User_ID, $Today)) {
 if (self::claimOnce($App_Key, '1')) {
-SystemNotifications::queue($User_ID, 'یادآور تمدید اشتراک', 'اشتراک ' . $Subscription . ' شما ' . Helper::toPersian((string)$Days) . ' روز دیگر به پایان می رسد. زمان باقی مانده: ' . $Remaining_Label, 'expiry-warning:' . $Event, 'warning');
+SystemNotifications::queue($User_ID, 'یادآور تمدید اشتراک', 'اشتراک ' . $Subscription . ' شما ' . Helper::toPersian((string)$Days) . ' روز دیگر به پایان می رسد. زمان باقیمانده: ' . $Remaining_Label, 'expiry-warning:' . $Event, 'warning');
 }
 }
 
@@ -343,7 +343,7 @@ $Telegram_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':telegram');
 if (!self::hasSetting($Telegram_Key) && self::claimDaily('renewal_tg', $User_ID, $Today)) {
 if (self::claimOnce($Telegram_Key, '1')) {
 Repository::setSetting($Telegram_Key, '1');
-$Expire_Line = $Exp_Display !== '' ? "\n📅تاریخ پایان: *{$Exp_Display}*" : '';
+$Expire_Line = $Exp_Display !== '' ? "\n📅پایان اعتبار: *{$Exp_Display}*" : '';
 $Message = "⚠️اشتراک {$Subscription} شما " . Helper::toPersian((string)$Days)
 . " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
 $Result = TelegramClient::sendMessage(
@@ -937,7 +937,7 @@ $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 if ($Chat_ID > 0 && !self::hasSetting($Tg_Key) && self::claimOnce($Tg_Key, '1')) {
 Repository::setSetting($Tg_Key, '1');
 $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
-$Exp_Line = $Exp_Display !== '' ? "📅پایان دوره فعلی: *{$Exp_Display}*\n" : '';
+$Exp_Line = $Exp_Display !== '' ? "📅پایان اعتبار: *{$Exp_Display}*\n" : '';
 TelegramClient::sendMessage(
 $Chat_ID,
 Helper::frame('کاربر', $Full_Name, 'اتمام حجم اشتراک', $User_ID)

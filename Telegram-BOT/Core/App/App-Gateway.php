@@ -1977,7 +1977,7 @@ TelegramClient::sendMessage($ChatId, $Frame
 . "➖➖➖➖➖➖➖➖➖\n"
 . "📦حجم کل بسته: *{$LimitLabel}*\n"
 . "📥حجم مصرف شده: *{$UsedLabel}*\n"
-. ($ExpStamp > 0 ? "📅پایان دوره فعلی: *{$ExpDisplay}*\n" : '')
+. ($ExpStamp > 0 ? "📅پایان اعتبار: *{$ExpDisplay}*\n" : '')
 . "\n💡برای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
 . $Footer, $Buttons);
 }

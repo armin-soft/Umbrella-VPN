@@ -8135,7 +8135,7 @@ $Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده ه�
 . "📊*اطلاعات مصرف:*\n"
 . "├─📊حجم کل: *{$Usage_Limit_Label}*\n"
 . "├─📥حجم مصرف شده: *{$Used_Label}*\n"
-. "├─📤حجم باقی مانده: *{$Remaining_Label}*\n"
+. "├─📤حجم باقیمانده: *{$Remaining_Label}*\n"
 . "├─📈درصد مصرف: *{$Percent_Label}٪*\n"
 . "└─📡آخرین اتصال: *{$Last_Online_Label}*\n\n"
 . "➖➖➖➖➖➖➖➖➖\n"
