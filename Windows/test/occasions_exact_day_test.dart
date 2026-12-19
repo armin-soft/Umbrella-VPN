@@ -72,6 +72,22 @@ void main() {
     expect(_occasionOn(DateTime(2026, 10, 8)), isNot('mehregan'));
   });
 
+  test('Nowruz runs to 12 Farvardin; 13 Farvardin belongs to Sizdah Bedar', () {
+    expect(_occasionOn(DateTime(2027, 3, 21)), 'nowruz');
+    expect(_occasionOn(DateTime(2027, 4, 1)), 'nowruz');
+    expect(_occasionOn(DateTime(2027, 4, 2)), 'sizdah_bedar');
+    expect(_occasionOn(DateTime(2027, 4, 3)), isNot('nowruz'));
+    expect(_occasionOn(DateTime(2027, 4, 3)), isNot('sizdah_bedar'));
+  });
+
+  test('Christmas theme runs from 25 December to 5 January', () {
+    expect(_occasionOn(DateTime(2026, 12, 24)), isNot('christmas'));
+    expect(_occasionOn(DateTime(2026, 12, 25)), 'christmas');
+    expect(_occasionOn(DateTime(2027, 1, 1)), 'christmas');
+    expect(_occasionOn(DateTime(2027, 1, 5)), 'christmas');
+    expect(_occasionOn(DateTime(2027, 1, 6)), isNot('christmas'));
+  });
+
   test('the same occasions land on the next Persian year correctly', () {
     expect(_occasionOn(DateTime(2027, 12, 21)), 'yalda');
     expect(_occasionOn(DateTime(2027, 3, 21)), 'nowruz');

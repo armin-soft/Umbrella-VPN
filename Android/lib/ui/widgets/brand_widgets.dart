@@ -425,11 +425,7 @@ class _OccasionEffectPainter extends CustomPainter {
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
       final Color color = colors[i % colors.length].withValues(alpha: opacity);
       final double angle = spin + (phase + t) * math.pi;
-      if (effect == OccasionEffect.fish && i % 3 == 0) {
-        _paintGoldfish(canvas, Offset(x, y), scale, color, angle);
-      } else {
-        _paintSymbol(canvas, Offset(x, y), scale, color, angle);
-      }
+      _paintSymbol(canvas, Offset(x, y), scale, color, angle);
     }
   }
 
@@ -464,8 +460,10 @@ class _OccasionEffectPainter extends CustomPainter {
         _paintPomegranate(canvas, center, scale, color, angle);
         break;
       case OccasionEffect.rain:
-      case OccasionEffect.fish:
         _paintRaindrop(canvas, center, scale, color);
+        break;
+      case OccasionEffect.fish:
+        _paintGoldfish(canvas, center, scale, color, angle);
         break;
     }
   }

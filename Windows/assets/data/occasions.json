@@ -45,21 +45,6 @@
       "accent_tint": "#FFD54F"
     },
     {
-      "id": "nowruz",
-      "title": "نوروز",
-      "notice": "امروز جشن نوروز است",
-      "subtitle": "سال نو مبارک؛ ماهی و باران، تازگی بهار",
-      "rule": "jalali",
-      "month": 1,
-      "day": 1,
-      "days": 12,
-      "icon": "spa",
-      "tint": "#00838F",
-      "effect": "fish",
-      "secondary_tint": "#1565C0",
-      "accent_tint": "#FFB300"
-    },
-    {
       "id": "sizdah_bedar",
       "title": "سیزده بدر",
       "notice": "امروز سیزده بدر است",
@@ -73,6 +58,21 @@
       "effect": "trees",
       "secondary_tint": "#33691E",
       "accent_tint": "#FDD835"
+    },
+    {
+      "id": "nowruz",
+      "title": "نوروز",
+      "notice": "امروز جشن نوروز است",
+      "subtitle": "سال نو مبارک؛ ماهی و باران، تازگی بهار",
+      "rule": "jalali",
+      "month": 1,
+      "day": 1,
+      "days": 13,
+      "icon": "spa",
+      "tint": "#00838F",
+      "effect": "fish",
+      "secondary_tint": "#1565C0",
+      "accent_tint": "#FFB300"
     },
     {
       "id": "mehregan",
