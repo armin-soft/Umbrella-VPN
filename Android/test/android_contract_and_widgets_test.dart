@@ -3636,6 +3636,57 @@ void main() {
       expect(notifKt, contains('Action.SERVICE_USER_CLOSE'));
     });
 
+    test('اضطراری همیشه فعال است و فقط بعد از شکست همه سرورهای اصلی دریافت می شود', () {
+      final String sub = File('lib/state/subscription_controller.dart').readAsStringSync();
+      final String conn = File('lib/ui/pages/connect_page.dart').readAsStringSync();
+      final String vpn = File('lib/vpn/vpn_controller.dart').readAsStringSync();
+      expect(sub, contains('bool get emergencyEnabled => _auth.signedIn;'));
+      expect(sub, contains('EmergencyFeeds.loadForFailover = loadEmergencyForFailover;'));
+      expect(sub, isNot(contains('unawaited(refreshEmergency())')));
+      expect(conn, isNot(contains('refreshEmergency')));
+      expect(vpn, contains('_loadEmergencyStage('));
+    });
+
+    test('VpnController.buildAutoCandidates همه سرورهای اشتراک را پیش از سرورهای اضطراری می گذارد', () {
+      VpnNode mk(String id, {String src = 'src', int ping = 0}) {
+        return VpnNode(
+          id: id,
+          name: id,
+          protocol: NodeProtocol.vless,
+          host: 'example.com',
+          port: 443,
+          sourceId: src,
+          pingMs: ping,
+          stability: 0.9,
+          checkedAt: ping > 0 ? DateTime.now() : null,
+          raw: '',
+          params: const <String, dynamic>{},
+        );
+      }
+
+      final List<VpnNode> main = <VpnNode>[
+        mk('m1', ping: 80),
+        mk('m2', ping: 90),
+        mk('m3', ping: 100),
+      ];
+      final List<VpnNode> emergency = <VpnNode>[mk('e1', src: 'emergency-0', ping: 50)];
+      final List<String> ids = VpnController.buildAutoCandidates(
+        personalNodes: main,
+        emergencyNodes: emergency,
+        balancer: NodeBalancer(),
+        mode: SelectionMode.auto,
+        deviceSeed: 'seed-a',
+        preferredNodeId: '',
+        stickyMinutes: 15,
+        allowFailover: true,
+        emergencyOnly: false,
+        accepts: (_) => true,
+      ).map((VpnNode n) => n.id).toList();
+      expect(ids.length, 4);
+      expect(ids.last, 'e1');
+      expect(ids.take(3).toSet(), <String>{'m1', 'm2', 'm3'});
+    });
+
     test('VpnController.buildAutoCandidates پس از شکست مسیرهای اشتراک، WireGuard/AWG/Mieru را بلافاصله جلو می آورد', () {
       VpnNode makeNode(String id, NodeProtocol proto, {int ping = 0}) {
         return VpnNode(

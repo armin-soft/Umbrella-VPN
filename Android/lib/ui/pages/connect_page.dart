@@ -264,21 +264,6 @@ class _ConnectPageState extends State<ConnectPage> {
         if (!mounted || epoch != _preConnectEpoch) {
           return;
         }
-        if (vpn.nodes.isEmpty &&
-            subs.emergencyEnabled &&
-            subs.emergencyNodes.isEmpty &&
-            !subs.emergencyLoading) {
-          await subs.refreshEmergency();
-          if (!mounted || epoch != _preConnectEpoch) return;
-        }
-        if (vpn.nodes.isEmpty &&
-            !(subs.emergencyEnabled && subs.emergencyNodes.isNotEmpty)) {
-          toasts.error(
-            'اشتراک دریافت نشد',
-            'بسته فعال حساب و اتصال اینترنت را بررسی کنید.',
-          );
-          return;
-        }
         pendingConnect = vpn.connect();
       } finally {
         if (mounted && epoch == _preConnectEpoch && _preConnectBusy) {

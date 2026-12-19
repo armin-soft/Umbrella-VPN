@@ -61,6 +61,7 @@ class SubscriptionController extends ChangeNotifier {
     _sources = <SourceState>[];
     _rebuildSources();
     _auth.addListener(_onAccountChanged);
+    EmergencyFeeds.loadForFailover = loadEmergencyForFailover;
     scheduleMicrotask(_syncEmergencyFlag);
   }
 
@@ -95,7 +96,9 @@ class SubscriptionController extends ChangeNotifier {
   int _emergencyGeneration = 0;
   String _emergencyError = '';
   int _emergencyUnavailableSources = 0;
-  bool get emergencyEnabled => _auth.signedIn && _auth.account.emergencyEnabled;
+  // Emergency is always on for a signed-in account; the server flag is ignored.
+  bool get emergencyEnabled => _auth.signedIn;
+  DateTime? _emergencyFetchedAt;
   bool get emergencyLoading => _emergencyLoading;
   String get emergencyError => _emergencyError;
   int get emergencyUnavailableSources => _emergencyUnavailableSources;
@@ -115,26 +118,36 @@ class SubscriptionController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    unawaited(refreshEmergency());
   }
 
-  Future<void> refreshEmergency() async {
-    if (_disposed || !emergencyEnabled || _emergencyLoading) return;
+  Future<List<VpnNode>> loadEmergencyForFailover() async {
+    if (_disposed || !emergencyEnabled) return const <VpnNode>[];
+    final DateTime? fetchedAt = _emergencyFetchedAt;
+    if (fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < const Duration(minutes: 15) &&
+        _vpn.emergencyNodes.isNotEmpty) {
+      return _vpn.emergencyNodes;
+    }
     final int generation = ++_emergencyGeneration;
     _emergencyLoading = true;
+    _emergencyError = '';
     notifyListeners();
     final results = await Future.wait(<Future<EmergencyFeedResult>>[
       for (int i = 0; i < EmergencyFeeds.urls.length; i++) EmergencyFeeds.fetch(_client, i),
     ]);
-    if (_disposed || generation != _emergencyGeneration || !emergencyEnabled) return;
     final nodes = <VpnNode>[
       for (final result in results) ...result.nodes,
     ].take(400).toList();
-    _emergencyLoading = false;
-    _emergencyUnavailableSources = results.where((result) => result.error.isNotEmpty).length;
-    _emergencyError = nodes.isEmpty ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.' : '';
-    _vpn.setEmergencyNodes(nodes, enabled: true);
-    notifyListeners();
+    if (_disposed) return nodes;
+    if (generation == _emergencyGeneration && emergencyEnabled) {
+      _emergencyLoading = false;
+      _emergencyUnavailableSources = results.where((result) => result.error.isNotEmpty).length;
+      _emergencyError = nodes.isEmpty ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.' : '';
+      _emergencyFetchedAt = DateTime.now();
+      _vpn.setEmergencyNodes(nodes, enabled: true);
+      notifyListeners();
+    }
+    return nodes;
   }
 
   bool _needsLogin = false;

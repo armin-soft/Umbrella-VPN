@@ -15,6 +15,7 @@ import '../core/storage.dart';
 import '../core/theme.dart';
 import '../core/utils.dart';
 import '../core/network_redaction.dart';
+import '../data/emergency_feeds.dart';
 import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
@@ -1363,6 +1364,20 @@ class VpnController extends ChangeNotifier {
         ..addAll(normalDirect);
     }
 
+    // Every other usable main server is tried before any emergency node.
+    final Set<String> queued = stages.map((VpnNode n) => n.id).toSet();
+    final List<VpnNode> restPool = poolNodes
+        .where((VpnNode n) => !queued.contains(n.id))
+        .toList()
+      ..sort((VpnNode a, VpnNode b) {
+        final int failed = (balancer.recentlyFailed(a) ? 1 : 0) -
+            (balancer.recentlyFailed(b) ? 1 : 0);
+        if (failed != 0) return failed;
+        final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
+        if (favorite != 0) return favorite;
+        return _byPing(a, b);
+      });
+    stages.addAll(restPool);
     final List<VpnNode> emPool = emergencyNodes
         .where((VpnNode n) => !DirectProfile.handles(n) && accepts(n))
         .toList();
@@ -1438,7 +1453,10 @@ class VpnController extends ChangeNotifier {
         message: msg,
       );
     }
+    final bool canLoadEmergency =
+        requested == null && !_emergencySession && EmergencyFeeds.loadForFailover != null;
     final bool hasAnyPool = _sessionNodes.isNotEmpty ||
+        canLoadEmergency ||
         (requested == null && !_emergencySession && _emergencyNodes.isNotEmpty);
     if (!hasAnyPool) {
       const String msg = 'هیچ سروری موجود نیست؛ اشتراک در حال دریافت از سرور است.';
@@ -1454,7 +1472,7 @@ class VpnController extends ChangeNotifier {
                 .where((VpnNode node) => usable(node) && !node.disabled)
                 .toList()
             : const <VpnNode>[];
-    if (usableSessionNodes.isEmpty && usableEmergencyFallback.isEmpty) {
+    if (usableSessionNodes.isEmpty && usableEmergencyFallback.isEmpty && !canLoadEmergency) {
       _log.add(
         'هیچ سروری از ${Fa.num(_nodes.length)} سرور اشتراک برای هسته آمبرلا '
         'ورودی معتبر نداشت.',
@@ -1507,12 +1525,12 @@ class VpnController extends ChangeNotifier {
           ? _candidates(requested, 'سرور انتخابی شما.')
           : <VpnNode>[requested];
     } else {
-      if (autoStages.isEmpty) {
+      if (autoStages.isEmpty && !canLoadEmergency) {
         const String message = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
         _setStatus(VpnStatus.failed, message);
         return const ConnectOutcome(ok: false, message: message);
       }
-      candidates = _singleNodeSession
+      candidates = _singleNodeSession && autoStages.isNotEmpty
           ? <VpnNode>[autoStages.first]
           : autoStages;
     }
@@ -1548,15 +1566,57 @@ class VpnController extends ChangeNotifier {
       String lastMessage = '';
       int attempted = 0;
       final List<VpnNode> failedNodes = <VpnNode>[];
-      for (int index = 0; index < candidates.length; index++) {
+      int firstEmergency = candidates.indexWhere(
+        (VpnNode node) => node.sourceId.startsWith('emergency-'),
+      );
+      bool emergencyLoaded = false;
+      DateTime emergencyDeadline = connectDeadline;
+      for (int index = 0; ; index++) {
+        if (index >= candidates.length) {
+          if (!canLoadEmergency || emergencyLoaded || firstEmergency >= 0) break;
+          emergencyLoaded = true;
+          final List<VpnNode> stage = await _loadEmergencyStage(
+            deviceSeed: deviceSeed,
+            accepts: (VpnNode node) => usable(node) && !node.disabled,
+          );
+          if (_cancelRequested) {
+            return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+          }
+          if (stage.isEmpty) break;
+          firstEmergency = candidates.length;
+          candidates.addAll(stage);
+        }
         if (_cancelRequested) {
           return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
         }
-        if (index > 0 && DateTime.now().isAfter(connectDeadline)) {
+        final bool emergencyStage =
+            candidates[index].sourceId.startsWith('emergency-');
+        if (index > 0 && !emergencyStage && DateTime.now().isAfter(connectDeadline)) {
+          final bool canFallBack =
+              firstEmergency >= 0 || (canLoadEmergency && !emergencyLoaded);
+          if (!canFallBack) {
+            _log.add(
+              'بودجه زمانی اتصال تمام شد: ${Fa.num(attempted)} مرحله از '
+              '${Fa.num(candidates.length)} مسیر امتحان شد و هیچ '
+              'کدام تونل نساخت.',
+              level: 'warning',
+            );
+            break;
+          }
           _log.add(
-            'بودجه زمانی اتصال تمام شد: ${Fa.num(attempted)} مرحله از '
-            '${Fa.num(candidates.length)} مسیر امتحان شد و هیچ '
-            'کدام تونل نساخت.',
+            'بودجه زمانی سرورهای اشتراک تمام شد: ${Fa.num(attempted)} سرور '
+            'امتحان شد؛ به سرورهای اضطراری می رویم.',
+            level: 'warning',
+          );
+          index = firstEmergency >= 0 ? firstEmergency - 1 : candidates.length - 1;
+          continue;
+        }
+        if (index == firstEmergency) {
+          emergencyDeadline = DateTime.now().add(_connectBudget);
+        }
+        if (index > 0 && emergencyStage && DateTime.now().isAfter(emergencyDeadline)) {
+          _log.add(
+            'بودجه زمانی سرورهای اضطراری تمام شد.',
             level: 'warning',
           );
           break;
@@ -1620,6 +1680,47 @@ class VpnController extends ChangeNotifier {
         message: 'خطای غیرمنتظره در اتصال؛ گزارش ها را ببینید.',
       );
     }
+  }
+
+  // Called only after every main server failed. Fetches the emergency feed once
+  // (cached by the subscription controller) and returns a short, ordered stage list.
+  Future<List<VpnNode>> _loadEmergencyStage({
+    required String deviceSeed,
+    required bool Function(VpnNode node) accepts,
+  }) async {
+    final Future<List<VpnNode>> Function()? loader = EmergencyFeeds.loadForFailover;
+    if (loader == null) return <VpnNode>[];
+    _setStatus(
+      VpnStatus.connecting,
+      'همه سرورهای اصلی ناموفق بودند؛ دریافت منبع اضطراری...',
+    );
+    _log.add('همه سرورهای اصلی آزمایش شدند؛ منبع اضطراری دریافت می شود.', level: 'info');
+    final List<VpnNode> loaded = (await loader()).where(accepts).toList();
+    if (loaded.isEmpty) {
+      _log.add('منبع اضطراری مسیر سازگاری نداشت.', level: 'warning');
+      return <VpnNode>[];
+    }
+    final List<VpnNode> stage = buildAutoCandidates(
+      personalNodes: const <VpnNode>[],
+      emergencyNodes: loaded,
+      balancer: _balancer,
+      mode: _settings.selectionMode,
+      deviceSeed: deviceSeed,
+      preferredNodeId: '',
+      stickyMinutes: _settings.stickyMinutes,
+      allowFailover: _settings.autoFailover,
+      emergencyOnly: true,
+      accepts: accepts,
+    );
+    const int maxAttempts = 10;
+    final Set<String> seen = stage.map((VpnNode n) => n.id).toSet();
+    final List<VpnNode> more = loaded
+        .where((VpnNode n) => !seen.contains(n.id) && !DirectProfile.handles(n))
+        .toList()
+      ..sort(_byPing);
+    final int room = maxAttempts - stage.length;
+    if (room > 0) stage.addAll(more.take(room));
+    return stage;
   }
 
   List<VpnNode> _candidates(VpnNode first, String reason) {

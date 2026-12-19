@@ -6,21 +6,16 @@ import 'package:http/http.dart' as http;
 
 import '../data/parsers.dart';
 import '../models/models.dart';
-import '../vpn/umbrella_core.dart';
 
 class EmergencyFeeds {
   const EmergencyFeeds._();
 
-  static const String _upstream = UmbrellaCore.id;
   static const List<String> urls = <String>[
-    'https://raw.githubusercontent.com/$_upstream/$_upstream-app/refs/heads/main/test.configs/warp',
-    'https://raw.githubusercontent.com/patterniha/Free-Configs/refs/heads/main/configs.txt',
-    'https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt',
-    'https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/refs/heads/main/mtn/sub_1.txt',
-    'https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/refs/heads/main/mci/sub_1.txt',
-    'https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/$_upstream/Anonymous_Serverless.jsonc',
+    'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt',
   ];
-  static const int maxBytes = 512 * 1024;
+  static const int maxBytes = 16 * 1024 * 1024;
+  // Set by SubscriptionController; loads the feed only after every main server failed.
+  static Future<List<VpnNode>> Function()? loadForFailover;
   static const Duration timeout = Duration(seconds: 15);
 
   static const Set<String> supported = <String>{
