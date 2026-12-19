@@ -1530,9 +1530,9 @@ class VpnController extends ChangeNotifier {
         _setStatus(VpnStatus.failed, message);
         return const ConnectOutcome(ok: false, message: message);
       }
-      candidates = _singleNodeSession && autoStages.isNotEmpty
-          ? <VpnNode>[autoStages.first]
-          : autoStages;
+      candidates = autoStages.isEmpty
+          ? <VpnNode>[]
+          : _singleNodeSession ? <VpnNode>[autoStages.first] : autoStages;
     }
 
     final String profileLabel = _emergencySession

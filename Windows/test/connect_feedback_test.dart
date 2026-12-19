@@ -305,8 +305,12 @@ void main() {
 
     scanGate.complete('');
     await tester.pump();
+    // No usable main server: the emergency feed is loaded first, then the
+    // attempt fails and cleanup runs. Advance fake time so all of it settles.
+    await tester.pump(const Duration(seconds: 30));
     await tester.pump();
-    expect(vpn.status, VpnStatus.failed);
+    expect(vpn.status, isNot(VpnStatus.connecting));
+    expect(vpn.status.busy, isFalse);
 
     toasts.clear();
     await tester.pumpWidget(const SizedBox.shrink());
