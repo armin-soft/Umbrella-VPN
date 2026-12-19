@@ -380,10 +380,10 @@ return [];
 }
 }
 
-    /// Tells the user, in the app and on Telegram, about a server-side change to
-    /// the subscription: volume added or reset, days extended, a new plan, or the
-    /// account enabled or disabled. Runs before the local write, so $User still
-    /// holds the previous values. A user's first sync (no baseline) stays silent.
+    /// Tells the user, in the app and on Telegram, when the server changes the
+    /// subscription volume (added or reset) or days (extended). Runs before the
+    /// local write, so $User still holds the previous values. A user's first
+    /// sync (no baseline) stays silent.
     private static function notifySubscriptionChanges(array $User, array $Fields): void {
         try {
             $User_ID = (int)($User['Telegram_ID'] ?? 0);
@@ -411,34 +411,20 @@ return [];
             }
             if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
                 $New_Expiry = (int)$Fields['Expiration_Time_Stamp'];
-                if ($Prev_Expiry > 0 && $New_Expiry > 0 && abs($New_Expiry - $Prev_Expiry) >= 60) {
-                    $When = self::tehranDateText($New_Expiry);
-                    $Lines[] = $New_Expiry > $Prev_Expiry
-                        ? '📅 مدت اشتراک شما تمدید شد؛ تاریخ پایان جدید: ' . $When . '.'
-                        : '📅 تاریخ پایان اشتراک شما تغییر کرد؛ تاریخ پایان جدید: ' . $When . '.';
-                }
-            }
-            $Prev_Plan = trim((string)($User['Subscription'] ?? ''));
-            $New_Plan = trim((string)($Fields['Subscription'] ?? $Prev_Plan));
-            if ($Prev_Plan !== '' && $New_Plan !== '' && $New_Plan !== $Prev_Plan) {
-                $Lines[] = '🧾 نوع اشتراک شما به «' . $New_Plan . '» تغییر کرد.';
-            }
-            if (array_key_exists('Client_Status', $Fields)) {
-                $Prev_Status = trim((string)($User['Client_Status'] ?? ''));
-                $New_Status = trim((string)$Fields['Client_Status']);
-                $Membership = str_contains($Prev_Status, 'عضویت') || str_contains($New_Status, 'عضویت');
-                if ($Prev_Status !== '' && $New_Status !== '' && $New_Status !== $Prev_Status && !$Membership) {
-                    $Lines[] = '🔔 وضعیت اشتراک شما: ' . $New_Status . '.';
+                if ($Prev_Expiry > 0 && $New_Expiry > 0 && $New_Expiry - $Prev_Expiry >= 60) {
+                    $Lines[] = '📅 مدت اشتراک شما تمدید شد؛ تاریخ پایان جدید: ' . self::tehranDateText($New_Expiry) . '.';
+                } elseif ($Prev_Expiry > 0 && $New_Expiry > 0 && $Prev_Expiry - $New_Expiry >= 60) {
+                    $Lines[] = '📅 تاریخ پایان اشتراک شما به ' . self::tehranDateText($New_Expiry) . ' تغییر کرد.';
                 }
             }
             if ($Lines === []) return;
 
             $Body = implode("\n", $Lines);
-            $Event = 'sub-change:' . hash('sha256', $User_ID . '|' . $Body);
-            SystemNotifications::queue($User_ID, 'تغییر اشتراک', $Body, $Event);
+            // One unique key per sync: identical consecutive changes must both arrive.
+            SystemNotifications::queue($User_ID, 'تغییر اشتراک', $Body, 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
 
             $Chat_ID = (int)($User['Chat_ID'] ?? 0);
-            if ($Chat_ID > 0 && Repository::tryCronLock('sub_change_' . hash('sha256', $Event), 2592000)) {
+            if ($Chat_ID > 0) {
                 TelegramClient::sendMessage($Chat_ID, '🔔 <b>تغییر در اشتراک شما</b>' . "\n\n" . htmlspecialchars($Body, ENT_QUOTES, 'UTF-8'));
             }
         } catch (Throwable $Error) {
