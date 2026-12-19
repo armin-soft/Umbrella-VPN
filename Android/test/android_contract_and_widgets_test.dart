@@ -16,6 +16,7 @@ import 'package:umbrella_vpn/core/storage.dart';
 import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/core/ui_formatters.dart';
 import 'package:umbrella_vpn/core/utils.dart';
+import 'package:umbrella_vpn/data/emergency_feeds.dart';
 import 'package:umbrella_vpn/data/gateway_client.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/native.dart';
@@ -3150,6 +3151,8 @@ void main() {
         client: MockClient((http.Request _) async => http.Response('[]', 200)),
         onSync: () => syncGate.future,
       );
+      // This test covers the main-server path only; the emergency feed has its own tests.
+      EmergencyFeeds.loadForFailover = null;
       final ToastController toasts = ToastController();
 
       await tester.pumpWidget(
@@ -3214,9 +3217,7 @@ void main() {
 
       scanGate.complete('');
       await tester.pump();
-      // No usable main server: the emergency feed is loaded first, then the
-      // attempt fails and cleanup runs. Advance fake time so all of it settles.
-      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
       await tester.pump();
       expect(vpn.status, VpnStatus.failed);
 
