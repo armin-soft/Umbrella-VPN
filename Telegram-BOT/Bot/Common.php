@@ -396,9 +396,9 @@ return [];
             if (array_key_exists('Total_Usage_GB', $Fields)) {
                 $New_Total = (float)$Fields['Total_Usage_GB'];
                 if ($New_Total - $Prev_Total >= 0.01) {
-                    $Lines[] = '📦 حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل اکنون ' . self::gbText($New_Total) . ' است.';
+                    $Lines[] = '📦حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل: *' . self::gbText($New_Total) . '*';
                 } elseif ($Prev_Total - $New_Total >= 0.01) {
-                    $Lines[] = '📦 حجم کل اشتراک شما به ' . self::gbText($New_Total) . ' کاهش یافت.';
+                    $Lines[] = '📦حجم کل اشتراک شما به *' . self::gbText($New_Total) . '* کاهش یافت.';
                 }
             }
             if (array_key_exists('Used_Usage_GB', $Fields)) {
@@ -406,26 +406,43 @@ return [];
                 $New_Used = (float)$Fields['Used_Usage_GB'];
                 if ($Prev_Used - $New_Used >= 0.5) {
                     $Left = max(0.0, (float)($Fields['Remaining_Usage_GB'] ?? 0));
-                    $Lines[] = '♻️ مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: ' . self::gbText($Left) . '.';
+                    $Lines[] = '♻️مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: *' . self::gbText($Left) . '*';
                 }
             }
             if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
                 $New_Expiry = (int)$Fields['Expiration_Time_Stamp'];
                 if ($Prev_Expiry > 0 && $New_Expiry > 0 && $New_Expiry - $Prev_Expiry >= 60) {
-                    $Lines[] = '📅 مدت اشتراک شما تمدید شد؛ تاریخ پایان جدید: ' . self::tehranDateText($New_Expiry) . '.';
+                    $Lines[] = '📅مدت اشتراک شما تمدید شد؛ پایان اعتبار جدید: *' . self::expiryText($New_Expiry) . '*';
                 } elseif ($Prev_Expiry > 0 && $New_Expiry > 0 && $Prev_Expiry - $New_Expiry >= 60) {
-                    $Lines[] = '📅 تاریخ پایان اشتراک شما به ' . self::tehranDateText($New_Expiry) . ' تغییر کرد.';
+                    $Lines[] = '📅پایان اعتبار اشتراک شما به *' . self::expiryText($New_Expiry) . '* تغییر کرد.';
                 }
             }
             if ($Lines === []) return;
 
-            $Body = implode("\n", $Lines);
-            // One unique key per sync: identical consecutive changes must both arrive.
-            SystemNotifications::queue($User_ID, 'تغییر اشتراک', $Body, 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
+            $Plan = trim((string)($User['Subscription'] ?? ''));
+            $Heading = $Plan !== ''
+                ? '🔔اشتراک ' . htmlspecialchars($Plan, ENT_QUOTES, 'UTF-8') . ' شما تغییر کرد.'
+                : '🔔اشتراک شما تغییر کرد.';
+            $Name = trim((string)($User['Full_Name'] ?? ''));
 
+            // App: same facts, no greeting block (the app shows its own header).
+            // One unique key per sync: identical consecutive changes must both arrive.
+            $Queued = SystemNotifications::queue($User_ID, 'تغییر اشتراک', implode("\n", $Lines), 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
+            if ($Queued === 0) {
+                error_log('[Umbrella-Bot][Subscription-Change] app notice not queued (no trusted app device) | User=' . $User_ID);
+            }
+
+            // Telegram: same layout as the other subscription messages (greeting, separator, lines, footer).
             $Chat_ID = (int)($User['Chat_ID'] ?? 0);
             if ($Chat_ID > 0) {
-                TelegramClient::sendMessage($Chat_ID, '🔔 <b>تغییر در اشتراک شما</b>' . "\n\n" . htmlspecialchars($Body, ENT_QUOTES, 'UTF-8'));
+                TelegramClient::sendMessage(
+                    $Chat_ID,
+                    Helper::frame('کاربر', $Name, 'تغییر اشتراک', $User_ID)
+                    . $Heading . "\n"
+                    . '➖➖➖➖➖➖➖➖➖' . "\n"
+                    . implode("\n", $Lines)
+                    . Helper::userFooter()
+                );
             }
         } catch (Throwable $Error) {
             error_log('[Umbrella-Bot][Subscription-Change] ' . $Error->getMessage());
@@ -437,9 +454,8 @@ return [];
         return Helper::toPersian($Text === '' ? '0' : $Text) . ' گیگابایت';
     }
 
-    private static function tehranDateText(int $Timestamp): string {
-        $Date = (new DateTimeImmutable('@' . $Timestamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
-        return Helper::toPersian($Date->format('Y/m/d H:i'));
+    private static function expiryText(int $Timestamp): string {
+        return Helper::formatExpirationDateTime($Timestamp);
     }
 
 public static function syncSubscriptionFromServer(array $User, ?array $Server_Row = null): array {
