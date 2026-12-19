@@ -227,6 +227,15 @@ class TrayService {
     );
   }
 
+  /// Occasion notice pinned in the shade (cannot be swiped away) for the occasion's days.
+  Future<bool> pinOccasionNotice(String title, String body) async {
+    if (!notificationsEnabled) return false;
+    await _native.showOccasionNotice(title: Fa.num(title), body: Fa.num(body));
+    return true;
+  }
+
+  Future<void> cancelOccasionNotice() => _native.cancelOccasionNotice();
+
   /// Returns true only when the notification was actually handed to the OS.
   Future<bool> balloon(String title, String body, {bool warning = false}) async {
     final String cleanTitle = Fa.num(AppNotification.summarizeTitle(title, body));

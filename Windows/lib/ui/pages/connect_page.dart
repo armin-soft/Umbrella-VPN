@@ -14,6 +14,7 @@ import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
+import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/quick_connection_panel.dart';
 import '../widgets/security_shield_dialog.dart';
@@ -32,6 +33,12 @@ class _ConnectPageState extends State<ConnectPage> {
   bool _securityPopupOpen = false;
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
+
+  static String _connectedFlag(VpnController vpn) {
+    final String fromExit = vpn.geo.flagCode;
+    if (fromExit.isNotEmpty) return fromExit;
+    return vpn.activeNode?.flagCode ?? '';
+  }
 
   void _scheduleSecurityPopup(SecurityScannerController security) {
     final String key = security.threats.map((SecurityThreat t) => t.name).join('|');
@@ -270,6 +277,7 @@ class _ConnectPageState extends State<ConnectPage> {
         preConnecting ? 'در حال آماده سازی اتصال...' : vpn.message;
     final Color tone = VpnVisuals.color(context, status);
     final bool connected = status == VpnStatus.connected;
+    final String flagCode = connected ? _connectedFlag(vpn) : '';
     final Account account = auth.account;
 
 
@@ -469,6 +477,10 @@ class _ConnectPageState extends State<ConnectPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
+                            if (connected && flagCode.isNotEmpty) ...<Widget>[
+                              FlagView(code: flagCode),
+                              const SizedBox(width: AppMetrics.space2),
+                            ],
                             Flexible(
                               child: Text(
                                 Fa.num(

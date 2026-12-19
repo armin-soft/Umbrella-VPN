@@ -233,6 +233,14 @@ class NativeBridge {
     );
   }
 
+  Future<void> showOccasionNotice({required String title, required String body}) async {
+    await _invoke<bool>('showOccasionNotice', <String, dynamic>{'title': title, 'body': body});
+  }
+
+  Future<void> cancelOccasionNotice() async {
+    await _invoke<bool>('cancelOccasionNotice');
+  }
+
   Future<void> showTrayBalloon({
     required String title,
     required String body,

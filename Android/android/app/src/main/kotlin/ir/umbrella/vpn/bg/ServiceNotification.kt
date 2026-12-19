@@ -44,6 +44,7 @@ class ServiceNotification(
         private const val SECURITY_ALERT_NOTIFICATION_ID = 3
         private const val PROMO_NOTIFICATION_ID = 4
         private const val SECURITY_THREAT_NOTIFICATION_ID = 5
+        private const val OCCASION_NOTIFICATION_ID = 6
         private const val CHANNEL_ID = "umbrella_service_v2"
         private const val BALLOON_CHANNEL_ID = "umbrella_alerts_v3"
         private const val SECURITY_ALERT_CHANNEL_ID = "umbrella_security_alerts_v2"
@@ -330,6 +331,41 @@ class ServiceNotification(
                 SECURITY_THREAT_NOTIFICATION_ID,
                 builder.build(),
             )
+        }
+
+        /// Occasion notice that stays in the shade (ongoing) until it is cancelled.
+        fun showOccasionNotice(context: Context, title: String, body: String) {
+            if (!Settings.notificationsEnabled) return
+            ensureAlertChannel(context)
+            val cleanTitle = sanitizePersian(title)
+            val cleanBody = sanitizePersian(body)
+            if (cleanTitle.isEmpty()) return
+            val openIntent = PendingIntent.getActivity(
+                context,
+                6,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK
+                },
+                pendingFlags,
+            )
+            val builder = NotificationCompat.Builder(context, BALLOON_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_umbrella)
+                .setColor(BRAND_COLOR)
+                .setContentTitle(cleanTitle)
+                .setContentText(cleanBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(cleanBody))
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(openIntent)
+            UmbrellaApplication.notification.notify(OCCASION_NOTIFICATION_ID, builder.build())
+        }
+
+        fun cancelOccasionNotice() {
+            runCatching { UmbrellaApplication.notification.cancel(OCCASION_NOTIFICATION_ID) }
         }
 
         fun cancelStandaloneBalloon() {

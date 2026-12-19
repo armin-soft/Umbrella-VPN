@@ -498,12 +498,12 @@ void main() {
       expect(page.contains('_MiniStat'), isFalse);
     });
 
-    test('آی پی دستگاه و پرچم کشور در صفحه اتصال نمایش داده نمی شوند', () {
+    test('آی پی دستگاه در صفحه اتصال نیست و پرچم کنار متن اتصال است', () {
       final String page = read('lib/ui/pages/connect_page.dart');
       expect(page.contains('_IpChip'), isFalse);
       expect(page.contains('_deviceIp'), isFalse);
       expect(page.contains('_flagForIp'), isFalse);
-      expect(page.contains('FlagView('), isFalse);
+      expect(page.contains('FlagView('), isTrue);
       expect(page.contains('SecurityStatusBadge'), isTrue);
     });
   });
@@ -1284,9 +1284,9 @@ void main() {
       expect(auth.contains('await _store.write(StoreKeys.lastPhone, phone);'), isTrue);
     });
 
-    test('۱۱. پرچم و IP دستگاه از صفحه اتصال حذف شده اند', () {
+    test('۱۱. IP دستگاه از صفحه اتصال حذف و پرچم کنار متن اتصال است', () {
       final String page = read('lib/ui/pages/connect_page.dart');
-      expect(page.contains('FlagView(code: flagCode'), isFalse);
+      expect(page.contains('FlagView(code: flagCode'), isTrue);
       expect(page.contains('vpn.geo.ip == ip'), isFalse);
       expect(page.contains('آی پی اتصال'), isFalse);
     });

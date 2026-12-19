@@ -126,6 +126,12 @@ class _FakeNative implements NativeBridge {
       <({String title, String body, String actionUrl, Uint8List? imageBytes})>[];
 
   @override
+  Future<void> showOccasionNotice({required String title, required String body}) async {}
+
+  @override
+  Future<void> cancelOccasionNotice() async {}
+
+  @override
   Future<void> showTrayBalloon({
     required String title,
     required String body,

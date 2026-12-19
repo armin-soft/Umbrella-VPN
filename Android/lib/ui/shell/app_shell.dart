@@ -273,13 +273,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     OccasionService.instance.publishToday(today);
     unawaited(_refreshForceUpdate());
-    final Occasion? due = await OccasionService.instance.pendingNotice(now);
-    if (due == null || !mounted) return;
     final TrayService? tray = context.maybeRead<TrayService>();
-    final bool sent = tray != null && await tray.balloon(due.notice, due.subtitle);
-    // Recorded only after the taskbar/notification really went out; otherwise
-    // the next refresh (timer or app resume) retries the same notice.
-    if (sent) await OccasionService.instance.markNoticeShown(due, now);
+    if (today == null) {
+      // The pinned occasion notice goes away once its days are over.
+      unawaited(tray?.cancelOccasionNotice());
+      return;
+    }
+    // Pinned on every refresh while the occasion lasts. Its first send is
+    // recorded only after it really reached the shade, so a failure retries.
+    final Occasion? due = await OccasionService.instance.pendingNotice(now);
+    if (!mounted) return;
+    final bool pinned = tray != null && await tray.pinOccasionNotice(today.notice, today.subtitle);
+    if (due != null && pinned) await OccasionService.instance.markNoticeShown(due, now);
   }
 
   @override

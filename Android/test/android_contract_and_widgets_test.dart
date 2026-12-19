@@ -99,6 +99,12 @@ class _FakeNative implements NativeBridge {
   }) async {}
 
   @override
+  Future<void> showOccasionNotice({required String title, required String body}) async {}
+
+  @override
+  Future<void> cancelOccasionNotice() async {}
+
+  @override
   Future<void> showTrayBalloon({
     required String title,
     required String body,

@@ -151,6 +151,16 @@ class MethodHandler(
                 }
                 true
             }
+            "showOccasionNotice" -> result.answerNow(call.method) {
+                val title = call.argument<String>("title") ?: ""
+                val body = call.argument<String>("body") ?: ""
+                ServiceNotification.showOccasionNotice(activity, title, body)
+                true
+            }
+            "cancelOccasionNotice" -> result.answerNow(call.method) {
+                ServiceNotification.cancelOccasionNotice()
+                true
+            }
             "showPromoBalloon" -> scope.launch {
                 val title = call.argument<String>("title") ?: ""
                 val body = call.argument<String>("body") ?: ""
