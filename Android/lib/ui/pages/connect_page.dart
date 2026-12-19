@@ -90,12 +90,18 @@ class _ConnectPageState extends State<ConnectPage> {
                   });
                 }
                 return AlertDialog(
-                  contentPadding: const EdgeInsets.all(AppMetrics.space3),
-                  content: SingleChildScrollView(
-                    child: _UpdateBanner(
-                      updates: updates,
-                      info: info,
-                      dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
+                  ),
+                  content: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: SingleChildScrollView(
+                      child: _UpdateBanner(
+                        updates: updates,
+                        info: info,
+                      ),
                     ),
                   ),
                 );
@@ -1121,22 +1127,22 @@ class _UpdateBanner extends StatelessWidget {
   const _UpdateBanner({
     required this.updates,
     required this.info,
-    this.dense = false,
   });
 
   final UpdateController updates;
   final UpdateInfo info;
-  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
+    final TextTheme text = Theme.of(context).textTheme;
     final bool active = updates.downloading || updates.installing;
     final bool hasError = updates.error.isNotEmpty;
     final Color accent = hasError
         ? colors.danger
         : (info.preRelease ? colors.warning : colors.info);
     final List<String> changelog = info.changelogItems;
+    final String badge = info.preRelease ? 'نسخه آزمایشی' : 'بروزرسانی';
     final String subtitle = hasError
         ? updates.error
         : active
@@ -1144,22 +1150,17 @@ class _UpdateBanner extends StatelessWidget {
                 ? updates.phase
                 : 'در حال دریافت بسته به روز رسانی...')
             : (changelog.isNotEmpty
-                ? changelog.first
-                : 'برای دریافت و نصب خودکار نسخه جدید اقدام کنید.');
-    final String titleText = info.preRelease
-        ? Fa.num('نسخه آزمایشی جدید ${info.version} در دسترس است')
-        : Fa.num('نسخه جدید ${info.version} در دسترس است');
+                ? 'امکانات این نسخه:'
+                : 'برای دریافت و نصب خودکار اقدام کنید.');
 
     final Widget actionButton = (updates.downloading && !updates.installing)
         ? OutlinedButton(
             key: const ValueKey<String>('connect-update-action-button'),
             style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
+              minimumSize: const Size.fromHeight(52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
               ),
-              visualDensity: VisualDensity.standard,
-              minimumSize: const Size(64, 44),
             ),
             onPressed: withUiClick(context, updates.cancelDownload),
             child: const Text('لغو'),
@@ -1169,12 +1170,14 @@ class _UpdateBanner extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: accent,
               foregroundColor: colors.onPrimary,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
+              minimumSize: const Size.fromHeight(52),
+              textStyle: const TextStyle(
+                fontSize: AppMetrics.fontButton,
+                fontWeight: FontWeight.w900,
               ),
-              visualDensity: VisualDensity.standard,
-              minimumSize: const Size(64, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
+              ),
             ),
             onPressed: updates.installing
                 ? null
@@ -1182,7 +1185,7 @@ class _UpdateBanner extends StatelessWidget {
                     context,
                     () => unawaited(updates.downloadAndInstall()),
                   ),
-            icon: const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
+            icon: const Icon(Icons.download_rounded, size: AppMetrics.iconMd),
             label: Text(
               updates.installing
                   ? 'در حال نصب...'
@@ -1190,117 +1193,173 @@ class _UpdateBanner extends StatelessWidget {
             ),
           );
 
-    final Widget? dismissButton = (!active && !info.mandatory)
-        ? IconButton(
+    final Widget? laterButton = (!active && !info.mandatory)
+        ? TextButton(
             key: const ValueKey<String>('connect-update-dismiss-button'),
-            tooltip: 'بستن',
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.standard,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: withUiClick(
-              context,
-              updates.dismissBanner,
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              foregroundColor: colors.textSecondary,
             ),
-            icon: Icon(
+            onPressed: withUiClick(context, updates.dismissBanner),
+            child: const Text('بعداً'),
+          )
+        : null;
+
+    final Widget? closeButton = (!active && !info.mandatory)
+        ? IconButton(
+            tooltip: 'بستن',
+            visualDensity: VisualDensity.standard,
+            onPressed: withUiClick(context, updates.dismissBanner),
+            icon: const Icon(
               Icons.close_rounded,
-              size: AppMetrics.iconSm,
-              color: colors.textSecondary,
+              size: AppMetrics.iconMd,
+              color: Colors.white,
             ),
           )
         : null;
 
-    final Widget infoColumn = Expanded(
+    final Widget hero = Container(
+      height: 150,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[accent, colors.primaryDeep],
+        ),
+      ),
+      child: Stack(
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              padding: const EdgeInsets.all(AppMetrics.space2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.16),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 18,
+                  ),
+                ],
+              ),
+              child: Image.asset(BrandAssets.logo, fit: BoxFit.contain),
+            ),
+          ),
+          PositionedDirectional(
+            start: AppMetrics.space3,
+            top: AppMetrics.space3,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppMetrics.space3,
+                vertical: AppMetrics.space1,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: AppMetrics.fontCaption,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          if (closeButton != null)
+            PositionedDirectional(end: 2, top: 2, child: closeButton),
+        ],
+      ),
+    );
+
+    final Widget body = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppMetrics.space5,
+        AppMetrics.space5,
+        AppMetrics.space5,
+        AppMetrics.space5,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            titleText,
-            softWrap: true,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontSize: dense ? AppMetrics.fontCaption : null,
-                  fontWeight: FontWeight.w800,
-                  color: accent,
-                ),
+            Fa.num('نسخه جدید آمبرلا رسید'),
+            textAlign: TextAlign.center,
+            style: text.titleLarge?.copyWith(
+              fontWeight: FontWeight.w900,
+              color: colors.textPrimary,
+              height: 1.3,
+            ),
           ),
+          const SizedBox(height: AppMetrics.space1),
           Text(
-            Fa.num(subtitle),
+            Fa.num('نسخه ${info.version} · $subtitle'),
+            textAlign: TextAlign.center,
             softWrap: true,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: hasError ? colors.danger : colors.textSecondary,
-                ),
+            style: text.bodyMedium?.copyWith(color: colors.textSecondary),
           ),
+          if (!active && !hasError && changelog.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppMetrics.space4),
+            for (final String item in changelog.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppMetrics.space2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: AppMetrics.iconSm,
+                      color: accent,
+                    ),
+                    const SizedBox(width: AppMetrics.space2),
+                    Expanded(
+                      child: Text(
+                        Fa.num(item),
+                        softWrap: true,
+                        style: text.bodyMedium?.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (updates.downloading) ...<Widget>[
-            const SizedBox(height: AppMetrics.space1),
+            const SizedBox(height: AppMetrics.space3),
             ProgressLine(
               value: updates.progress,
               color: accent,
-              height: 4,
+              height: 6,
             ),
+          ],
+          const SizedBox(height: AppMetrics.space5),
+          actionButton,
+          if (laterButton != null) ...<Widget>[
+            const SizedBox(height: AppMetrics.space1),
+            laterButton,
           ],
         ],
       ),
     );
 
-    final Widget leadingIcon = active
-        ? SizedBox(
-            width: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            height: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.2,
-              color: accent,
-              value: updates.downloading && updates.progress > 0
-                  ? updates.progress
-                  : null,
-            ),
-          )
-        : Icon(
-            Icons.system_update_rounded,
-            size: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            color: accent,
-          );
-
     return Container(
       key: const ValueKey<String>('connect-update-banner'),
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-      ),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
       ),
-      child: dense
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    leadingIcon,
-                    const SizedBox(width: AppMetrics.space2),
-                    infoColumn,
-                    if (dismissButton != null) dismissButton,
-                  ],
-                ),
-                const SizedBox(height: AppMetrics.space1),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: actionButton,
-                ),
-              ],
-            )
-          : Row(
-              children: <Widget>[
-                leadingIcon,
-                const SizedBox(width: AppMetrics.space2),
-                infoColumn,
-                const SizedBox(width: AppMetrics.space2),
-                actionButton,
-                if (dismissButton != null) dismissButton,
-              ],
-            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[hero, body],
+      ),
     );
   }
 }
