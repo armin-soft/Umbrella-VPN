@@ -8,7 +8,8 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.10';
   static const int buildNumber = 19;
-  static const String preRelease = '';
+  // Set per beta build with --dart-define=UMBRELLA_PRERELEASE=beta.N; empty for stable.
+  static const String preRelease = String.fromEnvironment('UMBRELLA_PRERELEASE');
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
   static String get versionLabel => version;

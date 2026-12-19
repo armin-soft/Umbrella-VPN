@@ -4,6 +4,12 @@ import 'package:umbrella_vpn/models/models.dart';
 
 void main() {
   group('stable update identity', () {
+    test('a newer beta of the same base is offered to a beta user', () {
+      expect(UpdateInfo.compareVersions('1.0.10-beta.5', '1.0.10-beta.4'), greaterThan(0));
+      expect(UpdateInfo.compareVersions('1.0.10-beta.4', '1.0.10-beta.5'), lessThan(0));
+      expect(UpdateInfo.compareVersions('1.0.10', '1.0.10-beta.4'), greaterThan(0));
+    });
+
     test('the 1.0.10 stable build identifies itself as 1.0.10', () {
       expect(AppConfig.preRelease, '');
       expect(AppConfig.installedVersion, '1.0.10');

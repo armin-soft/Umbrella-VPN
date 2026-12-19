@@ -164,8 +164,18 @@ jobs:
             throw 'Tests failed'
           }
       - name: Build Windows and bundle verified engine
+        env:
+          CHANNEL: ${{ inputs.channel || 'draft' }}
+          BETA_NUM: ${{ inputs.beta_number || '1' }}
         run: |
-          flutter build windows --release 2>&1 | Tee-Object -Variable buildLog
+          # Beta builds carry their beta label so the in-app updater can compare beta builds.
+          $preDefine = @()
+          if ($env:CHANNEL -eq 'beta') {
+            $betaClean = ($env:BETA_NUM -replace '[^0-9]', '')
+            if (!$betaClean) { $betaClean = '1' }
+            $preDefine = @("--dart-define=UMBRELLA_PRERELEASE=beta.$betaClean")
+          }
+          flutter build windows --release @preDefine 2>&1 | Tee-Object -Variable buildLog
           if ($LASTEXITCODE -ne 0) {
             $detail = ($buildLog | Out-String).Replace('%','%25').Replace("`r",'').Replace("`n",'%0A')
             Write-Output "::error::$detail"
