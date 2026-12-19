@@ -10,6 +10,7 @@ require_once __DIR__ . '/../Core/App/Account-Revocation.php';
 require_once __DIR__ . '/../Core/Support/Helper.php';
 require_once __DIR__ . '/../Core/Support/Bot-Config.php';
 require_once __DIR__ . '/../Core/Storage/Repository.php';
+require_once __DIR__ . '/../Core/App/System-Notifications.php';
 require_once __DIR__ . '/../Core/SMS/IPPanel.php';
 require_once __DIR__ . '/../Config/Environment.php';
 
@@ -379,6 +380,82 @@ return [];
 }
 }
 
+    /// Tells the user, in the app and on Telegram, about a server-side change to
+    /// the subscription: volume added or reset, days extended, a new plan, or the
+    /// account enabled or disabled. Runs before the local write, so $User still
+    /// holds the previous values. A user's first sync (no baseline) stays silent.
+    private static function notifySubscriptionChanges(array $User, array $Fields): void {
+        try {
+            $User_ID = (int)($User['Telegram_ID'] ?? 0);
+            if ($User_ID <= 0) return;
+            $Prev_Total = (float)($User['Total_Usage_GB'] ?? 0);
+            $Prev_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
+            if ($Prev_Total <= 0 && $Prev_Expiry <= 0) return;
+
+            $Lines = [];
+            if (array_key_exists('Total_Usage_GB', $Fields)) {
+                $New_Total = (float)$Fields['Total_Usage_GB'];
+                if ($New_Total - $Prev_Total >= 0.01) {
+                    $Lines[] = '📦 حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل اکنون ' . self::gbText($New_Total) . ' است.';
+                } elseif ($Prev_Total - $New_Total >= 0.01) {
+                    $Lines[] = '📦 حجم کل اشتراک شما به ' . self::gbText($New_Total) . ' کاهش یافت.';
+                }
+            }
+            if (array_key_exists('Used_Usage_GB', $Fields)) {
+                $Prev_Used = (float)($User['Used_Usage_GB'] ?? 0);
+                $New_Used = (float)$Fields['Used_Usage_GB'];
+                if ($Prev_Used - $New_Used >= 0.5) {
+                    $Left = max(0.0, (float)($Fields['Remaining_Usage_GB'] ?? 0));
+                    $Lines[] = '♻️ مصرف حجم شما بازنشانی شد؛ حجم باقی‌مانده: ' . self::gbText($Left) . '.';
+                }
+            }
+            if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
+                $New_Expiry = (int)$Fields['Expiration_Time_Stamp'];
+                if ($Prev_Expiry > 0 && $New_Expiry > 0 && abs($New_Expiry - $Prev_Expiry) >= 60) {
+                    $When = self::tehranDateText($New_Expiry);
+                    $Lines[] = $New_Expiry > $Prev_Expiry
+                        ? '📅 مدت اشتراک شما تمدید شد؛ تاریخ پایان جدید: ' . $When . '.'
+                        : '📅 تاریخ پایان اشتراک شما تغییر کرد؛ تاریخ پایان جدید: ' . $When . '.';
+                }
+            }
+            $Prev_Plan = trim((string)($User['Subscription'] ?? ''));
+            $New_Plan = trim((string)($Fields['Subscription'] ?? $Prev_Plan));
+            if ($Prev_Plan !== '' && $New_Plan !== '' && $New_Plan !== $Prev_Plan) {
+                $Lines[] = '🧾 نوع اشتراک شما به «' . $New_Plan . '» تغییر کرد.';
+            }
+            if (array_key_exists('Client_Status', $Fields)) {
+                $Prev_Status = trim((string)($User['Client_Status'] ?? ''));
+                $New_Status = trim((string)$Fields['Client_Status']);
+                $Membership = str_contains($Prev_Status, 'عضویت') || str_contains($New_Status, 'عضویت');
+                if ($Prev_Status !== '' && $New_Status !== '' && $New_Status !== $Prev_Status && !$Membership) {
+                    $Lines[] = '🔔 وضعیت اشتراک شما: ' . $New_Status . '.';
+                }
+            }
+            if ($Lines === []) return;
+
+            $Body = implode("\n", $Lines);
+            $Event = 'sub-change:' . hash('sha256', $User_ID . '|' . $Body);
+            SystemNotifications::queue($User_ID, 'تغییر اشتراک', $Body, $Event);
+
+            $Chat_ID = (int)($User['Chat_ID'] ?? 0);
+            if ($Chat_ID > 0 && Repository::tryCronLock('sub_change_' . hash('sha256', $Event), 2592000)) {
+                TelegramClient::sendMessage($Chat_ID, '🔔 <b>تغییر در اشتراک شما</b>' . "\n\n" . htmlspecialchars($Body, ENT_QUOTES, 'UTF-8'));
+            }
+        } catch (Throwable $Error) {
+            error_log('[Umbrella-Bot][Subscription-Change] ' . $Error->getMessage());
+        }
+    }
+
+    private static function gbText(float $Value): string {
+        $Text = rtrim(rtrim(number_format($Value, 2, '.', ''), '0'), '.');
+        return Helper::toPersian($Text === '' ? '0' : $Text) . ' گیگابایت';
+    }
+
+    private static function tehranDateText(int $Timestamp): string {
+        $Date = (new DateTimeImmutable('@' . $Timestamp))->setTimezone(new DateTimeZone('Asia/Tehran'));
+        return Helper::toPersian($Date->format('Y/m/d H:i'));
+    }
+
 public static function syncSubscriptionFromServer(array $User, ?array $Server_Row = null): array {
 $User_ID = (int)($User['Telegram_ID'] ?? 0);
 $Client = trim((string)($User['Client_ID'] ?? ''));
@@ -591,6 +668,9 @@ $Fields['Free_Plan_Claimed'] = 1;
 } elseif ((int)($User['Free_Plan_Claimed'] ?? 0) === 1 && method_exists('Repository', 'setSetting')) {
 try { Repository::setSetting('App_Free_Claimed_' . $Client, '1'); } catch (Throwable) {}
 }
+
+// Compare with the previous local values before they are overwritten below.
+self::notifySubscriptionChanges($User, $Fields);
 
 $Changed = [];
 foreach ($Fields as $Key => $Value) {
