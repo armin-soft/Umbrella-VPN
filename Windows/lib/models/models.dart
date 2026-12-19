@@ -3970,7 +3970,7 @@ class UpdateInfo {
           continue;
         }
         out.add(line);
-        if (out.length >= 10) {
+        if (out.length >= 40) {
           return out;
         }
       }

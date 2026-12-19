@@ -1170,6 +1170,7 @@ class _UpdateBanner extends StatelessWidget {
               foregroundColor: colors.onPrimary,
               minimumSize: const Size.fromHeight(52),
               textStyle: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
                 fontSize: AppMetrics.fontButton,
                 fontWeight: FontWeight.w900,
               ),
@@ -1296,14 +1297,14 @@ class _UpdateBanner extends StatelessWidget {
           ),
           const SizedBox(height: AppMetrics.space1),
           Text(
-            Fa.num('نسخه ${info.version} · $subtitle'),
+            Fa.num('نسخه \u2066${info.version}\u2069 · $subtitle'),
             textAlign: TextAlign.center,
             softWrap: true,
             style: text.bodyMedium?.copyWith(color: colors.textSecondary),
           ),
           if (!active && !hasError && changelog.isNotEmpty) ...<Widget>[
             const SizedBox(height: AppMetrics.space4),
-            for (final String item in changelog.take(3))
+            for (final String item in changelog)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppMetrics.space2),
                 child: Row(

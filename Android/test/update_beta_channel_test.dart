@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/core/app_config.dart';
 import 'package:umbrella_vpn/models/models.dart';
@@ -51,6 +52,29 @@ void main() {
         url: 'https://example.invalid/app.apk',
       );
       expect(beta.isNewer, isFalse);
+    });
+  });
+
+  group('update popup shows the full change list', () {
+    test('every release note line reaches the popup (no 10-item cap)', () {
+      final String notes = List<String>.generate(
+        19,
+        (int i) => '• change item ${i + 1}',
+      ).join('\n');
+      final UpdateInfo info = UpdateInfo(
+        version: '1.0.10',
+        url: 'https://example.invalid/app.apk',
+        notes: notes,
+      );
+      expect(info.changelogItems, hasLength(19));
+      expect(info.changelogItems.last, 'change item 19');
+    });
+
+    test('popup lists all items and keeps the button in the app font', () {
+      final String src = File('lib/ui/pages/connect_page.dart').readAsStringSync();
+      expect(src, isNot(contains('changelog.take(3)')));
+      expect(src, contains('for (final String item in changelog)'));
+      expect(src, contains('fontFamily: AppTheme.fontFamily'));
     });
   });
 }
