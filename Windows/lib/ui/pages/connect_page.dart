@@ -473,7 +473,7 @@ class _ConnectPageState extends State<ConnectPage> {
                               child: Text(
                                 Fa.num(
                                   connected
-                                      ? 'به سرور آمبرلا متصل شد'
+                                      ? OccasionService.instance.connectedHeadline()
                                       : status.label,
                                 ),
                                 textAlign: TextAlign.center,

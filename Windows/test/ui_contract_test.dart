@@ -233,6 +233,7 @@ void main() {
       final String page = read('lib/ui/pages/connect_page.dart');
       expect(page.contains('به سرور آمبرلا متصل شد'), isTrue);
       expect(page.contains('activeNode?.name'), isFalse);
+      expect(page.contains('OccasionService.instance.connectedHeadline()'), isTrue);
 
       final String controller = read('lib/vpn/vpn_controller.dart');
       expect(controller.contains('متصل به \${node.name}'), isFalse);

@@ -1272,6 +1272,7 @@ class Occasion {
     required this.day,
     this.year = 0,
     this.effect = OccasionEffect.rain,
+    this.days = 1,
     this.secondaryTint,
     this.accentTint,
   });
@@ -1290,6 +1291,8 @@ class Occasion {
   /// Gregorian year, used only by the exact rule (0 otherwise).
   final int year;
   final OccasionEffect effect;
+  /// How many days the occasion lasts, counted from its start day.
+  final int days;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
     final String title = JsonX.text(json['title']);
@@ -1306,11 +1309,20 @@ class Occasion {
       month: JsonX.integer(json['month'], 1),
       day: JsonX.integer(json['day'], 1),
       year: JsonX.integer(json['year'], 0),
+      days: JsonX.integer(json['days'], 1).clamp(1, 366).toInt(),
       effect: OccasionEffect.fromName(JsonX.text(json['effect'], 'rain')),
     );
   }
 
-  /// True only when [now] (device local time) is this occasion's exact day.
+  /// True while [now] (device local time) is within the occasion's days.
+  bool isActiveOn(DateTime now) {
+    for (int back = 0; back < days; back++) {
+      if (occursOn(DateTime(now.year, now.month, now.day - back))) return true;
+    }
+    return false;
+  }
+
+  /// True only when [now] (device local time) is this occasion's start day.
   bool occursOn(DateTime now) {
     final DateTime date = DateTime(now.year, now.month, now.day);
     if (rule == 'exact') {
@@ -1514,9 +1526,15 @@ class OccasionService {
       }
     }
     for (final Occasion occasion in _items) {
-      if (occasion.occursOn(now)) return occasion;
+      if (occasion.isActiveOn(now)) return occasion;
     }
     return null;
+  }
+
+  /// Connected headline: the plain line, or 'متصل (نام مناسبت)' on an occasion's days.
+  String connectedHeadline() {
+    final Occasion? occasion = activeAt(DateTime.now());
+    return occasion == null ? 'به سرور آمبرلا متصل شد' : 'متصل (${occasion.title})';
   }
 
   /// Identifies one occasion notice, so each exact day notifies once.
@@ -1528,6 +1546,11 @@ class OccasionService {
   Occasion? dueNotice(DateTime now, Set<String> shown) {
     final Occasion? today = activeAt(now);
     if (today == null || shown.contains(noticeKey(today, now))) return null;
+    // A multi-day occasion is announced once, on its start day. Only an
+    // occasion picked from the server may be announced on any day.
+    final OccasionControl? control = _control;
+    final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
+    if (!today.occursOn(now) && !pickedByServer) return null;
     return today;
   }
 

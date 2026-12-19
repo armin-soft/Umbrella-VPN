@@ -520,7 +520,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   Flexible(
                     child: Text(
                       Fa.num(
-                        connected ? 'به سرور آمبرلا متصل شد' : status.label,
+                        connected ? OccasionService.instance.connectedHeadline() : status.label,
                       ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
