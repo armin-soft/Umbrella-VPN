@@ -118,6 +118,7 @@ class SubscriptionController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    unawaited(loadEmergencyForFailover());
   }
 
   Future<List<VpnNode>> loadEmergencyForFailover() async {

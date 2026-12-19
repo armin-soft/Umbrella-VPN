@@ -3416,9 +3416,9 @@ class VpnController extends ChangeNotifier {
     _proxyPort = 0;
   }
 
-  // A working tunnel is confirmed well before this; a failing candidate gives
-  // up sooner so the next server is tried without a long wait.
-  static const Duration _tunnelTimeout = Duration(seconds: 20);
+  // Each server gets this long to bring its tunnel up before the next one is
+  // tried: 10 s, the same deadline Hiddify gives an on-demand server test.
+  static const Duration _tunnelTimeout = Duration(seconds: 10);
   static const Duration _connectBudget = Duration(minutes: 5);
 
   Future<_TunnelWaitOutcome> _waitForTunnel(LaunchPlan plan) async {
