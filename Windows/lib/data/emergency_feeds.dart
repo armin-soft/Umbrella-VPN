@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -35,14 +37,16 @@ class EmergencyFeeds {
           (response.contentLength != null && response.contentLength! > maxBytes)) {
         return const EmergencyFeedResult(error: 'دریافت منبع اضطراری ناموفق بود.');
       }
-      final List<int> bytes = <int>[];
+      final BytesBuilder collected = BytesBuilder(copy: false);
       await for (final List<int> chunk in response.stream.timeout(timeout)) {
-        if (bytes.length + chunk.length > maxBytes) {
+        if (collected.length + chunk.length > maxBytes) {
           return const EmergencyFeedResult(error: 'حجم منبع اضطراری بیش از حد مجاز است.');
         }
-        bytes.addAll(chunk);
+        collected.add(chunk);
       }
-      return parse(utf8.decode(bytes, allowMalformed: true), index);
+      final Uint8List bytes = collected.takeBytes();
+      // Decode and parse off the UI isolate: a ~10 MB feed froze the app.
+      return await Isolate.run(() => parse(utf8.decode(bytes, allowMalformed: true), index));
     } on Object {
       return const EmergencyFeedResult(error: 'منبع اضطراری در دسترس نیست.');
     }

@@ -221,7 +221,7 @@ class TrayService {
   Future<void> syncConnectedNotification({required String body}) async {
     final String cleanBody = Fa.num(body);
     await _native.updateConnectedNotification(
-      title: 'به آمبرلا متصل شد',
+      title: 'به سرور آمبرلا متصل شد',
       body: cleanBody,
       alert: false,
     );

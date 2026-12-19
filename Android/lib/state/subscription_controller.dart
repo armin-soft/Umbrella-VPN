@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import '../core/app_config.dart';
+import '../core/storage.dart';
 import '../core/utils.dart';
 import '../data/download_problem.dart';
 import '../data/parsers.dart';
@@ -125,10 +126,20 @@ class SubscriptionController extends ChangeNotifier {
   Future<List<VpnNode>> loadEmergencyForFailover() async {
     if (_disposed || !emergencyEnabled) return const <VpnNode>[];
     final DateTime? fetchedAt = _emergencyFetchedAt;
-    if (fetchedAt != null &&
-        DateTime.now().difference(fetchedAt) < const Duration(minutes: 15) &&
-        _vpn.emergencyNodes.isNotEmpty) {
+    if (fetchedAt != null && _vpn.emergencyNodes.isNotEmpty) {
       return _vpn.emergencyNodes;
+    }
+    // Downloaded once per app version; later launches read the saved copy.
+    final List<VpnNode> stored = _readStoredEmergency();
+    if (stored.isNotEmpty) {
+      _emergencyGeneration++;
+      _emergencyLoading = false;
+      _emergencyError = '';
+      _emergencyUnavailableSources = 0;
+      _emergencyFetchedAt = DateTime.now();
+      _vpn.setEmergencyNodes(stored, enabled: true);
+      notifyListeners();
+      return stored;
     }
     final int generation = ++_emergencyGeneration;
     _emergencyLoading = true;
@@ -147,9 +158,38 @@ class SubscriptionController extends ChangeNotifier {
       _emergencyError = nodes.isEmpty ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.' : '';
       _emergencyFetchedAt = DateTime.now();
       _vpn.setEmergencyNodes(nodes, enabled: true);
+      _persistEmergency(nodes);
       notifyListeners();
     }
     return nodes;
+  }
+
+  static const String _emergencyVersionKey = 'emergency.feed.version.v1';
+  static const String _emergencyFileName = 'emergency-feed.v1.txt';
+
+  List<VpnNode> _readStoredEmergency() {
+    final LocalStore store = LocalStore.instance;
+    if (!store.isReady || store.read(_emergencyVersionKey) != AppConfig.version) {
+      return const <VpnNode>[];
+    }
+    final String? text = store.readFileSync(_emergencyFileName);
+    if (text == null || text.trim().isEmpty) {
+      return const <VpnNode>[];
+    }
+    return EmergencyFeeds.parse(text, 0).nodes;
+  }
+
+  void _persistEmergency(List<VpnNode> nodes) {
+    final LocalStore store = LocalStore.instance;
+    if (!store.isReady || nodes.isEmpty) {
+      return;
+    }
+    final String text = nodes.map((VpnNode node) => node.raw).join('\n');
+    unawaited(
+      store
+          .writeFile(_emergencyFileName, text)
+          .then((_) => store.write(_emergencyVersionKey, AppConfig.version)),
+    );
   }
 
   bool _needsLogin = false;

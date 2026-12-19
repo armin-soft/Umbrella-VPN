@@ -2052,7 +2052,7 @@ class VpnController extends ChangeNotifier {
         final int shownPing = activePingMs;
         unawaited(
           _tray.balloon(
-            'به آمبرلا متصل شد',
+            'به سرور آمبرلا متصل شد',
             shownPing > 0 ? 'پینگ ${Fa.ms(shownPing)}' : 'اتصال امن برقرار است',
           ),
         );

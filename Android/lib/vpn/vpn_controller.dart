@@ -2155,7 +2155,7 @@ class VpnController extends ChangeNotifier {
       final String connectedBody =
           shownPing > 0 ? 'پینگ ${Fa.ms(shownPing)}' : 'اتصال امن برقرار است';
       if (_settings.notificationsEnabled) {
-        unawaited(_tray.balloon('به آمبرلا متصل شد', connectedBody));
+        unawaited(_tray.balloon('به سرور آمبرلا متصل شد', connectedBody));
       } else {
         unawaited(_tray.syncConnectedNotification(body: connectedBody));
       }

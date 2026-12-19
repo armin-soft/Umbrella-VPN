@@ -2291,7 +2291,7 @@ void main() {
       final String stringsXml = File(
         '$root/android/app/src/main/res/values/strings.xml',
       ).readAsStringSync();
-      expect(stringsXml, contains('<string name="status_connected_title">به آمبرلا متصل شد</string>'));
+      expect(stringsXml, contains('<string name="status_connected_title">به سرور آمبرلا متصل شد</string>'));
       expect(stringsXml, contains('<string name="status_started">اتصال امن برقرار است</string>'));
       expect(stringsXml, isNot(contains('\u200c')));
       expect(stringsXml, isNot(contains('VPN')));
@@ -2322,7 +2322,7 @@ void main() {
 
       final TrayService tray = TrayService(NativeBridge());
       await tray.init();
-      await tray.balloon('به آمبرلا متصل شد', 'پینگ 145 میلی ثانیه');
+      await tray.balloon('به سرور آمبرلا متصل شد', 'پینگ 145 میلی ثانیه');
       await tray.syncConnectedNotification(body: 'پینگ 98 میلی ثانیه');
 
       tray.notificationsEnabled = false;
@@ -2333,7 +2333,7 @@ void main() {
       );
       final Map<Object?, Object?> balloonArgs =
           balloonCall.arguments as Map<Object?, Object?>;
-      expect(balloonArgs['title'], 'به آمبرلا متصل شد');
+      expect(balloonArgs['title'], 'به سرور آمبرلا متصل شد');
       expect(balloonArgs['body'], 'پینگ ۱۴۵ میلی ثانیه');
       expect(balloonArgs['warning'], isFalse);
 
@@ -2342,7 +2342,7 @@ void main() {
       );
       final Map<Object?, Object?> updateArgs =
           updateCall.arguments as Map<Object?, Object?>;
-      expect(updateArgs['title'], 'به آمبرلا متصل شد');
+      expect(updateArgs['title'], 'به سرور آمبرلا متصل شد');
       expect(updateArgs['body'], 'پینگ ۹۸ میلی ثانیه');
       expect(updateArgs['alert'], isFalse);
 
