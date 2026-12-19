@@ -1582,7 +1582,14 @@ class VpnController extends ChangeNotifier {
           if (_cancelRequested) {
             return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
           }
-          if (stage.isEmpty) break;
+          if (stage.isEmpty) {
+            if (attempted == 0) {
+              const String message = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
+              _setStatus(VpnStatus.failed, message);
+              return const ConnectOutcome(ok: false, message: message);
+            }
+            break;
+          }
           firstEmergency = candidates.length;
           candidates.addAll(stage);
         }

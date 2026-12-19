@@ -3218,8 +3218,7 @@ void main() {
       // attempt fails and cleanup runs. Advance fake time so all of it settles.
       await tester.pump(const Duration(seconds: 30));
       await tester.pump();
-      expect(vpn.status, isNot(VpnStatus.connecting));
-      expect(vpn.status.busy, isFalse);
+      expect(vpn.status, VpnStatus.failed);
 
       toasts.clear();
       await tester.pumpWidget(const SizedBox.shrink());
