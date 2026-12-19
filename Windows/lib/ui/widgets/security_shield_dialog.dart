@@ -811,13 +811,12 @@ class _AllowlistSection extends StatelessWidget {
 
   Future<void> _addFiles(ToastController? toasts) async {
     try {
-      final FilePickerResult? picked = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
+      final List<PlatformFile> picked = await FilePicker.pickFiles(
         dialogTitle: 'انتخاب فایل برای معاف از اسکن سپر امنیتی',
       );
-      if (picked == null) return;
+      if (picked.isEmpty) return;
       int added = 0;
-      for (final String? path in picked.paths) {
+      for (final String? path in picked.map((PlatformFile file) => file.path)) {
         if (path != null && path.isNotEmpty && await allowlist.add(path)) {
           added++;
         }
@@ -834,7 +833,7 @@ class _AllowlistSection extends StatelessWidget {
 
   Future<void> _addFolder(ToastController? toasts) async {
     try {
-      final String? dir = await FilePicker.platform.getDirectoryPath(
+      final String? dir = await FilePicker.getDirectoryPath(
         dialogTitle: 'انتخاب پوشه برای معاف از اسکن سپر امنیتی',
       );
       if (dir == null || dir.isEmpty) return;

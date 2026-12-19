@@ -147,9 +147,9 @@ void main() {
           File('lib/ui/widgets/security_shield_dialog.dart')
               .readAsStringSync()
               .replaceAll('\r\n', '\n');
-      expect(dialog, contains('FilePicker.platform.pickFiles('));
-      expect(dialog, contains('allowMultiple: true'));
-      expect(dialog, contains('FilePicker.platform.getDirectoryPath('));
+      expect(dialog, contains('FilePicker.pickFiles('));
+      expect(dialog, contains('picked.map((PlatformFile file) => file.path)'));
+      expect(dialog, contains('FilePicker.getDirectoryPath('));
       expect(dialog, contains("'security-allow-file-button'"));
       expect(dialog, contains("'security-allow-folder-button'"));
       expect(dialog, contains("'security-allowlist-button'"));

@@ -244,6 +244,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
       return;
     }
+    // The update popup on the connect page already shows this while the window is open;
+    // the tray balloon is only for when the app is hidden or minimized.
+    if (widget.windowService.isVisible) return;
     final TrayService? tray = context.maybeRead<TrayService>();
     if (tray == null) return;
     final bool sent = await tray.balloon(
