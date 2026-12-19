@@ -118,7 +118,8 @@ class SubscriptionController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    unawaited(loadEmergencyForFailover());
+    // Deferred: this runs from an auth listener that may fire during a build.
+    scheduleMicrotask(() => unawaited(loadEmergencyForFailover()));
   }
 
   Future<List<VpnNode>> loadEmergencyForFailover() async {

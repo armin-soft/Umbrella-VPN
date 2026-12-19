@@ -14,7 +14,6 @@ import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
-import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/quick_connection_panel.dart';
 import '../widgets/security_shield_dialog.dart';
@@ -33,69 +32,6 @@ class _ConnectPageState extends State<ConnectPage> {
   bool _securityPopupOpen = false;
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
-
-  String _deviceIp(VpnController vpn) {
-    if (vpn.status == VpnStatus.connected && vpn.exitIp.isNotEmpty) {
-      return vpn.exitIp;
-    }
-    if (vpn.realIp.isNotEmpty) {
-      return vpn.realIp;
-    }
-    if (vpn.geo.ip.isNotEmpty) {
-      return vpn.geo.ip;
-    }
-    final String local = vpn.device.localIp;
-    return local.isEmpty ? 'در حال خواندن' : local;
-  }
-
-  static String _flagForIp(VpnController vpn, bool connected, String ip) {
-    if (connected) {
-      if (vpn.geo.ip.isNotEmpty &&
-          vpn.geo.ip == ip &&
-          vpn.geo.flagCode.isNotEmpty) {
-        return vpn.geo.flagCode;
-      }
-      final String fromNode = vpn.activeNode?.flagCode ?? '';
-      if (fromNode.isNotEmpty) {
-        return fromNode;
-      }
-      final String fromGeo = vpn.geo.flagCode;
-      if (fromGeo.isNotEmpty && !_isPrivateIp(ip)) {
-        return fromGeo;
-      }
-      return '';
-    }
-    if (_isPrivateIp(ip) || ip == 'در حال خواندن') {
-      return '';
-    }
-    if (vpn.geo.ip.isNotEmpty && vpn.geo.ip == ip) {
-      return vpn.geo.flagCode;
-    }
-    return '';
-  }
-
-  static bool _isPrivateIp(String ip) {
-    final String value = ip.trim();
-    if (value.isEmpty) {
-      return false;
-    }
-    if (value.startsWith('10.') ||
-        value.startsWith('192.168.') ||
-        value.startsWith('127.') ||
-        value.startsWith('169.254.')) {
-      return true;
-    }
-    if (value.startsWith('172.')) {
-      final List<String> parts = value.split('.');
-      if (parts.length > 1) {
-        final int? second = int.tryParse(parts[1]);
-        if (second != null && second >= 16 && second <= 31) {
-          return true;
-        }
-      }
-    }
-    return value.toLowerCase().startsWith('fe80') || value == '::1';
-  }
 
   void _scheduleSecurityPopup(SecurityScannerController security) {
     final String key = security.threats.map((SecurityThreat t) => t.name).join('|');
@@ -276,7 +212,7 @@ class _ConnectPageState extends State<ConnectPage> {
       return;
     }
     if (outcome.ok) {
-      toasts.success('به آمبرلا متصل شد', _connectedNote(vpn));
+      toasts.success('به سرور آمبرلا متصل شد', _connectedNote(vpn));
     } else if (outcome.needsSecurityCleanup) {
       toasts.error('سپر امنیتی اتصال را مسدود کرد', outcome.message);
       unawaited(SecurityShieldDialog.show(context));
@@ -340,8 +276,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final bool connected = status == VpnStatus.connected;
     final Account account = auth.account;
 
-    final String shownIp = _deviceIp(vpn);
-    final String flagCode = _flagForIp(vpn, connected, shownIp);
     final bool hasAccessBanner = !account.canConnect;
 
     return LayoutBuilder(
@@ -426,13 +360,6 @@ class _ConnectPageState extends State<ConnectPage> {
           ],
         );
 
-        final Widget ipBadge = _IpChip(
-          ip: shownIp,
-          flagCode: flagCode,
-          connected: connected,
-          dense: phoneSized || landscapeSplit,
-        );
-
         final Widget header = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -447,7 +374,6 @@ class _ConnectPageState extends State<ConnectPage> {
                 children: <Widget>[
                   if (security != null)
                     const SecurityStatusBadge(dense: true),
-                  ipBadge,
                   if (subs.needsLogin)
                     Pill(
                       label: 'برای اشتراک وارد شو',
@@ -475,28 +401,18 @@ class _ConnectPageState extends State<ConnectPage> {
                     const SizedBox(width: AppMetrics.space2),
                     const SecurityStatusBadge(dense: true),
                   ],
-                  const SizedBox(width: AppMetrics.space2),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: innerWidth * 0.44,
+                  if (security != null && !landscapeSplit) ...<Widget>[
+                    const SizedBox(width: AppMetrics.space2),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: innerWidth * 0.44,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SecurityStatusBadge(dense: phoneSized),
+                      ),
                     ),
-                    child: landscapeSplit
-                        ? ipBadge
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              if (security != null) ...<Widget>[
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: SecurityStatusBadge(dense: phoneSized),
-                                ),
-                                const SizedBox(height: AppMetrics.space1),
-                              ],
-                              ipBadge,
-                            ],
-                          ),
-                  ),
+                  ],
                 ],
               ),
               if (subs.needsLogin && innerWidth < 420 && !landscapeSplit)
@@ -601,19 +517,10 @@ class _ConnectPageState extends State<ConnectPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  if (connected && flagCode.isNotEmpty) ...<Widget>[
-                    FlagView(
-                      code: flagCode,
-                      width: dense
-                          ? AppMetrics.flagWidthSmall
-                          : AppMetrics.flagWidth,
-                    ),
-                    const SizedBox(width: AppMetrics.space2),
-                  ],
                   Flexible(
                     child: Text(
                       Fa.num(
-                        connected ? 'به آمبرلا متصل شد' : status.label,
+                        connected ? 'به سرور آمبرلا متصل شد' : status.label,
                       ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -1382,75 +1289,6 @@ class _UpdateBanner extends StatelessWidget {
                 if (dismissButton != null) dismissButton,
               ],
             ),
-    );
-  }
-}
-
-class _IpChip extends StatelessWidget {
-  const _IpChip({
-    required this.ip,
-    required this.flagCode,
-    required this.connected,
-    this.dense = false,
-  });
-
-  final String ip;
-  final String flagCode;
-  final bool connected;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 + 2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 + 2 : AppMetrics.space2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceHigh,
-        borderRadius: BorderRadius.circular(
-          dense ? AppMetrics.radiusMd : AppMetrics.radiusLg,
-        ),
-        border: Border.all(
-          color: connected
-              ? colors.success.withValues(alpha: 0.35)
-              : colors.border,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (flagCode.isNotEmpty) ...<Widget>[
-            FlagView(
-              code: flagCode,
-              width: dense ? AppMetrics.flagWidthSmall : AppMetrics.flagWidth,
-            ),
-            const SizedBox(width: AppMetrics.space2),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    ip,
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    style: (dense
-                            ? Theme.of(context).textTheme.labelMedium
-                            : Theme.of(context).textTheme.titleSmall)
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

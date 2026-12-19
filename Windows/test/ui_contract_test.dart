@@ -229,9 +229,9 @@ void main() {
       expect(page.contains('LiveDateTimeLine'), isTrue);
     });
 
-    test('پس از اتصال نام سرور نمایش داده نمی شود، فقط «به آمبرلا متصل شد»', () {
+    test('پس از اتصال نام سرور نمایش داده نمی شود، فقط «به سرور آمبرلا متصل شد»', () {
       final String page = read('lib/ui/pages/connect_page.dart');
-      expect(page.contains('به آمبرلا متصل شد'), isTrue);
+      expect(page.contains('به سرور آمبرلا متصل شد'), isTrue);
       expect(page.contains('activeNode?.name'), isFalse);
 
       final String controller = read('lib/vpn/vpn_controller.dart');
@@ -497,14 +497,13 @@ void main() {
       expect(page.contains('_MiniStat'), isFalse);
     });
 
-    test('آی پی دستگاه هرگز نامشخص نیست', () {
+    test('آی پی دستگاه و پرچم کشور در صفحه اتصال نمایش داده نمی شوند', () {
       final String page = read('lib/ui/pages/connect_page.dart');
-      expect(page.contains('_deviceIp'), isTrue);
-      final String helper = page.substring(
-        page.indexOf('String _deviceIp('),
-        page.indexOf('static String _flagForIp'),
-      );
-      expect(helper.contains("'—'"), isFalse);
+      expect(page.contains('_IpChip'), isFalse);
+      expect(page.contains('_deviceIp'), isFalse);
+      expect(page.contains('_flagForIp'), isFalse);
+      expect(page.contains('FlagView('), isFalse);
+      expect(page.contains('SecurityStatusBadge'), isTrue);
     });
   });
 
@@ -1284,10 +1283,10 @@ void main() {
       expect(auth.contains('await _store.write(StoreKeys.lastPhone, phone);'), isTrue);
     });
 
-    test('۱۱. پرچم از کد یکسان در کنار IP نمایش داده می شود و عنوان آی پی اتصال حذف شده است', () {
+    test('۱۱. پرچم و IP دستگاه از صفحه اتصال حذف شده اند', () {
       final String page = read('lib/ui/pages/connect_page.dart');
-      expect(page.contains('FlagView(code: flagCode'), isTrue);
-      expect(page.contains('vpn.geo.ip == ip'), isTrue);
+      expect(page.contains('FlagView(code: flagCode'), isFalse);
+      expect(page.contains('vpn.geo.ip == ip'), isFalse);
       expect(page.contains('آی پی اتصال'), isFalse);
     });
 

@@ -337,8 +337,9 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw 'Empty-tree initialization failed' }
               Remove-Item -Recurse -Force $emptyDir
             }
-            $treeCount = [int](gh api "repos/$env:RELEASES_REPO/git/trees/main" --jq '.tree | length')
-            if ($treeCount -ne 0) { throw "Refusing to publish: $env:RELEASES_REPO must contain zero project files (found $treeCount)" }
+            $rootEntries = @(gh api "repos/$env:RELEASES_REPO/contents?ref=main" --jq '.[].name')
+            if ($LASTEXITCODE -ne 0) { throw "Could not list the root of $env:RELEASES_REPO" }
+            if ($rootEntries.Count -ne 0) { throw "Refusing to publish: $env:RELEASES_REPO must contain zero project files (found $($rootEntries.Count))" }
 
             $betaClean = ($env:BETA_NUM -replace '[^0-9]', '')
             if (!$betaClean) { $betaClean = '1' }
