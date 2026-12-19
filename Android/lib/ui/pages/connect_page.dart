@@ -1138,9 +1138,7 @@ class _UpdateBanner extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     final bool active = updates.downloading || updates.installing;
     final bool hasError = updates.error.isNotEmpty;
-    final Color accent = hasError
-        ? colors.danger
-        : (info.preRelease ? colors.warning : colors.info);
+    final Color accent = hasError ? colors.danger : colors.primary;
     final List<String> changelog = info.changelogItems;
     final String badge = info.preRelease ? 'نسخه آزمایشی' : 'بروزرسانی';
     final String subtitle = hasError
@@ -1288,7 +1286,7 @@ class _UpdateBanner extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            Fa.num('نسخه جدید آمبرلا رسید'),
+            Fa.num('نسخه جدید فیلترشکن آمبرلا'),
             textAlign: TextAlign.center,
             style: text.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,

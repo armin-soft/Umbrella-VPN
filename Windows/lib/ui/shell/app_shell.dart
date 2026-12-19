@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/persian.dart';
+import '../../core/storage.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../platform/native.dart';
@@ -56,6 +57,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _forceUpdateNoticed = false;
   Occasion? _occasionToday;
   AuthController? _boundAuth;
+  UpdateController? _boundUpdates;
+  bool _updateNoticeBusy = false;
 
   static const List<NavDestination> _destinations = <NavDestination>[
     NavDestination(label: 'اتصال', icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded),
@@ -114,6 +117,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         auth.onPromoAnnouncementUpdated = _onPromoAnnouncementUpdated;
       }
     }
+    final UpdateController? updates = context.maybeRead<UpdateController>();
+    if (!identical(_boundUpdates, updates)) {
+      _boundUpdates?.removeListener(_onUpdateChanged);
+      _boundUpdates = updates;
+      _boundUpdates?.addListener(_onUpdateChanged);
+      unawaited(_refreshUpdateNotice());
+    }
     if (_assetsPrecached) {
       return;
     }
@@ -128,6 +138,38 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  void _onUpdateChanged() {
+    unawaited(_refreshUpdateNotice());
+  }
+
+  /// Once per new version: adds it to the notification list and sends a tray/status-bar
+  /// balloon. The popup on the connect page is separate and stays until dismissed.
+  Future<void> _refreshUpdateNotice() async {
+    if (!mounted || _updateNoticeBusy || !LocalStore.instance.isReady) return;
+    final UpdateInfo? info = _boundUpdates?.available;
+    if (info == null || info.version.isEmpty) return;
+    if ((LocalStore.instance.read(StoreKeys.updateNoticedVersion) ?? '') == info.version) {
+      return;
+    }
+    const String title = 'نسخه جدید فیلترشکن آمبرلا';
+    final String body = 'نسخه ${info.version} آماده دریافت و نصب است.';
+    context.maybeRead<AuthController>()?.recordLocalNotification(
+      title: title,
+      body: body,
+    );
+    _updateNoticeBusy = true;
+    try {
+      final TrayService? tray = context.maybeRead<TrayService>();
+      final bool sent = tray != null && await tray.balloon(title, body);
+      if (!mounted) return;
+      if (sent || tray == null) {
+        await LocalStore.instance.write(StoreKeys.updateNoticedVersion, info.version);
+      }
+    } finally {
+      _updateNoticeBusy = false;
+    }
+  }
+
   void _onAnnouncementUpdated(AppAnnouncement _) {
     unawaited(_maybeShowTelegramChannelPrompt());
   }
@@ -138,6 +180,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _boundUpdates?.removeListener(_onUpdateChanged);
     if (_boundAuth?.onAnnouncementUpdated == _onAnnouncementUpdated) {
       _boundAuth?.onAnnouncementUpdated = null;
     }

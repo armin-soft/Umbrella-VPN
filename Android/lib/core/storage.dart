@@ -210,6 +210,7 @@ class StoreKeys {
   static const String deviceTrusted = 'device.trusted';
   static const String updateSkipped = 'update.skipped';
   static const String updateChannel = 'update.channel';
+  static const String updateNoticedVersion = 'update.noticed_version';
   static const String telegramChannelPromptAt = 'telegram.channel.prompt.at';
   static const String appAnnouncementState = 'app.announcement.state.v1';
   static const String promoAnnouncementState = 'app.promo_announcement.state.v1';
