@@ -124,7 +124,9 @@ void main() {
 
   test('connect page headline shows the occasion name on its days', () {
     final String page = File('lib/ui/pages/connect_page.dart').readAsStringSync();
-    expect(page.contains('OccasionService.instance.connectedHeadline()'), isTrue);
+    expect(page.contains("'به سرور آمبرلا متصل شد'"), isTrue);
+    final String shell = File('lib/ui/widgets/shell_widgets.dart').readAsStringSync();
+    expect(shell.contains('connectedTitleBar(current.label)'), isTrue);
     final String services = File('lib/platform/services.dart').readAsStringSync();
     expect(services.contains("'متصل (\${occasion.title})'"), isTrue);
   });

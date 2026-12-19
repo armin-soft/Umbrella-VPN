@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_config.dart';
 import '../../core/persian.dart';
 import '../../core/theme.dart';
+import '../../platform/services.dart';
 import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
@@ -314,7 +315,9 @@ class TitleBar extends StatelessWidget {
                                     fit: BoxFit.scaleDown,
                                     alignment: AlignmentDirectional.centerStart,
                                     child: Text(
-                                      Fa.num(current.label),
+                                      Fa.num(current == VpnStatus.connected
+                                    ? OccasionService.instance.connectedTitleBar(current.label)
+                                    : current.label),
                                       maxLines: 1,
                                       style: Theme.of(context)
                                           .textTheme

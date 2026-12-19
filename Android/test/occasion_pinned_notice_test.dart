@@ -19,6 +19,6 @@ void main() {
   test('connected headline carries the flag next to the text', () {
     final String page = File('lib/ui/pages/connect_page.dart').readAsStringSync();
     expect(page.contains('FlagView(code: flagCode)'), isTrue);
-    expect(page.contains('OccasionService.instance.connectedHeadline()'), isTrue);
+    expect(page.contains("'به سرور آمبرلا متصل شد'"), isTrue);
   });
 }

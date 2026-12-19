@@ -1531,10 +1531,10 @@ class OccasionService {
     return null;
   }
 
-  /// Connected headline: the plain line, or 'متصل (نام مناسبت)' on an occasion's days.
-  String connectedHeadline() {
+  /// Title bar while connected: 'متصل (نام مناسبت)' on an occasion's days, else [plain].
+  String connectedTitleBar(String plain) {
     final Occasion? occasion = activeAt(DateTime.now());
-    return occasion == null ? 'به سرور آمبرلا متصل شد' : 'متصل (${occasion.title})';
+    return occasion == null ? plain : 'متصل (${occasion.title})';
   }
 
   /// Identifies one occasion notice, so each exact day notifies once.
