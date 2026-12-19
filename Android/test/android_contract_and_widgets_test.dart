@@ -561,7 +561,7 @@ void main() {
       final List<String> notifIds = notifIdMatches
           .map((RegExpMatch m) => m.group(1)!)
           .toList(growable: false);
-      expect(notifIds.length, 5);
+      expect(notifIds.length, 6);
       expect(notifIds.toSet().length, notifIds.length);
     });
 

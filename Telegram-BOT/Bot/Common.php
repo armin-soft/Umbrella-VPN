@@ -406,7 +406,7 @@ return [];
                 $New_Used = (float)$Fields['Used_Usage_GB'];
                 if ($Prev_Used - $New_Used >= 0.5) {
                     $Left = max(0.0, (float)($Fields['Remaining_Usage_GB'] ?? 0));
-                    $Lines[] = '♻️ مصرف حجم شما بازنشانی شد؛ حجم باقی‌مانده: ' . self::gbText($Left) . '.';
+                    $Lines[] = '♻️ مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: ' . self::gbText($Left) . '.';
                 }
             }
             if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
