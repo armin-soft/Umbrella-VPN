@@ -4,10 +4,10 @@ import 'package:umbrella_vpn/models/models.dart';
 
 void main() {
   group('stable update identity', () {
-    test('the 1.0.9 stable build identifies itself as 1.0.9', () {
+    test('the 1.0.10 stable build identifies itself as 1.0.10', () {
       expect(AppConfig.preRelease, '');
-      expect(AppConfig.installedVersion, '1.0.9');
-      expect(AppConfig.version, '1.0.9');
+      expect(AppConfig.installedVersion, '1.0.10');
+      expect(AppConfig.version, '1.0.10');
     });
 
     test('the stable 1.0.9 release is offered to every 1.0.9 beta user', () {

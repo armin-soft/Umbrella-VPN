@@ -6,8 +6,8 @@ class AppConfig {
 
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
-  static const String version = '1.0.9';
-  static const int buildNumber = 18;
+  static const String version = '1.0.10';
+  static const int buildNumber = 19;
   static const String preRelease = '';
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
