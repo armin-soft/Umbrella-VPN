@@ -1,0 +1,60 @@
+name: Publish beta prerelease (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    name: Publish 1.1.0-beta.1 prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download beta artifact from build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifact dist
+          gh api "repos/armin-soft/Umbrella-VPN/actions/runs/52377240020/artifacts" --jq '.artifacts[] | select(.name=="UmbrellaVPN-1.1.0-beta.1-signed") | .id' > artifact-id.txt
+          artifact_id=$(cat artifact-id.txt)
+          test -n "$artifact_id"
+          gh api "repos/armin-soft/Umbrella-VPN/actions/artifacts/$artifact_id/zip" > artifact/artifact.zip
+          unzip -o artifact/artifact.zip -d dist
+          ls -lh dist
+          test -f dist/UmbrellaVPN-1.1.0-beta.1.apk
+          test -f dist/UmbrellaVPN-1.1.0-beta.1-android-arm.apk
+          test -f dist/UmbrellaVPN-1.1.0-beta.1-android-arm64.apk
+          test -f dist/UmbrellaVPN-1.1.0-beta.1-android-x64.apk
+          test -f dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+      - name: Create prerelease in Umbrella-VPN-Releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          نسخه بتای Umbrella VPN 1.1.0-beta.1
+
+          این نسخه، پیش‌انتشار (بتا) است و برای آزمایش منتشر شده است.
+
+          فایل‌های APK این نسخه:
+          - UmbrellaVPN-1.1.0-beta.1.apk — نسخه یونیورسال (همه معماری‌ها)
+          - UmbrellaVPN-1.1.0-beta.1-android-arm.apk — برای دستگاه‌های ARM (armeabi-v7a)
+          - UmbrellaVPN-1.1.0-beta.1-android-arm64.apk — برای دستگاه‌های ARM64 (arm64-v8a)
+          - UmbrellaVPN-1.1.0-beta.1-android-x64.apk — برای دستگاه‌های x64 (x86_64)
+          - SHA256SUMS.txt — چک‌سام SHA-256 فایل‌ها
+
+          همه فایل‌ها با کلید انتشار رسمی امضا شده‌اند.
+          NOTES
+          if gh release view 1.1.0-beta.1 --repo armin-soft/Umbrella-VPN-Releases >/dev/null 2>&1; then
+            echo "Release already exists; uploading assets with --clobber"
+            gh release upload 1.1.0-beta.1 --repo armin-soft/Umbrella-VPN-Releases --clobber dist/UmbrellaVPN-1.1.0-beta.1.apk dist/UmbrellaVPN-1.1.0-beta.1-android-arm.apk dist/UmbrellaVPN-1.1.0-beta.1-android-arm64.apk dist/UmbrellaVPN-1.1.0-beta.1-android-x64.apk dist/SHA256SUMS.txt
+            gh release edit 1.1.0-beta.1 --repo armin-soft/Umbrella-VPN-Releases --title "Umbrella VPN 1.1.0-beta.1" --notes-file notes.md --prerelease
+          else
+            gh release create 1.1.0-beta.1 --repo armin-soft/Umbrella-VPN-Releases --title "Umbrella VPN 1.1.0-beta.1" --notes-file notes.md --prerelease dist/UmbrellaVPN-1.1.0-beta.1.apk dist/UmbrellaVPN-1.1.0-beta.1-android-arm.apk dist/UmbrellaVPN-1.1.0-beta.1-android-arm64.apk dist/UmbrellaVPN-1.1.0-beta.1-android-x64.apk dist/SHA256SUMS.txt
+          fi
+          gh release view 1.1.0-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json url,isPrerelease,tagName,name,assets --jq '{url,isPrerelease,tagName,name,assets:[.assets[].name]}'
