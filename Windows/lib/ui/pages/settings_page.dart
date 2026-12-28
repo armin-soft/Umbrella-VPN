@@ -256,10 +256,15 @@ class _SettingsPageState extends State<SettingsPage>
           autofocus: true,
           child: Padding(
             padding: AppMetrics.pagePadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                PageHeader(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double scale = MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 2.0)
+                    .toDouble();
+                final bool compactHeight =
+                    constraints.maxHeight < 500 * scale;
+                final Widget heading = PageHeader(
                   title: active.title,
                   eyebrow: 'بخش تنظیمات',
                   premium: true,
@@ -276,9 +281,18 @@ class _SettingsPageState extends State<SettingsPage>
                       label: const Text('بازگشت به تنظیمات'),
                     ),
                   ],
-                ),
-                const SizedBox(height: AppMetrics.space4),
-                Expanded(
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (compactHeight)
+                      Flexible(
+                        child: SingleChildScrollView(child: heading),
+                      )
+                    else
+                      heading,
+                    const SizedBox(height: AppMetrics.space4),
+                    Expanded(
                   child: SingleChildScrollView(
                     key: ValueKey<String>('settings-detail-${active.name}'),
                     child: _buildCategoryContent(
@@ -292,8 +306,10 @@ class _SettingsPageState extends State<SettingsPage>
                       batterySaving: batterySaving,
                     ),
                   ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -611,8 +627,8 @@ class _SettingsPageState extends State<SettingsPage>
               spacing: AppMetrics.space2,
               runSpacing: AppMetrics.space2,
               children: <Widget>[
-                SizedBox(
-                  height: AppMetrics.controlHeightSmall,
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                   child: OutlinedButton.icon(
                     icon: const Icon(
                       Icons.settings_backup_restore_rounded,
@@ -626,8 +642,8 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                 ),
                 if (!settings.elevated)
-                  SizedBox(
-                    height: AppMetrics.controlHeightSmall,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                     child: FilledButton.icon(
                       icon: const Icon(
                         Icons.admin_panel_settings_rounded,
@@ -715,8 +731,8 @@ class _SettingsPageState extends State<SettingsPage>
           title: 'مسیریابی بر اساس برنامه',
           subtitle:
               'تعیین کنید هر فایل اجرایی ویندوز از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
-          trailing: SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          trailing: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.add_rounded, size: AppMetrics.iconSm),
               label: const Text('افزودن برنامه'),
@@ -866,18 +882,20 @@ class _SettingsPageState extends State<SettingsPage>
             const Expanded(child: Text('نصب گواهی محلی آمبرلا در ویندوز')),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              'برای حذف تبلیغات درون ویدیویی یوتیوب و بنرهای درون صفحه ای سایت ها، '
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'برای حذف تبلیغات درون ویدیویی یوتیوب و بنرهای درون صفحه ای سایت ها، '
               'نیاز است یک گواهی محلی در مخزن ریشه مطمئن ویندوز (CurrentUser Root) ثبت شود.\n\n'
               'این گواهی به صورت اختصاصی و تصادفی فقط روی همین کامپیوتر ساخته شده است، '
               'هیچ ارتباطی با اینترنت ندارد و در هر لحظه از همین صفحه قابل حذف است.',
-              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(height: 1.55),
-            ),
-          ],
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(height: 1.55),
+              ),
+            ],
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -997,8 +1015,8 @@ class _SettingsPageState extends State<SettingsPage>
                     runSpacing: AppMetrics.space2,
                     children: <Widget>[
                       if (!trusted)
-                        SizedBox(
-                          height: AppMetrics.controlHeightSmall,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                           child: FilledButton.icon(
                             icon: _httpsCaBusy
                                 ? const SizedBox(
@@ -1022,8 +1040,8 @@ class _SettingsPageState extends State<SettingsPage>
                           ),
                         )
                       else
-                        SizedBox(
-                          height: AppMetrics.controlHeightSmall,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.delete_outline_rounded, size: AppMetrics.iconSm),
                             label: const Text('حذف گواهی'),
@@ -1039,8 +1057,8 @@ class _SettingsPageState extends State<SettingsPage>
                                   ),
                           ),
                         ),
-                      SizedBox(
-                        height: AppMetrics.controlHeightSmall,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.refresh_rounded, size: AppMetrics.iconSm),
                           label: const Text('بررسی وضعیت'),
@@ -1382,8 +1400,8 @@ class _SettingsPageState extends State<SettingsPage>
           title: 'اشتراک گذاری اتصال در شبکه محلی',
           subtitle:
               'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
-          trailing: SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          trailing: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
             child: OutlinedButton.icon(
               icon: const Icon(
                 Icons.qr_code_2_rounded,
@@ -1625,15 +1643,11 @@ class _CategoryNavTile extends StatelessWidget {
             ),
             if (badge != null) ...<Widget>[
               Flexible(
-                flex: 0,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Pill(
-                    label: badge!,
-                    icon: Icons.check_circle_rounded,
-                    color: accent,
-                    dense: true,
-                  ),
+                child: Pill(
+                  label: badge!,
+                  icon: Icons.check_circle_rounded,
+                  color: accent,
+                  dense: true,
                 ),
               ),
               const SizedBox(width: AppMetrics.space2),
@@ -1692,13 +1706,16 @@ class _EditableValueRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppMetrics.space2),
-            Text(
-              Fa.num(value),
-              textDirection: ltrValue ? TextDirection.ltr : null,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: valueColor ?? colors.textSecondary,
-                    fontWeight: FontWeight.w700,
-                  ),
+            Flexible(
+              child: Text(
+                Fa.num(value),
+                textDirection: ltrValue ? TextDirection.ltr : null,
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: valueColor ?? colors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
             ),
             const SizedBox(width: AppMetrics.space2),
             Icon(
@@ -1727,49 +1744,76 @@ class _AppRouteTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Row(
-      children: <Widget>[
-        Switch.adaptive(
-          value: rule.enabled,
-          onChanged: withUiClickValue(context, onToggle),
-        ),
-        const SizedBox(width: AppMetrics.space2),
-        Icon(
-          rule.isPath ? Icons.folder_rounded : Icons.apps_rounded,
-          size: AppMetrics.iconSm,
-          color: rule.enabled ? colors.primary : colors.textSecondary,
-        ),
-        const SizedBox(width: AppMetrics.space2),
-        Expanded(
-          child: Text(
-            Fa.num(rule.process),
-            textDirection: TextDirection.ltr,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ),
-        Pill(
-          label: rule.action.label,
-          icon: rule.action.icon,
-          color: rule.action == AppRouteAction.block
-              ? colors.danger
-              : (rule.action == AppRouteAction.direct
-                  ? colors.info
-                  : colors.primary),
-          dense: true,
-        ),
-        IconButton(
-          tooltip: 'حذف قانون',
-          onPressed: withUiClick(context, onDelete),
-          icon: Icon(
-            Icons.delete_outline_rounded,
-            size: AppMetrics.iconMd,
-            color: colors.danger,
-          ),
-        ),
-      ],
+    final Widget pill = Pill(
+      label: rule.action.label,
+      icon: rule.action.icon,
+      color: rule.action == AppRouteAction.block
+          ? colors.danger
+          : (rule.action == AppRouteAction.direct
+              ? colors.info
+              : colors.primary),
+      dense: true,
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        final bool narrow =
+            constraints.maxWidth / scale < AppMetrics.controlMaxWidth;
+        final Widget mainRow = Row(
+          children: <Widget>[
+            Switch.adaptive(
+              value: rule.enabled,
+              onChanged: withUiClickValue(context, onToggle),
+            ),
+            const SizedBox(width: AppMetrics.space2),
+            Icon(
+              rule.isPath ? Icons.folder_rounded : Icons.apps_rounded,
+              size: AppMetrics.iconSm,
+              color: rule.enabled ? colors.primary : colors.textSecondary,
+            ),
+            const SizedBox(width: AppMetrics.space2),
+            Expanded(
+              child: Text(
+                Fa.num(rule.process),
+                textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
+            if (!narrow) pill,
+            IconButton(
+              tooltip: 'حذف قانون',
+              onPressed: withUiClick(context, onDelete),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: AppMetrics.iconMd,
+                color: colors.danger,
+              ),
+            ),
+          ],
+        );
+        if (!narrow) {
+          return mainRow;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            mainRow,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppMetrics.space2,
+                bottom: AppMetrics.space1,
+              ),
+              child: pill,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1932,21 +1976,42 @@ class _ThemeCardSelector extends StatelessWidget {
       (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
       (ThemePreference.system, 'هماهنگ با ویندوز', 'تغییر خودکار با سیستم'),
     ];
-    return Row(
-      children: <Widget>[
-        for (int i = 0; i < items.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(width: AppMetrics.space3),
-          Expanded(
-            child: _ThemeOptionCard(
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        Widget card(int i) => _ThemeOptionCard(
               preference: items[i].$1,
               title: items[i].$2,
               subtitle: items[i].$3,
               selected: selected == items[i].$1,
-              onTap: () { playUiClick(context); onChanged(items[i].$1); },
-            ),
-          ),
-        ],
-      ],
+              onTap: () {
+                playUiClick(context);
+                onChanged(items[i].$1);
+              },
+            );
+        if (constraints.maxWidth / scale < AppMetrics.controlMaxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (int i = 0; i < items.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: AppMetrics.space3),
+                card(i),
+              ],
+            ],
+          );
+        }
+        return Row(
+          children: <Widget>[
+            for (int i = 0; i < items.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: AppMetrics.space3),
+              Expanded(child: card(i)),
+            ],
+          ],
+        );
+      },
     );
   }
 }

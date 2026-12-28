@@ -191,11 +191,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           context: context,
           builder: (BuildContext dialogContext) => AlertDialog(
             title: const Text('خرید یا تمدید اشتراک'),
-            content: Text(
+            content: SingleChildScrollView(
+              child: Text(
               'پلن ${Fa.num(plan.name)} به مدت ${Fa.num(plan.days)} روز با قیمت '
               '${Fa.num(plan.price)} تومان انتخاب شده است.'
               '${auth.botLinked == true ? ' موجودی کیف پول مشترک شما ${Fa.num(auth.walletBalance)} تومان است.' : ''} '
               'ادامه می دهید؟',
+              ),
             ),
             actions: <Widget>[
               TextButton(
@@ -363,7 +365,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('لغو سفارش پرداخت؟'),
-        content: const Text('لینک درگاه ممکن است همچنان قابل پرداخت باشد. اگر پرداخت دیرتر تأیید شود، مبلغ بدون کارمزد به کیف پول شما اضافه می شود و اشتراک لغوشده فعال نمی شود. اگر وجه کسر شده، دوباره پرداخت نکنید.'),
+        content: const SingleChildScrollView(
+          child: Text('لینک درگاه ممکن است همچنان قابل پرداخت باشد. اگر پرداخت دیرتر تأیید شود، مبلغ بدون کارمزد به کیف پول شما اضافه می شود و اشتراک لغوشده فعال نمی شود. اگر وجه کسر شده، دوباره پرداخت نکنید.'),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: withUiClick(
@@ -566,7 +570,8 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 side: BorderSide(color: colors.border),
               ),
               title: const Text('جزئیات پرداخت'),
-              content: Column(
+              content: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -587,6 +592,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                         ),
                   ),
                 ],
+                ),
               ),
               actions: <Widget>[
                 TextButton(
@@ -804,9 +810,17 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
     return DefaultTabController(
       length: _AccountSection.values.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          final bool compactHeight = constraints.maxHeight < 500 * scale;
+          final Widget heading = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
           Padding(
             padding: AppMetrics.pagePadding,
             child: const PageHeader(
@@ -902,6 +916,15 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               },
             ),
           ),
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (compactHeight)
+                Flexible(child: SingleChildScrollView(child: heading))
+              else
+                heading,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(
@@ -942,7 +965,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               ),
             ),
           ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1627,12 +1652,21 @@ class _PercentRing extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation<Color>(tone),
             ),
           ),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: tone,
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppMetrics.space2,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: tone,
+                    ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1668,7 +1702,14 @@ class _PaymentAmountRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(child: Text(label, style: style)),
-          Text('${_walletMoney(amount)} تومان', style: style),
+          const SizedBox(width: AppMetrics.space2),
+          Flexible(
+            child: Text(
+              '${_walletMoney(amount)} تومان',
+              textAlign: TextAlign.end,
+              style: style,
+            ),
+          ),
         ],
       ),
     );
@@ -1762,20 +1803,15 @@ class _WalletCard extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          auth.walletLoaded
-                              ? _walletMoney(auth.walletExactBalance)
-                              : '— — —',
-                          key: const ValueKey<String>('account-wallet-balance'),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                              ),
-                        ),
+                      Text(
+                        auth.walletLoaded
+                            ? _walletMoney(auth.walletExactBalance)
+                            : '— — —',
+                        key: const ValueKey<String>('account-wallet-balance'),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
                       Text(

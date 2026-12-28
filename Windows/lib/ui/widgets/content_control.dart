@@ -244,14 +244,16 @@ class _ContentControlCardState extends State<ContentControlCard> {
                   fontWeight: FontWeight.w800,
                 ),
           ),
-          content: Text(
-            Fa.num(
-              'آیا مطمئن هستید تمام $count دامنه سفارشی حذف شوند؟ '
-              'این تغییر بلافاصله با ربات تلگرام و اتصال فعال همگام می شود.',
+          content: SingleChildScrollView(
+            child: Text(
+              Fa.num(
+                'آیا مطمئن هستید تمام $count دامنه سفارشی حذف شوند؟ '
+                'این تغییر بلافاصله با ربات تلگرام و اتصال فعال همگام می شود.',
+              ),
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
             ),
-            style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                  color: colors.textSecondary,
-                ),
           ),
           actions: <Widget>[
             TextButton(
@@ -353,17 +355,19 @@ class _ContentControlCardState extends State<ContentControlCard> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Pill(
+                Flexible(
+                  child: Pill(
                   label: _statusBadgeLabel(
                     filter,
                     activeCatCount,
                     activeDomCount,
                   ),
                   color: active ? colors.success : colors.textSecondary,
-                  icon: active
-                      ? Icons.verified_user_rounded
-                      : Icons.shield_outlined,
-                  dense: true,
+                    icon: active
+                        ? Icons.verified_user_rounded
+                        : Icons.shield_outlined,
+                    dense: true,
+                  ),
                 ),
                 const SizedBox(width: AppMetrics.space2),
                 Switch.adaptive(
@@ -393,8 +397,12 @@ class _ContentControlCardState extends State<ContentControlCard> {
           const Divider(height: AppMetrics.space5),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
+              final double scale = MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 2.0)
+                  .toDouble();
               final bool twoCols =
-                  constraints.maxWidth >= AppMetrics.breakpointCompact;
+                  constraints.maxWidth / scale >= AppMetrics.breakpointCompact;
               final List<Widget> rows = <Widget>[];
               if (twoCols) {
                 for (int i = 0; i < entries.length; i += 2) {
@@ -500,8 +508,8 @@ class _ContentControlCardState extends State<ContentControlCard> {
               ),
               if (editableCustomDomains.length > 1) ...<Widget>[
                 const SizedBox(width: AppMetrics.space2),
-                SizedBox(
-                  height: AppMetrics.controlHeightSmall,
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                   child: TextButton.icon(
                     key: const ValueKey<String>('content-filter-clear-domains'),
                     onPressed: !canEdit
@@ -568,8 +576,8 @@ class _ContentControlCardState extends State<ContentControlCard> {
                 ),
               ),
               const SizedBox(width: AppMetrics.space2),
-              SizedBox(
-                height: AppMetrics.controlHeight,
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: AppMetrics.controlHeight),
                 child: FilledButton.icon(
                   key: const ValueKey<String>('content-filter-add-domain'),
                   onPressed: !canEdit
@@ -792,7 +800,7 @@ class _CustomDomainChip extends StatelessWidget {
                 customBorder: const CircleBorder(),
                 onTap: enabled ? withUiClick(context, onDelete) : null,
                 child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
+                  padding: const EdgeInsets.all(AppMetrics.space3),
                   child: Icon(
                     Icons.close_rounded,
                     size: AppMetrics.iconSm,

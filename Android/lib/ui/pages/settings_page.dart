@@ -253,9 +253,17 @@ class _SettingsPageState extends State<SettingsPage>
           autofocus: true,
           child: Padding(
             padding: AppMetrics.responsivePagePadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double scale = MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 2.0)
+                    .toDouble();
+                final bool compactHeight = constraints.maxHeight < 560 * scale;
+                final Widget headerBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
                 PageHeader(
                   title: active.title,
                   eyebrow: 'بخش تنظیمات',
@@ -275,6 +283,17 @@ class _SettingsPageState extends State<SettingsPage>
                   ],
                 ),
                 const SizedBox(height: AppMetrics.space4),
+                  ],
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (compactHeight)
+                      Flexible(
+                        child: SingleChildScrollView(child: headerBlock),
+                      )
+                    else
+                      headerBlock,
                 Expanded(
                   child: SingleChildScrollView(
                     key: ValueKey<String>('settings-detail-${active.name}'),
@@ -290,7 +309,9 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   ),
                 ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -593,8 +614,10 @@ class _SettingsPageState extends State<SettingsPage>
               spacing: AppMetrics.space2,
               runSpacing: AppMetrics.space2,
               children: <Widget>[
-                SizedBox(
-                  height: AppMetrics.controlHeightSmall,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTouchTarget,
+                  ),
                   child: OutlinedButton.icon(
                     icon: const Icon(
                       Icons.settings_backup_restore_rounded,
@@ -607,8 +630,10 @@ class _SettingsPageState extends State<SettingsPage>
                     }),
                   ),
                 ),
-                SizedBox(
-                  height: AppMetrics.controlHeightSmall,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTouchTarget,
+                  ),
                   child: OutlinedButton.icon(
                     icon: const Icon(
                       Icons.vpn_lock_rounded,
@@ -763,6 +788,7 @@ class _SettingsPageState extends State<SettingsPage>
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
+          scrollable: true,
           title: Row(
             children: <Widget>[
               Icon(Icons.shield_rounded, color: colors.info, size: AppMetrics.iconMd),
@@ -920,8 +946,10 @@ class _SettingsPageState extends State<SettingsPage>
                     runSpacing: AppMetrics.space2,
                     children: <Widget>[
                       if (!trusted)
-                        SizedBox(
-                          height: AppMetrics.controlHeightSmall,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppMetrics.minTouchTarget,
+                          ),
                           child: FilledButton.icon(
                             icon: _httpsCaBusy
                                 ? const SizedBox(
@@ -944,8 +972,10 @@ class _SettingsPageState extends State<SettingsPage>
                                   ),
                           ),
                         ),
-                      SizedBox(
-                        height: AppMetrics.controlHeightSmall,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppMetrics.minTouchTarget,
+                        ),
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.refresh_rounded, size: AppMetrics.iconSm),
                           label: const Text('بررسی وضعیت'),
@@ -1287,8 +1317,10 @@ class _SettingsPageState extends State<SettingsPage>
           title: 'اشتراک گذاری اتصال در شبکه محلی',
           subtitle:
               'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
-          trailing: SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          trailing: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppMetrics.minTouchTarget,
+            ),
             child: OutlinedButton.icon(
               icon: const Icon(
                 Icons.qr_code_2_rounded,
@@ -1497,10 +1529,10 @@ class _CategoryNavTile extends StatelessWidget {
           horizontal: AppMetrics.space5,
           vertical: AppMetrics.space4,
         ),
-        child: Builder(
-          builder: (BuildContext ctx) {
+        child: LayoutBuilder(
+          builder: (BuildContext ctx, BoxConstraints constraints) {
             final double textScale = MediaQuery.textScalerOf(ctx).scale(1).clamp(1.0, 2.0).toDouble();
-            final bool stackBadge = badge != null && MediaQuery.sizeOf(ctx).width / textScale < 360;
+            final bool stackBadge = badge != null && constraints.maxWidth / textScale < 360;
             final Widget? badgeWidget = badge == null
                 ? null
                 : Pill(
@@ -1590,7 +1622,11 @@ class _EditableValueRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
-      child: Padding(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppMetrics.minTouchTarget,
+        ),
+        child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppMetrics.space2,
           vertical: AppMetrics.space2,
@@ -1610,7 +1646,6 @@ class _EditableValueRow extends StatelessWidget {
             ),
             const SizedBox(width: AppMetrics.space2),
             Flexible(
-              flex: 0,
               child: Text(
                 Fa.num(value),
                 textDirection: ltrValue ? TextDirection.ltr : null,
@@ -1627,6 +1662,7 @@ class _EditableValueRow extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1679,6 +1715,7 @@ class _ValueInputDialogState extends State<_ValueInputDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXl),

@@ -297,8 +297,8 @@ class _FeatureCard extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: AppMetrics.space4),
-          SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
             child: OutlinedButton.icon(
               icon: Icon(actionIcon, size: AppMetrics.iconSm),
               label: Text(actionLabel),
@@ -347,9 +347,12 @@ class _AppRouteDialogState extends State<AppRouteDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('قانون برنامه'),
-        content: SizedBox(
-          width: AppMetrics.dialogMaxWidth,
-          child: Column(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppMetrics.dialogMaxWidth,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -402,6 +405,7 @@ class _AppRouteDialogState extends State<AppRouteDialog> {
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ],
+            ),
           ),
         ),
         actions: <Widget>[
@@ -486,10 +490,15 @@ class _InstalledAppsPickerDialogState
 
     return AlertDialog(
       title: const Text('انتخاب برنامه نصب شده یا در حال اجرا'),
-      content: SizedBox(
-        width: AppMetrics.dialogMaxWidth,
-        height: AppMetrics.controlMaxWidth,
-        child: Column(
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: AppMetrics.dialogMaxWidth,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        ),
+        child: SizedBox(
+          width: AppMetrics.dialogMaxWidth,
+          height: AppMetrics.controlMaxWidth,
+          child: Column(
           children: <Widget>[
             TextField(
               key: const ValueKey<String>('installed-apps-search'),
@@ -590,6 +599,7 @@ class _InstalledAppsPickerDialogState
                         ),
             ),
           ],
+          ),
         ),
       ),
       actions: <Widget>[

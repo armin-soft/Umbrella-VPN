@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -222,13 +223,32 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       );
                     }
-                    return Row(
+                    // SafeArea for side/bottom insets plus a content cap
+                    // so the columns do not stretch on ultrawide screens.
+                    return SafeArea(
+                      top: false,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: AppMetrics.maxContentWidth,
+                            maxHeight: constraints.maxHeight,
+                          ),
+                          child: Row(
                   children: <Widget>[
                     Expanded(
                       flex: 5,
-                      child: SingleChildScrollView(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) =>
+                            SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space10, vertical: AppMetrics.space9),
-                        child: Column(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(
+                              0,
+                              box.maxHeight - AppMetrics.space9 * 2,
+                            ),
+                          ),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
@@ -282,7 +302,9 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                             ),
                           ],
+                          ),
                         ),
+                            ),
                       ),
                     ),
                     Expanded(
@@ -298,7 +320,10 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
-                );
+                          ),
+                        ),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -564,7 +589,23 @@ class _LoginPageState extends State<LoginPage> {
               ),
         ),
         const SizedBox(height: AppMetrics.space5),
-        AutofillGroup(
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            // Six digits plus letter spacing must fit the real field
+            // width at the current text scale; shrink both together.
+            final double scale = MediaQuery.textScalerOf(context)
+                .scale(1)
+                .clamp(1.0, 2.0)
+                .toDouble();
+            final double otpFontSize = math.min(
+              AppMetrics.fontDisplay,
+              (box.maxWidth / (6 * scale)) * 1.35,
+            );
+            final double otpLetterSpacing = math.min(
+              AppMetrics.space4,
+              box.maxWidth / 24 / scale,
+            );
+            return AutofillGroup(
           child: TextField(
             controller: _code,
             focusNode: _codeFocus,
@@ -577,9 +618,9 @@ class _LoginPageState extends State<LoginPage> {
               const PersianDigitsFormatter(),
               LengthLimitingTextInputFormatter(6),
             ],
-            style: const TextStyle(
-              fontSize: AppMetrics.fontDisplay,
-              letterSpacing: 16,
+            style: TextStyle(
+              fontSize: otpFontSize,
+              letterSpacing: otpLetterSpacing,
               fontWeight: FontWeight.w900,
               fontFamily: AppTheme.fontFamily,
             ),
@@ -587,6 +628,8 @@ class _LoginPageState extends State<LoginPage> {
             onChanged: (String value) => _onCodeChanged(value, auth),
             onSubmitted: (String value) => auth.verifyCode(value),
           ),
+            );
+          },
         ),
         if (_smsHint.isNotEmpty) ...<Widget>[
           const SizedBox(height: AppMetrics.space2),

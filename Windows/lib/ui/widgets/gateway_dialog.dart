@@ -16,7 +16,8 @@ Future<void> showGatewayDialog(BuildContext context) async {
     builder: (BuildContext dialogContext) {
       return AlertDialog(
         title: Text(Fa.num('نشانی درگاه برنامه')),
-        content: Column(
+        content: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -32,6 +33,7 @@ Future<void> showGatewayDialog(BuildContext context) async {
               decoration: const InputDecoration(hintText: 'نشانی درگاه ربات'),
             ),
           ],
+          ),
         ),
         actions: <Widget>[
           TextButton(

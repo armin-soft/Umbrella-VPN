@@ -25,20 +25,27 @@ class ToastOverlay extends StatelessWidget {
         final List<ToastMessage> items = controller.items;
         return Positioned(
           top: AppMetrics.space4,
-          left: 0,
-          right: 0,
+          left: AppMetrics.space4,
+          right: AppMetrics.space4,
           child: IgnorePointer(
             ignoring: items.isEmpty,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (final ToastMessage item in items)
-                  _ToastCard(
-                    key: ValueKey<int>(item.id),
-                    message: item,
-                    onClose: () => controller.dismiss(item.id),
-                  ),
-              ],
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final ToastMessage item in items)
+                      _ToastCard(
+                        key: ValueKey<int>(item.id),
+                        message: item,
+                        onClose: () => controller.dismiss(item.id),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -205,6 +212,10 @@ class TitleBar extends StatelessWidget {
     final Color tone =
         current == null ? colors.primary : VpnVisuals.color(context, current);
 
+    final double windowWidth = MediaQuery.sizeOf(context).width;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool showAppName = windowWidth >= AppMetrics.breakpointCompact &&
+        !(textScale > 1.5 && windowWidth < AppMetrics.breakpointColumns);
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(
@@ -239,16 +250,13 @@ class TitleBar extends StatelessWidget {
                           ),
                           const SizedBox(width: AppMetrics.space2),
                           Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                Fa.num(current == VpnStatus.connected
-                                    ? OccasionService.instance.connectedTitleBar(current.label)
-                                    : current.label),
-                                maxLines: 1,
-                                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: tone),
-                              ),
+                            child: Text(
+                              Fa.num(current == VpnStatus.connected
+                                  ? OccasionService.instance.connectedTitleBar(current.label)
+                                  : current.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: tone),
                             ),
                           ),
                         ],
@@ -316,8 +324,10 @@ class TitleBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppMetrics.space2),
-                  Text(Fa.num(AppConfig.appName), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary)),
+                  if (showAppName) ...<Widget>[
+                    const SizedBox(width: AppMetrics.space2),
+                    Text(Fa.num(AppConfig.appName), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary)),
+                  ],
                 ],
               ),
             ),
@@ -396,7 +406,13 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Container(
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppMetrics.controlHeightSmall,
+                  minHeight: AppMetrics.controlHeightSmall,
+                ),
+                child: Center(
+                  child: Container(
                 width: AppMetrics.iconButton,
                 height: AppMetrics.iconButton,
                 decoration: BoxDecoration(
@@ -412,6 +428,8 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                       : widget.icon,
                   size: AppMetrics.iconSm,
                   color: hasBadge ? colors.primary : colors.textSecondary,
+                ),
+                  ),
                 ),
               ),
               if (hasBadge)
@@ -665,7 +683,7 @@ class SideNav extends StatelessWidget {
                             customBorder: const CircleBorder(),
                             onTap: withUiClick(context, onStatusTap),
                             child: Padding(
-                              padding: const EdgeInsets.all(AppMetrics.space2),
+                              padding: const EdgeInsets.all(AppMetrics.space4),
                               child: Container(
                                 width: AppMetrics.space3,
                                 height: AppMetrics.space3,
@@ -679,12 +697,14 @@ class SideNav extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppMetrics.space3),
-                    if (compact)
+                    if (compact &&
+                        MediaQuery.textScalerOf(context).scale(1) <= 1.3)
                       Center(
                         child: Tooltip(
                           message: Fa.num(AppConfig.versionLabel),
                           child: Text(
                             Fa.num(AppConfig.versionLabel),
+                            textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall

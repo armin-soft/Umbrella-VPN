@@ -31,7 +31,14 @@ class ToastOverlay extends StatelessWidget {
             bottom: false,
             child: IgnorePointer(
               ignoring: items.isEmpty,
-              child: Column(
+              // Several long toasts at a large text scale must scroll
+              // inside a viewport-relative cap instead of overflowing.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   for (final ToastMessage item in items)
@@ -40,7 +47,9 @@ class ToastOverlay extends StatelessWidget {
                       message: item,
                       onClose: () => controller.dismiss(item.id),
                     ),
-                ],
+                  ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -215,8 +224,11 @@ class TitleBar extends StatelessWidget {
       ),
       child: SafeArea(
         bottom: false,
-        child: SizedBox(
-          height: landscapePhone ? 44 : 52,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                landscapePhone ? AppMetrics.minTouchTarget : AppMetrics.controlHeight,
+          ),
           child: Row(
             children: <Widget>[
               Flexible(
@@ -251,18 +263,16 @@ class TitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            Fa.num(AppConfig.appName),
-                            maxLines: 1,
-                            style:
-                                Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: colors.textPrimary,
-                                    ),
-                          ),
+                        child: Text(
+                          Fa.num(AppConfig.appName),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.textPrimary,
+                                  ),
                         ),
                       ),
                     ],
@@ -311,22 +321,21 @@ class TitleBar extends StatelessWidget {
                                 ),
                                 const SizedBox(width: AppMetrics.space2),
                                 Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      Fa.num(current == VpnStatus.connected
-                                    ? OccasionService.instance.connectedTitleBar(current.label)
-                                    : current.label),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            color: tone,
-                                          ),
-                                    ),
+                                  child: Text(
+                                    Fa.num(current == VpnStatus.connected
+                                        ? OccasionService.instance
+                                            .connectedTitleBar(current.label)
+                                        : current.label),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          color: tone,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -437,9 +446,12 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Container(
-                width: AppMetrics.iconButton,
-                height: AppMetrics.iconButton,
+              SizedBox.square(
+                dimension: AppMetrics.minTouchTarget,
+                child: Center(
+                  child: Container(
+                    width: AppMetrics.iconButton,
+                    height: AppMetrics.iconButton,
                 decoration: BoxDecoration(
                   color: _hover ? colors.surfaceHigh : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
@@ -447,18 +459,21 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                     color: _hover ? colors.border : Colors.transparent,
                   ),
                 ),
-                child: Icon(
-                  hasBadge
-                      ? (widget.filledIcon ?? widget.icon)
-                      : widget.icon,
-                  size: AppMetrics.iconSm,
-                  color: hasBadge ? colors.primary : colors.textSecondary,
+                    child: Icon(
+                      hasBadge
+                          ? (widget.filledIcon ?? widget.icon)
+                          : widget.icon,
+                      size: AppMetrics.iconSm,
+                      color:
+                          hasBadge ? colors.primary : colors.textSecondary,
+                    ),
+                  ),
                 ),
               ),
               if (hasBadge)
                 Positioned(
-                  top: -1,
-                  right: -1,
+                  top: AppMetrics.space1,
+                  right: AppMetrics.space1,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppMetrics.space1,
@@ -660,14 +675,16 @@ class SideNav extends StatelessWidget {
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: withUiClick(context, onStatusTap),
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppMetrics.space2),
-                              child: Container(
+                            child: SizedBox.square(
+                              dimension: AppMetrics.minTouchTarget,
+                              child: Center(
+                                child: Container(
                                 width: AppMetrics.space3,
                                 height: AppMetrics.space3,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: statusTone,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: statusTone,
+                                  ),
                                 ),
                               ),
                             ),

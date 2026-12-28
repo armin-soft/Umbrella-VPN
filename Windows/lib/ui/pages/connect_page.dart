@@ -96,7 +96,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
                   ),
                   content: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
+                    constraints: const BoxConstraints(maxWidth: AppMetrics.qrDialogWidth),
                     child: SingleChildScrollView(
                       child: _UpdateBanner(updates: updates, info: info),
                     ),
@@ -379,22 +379,23 @@ class _ConnectPageState extends State<ConnectPage> {
                               ],
                             ),
                           ),
-                          if (subs.needsLogin) ...<Widget>[
-                            const SizedBox(width: AppMetrics.space2),
-                            Pill(
-                              label: 'برای اشتراک وارد شو',
-                              icon: Icons.login_rounded,
-                              color: colors.warning,
+                          const SizedBox(width: AppMetrics.space2),
+                          Flexible(
+                            child: Wrap(
+                              spacing: AppMetrics.space2,
+                              runSpacing: AppMetrics.space2,
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: <Widget>[
+                                if (subs.needsLogin)
+                                  Pill(
+                                    label: 'برای اشتراک وارد شو',
+                                    icon: Icons.login_rounded,
+                                    color: colors.warning,
+                                  ),
+                                const SecurityStatusBadge(),
+                              ],
                             ),
-                            const SizedBox(width: AppMetrics.space2),
-                          ] else
-                            const SizedBox(width: AppMetrics.space2),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              const SecurityStatusBadge(),
-                            ],
                           ),
                         ],
                       ),
@@ -531,9 +532,14 @@ class _ConnectPageState extends State<ConnectPage> {
                           ),
                         ],
                         const SizedBox(height: AppMetrics.space5),
-                        SizedBox(
-                          width: AppMetrics.controlMaxWidth,
-                          child: status.busy
+                        Align(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppMetrics.controlMaxWidth,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: status.busy
                               ? GradientButton(
                                   label: status == VpnStatus.disconnecting
                                       ? 'در حال لغو...'
@@ -556,6 +562,8 @@ class _ConnectPageState extends State<ConnectPage> {
                                   onPressed: () =>
                                       _toggleConnection(vpn, subs, toasts),
                                 ),
+                            ),
+                          ),
                         ),
                         if (!account.canConnect)
                           Padding(
@@ -574,15 +582,22 @@ class _ConnectPageState extends State<ConnectPage> {
                           ),
                         const SizedBox(height: AppMetrics.space3),
 
-                        SizedBox(
-                          width: AppMetrics.controlMaxWidth,
-                          child: OutlinedButton.icon(
+                        Align(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppMetrics.controlMaxWidth,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
                             key: const ValueKey<String>(
                               'connection-settings-button',
                             ),
                             onPressed: withUiClick(context, _openConnectionSettings),
                             icon: const Icon(Icons.tune_rounded),
                             label: const Text('تنظیمات اتصال'),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -664,7 +679,12 @@ class _ConnectionStats extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool narrow = constraints.maxWidth < AppMetrics.breakpointGrid;
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        final bool narrow =
+            constraints.maxWidth / scale < AppMetrics.breakpointGrid;
         const double gap = AppMetrics.space3;
         final double tileWidth = narrow
             ? (constraints.maxWidth - gap) / 2
@@ -739,17 +759,12 @@ class _ConnectionStatTile extends StatelessWidget {
                       ?.copyWith(color: colors.textSecondary),
                 ),
                 const SizedBox(height: AppMetrics.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    Fa.num(value),
-                    maxLines: 1,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
+                Text(
+                  Fa.num(value),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -779,12 +794,15 @@ class _PingLine extends StatelessWidget {
       children: <Widget>[
         Icon(Icons.speed_rounded, size: AppMetrics.iconSm, color: tone),
         const SizedBox(width: AppMetrics.space2),
-        Text(
-          Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: tone,
-                fontWeight: FontWeight.w800,
-              ),
+        Flexible(
+          child: Text(
+            Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: tone,
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
         ),
       ],
     );

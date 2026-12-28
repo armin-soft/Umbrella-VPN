@@ -549,6 +549,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final Size viewport = MediaQuery.sizeOf(context);
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
     final bool compact = viewport.width < AppMetrics.breakpointPhone && !landscapePhone;
+    final double textScale =
+        MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+    // While the keyboard is open the bottom bar only steals form space.
+    final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     final Widget pageStack = Center(
       child: ConstrainedBox(
@@ -644,7 +648,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ],
         ),
-        bottomNavigationBar: compact
+        bottomNavigationBar: compact && !keyboardOpen
             ? Container(
                 decoration: BoxDecoration(
                   color: colors.backgroundAlt,
@@ -673,7 +677,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                     ),
                     child: NavigationBar(
-                    height: 64,
+                    // Grow with the label text scale so labels are not
+                    // clipped at large accessibility sizes.
+                    height: AppMetrics.space10 +
+                        AppMetrics.space4 +
+                        (textScale - 1) * AppMetrics.space4,
                     selectedIndex: _mobileNavIndex(),
                     backgroundColor: colors.backgroundAlt,
                     indicatorColor: colors.primary.withValues(alpha: 0.16),
@@ -1205,7 +1213,14 @@ class _FilterChip extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
-      child: Container(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppMetrics.minTouchTarget,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppMetrics.space3,
           vertical: AppMetrics.space2,
@@ -1242,6 +1257,8 @@ class _FilterChip extends StatelessWidget {
                   ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

@@ -191,8 +191,12 @@ LRESULT Win32Window::MessageHandler(HWND window, UINT const message,
     }
     case WM_GETMINMAXINFO: {
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
-      info->ptMinTrackSize.x = 1080;
-      info->ptMinTrackSize.y = 700;
+      // Physical floor only; the logical minimum (800x480, fitted to the
+      // work area) is set from Dart via window_manager, which applies DPI
+      // scaling. A larger physical floor here would block split-screen and
+      // narrow windows at 100% DPI.
+      info->ptMinTrackSize.x = 800;
+      info->ptMinTrackSize.y = 480;
       return 0;
     }
   }

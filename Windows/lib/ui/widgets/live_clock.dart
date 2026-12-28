@@ -69,14 +69,9 @@ class _LiveLineState extends State<_LiveLine> {
   Widget build(BuildContext context) {
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(
-          Fa.num(Fa.fullDateTime(_now)),
-          maxLines: 1,
-          style: widget.style,
-        ),
+      child: Text(
+        Fa.num(Fa.fullDateTime(_now)),
+        style: widget.style,
       ),
     );
   }

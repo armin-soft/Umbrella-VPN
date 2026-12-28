@@ -464,8 +464,8 @@ class _DevicePageState extends State<DevicePage> {
             valueColor: device.elevated ? colors.success : colors.warning,
           ),
           const SizedBox(height: AppMetrics.space4),
-          SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
             child: OutlinedButton.icon(
               icon: const Icon(
                 Icons.copy_all_rounded,
@@ -487,9 +487,17 @@ class _DevicePageState extends State<DevicePage> {
 
     return DefaultTabController(
       length: _DeviceSection.values.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          final bool compactHeight = constraints.maxHeight < 500 * scale;
+          final Widget heading = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
           Padding(
             padding: AppMetrics.pagePadding,
             child: PageHeader(
@@ -584,6 +592,15 @@ class _DevicePageState extends State<DevicePage> {
               },
             ),
           ),
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (compactHeight)
+                Flexible(child: SingleChildScrollView(child: heading))
+              else
+                heading,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(
@@ -624,7 +641,9 @@ class _DevicePageState extends State<DevicePage> {
               ),
             ),
           ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -695,12 +714,26 @@ class _MemoryAndStorageCard extends StatelessWidget {
                         valueColor: AlwaysStoppedAnimation<Color>(ramTone),
                       ),
                     ),
-                    Text(
-                      hasRam ? '${Fa.decimal(ramPct, fraction: 0)}٪' : '—',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: ramTone,
-                            fontWeight: FontWeight.w900,
-                          ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppMetrics.space2,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          hasRam
+                              ? '${Fa.decimal(ramPct, fraction: 0)}٪'
+                              : '—',
+                          maxLines: 1,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(
+                                color: ramTone,
+                                fontWeight: FontWeight.w900,
+                              ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

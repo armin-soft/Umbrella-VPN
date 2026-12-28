@@ -421,10 +421,7 @@ class _ConnectPageState extends State<ConnectPage> {
                       constraints: BoxConstraints(
                         maxWidth: innerWidth * 0.44,
                       ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: SecurityStatusBadge(dense: phoneSized),
-                      ),
+                      child: SecurityStatusBadge(dense: phoneSized),
                     ),
                   ],
                 ],
@@ -625,8 +622,9 @@ class _ConnectPageState extends State<ConnectPage> {
               SizedBox(height: gapAfterPrimary),
               SizedBox(
                 width: AppMetrics.controlMaxWidth,
-                height: secondaryHeight,
-                child: OutlinedButton.icon(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: secondaryHeight),
+                  child: OutlinedButton.icon(
                   key: const ValueKey<String>(
                     'connection-settings-button',
                   ),
@@ -654,6 +652,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     color: colors.primary,
                   ),
                   label: const Text('تنظیمات اتصال'),
+                  ),
                 ),
               ),
             ],
@@ -700,10 +699,11 @@ class _ConnectPageState extends State<ConnectPage> {
                           children: <Widget>[
                             Expanded(
                               flex: 4,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Column(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: cH),
+                                  child: Center(
+                                    child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: <Widget>[
                                       buildOrbWidget(sideOrb),
@@ -713,6 +713,7 @@ class _ConnectPageState extends State<ConnectPage> {
                                         child: buildStatusTexts(dense: false),
                                       ),
                                     ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -720,16 +721,18 @@ class _ConnectPageState extends State<ConnectPage> {
                             const SizedBox(width: AppMetrics.space4),
                             Expanded(
                               flex: 5,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: SizedBox(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: cH),
+                                  child: Center(
+                                    child: SizedBox(
                                     width: (cW * 0.54)
                                         .clamp(220.0, AppMetrics.controlMaxWidth),
                                     child: buildControls(
                                       buttonHeight: AppMetrics.controlHeightSmall,
                                       secondaryHeight: AppMetrics.controlHeightSmall,
                                       gapAfterPrimary: AppMetrics.space2,
+                                    ),
                                     ),
                                   ),
                                 ),
@@ -801,11 +804,14 @@ class _ConnectPageState extends State<ConnectPage> {
                           .clamp(126.0, maxOrb)
                           .clamp(126.0, (cW - 12).clamp(126.0, 330.0));
 
-                      return Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.center,
-                          child: SizedBox(
+                      // Scroll instead of scaling down: at short heights or
+                      // large text the orb, status and buttons keep their
+                      // real size and stay reachable.
+                      return SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: cH),
+                          child: Center(
+                            child: SizedBox(
                             width: cW,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -820,6 +826,7 @@ class _ConnectPageState extends State<ConnectPage> {
                                   gapAfterPrimary: gapPrimary,
                                 ),
                               ],
+                            ),
                             ),
                           ),
                         ),
@@ -916,7 +923,11 @@ class _ConnectionStats extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool narrow = constraints.maxWidth < 540;
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        final bool narrow = constraints.maxWidth / scale < 540;
         final double gap = dense ? AppMetrics.space2 : AppMetrics.space3;
         final double tileWidth = narrow
             ? (constraints.maxWidth - gap) / 2
@@ -1010,17 +1021,13 @@ class _ConnectionStatTile extends StatelessWidget {
                       ),
                 ),
                 SizedBox(height: dense || compact ? 1 : AppMetrics.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    Fa.num(value),
-                    maxLines: 1,
-                    style: (dense
-                            ? Theme.of(context).textTheme.labelMedium
-                            : Theme.of(context).textTheme.titleSmall)
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
+                Text(
+                  Fa.num(value),
+                  softWrap: true,
+                  style: (dense
+                          ? Theme.of(context).textTheme.labelMedium
+                          : Theme.of(context).textTheme.titleSmall)
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -1051,12 +1058,16 @@ class _PingLine extends StatelessWidget {
       children: <Widget>[
         Icon(Icons.speed_rounded, size: AppMetrics.iconSm, color: tone),
         const SizedBox(width: AppMetrics.space2),
-        Text(
-          Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: tone,
-                fontWeight: FontWeight.w800,
-              ),
+        Flexible(
+          child: Text(
+            Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
+            textAlign: TextAlign.center,
+            softWrap: true,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: tone,
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
         ),
       ],
     );
@@ -1155,7 +1166,7 @@ class _UpdateBanner extends StatelessWidget {
         ? OutlinedButton(
             key: const ValueKey<String>('connect-update-action-button'),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
               ),
@@ -1168,7 +1179,7 @@ class _UpdateBanner extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: accent,
               foregroundColor: colors.onPrimary,
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
               textStyle: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: AppMetrics.fontButton,
@@ -1196,7 +1207,7 @@ class _UpdateBanner extends StatelessWidget {
         ? TextButton(
             key: const ValueKey<String>('connect-update-dismiss-button'),
             style: TextButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
+              minimumSize: const Size.fromHeight(AppMetrics.minTouchTarget),
               foregroundColor: colors.textSecondary,
             ),
             onPressed: withUiClick(context, updates.dismissBanner),

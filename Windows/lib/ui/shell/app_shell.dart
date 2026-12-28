@@ -792,7 +792,10 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   ),
                   const SizedBox(height: AppMetrics.space3),
 
-                  Row(
+                  Wrap(
+                    spacing: AppMetrics.space2,
+                    runSpacing: AppMetrics.space2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       _FilterChip(
                         icon: Icons.inbox_rounded,
@@ -801,7 +804,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                         selected: !_unreadOnly,
                         onTap: () => setState(() => _unreadOnly = false),
                       ),
-                      const SizedBox(width: AppMetrics.space2),
                       _FilterChip(
                         icon: Icons.mark_email_unread_rounded,
                         label: 'خوانده نشده',
@@ -809,9 +811,14 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                         selected: _unreadOnly,
                         onTap: () => setState(() => _unreadOnly = true),
                       ),
-                      const Spacer(),
                       if (unread > 0)
                         TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(
+                              0,
+                              AppMetrics.controlHeightSmall,
+                            ),
+                          ),
                           onPressed: withUiClick(
                             context,
                             widget.auth.markNotificationsRead,
@@ -906,19 +913,22 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                               const SizedBox(
                                                 width: AppMetrics.space2,
                                               ),
-                                              Text(
-                                                Fa.num(
-                                                  Fa.relative(item.sentAt),
+                                              Flexible(
+                                                child: Text(
+                                                  Fa.num(
+                                                    Fa.relative(item.sentAt),
+                                                  ),
+                                                  textAlign: TextAlign.end,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: colors
+                                                            .textSecondary,
+                                                        fontSize: AppMetrics
+                                                            .fontMicro,
+                                                      ),
                                                 ),
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .labelSmall
-                                                    ?.copyWith(
-                                                      color:
-                                                          colors.textSecondary,
-                                                      fontSize:
-                                                          AppMetrics.fontMicro,
-                                                    ),
                                               ),
                                             ],
                                           ),
@@ -1030,6 +1040,10 @@ class _FilterChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
       child: Container(
+        constraints: const BoxConstraints(
+          minHeight: AppMetrics.controlHeightSmall,
+        ),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(
           horizontal: AppMetrics.space3,
           vertical: AppMetrics.space2,

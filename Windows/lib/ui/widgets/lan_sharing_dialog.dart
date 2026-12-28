@@ -174,9 +174,11 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
           colors: colors,
         ),
         const SizedBox(height: AppMetrics.space3),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppMetrics.space1,
+          runSpacing: AppMetrics.space1,
           children: <Widget>[
             Icon(
               Icons.lan_rounded,
@@ -205,8 +207,8 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppMetrics.space2,
-                    vertical: AppMetrics.space1,
+                    horizontal: AppMetrics.space3,
+                    vertical: AppMetrics.space3,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -343,7 +345,11 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                   ],
                 ),
               const SizedBox(height: AppMetrics.space3),
-              Row(
+              Wrap(
+                spacing: AppMetrics.space2,
+                runSpacing: AppMetrics.space2,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   if (hasValidLink && fullLink != null && tgLink != null)
                     _CopyLinkMenuButton(
@@ -352,8 +358,13 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                       fullLink: fullLink,
                       onSelect: (String value) => _copyValue('link', value),
                     ),
-                  const Spacer(),
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(
+                        0,
+                        AppMetrics.controlHeightSmall,
+                      ),
+                    ),
                     onPressed: withUiClick(context, () => Navigator.of(context).pop()),
                     icon: Icon(
                       Icons.check_rounded,
@@ -442,18 +453,13 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                       ],
                     ),
                     const SizedBox(height: AppMetrics.space1),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        hostValue,
-                        textDirection: TextDirection.ltr,
-                        maxLines: 1,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: colors.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
+                    Text(
+                      hostValue,
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                   ],
                 ),
@@ -514,21 +520,16 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                             ],
                           ),
                           const SizedBox(height: AppMetrics.space1),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              Fa.num('$portValue'),
-                              textDirection: TextDirection.ltr,
-                              maxLines: 1,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(
-                                    color: colors.textPrimary,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
+                          Text(
+                            Fa.num('$portValue'),
+                            textDirection: TextDirection.ltr,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
                         ],
                       ),
@@ -538,7 +539,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                           BorderRadius.circular(AppMetrics.radiusPill),
                       onTap: withUiClick(context, onEditPort),
                       child: Padding(
-                        padding: const EdgeInsets.all(AppMetrics.space1),
+                        padding: const EdgeInsets.all(AppMetrics.space3),
                         child: Icon(
                           Icons.edit_rounded,
                           size: AppMetrics.iconSm,
@@ -590,8 +591,8 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
               onTap: withUiClick(context, onSetQuickPassword),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppMetrics.space2,
-                  vertical: AppMetrics.space1,
+                  horizontal: AppMetrics.space3,
+                  vertical: AppMetrics.space3,
                 ),
                 child: Text(
                   'گذاشتن رمز',
@@ -677,7 +678,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                   () => setState(() => _showPassword = !_showPassword),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
+                  padding: const EdgeInsets.all(AppMetrics.space3),
                   child: Icon(
                     _showPassword
                         ? Icons.visibility_off_rounded
@@ -692,7 +693,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                 borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
                 onTap: withUiClick(context, onEditPassword),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
+                  padding: const EdgeInsets.all(AppMetrics.space3),
                   child: Icon(
                     Icons.edit_rounded,
                     size: AppMetrics.iconSm,
@@ -935,7 +936,7 @@ class _CopyLinkMenuButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppMetrics.space3,
-                vertical: AppMetrics.space2,
+                vertical: AppMetrics.space3,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1091,7 +1092,8 @@ class _PasswordEditorDialogState extends State<_PasswordEditorDialog> {
         side: BorderSide(color: colors.border),
       ),
       title: const Text('رمز پروکسی'),
-      content: Column(
+      content: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1139,6 +1141,7 @@ class _PasswordEditorDialogState extends State<_PasswordEditorDialog> {
             ],
           ),
         ],
+        ),
       ),
       actions: <Widget>[
         TextButton(

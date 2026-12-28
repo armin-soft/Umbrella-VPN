@@ -56,14 +56,16 @@ class OperatorBadge extends StatelessWidget {
         mark,
         if (!compact) ...<Widget>[
           const SizedBox(width: AppMetrics.space2),
-          Text(
-            Fa.num(operator.label),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: operator == MobileOperator.unknown
-                      ? colors.textSecondary
-                      : colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+          Flexible(
+            child: Text(
+              Fa.num(operator.label),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: operator == MobileOperator.unknown
+                        ? colors.textSecondary
+                        : colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
         ],
       ],
@@ -246,7 +248,8 @@ class BrandMark extends StatelessWidget {
         ),
         if (showTitle) ...<Widget>[
           const SizedBox(width: AppMetrics.space3),
-          Column(
+          Flexible(
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -263,6 +266,7 @@ class BrandMark extends StatelessWidget {
                     ),
               ),
             ],
+            ),
           ),
         ],
       ],

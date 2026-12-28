@@ -15,6 +15,7 @@ Future<void> showGatewayDialog(BuildContext context) async {
     context: context,
     builder: (BuildContext dialogContext) {
       return AlertDialog(
+        scrollable: true,
         title: Text(Fa.num('نشانی درگاه برنامه')),
         content: Column(
           mainAxisSize: MainAxisSize.min,

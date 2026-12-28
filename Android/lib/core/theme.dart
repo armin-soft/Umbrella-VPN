@@ -269,16 +269,22 @@ class AppMetrics {
   static const double iconBoxXl = 48;
   static const double iconBoxHero = 56;
 
+  /// Smallest acceptable touch target (Material accessibility guideline).
+  /// Visuals may stay smaller, but the tappable footprint must reach this.
+  static const double minTouchTarget = 48;
+
   static const double controlHeight = 52;
-  static const double controlHeightSmall = 44;
+  static const double controlHeightSmall = minTouchTarget;
   static const double controlHeightLarge = 56;
 
+  /// Visual size of icon buttons; the touch footprint is padded up to
+  /// [minTouchTarget] by the button widgets themselves.
   static const double iconButton = 40;
 
   static const double buttonMaxWidth = 240;
   static const double controlMaxWidth = 420;
 
-  static const double navItemHeight = 44;
+  static const double navItemHeight = minTouchTarget;
 
   static const double titleBarHeight = 54;
   static const double windowButtonWidth = 48;
@@ -714,6 +720,8 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: palette.primary,
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,
@@ -725,7 +733,8 @@ class AppTheme {
           backgroundColor: palette.primary,
           foregroundColor: palette.onPrimary,
           elevation: 0,
-          minimumSize: const Size(0, AppMetrics.controlHeightSmall),
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,
@@ -756,7 +765,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
-          minimumSize: const Size(0, AppMetrics.controlHeightSmall),
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,

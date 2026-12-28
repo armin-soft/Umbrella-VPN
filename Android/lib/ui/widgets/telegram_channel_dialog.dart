@@ -434,10 +434,7 @@ class _TelegramChannelDialogState extends State<TelegramChannelDialog>
       elevation: 12,
       shadowColor: colors.shadow,
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppMetrics.space6,
-        vertical: AppMetrics.space6,
-      ),
+      insetPadding: AppMetrics.responsivePagePadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.space7),
         side: BorderSide(color: colors.border),
@@ -590,14 +587,24 @@ class _TelegramHeader extends StatelessWidget {
       colors,
       theme.brightness,
     );
+    // Shrink the decorative header on short (landscape) viewports so the
+    // dialog actions stay near the fold; avatar follows the header.
+    final double headerHeight = (MediaQuery.sizeOf(context).height * 0.42)
+        .clamp(AppMetrics.space10 * 3, AppMetrics.telegramHeaderHeight)
+        .toDouble();
+    final double avatarSize = math.min(
+      AppMetrics.telegramAvatarSize,
+      headerHeight -
+          AppMetrics.minTouchTarget -
+          AppMetrics.iconXs -
+          AppMetrics.space2,
+    );
     final Uint8List? rawImage = imageBytes;
     final bool showImage =
         rawImage != null && rawImage.isNotEmpty && !imageFailed;
     final Widget defaultIcon = Icon(
       icon,
-      size: icon == Icons.telegram
-          ? AppMetrics.telegramAvatarSize
-          : AppMetrics.telegramAvatarSize * 0.58,
+      size: icon == Icons.telegram ? avatarSize : avatarSize * 0.58,
       color: colors.primary,
     );
 
@@ -609,8 +616,8 @@ class _TelegramHeader extends StatelessWidget {
           child: Image.memory(
             rawImage,
             key: imageKey,
-            width: AppMetrics.telegramAvatarSize - AppMetrics.space2,
-            height: AppMetrics.telegramAvatarSize - AppMetrics.space2,
+            width: avatarSize - AppMetrics.space2,
+            height: avatarSize - AppMetrics.space2,
             fit: BoxFit.cover,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) {
@@ -640,7 +647,7 @@ class _TelegramHeader extends StatelessWidget {
 
     return RepaintBoundary(
       child: SizedBox(
-        height: AppMetrics.telegramHeaderHeight,
+        height: headerHeight,
         child: DecoratedBox(
           key: headerKey,
           decoration: BoxDecoration(
@@ -696,8 +703,8 @@ class _TelegramHeader extends StatelessWidget {
                               angle: math.sin(phase) * 0.05,
                               child: Container(
                                 key: avatarKey,
-                                width: AppMetrics.telegramAvatarSize,
-                                height: AppMetrics.telegramAvatarSize,
+                                width: avatarSize,
+                                height: avatarSize,
                                 decoration: BoxDecoration(
                                   color: colors.onPrimary,
                                   shape: BoxShape.circle,
@@ -717,11 +724,17 @@ class _TelegramHeader extends StatelessWidget {
                           ),
                           if (channelHandle.isNotEmpty) ...<Widget>[
                             const SizedBox(height: AppMetrics.iconXs),
-                            ConstrainedBox(
+                            Tooltip(
+                              message: channelHandle,
+                              child: ConstrainedBox(
                               constraints: BoxConstraints(
                                 maxWidth: maxBadgeWidth,
+                                minHeight: AppMetrics.minTouchTarget,
                               ),
-                              child: MouseRegion(
+                              child: Center(
+                                widthFactor: 1,
+                                heightFactor: 1,
+                                child: MouseRegion(
                                 cursor: onTapHandle != null
                                     ? SystemMouseCursors.click
                                     : SystemMouseCursors.basic,
@@ -744,25 +757,26 @@ class _TelegramHeader extends StatelessWidget {
                                             .withValues(alpha: 0.36),
                                       ),
                                     ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        channelHandle,
-                                        textDirection: ltrHandle
-                                            ? TextDirection.ltr
-                                            : TextDirection.rtl,
-                                        maxLines: 1,
-                                        style: theme.textTheme.labelLarge
-                                            ?.copyWith(
-                                          color: colors.onPrimary,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: ltrHandle ? 0.3 : 0.0,
-                                        ),
+                                    child: Text(
+                                      channelHandle,
+                                      textDirection: ltrHandle
+                                          ? TextDirection.ltr
+                                          : TextDirection.rtl,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                        color: colors.onPrimary,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: ltrHandle ? 0.3 : 0.0,
                                       ),
                                     ),
                                   ),
                                 ),
+                                ),
                               ),
+                            ),
                             ),
                           ],
                         ],
@@ -854,21 +868,19 @@ class PromoBannerBar extends StatelessWidget {
             horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
             vertical: AppMetrics.space1,
           ),
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
           ),
         ),
         onPressed: withUiClick(context, onAction),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            actionText,
-            softWrap: false,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+        child: Text(
+          actionText,
+          softWrap: true,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onPrimary,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -881,7 +893,10 @@ class PromoBannerBar extends StatelessWidget {
         key: const Key('promo_banner_dismiss_button'),
         tooltip: 'بستن اعلان',
         visualDensity: VisualDensity.standard,
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        constraints: const BoxConstraints(
+          minWidth: AppMetrics.minTouchTarget,
+          minHeight: AppMetrics.minTouchTarget,
+        ),
         padding: EdgeInsets.zero,
         onPressed: withUiClick(context, onDismiss),
         icon: Icon(
@@ -1362,10 +1377,7 @@ class _PromoAnnouncementDialogState extends State<PromoAnnouncementDialog>
       elevation: 12,
       shadowColor: colors.shadow,
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: AppMetrics.space6,
-        vertical: AppMetrics.space6,
-      ),
+      insetPadding: AppMetrics.responsivePagePadding(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.space7),
         side: BorderSide(color: colors.border),

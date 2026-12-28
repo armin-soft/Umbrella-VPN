@@ -190,6 +190,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     final bool confirmed = await showDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) => AlertDialog(
+            scrollable: true,
             title: const Text('خرید یا تمدید اشتراک'),
             content: Text(
               'پلن ${Fa.num(plan.name)} به مدت ${Fa.num(plan.days)} روز با قیمت '
@@ -271,6 +272,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               gbValue >= terms.minGb && gbValue <= terms.maxGb &&
               terms.priceForDays(dayValue) > 0;
           return AlertDialog(
+            scrollable: true,
             title: const Text('اشتراک دلخواه'),
             content: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -362,6 +364,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('لغو سفارش پرداخت؟'),
         content: const Text('لینک درگاه ممکن است همچنان قابل پرداخت باشد. اگر پرداخت دیرتر تأیید شود، مبلغ بدون کارمزد به کیف پول شما اضافه می شود و اشتراک لغوشده فعال نمی شود. اگر وجه کسر شده، دوباره پرداخت نکنید.'),
         actions: <Widget>[
@@ -436,6 +439,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           final UmbrellaColors colors = context.colors;
 
           return AlertDialog(
+            scrollable: true,
             backgroundColor: colors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
@@ -560,6 +564,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           builder: (BuildContext dialogContext) {
             final UmbrellaColors colors = dialogContext.colors;
             return AlertDialog(
+              scrollable: true,
               backgroundColor: colors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
@@ -1641,12 +1646,27 @@ class _PercentRing extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation<Color>(tone),
             ),
           ),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: tone,
-                ),
+          Padding(
+            padding: const EdgeInsets.all(AppMetrics.space2),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: tone,
+                    // Fixed-size ring graphic: keep the percent inside it
+                    // at large text scales.
+                    fontSize: (AppMetrics.fontBody /
+                                    MediaQuery.textScalerOf(context)
+                                        .scale(1)
+                                        .clamp(1.0, 2.0))
+                                .clamp(
+                                  AppMetrics.fontMicro,
+                                  AppMetrics.fontBody,
+                                )
+                                .toDouble(),
+                  ),
+            ),
           ),
         ],
       ),
@@ -1682,7 +1702,15 @@ class _PaymentAmountRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(child: Text(label, style: style)),
-          Text('${_walletMoney(amount)} تومان', style: style),
+          const SizedBox(width: AppMetrics.space2),
+          Flexible(
+            child: Text(
+              '${_walletMoney(amount)} تومان',
+              style: style,
+              textAlign: TextAlign.end,
+              softWrap: true,
+            ),
+          ),
         ],
       ),
     );
@@ -1776,20 +1804,19 @@ class _WalletCard extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          auth.walletLoaded
-                              ? _walletMoney(auth.walletExactBalance)
-                              : '— — —',
-                          key: const ValueKey<String>('account-wallet-balance'),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                              ),
-                        ),
+                      Text(
+                        auth.walletLoaded
+                            ? _walletMoney(auth.walletExactBalance)
+                            : '— — —',
+                        key: const ValueKey<String>('account-wallet-balance'),
+                        softWrap: true,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineMedium
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
                       Text(

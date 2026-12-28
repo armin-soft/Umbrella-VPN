@@ -95,7 +95,15 @@ class _LandingPageState extends State<LandingPage>
                 if (constraints.maxWidth < AppMetrics.breakpointColumns * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0)) {
                   return _compactLanding(context, colors);
                 }
-                return Padding(
+                // Cap the two columns on ultrawide screens instead of
+                // stretching them edge to edge.
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: AppMetrics.maxContentWidth,
+                      maxHeight: constraints.maxHeight,
+                    ),
+                    child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space10, vertical: AppMetrics.space8),
               child: Row(
                 children: <Widget>[
@@ -103,8 +111,14 @@ class _LandingPageState extends State<LandingPage>
                     flex: 5,
                     child: FadeTransition(
                       opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-                      child: SingleChildScrollView(
-                        child: Column(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) =>
+                            SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(0, box.maxHeight),
+                          ),
+                          child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
@@ -157,7 +171,9 @@ class _LandingPageState extends State<LandingPage>
                                 ),
                           ),
                         ],
+                          ),
                         ),
+                            ),
                       ),
                     ),
                   ),
@@ -210,7 +226,9 @@ class _LandingPageState extends State<LandingPage>
                   ),
                 ],
               ),
-            );
+                    ),
+                  ),
+                );
               },
             ),
           ),

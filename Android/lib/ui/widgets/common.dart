@@ -162,8 +162,15 @@ class GradientButton extends StatelessWidget {
     final Color end = Color.lerp(base, Colors.black, 0.35)!;
     final Color foreground = AppTheme.gradientForeground(base, end);
     final Widget child = Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space6),
+      // Minimum height only: the label must be able to wrap and grow the
+      // button at large text scales instead of being scaled down.
+      constraints: BoxConstraints(
+        minHeight: math.max(height, AppMetrics.minTouchTarget),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppMetrics.space6,
+        vertical: AppMetrics.space2,
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
@@ -206,17 +213,14 @@ class GradientButton extends StatelessWidget {
             ),
           if (loading || icon != null) const SizedBox(width: AppMetrics.space3),
           Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Text(
-                Fa.num(label),
-                maxLines: 1,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: !active ? colors.textSecondary : foreground,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
+            child: Text(
+              Fa.num(label),
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: !active ? colors.textSecondary : foreground,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
           ),
         ],
@@ -609,8 +613,13 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
-    final bool stackTrailing = trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
-        final Widget titleRow = Row(
+    // Viewport-based on purpose: SectionHeader is used inside
+    // IntrinsicHeight rows, where LayoutBuilder cannot report intrinsic
+    // dimensions. The trailing widget wraps instead of scaling down, so
+    // a narrow card on a wide screen degrades gracefully.
+    final bool stackTrailing =
+        trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
+    final Widget titleRow = Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           if (icon != null) ...<Widget>[
@@ -649,14 +658,7 @@ class SectionHeader extends StatelessWidget {
           ),
           if (!stackTrailing && trailing != null) ...<Widget>[
             const SizedBox(width: AppMetrics.space3),
-            Flexible(
-              flex: 0,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerEnd,
-                child: trailing!,
-              ),
-            ),
+            Flexible(child: trailing!),
           ],
         ],
       );
@@ -1085,8 +1087,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Center(
-      child: Padding(
+    final Widget content = Padding(
         padding: const EdgeInsets.all(AppMetrics.space7),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1120,7 +1121,20 @@ class EmptyState extends StatelessWidget {
             ],
           ],
         ),
-      ),
+      );
+    // In a bounded, short slot (dialog, landscape) the column must scroll
+    // instead of overflowing; inside an outer scroll view the height is
+    // unbounded and the plain centered content is correct.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (!constraints.maxHeight.isFinite) return Center(child: content);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: content),
+          ),
+        );
+      },
     );
   }
 }
@@ -1439,9 +1453,12 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 }
                               },
                         child: Container(
-                          height: AppMetrics.controlHeightSmall,
+                          constraints: const BoxConstraints(
+                            minHeight: AppMetrics.minTouchTarget,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppMetrics.space3,
+                            vertical: AppMetrics.space2,
                           ),
                           decoration: BoxDecoration(
                             color: colors.surfaceHigh,
@@ -1465,23 +1482,16 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 const SizedBox(width: AppMetrics.space2),
                               ],
                               Expanded(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      Fa.num(active.label),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: colors.textPrimary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
+                                child: Text(
+                                  Fa.num(active.label),
+                                  softWrap: true,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                 ),
                               ),
                               const SizedBox(width: AppMetrics.space2),
@@ -1546,7 +1556,11 @@ class _SelectMenuItem<T> extends StatelessWidget {
           onTap: option.enabled ? _withClick(context, onSelect) : null,
           child: Opacity(
             opacity: option.enabled ? 1 : 0.45,
-            child: Padding(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.minTouchTarget,
+              ),
+              child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppMetrics.space3,
                 vertical: AppMetrics.space2,
@@ -1604,6 +1618,7 @@ class _SelectMenuItem<T> extends StatelessWidget {
                         : null,
                   ),
                 ],
+              ),
               ),
             ),
           ),
@@ -1695,15 +1710,25 @@ class IconAction extends StatelessWidget {
         onTap: _withClick(context, onTap),
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: colors.surfaceHigh,
-            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-            border: Border.all(color: colors.border),
+        // Touch footprint is at least 48dp; the visible tile keeps [size].
+        child: SizedBox.square(
+          dimension: math.max(size, AppMetrics.minTouchTarget),
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: colors.surfaceHigh,
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(color: colors.border),
+              ),
+              child: Icon(
+                icon,
+                size: size * 0.5,
+                color: color ?? colors.textSecondary,
+              ),
+            ),
           ),
-          child: Icon(icon, size: size * 0.5, color: color ?? colors.textSecondary),
         ),
       ),
     );

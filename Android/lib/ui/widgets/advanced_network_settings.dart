@@ -26,6 +26,21 @@ class AdvancedNetworkSettings extends StatelessWidget {
             ? settings.perAppExcludePackages
             : const <String>[]);
 
+    Future<void> selectMode(String next) async {
+      playUiClick(context);
+      await controller.setPerAppProxy(mode: next);
+      if (!context.mounted) return;
+      final VpnController vpn = context.read<VpnController>();
+      if (vpn.status.active) vpn.scheduleLiveReload();
+    }
+
+    const List<(String, String, String)> modeOptions =
+        <(String, String, String)>[
+      ('off', 'همه', 'تمام برنامه ها از تونل عبور می کنند'),
+      ('include', 'فقط انتخابی ها', 'فقط برنامه های انتخابی از تونل عبور می کنند'),
+      ('exclude', 'همه به جز', 'همه برنامه ها به جز موارد مستثنی شده از تونل عبور می کنند'),
+    ];
+
     final Widget splitTunnelCard = Container(
       padding: const EdgeInsets.all(AppMetrics.space4),
       decoration: BoxDecoration(
@@ -84,42 +99,55 @@ class AdvancedNetworkSettings extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppMetrics.space3),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const <ButtonSegment<String>>[
-              ButtonSegment<String>(
-                value: 'off',
-                label: FittedBox(fit: BoxFit.scaleDown, child: Text('همه')),
-              ),
-              ButtonSegment<String>(
-                value: 'include',
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('فقط انتخابی ها'),
-                ),
-              ),
-              ButtonSegment<String>(
-                value: 'exclude',
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('همه به جز'),
-                ),
-              ),
-            ],
-            selected: <String>{perAppMode},
-            onSelectionChanged: (Set<String> selected) async {
-              playUiClick(context);
-              final String next = selected.first;
-              await controller.setPerAppProxy(mode: next);
-              if (!context.mounted) return;
-              final VpnController vpn = context.read<VpnController>();
-              if (vpn.status.active) vpn.scheduleLiveReload();
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double scale = MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 2.0)
+                  .toDouble();
+              // Three segments cannot keep readable labels in a narrow
+              // card or at a large text scale; stack full-width options.
+              if (constraints.maxWidth / scale < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    for (int i = 0; i < modeOptions.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(height: AppMetrics.space2),
+                      SelectionCard(
+                        title: modeOptions[i].$2,
+                        description: modeOptions[i].$3,
+                        selected: perAppMode == modeOptions[i].$1,
+                        onTap: () => selectMode(modeOptions[i].$1),
+                      ),
+                    ],
+                  ],
+                );
+              }
+              return SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: <ButtonSegment<String>>[
+                  for (final (String, String, String) option in modeOptions)
+                    ButtonSegment<String>(
+                      value: option.$1,
+                      label: Text(
+                        option.$2,
+                        textAlign: TextAlign.center,
+                        softWrap: true,
+                      ),
+                    ),
+                ],
+                selected: <String>{perAppMode},
+                onSelectionChanged: (Set<String> selected) =>
+                    selectMode(selected.first),
+              );
             },
           ),
           if (perAppMode != 'off') ...<Widget>[
             const SizedBox(height: AppMetrics.space3),
-            SizedBox(
-              height: AppMetrics.controlHeightSmall,
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.minTouchTarget,
+              ),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.apps_rounded, size: AppMetrics.iconSm),
                 label: Text(
@@ -159,6 +187,8 @@ class AdvancedNetworkSettings extends StatelessWidget {
     final List<String>? result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
       backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

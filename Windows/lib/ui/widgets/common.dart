@@ -146,8 +146,11 @@ class GradientButton extends StatelessWidget {
     final Color end = Color.lerp(base, Colors.black, 0.35)!;
     final Color foreground = AppTheme.gradientForeground(base, end);
     final Widget child = Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space6),
+      constraints: BoxConstraints(minHeight: height),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppMetrics.space6,
+        vertical: AppMetrics.space2,
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
@@ -190,17 +193,13 @@ class GradientButton extends StatelessWidget {
             ),
           if (loading || icon != null) const SizedBox(width: AppMetrics.space3),
           Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Text(
-                Fa.num(label),
-                maxLines: 1,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: !active ? colors.textSecondary : foreground,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
+            child: Text(
+              Fa.num(label),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: !active ? colors.textSecondary : foreground,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
           ),
         ],
@@ -418,13 +417,15 @@ class PageHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppMetrics.space2),
-                Text(
-                  Fa.num(eyebrow),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.35,
-                      ),
+                Flexible(
+                  child: Text(
+                    Fa.num(eyebrow),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.35,
+                        ),
+                  ),
                 ),
               ],
             ),
@@ -579,7 +580,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Row(
+    final Widget heading = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         if (icon != null) ...<Widget>[
@@ -616,18 +617,40 @@ class SectionHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (trailing != null) ...<Widget>[
-          const SizedBox(width: AppMetrics.space3),
-          Flexible(
-            flex: 0,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+      ],
+    );
+    if (trailing == null) {
+      return heading;
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        if (constraints.maxWidth / scale >= AppMetrics.controlMaxWidth) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(child: heading),
+              const SizedBox(width: AppMetrics.space3),
+              Flexible(child: trailing!),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            heading,
+            const SizedBox(height: AppMetrics.space2),
+            Align(
               alignment: AlignmentDirectional.centerEnd,
               child: trailing!,
             ),
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1320,9 +1343,14 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
         ),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double menuWidth = constraints.maxWidth > AppMetrics.buttonMaxWidth
-                ? constraints.maxWidth
-                : AppMetrics.buttonMaxWidth;
+            final double viewportWidth = MediaQuery.sizeOf(context).width;
+            final double menuWidth = math.min(
+              math.max(constraints.maxWidth, AppMetrics.buttonMaxWidth),
+              math.max(
+                constraints.maxWidth,
+                viewportWidth - AppMetrics.space6 * 2,
+              ),
+            );
             final double itemWidth = menuWidth - (AppMetrics.space2 * 2);
             return MenuAnchor(
               controller: _menuController,
@@ -1399,9 +1427,12 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 }
                               },
                         child: Container(
-                          height: AppMetrics.controlHeightSmall,
+                          constraints: const BoxConstraints(
+                            minHeight: AppMetrics.controlHeightSmall,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppMetrics.space3,
+                            vertical: AppMetrics.space2,
                           ),
                           decoration: BoxDecoration(
                             color: colors.surfaceHigh,
@@ -1425,23 +1456,15 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 const SizedBox(width: AppMetrics.space2),
                               ],
                               Expanded(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      Fa.num(active.label),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: colors.textPrimary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
+                                child: Text(
+                                  Fa.num(active.label),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                 ),
                               ),
                               const SizedBox(width: AppMetrics.space2),
@@ -1655,15 +1678,27 @@ class IconAction extends StatelessWidget {
         onTap: _withClick(context, onTap),
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: colors.surfaceHigh,
-            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-            border: Border.all(color: colors.border),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: AppMetrics.controlHeightSmall,
+            minHeight: AppMetrics.controlHeightSmall,
           ),
-          child: Icon(icon, size: size * 0.5, color: color ?? colors.textSecondary),
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: colors.surfaceHigh,
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(color: colors.border),
+              ),
+              child: Icon(
+                icon,
+                size: size * 0.5,
+                color: color ?? colors.textSecondary,
+              ),
+            ),
+          ),
         ),
       ),
     );

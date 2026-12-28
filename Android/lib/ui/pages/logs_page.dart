@@ -364,17 +364,13 @@ class _LogsPageState extends State<LogsPage> {
                         ),
                         label: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxLabelWidth),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              Fa.num(
-                                _sendingSupport
-                                    ? 'در حال ارسال...'
-                                    : 'ارسال به پشتیبانی',
-                              ),
-                              maxLines: 1,
+                          child: Text(
+                            Fa.num(
+                              _sendingSupport
+                                  ? 'در حال ارسال...'
+                                  : 'ارسال به پشتیبانی',
                             ),
+                            softWrap: true,
                           ),
                         ),
                         backgroundColor: colors.primarySoft,
@@ -545,7 +541,10 @@ class _LogsPageState extends State<LogsPage> {
                                     horizontal: AppMetrics.space2,
                                     vertical: AppMetrics.space1,
                                   ),
-                                  minimumSize: const Size(64, 44),
+                                  minimumSize: const Size(
+                                    AppMetrics.space10 + AppMetrics.space4,
+                                    AppMetrics.minTouchTarget,
+                                  ),
                                   foregroundColor: tone,
                                 ),
                               ),
@@ -567,7 +566,11 @@ class _LogsPageState extends State<LogsPage> {
                             ),
                         ],
                       );
-                      final bool compactLogRow = constraints.maxWidth < 460;
+                      final bool compactLogRow = constraints.maxWidth /
+                              MediaQuery.textScalerOf(context)
+                                  .scale(1)
+                                  .clamp(1.0, 2.0) <
+                          460;
                       return Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: AppMetrics.space2,
@@ -701,7 +704,10 @@ class _DetailPanel extends StatelessWidget {
                 ),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space2, vertical: AppMetrics.space1),
-                  minimumSize: const Size(64, 44),
+                  minimumSize: const Size(
+                                    AppMetrics.space10 + AppMetrics.space4,
+                                    AppMetrics.minTouchTarget,
+                                  ),
                   foregroundColor: colors.info,
                 ),
               ),
@@ -815,13 +821,9 @@ class _DiagnosticSessionChipState extends State<_DiagnosticSessionChip> {
           ),
           label: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxLabelWidth),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                Fa.num(label),
-                maxLines: 1,
-              ),
+            child: Text(
+              Fa.num(label),
+              softWrap: true,
             ),
           ),
           backgroundColor: active ? colors.primarySoft : null,
@@ -863,6 +865,7 @@ class _ReportPasswordDialogState extends State<_ReportPasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: const Text('گزارش رمزگذاری شده'),
     content: SizedBox(
       width: AppMetrics.dialogMaxWidth,
@@ -918,6 +921,7 @@ class _SupportReportDialogState extends State<_SupportReportDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return AlertDialog(
+      scrollable: true,
       title: Row(
         children: <Widget>[
           Icon(Icons.support_agent_rounded, color: colors.primary),

@@ -232,6 +232,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
       builder: (BuildContext dialogContext) {
         final UmbrellaColors colors = dialogContext.colors;
         return AlertDialog(
+          scrollable: true,
           backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
@@ -339,7 +340,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
         : filteredDomains;
 
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -393,8 +394,12 @@ class _ContentControlCardState extends State<ContentControlCard> {
           const Divider(height: AppMetrics.space5),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final bool twoCols =
-                  constraints.maxWidth >= AppMetrics.breakpointCompact;
+              final double scale = MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 2.0)
+                  .toDouble();
+              final bool twoCols = constraints.maxWidth / scale >=
+                  AppMetrics.breakpointCompact;
               final List<Widget> rows = <Widget>[];
               if (twoCols) {
                 for (int i = 0; i < entries.length; i += 2) {
@@ -500,8 +505,10 @@ class _ContentControlCardState extends State<ContentControlCard> {
               ),
               if (editableCustomDomains.length > 1) ...<Widget>[
                 const SizedBox(width: AppMetrics.space2),
-                SizedBox(
-                  height: AppMetrics.controlHeightSmall,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTouchTarget,
+                  ),
                   child: TextButton.icon(
                     key: const ValueKey<String>('content-filter-clear-domains'),
                     onPressed: !canEdit
@@ -532,11 +539,13 @@ class _ContentControlCardState extends State<ContentControlCard> {
             ],
           ),
           const SizedBox(height: AppMetrics.space3),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Directionality(
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double scale = MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 2.0)
+                  .toDouble();
+              final Widget domainField = Directionality(
                   textDirection: TextDirection.ltr,
                   child: TextField(
                     key: const ValueKey<String>('content-filter-domain-input'),
@@ -565,21 +574,41 @@ class _ContentControlCardState extends State<ContentControlCard> {
                       errorText: _domainError,
                     ),
                   ),
-                ),
+                );
+              final Widget addButton = ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.controlHeight,
               ),
-              const SizedBox(width: AppMetrics.space2),
-              SizedBox(
-                height: AppMetrics.controlHeight,
-                child: FilledButton.icon(
-                  key: const ValueKey<String>('content-filter-add-domain'),
-                  onPressed: !canEdit
-                      ? null
-                      : withUiClick(context, () => _onAddDomains(auth, toasts)),
-                  icon: const Icon(Icons.add_rounded, size: AppMetrics.iconSm),
-                  label: const Text('افزودن'),
-                ),
+              child: FilledButton.icon(
+                key: const ValueKey<String>('content-filter-add-domain'),
+                onPressed: !canEdit
+                    ? null
+                    : withUiClick(context, () => _onAddDomains(auth, toasts)),
+                icon: const Icon(Icons.add_rounded, size: AppMetrics.iconSm),
+                label: const Text('افزودن'),
               ),
-            ],
+            );
+              // At narrow widths / large text the field would be squeezed
+              // beside the button; stack them full-width instead.
+              if (constraints.maxWidth / scale < 360) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    domainField,
+                    const SizedBox(height: AppMetrics.space2),
+                    addButton,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: domainField),
+                  const SizedBox(width: AppMetrics.space2),
+                  addButton,
+                ],
+              );
+            },
           ),
           if (customDomains.length > 8) ...<Widget>[
             const SizedBox(height: AppMetrics.space3),
@@ -791,12 +820,14 @@ class _CustomDomainChip extends StatelessWidget {
                 key: ValueKey<String>('delete-domain-$domain'),
                 customBorder: const CircleBorder(),
                 onTap: enabled ? withUiClick(context, onDelete) : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
-                  child: Icon(
+                child: SizedBox.square(
+                  dimension: AppMetrics.minTouchTarget,
+                  child: Center(
+                    child: Icon(
                     Icons.close_rounded,
-                    size: AppMetrics.iconSm,
-                    color: enabled ? colors.textSecondary : colors.border,
+                      size: AppMetrics.iconSm,
+                      color: enabled ? colors.textSecondary : colors.border,
+                    ),
                   ),
                 ),
               ),

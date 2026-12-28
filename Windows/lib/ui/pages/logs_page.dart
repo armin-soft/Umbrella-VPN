@@ -821,8 +821,10 @@ class _ReportPasswordDialogState extends State<_ReportPasswordDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('گزارش رمزگذاری شده'),
-    content: SizedBox(
-      width: AppMetrics.dialogMaxWidth,
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxWidth: AppMetrics.dialogMaxWidth,
+      ),
       child: SingleChildScrollView(child: Form(key: _form, child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -882,8 +884,10 @@ class _SupportReportDialogState extends State<_SupportReportDialog> {
           const Expanded(child: Text('ارسال به پشتیبانی')),
         ],
       ),
-      content: SizedBox(
-        width: AppMetrics.dialogMaxWidth,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppMetrics.dialogMaxWidth,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

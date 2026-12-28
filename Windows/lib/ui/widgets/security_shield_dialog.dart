@@ -93,7 +93,7 @@ class SecurityStatusBadge extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.symmetric(
               horizontal: AppMetrics.space3,
-              vertical: AppMetrics.space1,
+              vertical: AppMetrics.space3,
             ),
             decoration: BoxDecoration(
               color: bg,
@@ -119,16 +119,12 @@ class SecurityStatusBadge extends StatelessWidget {
                   ),
                 const SizedBox(width: AppMetrics.space2),
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      security.shortBadgeLabel,
-                      style: TextStyle(
-                        fontSize: AppMetrics.fontSmall,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
+                  child: Text(
+                    security.shortBadgeLabel,
+                    style: TextStyle(
+                      fontSize: AppMetrics.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
                     ),
                   ),
                 ),
@@ -281,6 +277,11 @@ class SecurityShieldDialog extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppMetrics.space3),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
               Wrap(
                 spacing: AppMetrics.space2,
                 runSpacing: AppMetrics.space2,
@@ -323,12 +324,8 @@ class SecurityShieldDialog extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: AppMetrics.space3),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
+                      const SizedBox(height: AppMetrics.space3),
+
                       if (security != null) ...<Widget>[
                       Align(
                         alignment: AlignmentDirectional.centerEnd,

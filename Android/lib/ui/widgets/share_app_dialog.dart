@@ -151,6 +151,7 @@ class _ShareAppDialogState extends State<ShareAppDialog> {
         _platform == ShareTargetPlatform.android ? 'اندروید' : 'ویندوز';
 
     return Dialog(
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXxl),
@@ -449,7 +450,13 @@ class _SharePlatformSwitch extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
         onTap: withUiClick(context, onTap),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppMetrics.space2),
+          constraints: const BoxConstraints(
+            minHeight: AppMetrics.minTouchTarget,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppMetrics.space2,
+            vertical: AppMetrics.space2,
+          ),
           decoration: BoxDecoration(
             color: active
                 ? colors.primary.withValues(alpha: 0.16)
@@ -464,17 +471,15 @@ class _SharePlatformSwitch extends StatelessWidget {
               Icon(icon, size: AppMetrics.iconXs, color: fg),
               const SizedBox(width: AppMetrics.space1),
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    Fa.num(label),
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: fg,
-                          fontWeight:
-                              active ? FontWeight.w800 : FontWeight.w600,
-                        ),
-                  ),
+                child: Text(
+                  Fa.num(label),
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: fg,
+                        fontWeight:
+                            active ? FontWeight.w800 : FontWeight.w600,
+                      ),
                 ),
               ),
             ],
@@ -524,8 +529,8 @@ class _AppQrBox extends StatelessWidget {
               ),
             ),
             Container(
-              width: AppMetrics.controlHeightSmall,
-              height: AppMetrics.controlHeightSmall,
+              width: AppMetrics.iconBoxLg,
+              height: AppMetrics.iconBoxLg,
               padding: const EdgeInsets.all(AppMetrics.space1),
               decoration: BoxDecoration(
                 color: Colors.white,

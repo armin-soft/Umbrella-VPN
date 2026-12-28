@@ -128,7 +128,12 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       );
                     }
-                    return Row(
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppMetrics.maxContentWidth,
+                        ),
+                        child: Row(
                   children: <Widget>[
                     Expanded(
                       flex: 5,
@@ -204,7 +209,9 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ],
-                );
+                        ),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -287,10 +294,13 @@ class _LoginPageState extends State<LoginPage> {
           onSubmitted: (_) => _submitPhone(auth),
         ),
         const SizedBox(height: AppMetrics.space3),
-        Row(
+        Wrap(
+          spacing: AppMetrics.space3,
+          runSpacing: AppMetrics.space1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: <Widget>[
             OperatorBadge(operator: _operator),
-            const Spacer(),
             if (_operator != MobileOperator.unknown)
               Text(
                 Fa.num('اپراتور تشخیص داده شد'),
@@ -476,9 +486,12 @@ class _LoginPageState extends State<LoginPage> {
             const PersianDigitsFormatter(),
             LengthLimitingTextInputFormatter(6),
           ],
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: AppMetrics.fontDisplay,
-            letterSpacing: 16,
+            letterSpacing:
+                MediaQuery.sizeOf(context).width < AppMetrics.breakpointCompact
+                    ? AppMetrics.space2
+                    : AppMetrics.space4,
             fontWeight: FontWeight.w900,
             fontFamily: AppTheme.fontFamily,
           ),
@@ -568,11 +581,13 @@ class _LoginPageState extends State<LoginPage> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               const SizedBox(width: AppMetrics.space3),
-              Text(
-                Fa.num('در انتظار تایید شما در تلگرام...'),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+              Expanded(
+                child: Text(
+                  Fa.num('در انتظار تایید شما در تلگرام...'),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                ),
               ),
             ],
           ),

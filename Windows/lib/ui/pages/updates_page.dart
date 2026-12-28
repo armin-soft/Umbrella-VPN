@@ -335,8 +335,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
                         ),
                       ),
                       if (updates.downloading && !updates.installing)
-                        SizedBox(
-                          height: AppMetrics.controlHeightSmall,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                           child: OutlinedButton.icon(
                             onPressed:
                                 withUiClick(context, updates.cancelDownload),
@@ -438,8 +438,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
                         ),
                       ),
                       if (updates.downloading && !updates.installing)
-                        SizedBox(
-                          height: AppMetrics.controlHeightSmall,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
                           child: OutlinedButton.icon(
                             onPressed:
                                 withUiClick(context, updates.cancelDownload),

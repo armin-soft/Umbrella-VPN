@@ -220,7 +220,16 @@ class _LanSharingRow extends StatelessWidget {
         AppMetrics.space3,
         AppMetrics.space2,
       ),
-      child: Material(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          // The QR button duplicates tapping the tile itself; drop it
+          // when it would squeeze the title at narrow widths/large text.
+          final bool showQrButton = constraints.maxWidth / scale >= 400;
+          return Material(
         color: colors.surfaceHigh.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
         clipBehavior: Clip.antiAlias,
@@ -251,6 +260,7 @@ class _LanSharingRow extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              if (showQrButton) ...<Widget>[
               Material(
                 color: shared
                     ? colors.primary.withValues(alpha: 0.16)
@@ -281,6 +291,7 @@ class _LanSharingRow extends StatelessWidget {
                   color: colors.border,
                 ),
               ),
+              ],
               Switch.adaptive(
                 key: const ValueKey<String>('quick-lan-switch'),
                 value: shared,
@@ -289,6 +300,8 @@ class _LanSharingRow extends StatelessWidget {
             ],
           ),
         ),
+          );
+        },
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,14 @@ class SecurityStatusBadge extends StatelessWidget {
             playUiClick(context);
             unawaited(SecurityShieldDialog.show(context));
           },
-          child: Ink(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppMetrics.minTouchTarget,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Ink(
             padding: EdgeInsets.symmetric(
               horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
               vertical: AppMetrics.space1,
@@ -121,22 +129,21 @@ class SecurityStatusBadge extends StatelessWidget {
                   ),
                 SizedBox(width: dense ? AppMetrics.space1 : AppMetrics.space2),
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      security.shortBadgeLabel,
-                      style: TextStyle(
-                        fontSize: dense
-                            ? AppMetrics.fontCaption
-                            : AppMetrics.fontSmall,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
+                  child: Text(
+                    security.shortBadgeLabel,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: dense
+                          ? AppMetrics.fontCaption
+                          : AppMetrics.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
                     ),
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           ),
         ),
@@ -182,9 +189,12 @@ class SecurityShieldDialog extends StatelessWidget {
             side: BorderSide(color: colors.border),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
+            constraints: BoxConstraints(
               maxWidth: AppMetrics.dialogMaxWidth,
-              maxHeight: AppMetrics.dialogMaxHeight,
+              maxHeight: math.min(
+                AppMetrics.dialogMaxHeight,
+                MediaQuery.sizeOf(dialogContext).height * 0.9,
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.all(AppMetrics.space4),
@@ -239,9 +249,12 @@ class SecurityShieldDialog extends StatelessWidget {
         ),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
+        constraints: BoxConstraints(
           maxWidth: AppMetrics.dialogMaxWidth,
-          maxHeight: AppMetrics.dialogMaxHeight,
+          maxHeight: math.min(
+            AppMetrics.dialogMaxHeight,
+            MediaQuery.sizeOf(context).height * 0.9,
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppMetrics.space4),
@@ -288,6 +301,11 @@ class SecurityShieldDialog extends StatelessWidget {
                   ),
                 ],
               ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
               const SizedBox(height: AppMetrics.space3),
               Wrap(
                 spacing: AppMetrics.space2,
@@ -327,11 +345,6 @@ class SecurityShieldDialog extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: AppMetrics.space3),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
                       if (security != null) ...<Widget>[
                       Align(
                         alignment: AlignmentDirectional.centerEnd,

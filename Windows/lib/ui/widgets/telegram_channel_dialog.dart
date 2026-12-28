@@ -526,6 +526,10 @@ class _TelegramChannelDialogState extends State<TelegramChannelDialog>
                     key: const Key('telegram_channel_later_button'),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.textSecondary,
+                      minimumSize: const Size(
+                        0,
+                        AppMetrics.controlHeightSmall,
+                      ),
                       textStyle: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
@@ -729,7 +733,7 @@ class _TelegramHeader extends StatelessWidget {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: AppMetrics.space3,
-                                      vertical: AppMetrics.space1,
+                                      vertical: AppMetrics.space2,
                                     ),
                                     decoration: BoxDecoration(
                                       color: colors.onPrimary
@@ -742,20 +746,17 @@ class _TelegramHeader extends StatelessWidget {
                                             .withValues(alpha: 0.36),
                                       ),
                                     ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        channelHandle,
-                                        textDirection: ltrHandle
-                                            ? TextDirection.ltr
-                                            : TextDirection.rtl,
-                                        maxLines: 1,
-                                        style: theme.textTheme.labelLarge
-                                            ?.copyWith(
-                                          color: colors.onPrimary,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: ltrHandle ? 0.3 : 0.0,
-                                        ),
+                                    child: Text(
+                                      channelHandle,
+                                      textDirection: ltrHandle
+                                          ? TextDirection.ltr
+                                          : TextDirection.rtl,
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                        color: colors.onPrimary,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: ltrHandle ? 0.3 : 0.0,
                                       ),
                                     ),
                                   ),
@@ -858,15 +859,12 @@ class PromoBannerBar extends StatelessWidget {
           ),
         ),
         onPressed: withUiClick(context, onAction),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            actionText,
-            softWrap: false,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+        child: Text(
+          actionText,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onPrimary,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -1474,6 +1472,10 @@ class _PromoAnnouncementDialogState extends State<PromoAnnouncementDialog>
                     key: const Key('promo_dialog_close_button'),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.textSecondary,
+                      minimumSize: const Size(
+                        0,
+                        AppMetrics.controlHeightSmall,
+                      ),
                       textStyle: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
