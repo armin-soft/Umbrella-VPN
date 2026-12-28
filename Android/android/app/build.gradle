@@ -1,8 +1,7 @@
 plugins {
     id "com.android.application"
-    id "org.jetbrains.kotlin.android"
     id "dev.flutter.flutter-gradle-plugin"
-    id "com.squareup.wire" version "5.3.1"
+    id "com.squareup.wire" version "7.2.2"
 }
 
 wire {
@@ -43,7 +42,7 @@ def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '
 
 android {
     namespace 'ir.umbrella.vpn'
-    compileSdkVersion 36
+    compileSdk = 36
     ndkVersion "28.2.13676358"
 
     compileOptions {
@@ -51,17 +50,16 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = '17'
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        }
     }
 
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
-    }
 
     defaultConfig {
         applicationId "ir.umbrella.vpn"
-        minSdkVersion 23
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
@@ -116,7 +114,16 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.10.1'
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.8.7'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
-    implementation 'com.squareup.wire:wire-grpc-client:5.3.1'
+    implementation 'com.squareup.wire:wire-grpc-client:7.2.2'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.google.android.gms:play-services-auth-api-phone:18.3.1'
+}
+
+configurations.all {
+    resolutionStrategy {
+        dependencySubstitution {
+            substitute module('com.squareup.okhttp3:okhttp-android') using module('com.squareup.okhttp3:okhttp:4.12.0')
+        }
+        force 'com.squareup.okhttp3:okhttp:4.12.0'
+    }
 }
