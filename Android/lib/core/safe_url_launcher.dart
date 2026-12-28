@@ -226,6 +226,10 @@ class SafeUrlLauncher {
       _notifyBlocked(hit);
       return false;
     }
+    const Set<String> allowedSchemes = <String>{'https', 'http', 'tg'};
+    if (!allowedSchemes.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
     try {
       final Future<bool> Function(Uri, LaunchMode) opener =
           launcher ?? ((Uri u, LaunchMode m) => launchUrl(u, mode: m));

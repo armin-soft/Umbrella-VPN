@@ -13,7 +13,7 @@
    `flutter build windows --release` را اجرا کنید.
 3. باینری موتور و وابستگی‌های لازم را در خروجی ریلیز، زیر `cores/umbrella`،
    آماده کنید؛ ابزار دانلود/بسته‌بندی خودکار دیگر همراه مخزن نیست.
-4. `installer/umbrella.iss` را در Inno Setup 6 باز و Compile کنید.
+4. `installer/umbrella.iss` را در Inno Setup 7.1.1 باز و Compile کنید.
 5. خروجی در `installer/output` با نسخه تعریف‌شده در `AppVersion` ساخته می‌شود.
 
 ## نکته ها

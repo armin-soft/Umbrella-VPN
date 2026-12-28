@@ -54,7 +54,8 @@ catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Bot-Identity] lookup failed: ' . $Error->getMessage());
 }
 
-return self::$Cached = ltrim(Environment::getBotUsername(), '@');
+$Env_Username = ltrim(trim(Environment::getBotUsername()), '@');
+return self::$Cached = preg_match('/^[A-Za-z0-9_]{5,32}$/D', $Env_Username) === 1 ? $Env_Username : '';
 }
 
 public static function link(): string {
@@ -72,7 +73,8 @@ catch (Throwable) {
 return '';
 }
 
-return is_string($Value) ? ltrim(trim($Value), '@') : '';
+$Clean = is_string($Value) ? ltrim(trim($Value), '@') : '';
+return preg_match('/^[A-Za-z0-9_]{5,32}$/D', $Clean) === 1 ? $Clean : '';
 }
 
 private static function fetch(): string {
@@ -91,6 +93,7 @@ $Username = '';
 
 if (($Response['ok'] ?? false) === true) {
 $Username = ltrim(trim((string)($Response['result']['username'] ?? '')), '@');
+if (preg_match('/^[A-Za-z0-9_]{5,32}$/D', $Username) !== 1) $Username = '';
 }
 
 if ($Username === '') {

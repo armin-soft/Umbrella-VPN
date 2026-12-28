@@ -94,10 +94,7 @@ void main() {
       connect,
       isNot(contains('مسیرهای عمومی اضطراری متعلق به اشخاص ثالث هستند')),
     );
-    expect(
-      File('lib/ui/widgets/emergency_list.dart').readAsStringSync(),
-      isNot(contains('اشخاص ثالث')),
-    );
+    expect(File('lib/ui/widgets/emergency_list.dart').existsSync(), isFalse);
     expect(connect, isNot(contains('emergency_list.dart')));
     expect(connect, isNot(contains('showEmergencyList')));
     expect(connect, isNot(contains('e911_emergency')));

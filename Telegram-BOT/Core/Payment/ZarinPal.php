@@ -30,7 +30,7 @@ return self::base() . 'StartPay/';
 }
 
 public static function startPayUrl(string $Authority): string {
-return self::gatewayUrl() . $Authority;
+return self::validAuthority($Authority) ? self::gatewayUrl() . $Authority : '';
 }
 
 public static function payLink(array $Payment): string {
@@ -46,7 +46,8 @@ return '';
 }
 
 $Dir = rtrim(str_replace('\\', '/', dirname((string)($Parts['path'] ?? '/'))), '/');
-$Scheme = (string)($Parts['scheme'] ?? 'https') . '://';
+if (strtolower((string)($Parts['scheme'] ?? '')) !== 'https') return '';
+$Scheme = 'https://';
 $Port = isset($Parts['port']) ? ':' . (int)$Parts['port'] : '';
 return $Scheme . $Parts['host'] . $Port . $Dir . '/Pay.php';
 }
@@ -66,7 +67,7 @@ return Environment::getZarinpalMerchantId() !== '';
 
 public static function maskMerchant(string $Merchant_ID): string {
 $Merchant_ID = trim($Merchant_ID);
-return strlen($Merchant_ID) <= 8 ? $Merchant_ID : substr($Merchant_ID, 0, 4) . '***' . substr($Merchant_ID, -4);
+return strlen($Merchant_ID) <= 8 ? '***' : substr($Merchant_ID, 0, 4) . '***' . substr($Merchant_ID, -4);
 }
 
 public static function callbackHost(string $Call_Back_Url = ''): string {
@@ -203,7 +204,7 @@ self::$RequestError = null;
 $Rial = self::rial($Amount_Toman);
 $Parts = parse_url($Call_Back_Url);
 if ($Rial === null || !self::isConfigured() || !is_array($Parts) || empty($Parts['host'])
-|| !in_array($Parts['scheme'] ?? '', ['http', 'https'], true) || isset($Parts['fragment'])
+|| strtolower((string)($Parts['scheme'] ?? '')) !== 'https' || isset($Parts['user']) || isset($Parts['pass']) || isset($Parts['fragment'])
 || trim($Description) === '' || mb_strlen($Description) > 500) {
 self::$RequestError = self::failure(-1002, 'validation', 'request');
 return null;

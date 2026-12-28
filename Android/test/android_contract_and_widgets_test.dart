@@ -30,7 +30,6 @@ import 'package:umbrella_vpn/state/update_controller.dart';
 import 'package:umbrella_vpn/ui/pages/about_page.dart';
 import 'package:umbrella_vpn/ui/pages/account_page.dart';
 import 'package:umbrella_vpn/ui/pages/device_page.dart';
-import 'package:umbrella_vpn/ui/pages/exit_page.dart';
 import 'package:umbrella_vpn/ui/pages/landing_page.dart';
 import 'package:umbrella_vpn/ui/pages/login_page.dart';
 import 'package:umbrella_vpn/ui/pages/logs_page.dart';
@@ -815,55 +814,6 @@ void main() {
       await tester.tap(vpnSettingsAction);
       await tester.pump();
       expect(native.vpnSettingsCalls, 1);
-
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('ExitPage supports cancel, background keep, and clean shutdown',
-        (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(412, 915));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      final _FakeVpn vpn = _FakeVpn()..current = VpnStatus.connected;
-      final _FakeWindow window = _FakeWindow();
-      int cancelCount = 0;
-      int exitCount = 0;
-
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            Provider<WindowService>.value(value: window),
-            ChangeNotifierProvider<VpnController>.value(value: vpn),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.dark(),
-            home: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Scaffold(
-                body: ExitPage(
-                  onCancelTap: () => cancelCount++,
-                  onExit: () async => exitCount++,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      await tester.tap(find.text('نه، بمان'));
-      await tester.pump();
-      expect(cancelCount, 1);
-
-      await tester.tap(find.text('انتقال به پس زمینه (اتصال بماند)'));
-      await tester.pump();
-      expect(cancelCount, 2);
-      expect(window.hideCalled, isTrue);
-
-      await tester.tap(find.text('بله، خارج شو'));
-      await tester.pumpAndSettle();
-      expect(vpn.shutdownCalled, isTrue);
-      expect(exitCount, 1);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -1798,8 +1748,8 @@ void main() {
         host: '1.1.1.1',
         port: 443,
         sourceId: 'sub1',
-        raw: 'vless://11111111-1111-1111-1111-111111111111@1.1.1.1:443#Auto1',
-        params: <String, dynamic>{'uuid': '11111111-1111-1111-1111-111111111111'},
+        raw: 'vless://11111111-2222-4333-8444-555555555555@1.1.1.1:443#Auto1',
+        params: <String, dynamic>{'uuid': '11111111-2222-4333-8444-555555555555'},
       );
       await controller.applyNodes(<VpnNode>[vlessNode], measure: false);
 
@@ -3527,7 +3477,7 @@ void main() {
         'block-ads': true,
       };
       final List<String> links = <String>[
-        'vless://11111111-1111-1111-1111-111111111111@192.0.2.1:443#Fast',
+        'vless://11111111-2222-4333-8444-555555555555@192.0.2.1:443#Fast',
         'vless://22222222-2222-2222-2222-222222222222@192.0.2.2:443#Backup',
       ];
       final String key = CoreRuntime.runtimeCacheKey(
@@ -3855,8 +3805,8 @@ void main() {
           host: '198.51.100.10',
           port: 443,
           sourceId: 'sub-1',
-          params: <String, dynamic>{'uuid': '11111111-1111-1111-1111-111111111111'},
-          raw: 'vless://11111111-1111-1111-1111-111111111111@198.51.100.10:443#FastNode',
+          params: <String, dynamic>{'uuid': '11111111-2222-4333-8444-555555555555'},
+          raw: 'vless://11111111-2222-4333-8444-555555555555@198.51.100.10:443#FastNode',
         ),
       ], measure: false);
 
@@ -4193,7 +4143,6 @@ void main() {
               const AccountPage(),
               const ConnectPage(),
               const DevicePage(),
-              ExitPage(onExit: () async {}),
               LandingPage(onStart: () {}),
               const LoginPage(),
               const LogsPage(),

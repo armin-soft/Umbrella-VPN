@@ -9,7 +9,7 @@ import 'package:umbrella_vpn/models/models.dart';
 
 void main() {
   const String base = 'https://user.umbrella-server.ir/D6qnVQXRwa/';
-  const String uuid = '9b9d9f5d-9841-45bf-a6b9-0479de273c11';
+  const String uuid = '11111111-2222-4333-8444-555555555555';
 
   test('فقط یک نشانی `/sub/` اختصاصی کاربر ساخته می شود و مسیرهای اضافه حذف شده اند', () {
     final List<SubscriptionSource> sources = SubscriptionEndpoints.build(
@@ -107,7 +107,7 @@ void main() {
     expect(AppConfig.subscriptionBaseUrl, base);
     expect(
       AppConfig.subscriptionBaseUrl.contains(
-        '9b9d9f5d-9841-45bf-a6b9-0479de273c11',
+        '11111111-2222-4333-8444-555555555555',
       ),
       isFalse,
     );

@@ -50,7 +50,11 @@ return self::$Cached = self::derived();
 }
 
 private static function derived(): string {
-return hash('sha256', 'umbrella-app-gateway|' . Environment::getBotToken() . '|' . Environment::getDatabaseName());
+$Token = Environment::getBotToken();
+if (strlen($Token) < 20) {
+throw new RuntimeException('APP_GATEWAY_SECRET is not configured and no stored secret is available');
+}
+return hash('sha256', 'umbrella-app-gateway|' . $Token . '|' . Environment::getDatabaseName());
 }
 
 public static function fromEnvironment(): bool {

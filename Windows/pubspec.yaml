@@ -4,25 +4,25 @@ publish_to: "none"
 version: 1.0.10+19
 
 environment:
-  sdk: ">=3.13.0 <4.0.0"
-  flutter: ">=3.50.0"
+  sdk: ">=3.14.4 <4.0.0"
+  flutter: ">=3.50.4"
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  provider: ^6.1.2
-  http: ^1.2.2
-  shared_preferences: ^2.3.3
-  path_provider: ^2.1.5
+  provider: ^6.1.6
+  http: ^1.7.0
+  shared_preferences: ^2.5.6
+  path_provider: ^2.1.7
   file_picker: ^13.6.3
-  window_manager: ^0.4.3
-  url_launcher: ^6.3.1
-  yaml: ^3.1.2
-  crypto: ^3.0.6
-  cryptography: ^2.7.0
-  audioplayers: ^6.1.0
+  window_manager: ^0.7.2
+  url_launcher: ^6.3.3
+  yaml: ^3.1.4
+  crypto: ^3.0.8
+  cryptography: ^2.9.0
+  audioplayers: ^6.8.1
   qr_flutter: ^4.1.0
   umbrella_native:
     path: packages/umbrella_native

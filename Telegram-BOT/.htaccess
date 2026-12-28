@@ -1,0 +1,9 @@
+# Apache only. On nginx, add equivalent location deny rules in the server block.
+# Only index.php, Pay.php and static assets such as Logo.png are public entry points.
+
+<FilesMatch "(^\.env(\..*)?$|^composer\.(json|lock)$)">
+    Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule ^(Bot|Core|Config|Database|Tests|Resources)(/|$) - [F,L]

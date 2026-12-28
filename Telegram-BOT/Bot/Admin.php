@@ -1896,11 +1896,12 @@ return;
 }
 
 $Slug = $Scope === 'all' ? 'all' : preg_replace('/[^A-Za-z0-9_-]/', '-', $Scope);
-$FileName = 'umbrella-monitor-' . $Slug . '-' . gmdate('Ymd-His') . '.html';
+$FileName = 'umbrella-monitor-' . $Slug . '-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(6)) . '.html';
 $TmpPath = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . $FileName;
 $Sent = false;
 try {
 if (@file_put_contents($TmpPath, (string)$Report['html']) !== false) {
+@chmod($TmpPath, 0600);
 $Caption = "📄 <b>" . self::listText((string)$Report['title']) . "</b>\n"
 . '👥 کاربران: ' . self::faNumber($Summary['users'])
 . ' | 📱 دستگاه ها: ' . self::faNumber($Summary['devices']) . "\n"
@@ -3512,10 +3513,11 @@ break;
 }
 $Value = Helper::toEnglish($Value);
 if ($Value !== '' && str_starts_with($Value, '@')) {
-$Value = 'https://t.me/' . substr($Value, 1);
+$Handle = substr($Value, 1);
+$Value = preg_match('/^[A-Za-z][A-Za-z0-9_]{4,31}$/D', $Handle) === 1 ? 'https://t.me/' . $Handle : '';
 }
 
-if (!preg_match('#^https?://[^\s<>]+$#i', $Value)) {
+if (!preg_match('#^https://[^\s<>]+$#i', $Value)) {
 $Error = '🔗آدرس باید کامل باشد و با `https://` شروع شود، یا نام کاربری با @ باشد.';
 break;
 }
@@ -4649,28 +4651,35 @@ $Host = (string)($Config['host'] ?? 'localhost');
 $Port = (int)($Config['port'] ?? 3306);
 $Dbname = (string)($Config['database'] ?? '');
 $User = (string)($Config['user'] ?? '');
-$Pass = (string)($Config['password'] ?? '');
+$Pass = Environment::getDatabasePassword();
 $Backup_Dir = sys_get_temp_dir() . '/umbrella_backups';
 
 if (!is_dir($Backup_Dir)) {
 @mkdir($Backup_Dir, 0700, true);
 }
 
-$Filename = 'backup_' . $Dbname . '_' . date('Y-m-d_H-i-s') . '.sql';
+$Filename = 'backup_' . (preg_replace('/[^A-Za-z0-9_-]/', '_', $Dbname) ?: 'db') . '_' . date('Y-m-d_H-i-s') . '_' . bin2hex(random_bytes(4)) . '.sql';
 $Filepath = $Backup_Dir . '/' . $Filename;
 $Command = sprintf(
-"mysqldump --default-character-set=utf8mb4 --host=%s --port=%d --user=%s --password=%s --single-transaction --routines --triggers %s > %s 2>&1",
+'mysqldump --default-character-set=utf8mb4 --single-transaction --routines --triggers --host=%s --port=%d --user=%s %s > %s',
 escapeshellarg($Host),
 $Port > 0 ? $Port : 3306,
 escapeshellarg($User),
-escapeshellarg($Pass),
 escapeshellarg($Dbname),
 escapeshellarg($Filepath)
 );
 
 $Output = [];
 $Return_Var = 0;
+putenv('MYSQL_PWD=' . $Pass);
+try {
 exec($Command, $Output, $Return_Var);
+} finally {
+putenv('MYSQL_PWD');
+}
+if (is_file($Filepath)) {
+@chmod($Filepath, 0600);
+}
 
 if ($Return_Var !== 0 || !file_exists($Filepath) || filesize($Filepath) === 0) {
 $Error_Raw = $Output !== [] ? implode("\n", array_slice($Output, 0, 5)) : (is_file($Filepath) ? (string)file_get_contents($Filepath, false, null, 0, 500) : '');
@@ -4737,25 +4746,31 @@ try {
 $PDO = Database::getInstance()->connection();
 
 if (!$PDO instanceof PDO) throw new RuntimeException('❌اتصال به دیتابیس ناموفق بود.');
-$PDO->exec('SET FOREIGN_KEY_CHECKS = 0');
 $Dropped_Tables = 0;
+$Count = 0;
+$PDO->exec('SET FOREIGN_KEY_CHECKS = 0');
+
+try {
 $Tables = $PDO->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
 
 foreach ($Tables as $Table) {
-$PDO->exec('DROP TABLE IF EXISTS `' . $Table . '`');
+$PDO->exec('DROP TABLE IF EXISTS `' . str_replace('`', '``', (string)$Table) . '`');
 $Dropped_Tables++;
 }
 
-$Statements = array_filter(array_map('trim', explode(';', $Schema_SQL)));
-$Count = 0;
+$Clean_SQL = preg_replace('/^\s*--.*$/m', '', (string)$Schema_SQL) ?? (string)$Schema_SQL;
+$Statements = array_filter(
+array_map('trim', preg_split('/;\s*[\r\n]+/', $Clean_SQL) ?: []),
+static fn(string $Block): bool => $Block !== ''
+);
 
 foreach ($Statements as $Statement) {
-if ($Statement === '' || strpos($Statement, '--') === 0) continue;
 $PDO->exec($Statement);
 $Count++;
 }
-
+} finally {
 $PDO->exec('SET FOREIGN_KEY_CHECKS = 1');
+}
 
 TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "🗑تنظیم مجدد دیتابیس با موفقیت انجام گردید.\n📄تعداد جداول حذف شده: " . Helper::toPersian((string)$Dropped_Tables) . "\n📄تعداد جداول ایجاد شده: " . Helper::toPersian((string)$Count) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
@@ -6884,34 +6899,6 @@ private static function notifyModeRetry(Context $Context): void {
 self::notifySingleMenu($Context);
 }
 
-private static function deliveryFailureReasons(string $Mode, string $Phone, int $Chat_ID, bool $Sent_Sms): array {
-$Reasons = [];
-
-if (($Mode === 'telegram' || $Mode === 'both') && $Chat_ID <= 0) {
-$Reasons[] = '📨تلگرام: کاربر ربات را استارت نکرده است.';
-}
-
-if ($Mode === 'sms' || $Mode === 'both') {
-if (!Helper::validatePhone($Phone)) {
-$Reasons[] = '📱پیامک: شماره موبایل کاربر در پروفایل ثبت نشده یا نامعتبر است.';
-}
-
-elseif (trim((string)Environment::getSmsApiKey()) === '') {
-$Reasons[] = '📱پیامک: کلید سرویس پیامک در تنظیمات ثبت نشده است.';
-}
-
-elseif (trim((string)Environment::getSmsSender()) === '') {
-$Reasons[] = '📱پیامک: شماره فرستنده پیامک در تنظیمات ثبت نشده است.';
-}
-
-elseif (!$Sent_Sms) {
-$Reasons[] = '📱پیامک: درگاه پیامک ارسال را نپذیرفت (اعتبار پنل و شماره فرستنده را بررسی کنید).';
-}
-}
-
-return $Reasons;
-}
-
 private static function singleSmsSend(Context $Context, string $Message): void {
 self::sendSingleMessage($Context, $Message, 'ارسال پیامک تکی اول');
 }
@@ -8359,28 +8346,5 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, '✅تیکت بسته 
 self::ticketAdminMenu($Context);
 }
 
-public static function smsTemplateMenu(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context) . "❌این بخش غیرفعال شده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-Menu::adminHome(),
-]));
-}
-
-public static function smsTemplateEdit(Context $Context, string $Code): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context) . "❌این بخش غیرفعال شده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-Menu::adminHome(),
-]));
-}
-
-public static function smsTemplateUpdate(Context $Context, string $Text): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Template_Code' => null]);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌این بخش غیرفعال شده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-Menu::adminHome(),
-]));
-}
 }
 ?>

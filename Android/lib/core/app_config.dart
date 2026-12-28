@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/models.dart';
 import 'persian.dart';
 
@@ -105,7 +107,31 @@ class AppConfig {
   static const int coreGrpcPort = 17078;
   static const int coreUtilityGrpcPort = 17079;
   static const int coreClashPort = 16756;
-  static const String coreClashSecret = 'umbrella-local-16756';
+  static String? _coreClashSecret;
+
+  /// Per-install secret for the loopback Clash API. Generated with a secure
+  /// RNG on first use and persisted by main() via [restoreCoreClashSecret];
+  /// never hardcode a value here (any local app could then control the core).
+  static String get coreClashSecret {
+    final String? existing = _coreClashSecret;
+    if (existing != null && existing.isNotEmpty) {
+      return existing;
+    }
+    final math.Random rng = math.Random.secure();
+    final String generated = List<int>.generate(
+      32,
+      (_) => rng.nextInt(256),
+    ).map((int b) => b.toRadixString(16).padLeft(2, '0')).join();
+    _coreClashSecret = generated;
+    return generated;
+  }
+
+  static void restoreCoreClashSecret(String? stored) {
+    final String clean = (stored ?? '').trim();
+    if (clean.length >= 32) {
+      _coreClashSecret = clean;
+    }
+  }
   static const String coreSettingsFile = 'umbrella-settings.json';
   static const String androidPackageId = 'ir.umbrella.vpn';
 

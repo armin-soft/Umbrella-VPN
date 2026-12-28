@@ -39,10 +39,6 @@ public static function setRobotVersion(string $Version): void {
 Repository::setSetting(self::KEY_VERSION, trim($Version));
 }
 
-public static function setEmergencyUrl(string $Url): void {
-Repository::setSetting(self::KEY_EMERGENCY_URL, trim($Url));
-}
-
 public static function isNowruzMenuConfigured(): bool {
 // The Nowruz menu is automatic: it is offered only during its season.
 return true;
@@ -672,9 +668,6 @@ self::cleanupUnusedPromoMedia();
 return true;
 }
 
-private static function touchPromoAnnouncementUpdatedAt(): void {
-}
-
 public static function setPromoAnnouncementEnabled(bool $Enabled): void {
 self::mutateSelectedPromo(static function (array &$Item) use ($Enabled): void {
 $Item['enabled'] = $Enabled;
@@ -720,16 +713,20 @@ $Raw = trim($Input);
 if ($Raw === '') {
 throw new InvalidArgumentException('لینک عکس تبلیغاتی نمی تواند خالی باشد.');
 }
-if (!preg_match('~^https?://[^\s<>"]+$~i', $Raw)) {
-throw new InvalidArgumentException('لینک عکس باید با https:// یا http:// شروع شود.');
+if (!preg_match('~^https://[^\s<>"]+$~i', $Raw)) {
+throw new InvalidArgumentException('لینک عکس باید با https:// شروع شود.');
 }
 $Parts = parse_url($Raw);
 $Scheme = strtolower((string)($Parts['scheme'] ?? ''));
-$Host = strtolower(trim((string)($Parts['host'] ?? '')));
-if (!in_array($Scheme, ['http', 'https'], true) || $Host === '' || !str_contains($Host, '.')) {
+$Host = strtolower(trim((string)($Parts['host'] ?? ''), '[]'));
+if ($Scheme !== 'https' || $Host === '' || !str_contains($Host, '.')
+|| isset($Parts['user']) || isset($Parts['pass'])) {
 throw new InvalidArgumentException('نشانی اینترنتی تصویر معتبر نیست.');
 }
-if (in_array($Host, ['localhost', '127.0.0.1', '0.0.0.0'], true) || mb_strlen($Raw) > 512) {
+if ($Host === 'localhost' || str_ends_with($Host, '.local') || str_ends_with($Host, '.internal')
+|| (filter_var($Host, FILTER_VALIDATE_IP) !== false
+&& filter_var($Host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false)
+|| mb_strlen($Raw) > 512) {
 throw new InvalidArgumentException('نشانی تصویر معتبر نیست یا بیش از حد طولانی است.');
 }
 return $Raw;
@@ -866,8 +863,18 @@ return 'https://t.me/' . $Handle;
 if (preg_match('~^(?:www\.)?t\.me/[^\s<>]+$~i', $Raw)) {
 return 'https://' . ltrim($Raw, '/');
 }
-if (preg_match('#^(?:https?|tg)://[^\s<>]+$#i', $Raw)) {
+if (preg_match('#^tg://[A-Za-z][A-Za-z0-9_]*(?:\?[^\s<>]*)?$#', $Raw)) {
 return $Raw;
+}
+if (preg_match('#^https://[^\s<>]+$#i', $Raw)) {
+$Parts = parse_url($Raw);
+$Host = strtolower(trim((string)($Parts['host'] ?? ''), '[]'));
+if ($Host !== '' && !isset($Parts['user']) && !isset($Parts['pass'])
+&& $Host !== 'localhost' && !str_ends_with($Host, '.local') && !str_ends_with($Host, '.internal')
+&& !(filter_var($Host, FILTER_VALIDATE_IP) !== false
+&& filter_var($Host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false)) {
+return $Raw;
+}
 }
 throw new InvalidArgumentException('لینک باید با https://، @ یا t.me/ شروع شود.');
 }

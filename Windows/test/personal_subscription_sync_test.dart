@@ -363,7 +363,7 @@ void main() {
       port: 443,
       params: <String, dynamic>{},
       raw:
-          'vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@old.example.com:443#Old',
+          'vless://11111111-2222-4333-8444-555555555555@old.example.com:443#Old',
     );
     const VpnNode personalNode = VpnNode(
       id: 'personal-1',

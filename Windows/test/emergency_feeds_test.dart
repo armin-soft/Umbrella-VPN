@@ -9,10 +9,10 @@ import 'package:umbrella_vpn/vpn/balancer.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
 void main() {
-  const link = 'vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@example.org:443#test';
+  const link = 'vless://11111111-2222-4333-8444-555555555555@example.org:443#test';
   test('fixed public feeds and safe basic links', () {
     expect(EmergencyFeeds.urls, <String>['https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt']);
-    final result = EmergencyFeeds.parse('$link\nvless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@127.0.0.1:443#local', 0);
+    final result = EmergencyFeeds.parse('$link\nvless://11111111-2222-4333-8444-555555555555@127.0.0.1:443#local', 0);
     expect(result.nodes.length, 1);
     expect(result.nodes.single.sourceId, 'emergency-0');
     expect(EmergencyFeeds.parse('warp://auto\npsiphon://auto', 0).nodes, isEmpty);

@@ -52,7 +52,7 @@ return $Kind . ':' . hash('sha256', json_encode([
 
 public static function send(int $User_ID, string $Phone, string $Message): bool {
 if (!Helper::validatePhone($Phone)) {
-error_log('[Umbrella-Bot][Ippanel] شماره نامعتبر: ' . $Phone);
+error_log('[Umbrella-Bot][Ippanel] شماره نامعتبر');
 return false;
 }
 
@@ -115,7 +115,7 @@ $Payload = [
 
 $Url = trim(Environment::getSmsUrl());
 
-if ($Url === '' || str_contains($Url, '/v1/') === false && str_contains($Url, '/api/send') === false) {
+if ($Url === '' || (str_contains($Url, '/v1/') === false && str_contains($Url, '/api/send') === false)) {
 $Url = self::SEND_URL;
 }
 
@@ -137,7 +137,7 @@ $Ok = $Status >= 200 && $Status < 300 && $Meta_Status;
 if (!$Ok) {
 error_log(sprintf(
 '[Umbrella-Bot][Ippanel] ارسال ناموفق | User=%d Phone=%s Status=%d Meta=%s Code=%s Body=%s',
-$User_ID, $Phone, $Status, $Meta_Message, $Meta_Code, mb_substr($Body, 0, 300)
+$User_ID, self::maskPhone($Phone), $Status, $Meta_Message, $Meta_Code, mb_substr($Body, 0, 300)
 ));
 }
 
@@ -147,7 +147,7 @@ return $Ok;
 
 public static function sendPattern(string $Phone, string $Code, string $Pattern_Code = ''): bool {
 if (!Helper::validatePhone($Phone)) {
-error_log('[Umbrella-Bot][Ippanel-Pattern] شماره نامعتبر: ' . $Phone);
+error_log('[Umbrella-Bot][Ippanel-Pattern] شماره نامعتبر');
 return false;
 }
 
@@ -216,7 +216,7 @@ return true;
 
 error_log(sprintf(
 '[Umbrella-Bot][Ippanel-Pattern] ارسال ناموفق | Phone=%s Pattern=%s From=%s Status=%d Meta=%s Code=%s Body=%s',
-$Phone, $Pattern_Code, $Candidate_Sender, $Last_Status, $Meta_Message, $Meta_Code, mb_substr((string)($Result['Body'] ?? ''), 0, 300)
+self::maskPhone($Phone), '***', $Candidate_Sender, $Last_Status, $Meta_Message, $Meta_Code, mb_substr((string)($Result['Body'] ?? ''), 0, 300)
 ));
 
 if (!in_array($Last_Status, [400, 422], true)) {
@@ -255,12 +255,17 @@ return true;
 
 error_log(sprintf(
 '[Umbrella-Bot][Ippanel-OtpFallback] ارسال ناموفق | Phone=%s From=%s Status=%d Meta=%s Code=%s Body=%s',
-$Phone, self::formatSender($Web_Sender_Raw), $Fb_Status, $Fb_Meta_Msg, $Fb_Meta_Code, mb_substr((string)($Fallback_Result['Body'] ?? ''), 0, 300)
+self::maskPhone($Phone), self::formatSender($Web_Sender_Raw), $Fb_Status, $Fb_Meta_Msg, $Fb_Meta_Code, mb_substr((string)($Fallback_Result['Body'] ?? ''), 0, 300)
 ));
 }
 
 \Repository::logSms(0, $Phone, 'ارسال پیامک کد تایید رد شد', false);
 return false;
+}
+
+private static function maskPhone(string $Phone): string {
+$Digits = preg_replace('/\D+/', '', $Phone) ?? '';
+return strlen($Digits) >= 7 ? substr($Digits, 0, 4) . '***' . substr($Digits, -3) : '***';
 }
 
 private static function formatSender(string $Sender): string {

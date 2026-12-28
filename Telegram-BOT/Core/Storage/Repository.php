@@ -421,6 +421,7 @@ return (float)(Database::getInstance()->scalar(
 }
 
 public static function addMoney(int $User_ID, float $Amount, string $Description = 'شارژ اعتبار توسط مدیریت', string $Source = 'admin'): void {
+if ($User_ID <= 0 || !is_finite($Amount) || $Amount <= 0) return;
 $Before = self::getBalance($User_ID);
 Database::getInstance()->execute(
 'UPDATE `Users` SET `Balance` = `Balance` + ? WHERE `Telegram_ID` = ?',
@@ -449,6 +450,7 @@ self::addTransaction($User_ID, 'payment_success', (string)$Amount, (string)$Bala
 }
 
 public static function removeMoney(int $User_ID, float $Amount, string $Description = 'کسر اعتبار توسط مدیریت', string $Source = 'admin'): bool {
+if ($User_ID <= 0 || !is_finite($Amount) || $Amount <= 0) return false;
 $Before = self::getBalance($User_ID);
 $Affected = Database::getInstance()->execute(
 'UPDATE `Users` SET `Balance` = `Balance` - ?
@@ -704,7 +706,8 @@ Database::getInstance()->execute(
 }
 
 public static function getTransactions(int $User_ID, int $Page = 1, int $Limit = 5): array {
-$Offset = ($Page - 1) * $Limit;
+$Limit = max(1, min(100, $Limit));
+$Offset = max(0, $Page - 1) * $Limit;
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Type`, `Amount`, `Balance_Before`, `Balance_After`, `Description`, `Source`, `Created_At`
 FROM `Transactions`
@@ -739,7 +742,8 @@ Database::getInstance()->execute(
 }
 
 public static function getSubscriptionLogs(int $User_ID, int $Page = 1, int $Limit = 5): array {
-$Offset = ($Page - 1) * $Limit;
+$Limit = max(1, min(100, $Limit));
+$Offset = max(0, $Page - 1) * $Limit;
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Action`, `Plan_Name`, `Days`, `Usage_GB`, `Server_Response`, `Source`, `Actor_ID`, `Created_At`
 FROM `Subscription_Logs`
@@ -934,19 +938,6 @@ Database::getInstance()->execute(
 );
 }
 
-public static function pendingPayments(int $Limit = 50): array {
-return Database::getInstance()->fetchAll(
-'SELECT * FROM `Payment_Queue` WHERE `Status` = \'pending\' ORDER BY `ID` ASC LIMIT ' . max(1, $Limit)
-);
-}
-
-public static function markPaymentStatus(string $Authority, string $Status): void {
-Database::getInstance()->execute(
-'UPDATE `Payment_Queue` SET `Status` = ?, `Verified_At` = NOW() WHERE `Authority` = ?',
-[$Status, $Authority]
-);
-}
-
 public static function archivePendingPayment(int $User_ID, string $ExpectedHash): bool {
 return Database::getInstance()->transaction(static function ($Db) use ($User_ID, $ExpectedHash): bool {
 $Row = $Db->fetch('SELECT * FROM `User_Sessions` WHERE `Telegram_ID` = ? FOR UPDATE', [$User_ID]);
@@ -1092,35 +1083,6 @@ catch (Throwable) {
 }
 }
 
-public static function getLeaderboard(string $Type, int $Limit = 0): array {
-$Sql_Limit = ($Limit > 0) ? (' LIMIT ' . $Limit) : '';
-
-if ($Type === 'usage') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Username`, `Client_ID`, `Subscription`, `Client_Status`,
-`Used_Usage_GB` AS `Value`, `Total_Usage_GB`, `Remaining_Usage_GB`, `Percent_Usage`,
-`Expiration_Time_Stamp`, `Last_Online`
-FROM `Users`
-WHERE ' . self::CLIENT_CONDITION . '
-ORDER BY `Used_Usage_GB` DESC, `Total_Usage_GB` DESC' . $Sql_Limit
-);
-}
-
-if ($Type === 'recharge') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Total_Recharge` AS `Value` FROM `Users` WHERE `Total_Recharge` > 0 ORDER BY `Total_Recharge` DESC' . $Sql_Limit
-);
-}
-
-if ($Type === 'duration') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Registered_At` AS `Value` FROM `Users` WHERE `Registered_At` IS NOT NULL ORDER BY `Registered_At` ASC' . $Sql_Limit
-);
-}
-
-return [];
-}
-
 public static function serverClientsStats(): array {
 $Clients = self::CLIENT_CONDITION;
 $Now = time();
@@ -1188,7 +1150,7 @@ return 'FROM_UNIXTIME(' . $Timestamp . ')';
 }
 
 public static function addUserTotals(int $User_ID, float $Recharge = 0.0, float $Spent = 0.0): void {
-if ($User_ID <= 0 || ($Recharge === 0.0 && $Spent === 0.0)) return;
+if ($User_ID <= 0 || !is_finite($Recharge) || !is_finite($Spent) || $Recharge < 0 || $Spent < 0 || ($Recharge === 0.0 && $Spent === 0.0)) return;
 
 Database::getInstance()->execute(
 'UPDATE `Users` SET `Total_Recharge` = `Total_Recharge` + ?, `Total_Spent` = `Total_Spent` + ? WHERE `Telegram_ID` = ?',

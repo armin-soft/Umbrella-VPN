@@ -6,6 +6,7 @@
 #include <knownfolders.h>
 #include <shlobj.h>
 
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <string>
@@ -72,6 +73,8 @@ int IntOf(const flutter::EncodableMap& args, const char* key, int fallback) {
   if (iterator == args.end()) return fallback;
   if (const auto* value = std::get_if<int32_t>(&iterator->second)) return *value;
   if (const auto* value64 = std::get_if<int64_t>(&iterator->second)) {
+    if (*value64 > INT32_MAX) return INT32_MAX;
+    if (*value64 < INT32_MIN) return INT32_MIN;
     return static_cast<int>(*value64);
   }
   return fallback;
@@ -601,14 +604,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
   }
   if (method == "dataDir") {
     result->Success(flutter::EncodableValue(data_dir_));
-    return;
-  }
-  if (method == "openPath") {
-    std::wstring path = ToWide(StringOf(args, "path"));
-    HINSTANCE instance = ShellExecuteW(nullptr, L"open", path.c_str(), nullptr,
-                                       nullptr, SW_SHOWNORMAL);
-    result->Success(flutter::EncodableValue(
-        reinterpret_cast<INT_PTR>(instance) > 32));
     return;
   }
   if (method == "trayInit") {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../models/models.dart';
 import 'persian.dart';
 
@@ -106,7 +108,18 @@ class AppConfig {
 
   static const int coreClashPort = 16756;
 
-  static const String coreClashSecret = 'umbrella-local-16756';
+  // Random per process: the core is configured with this value at launch
+  // (web-secret) and ClashApi sends it back, so both sides always agree
+  // without shipping a known secret that any local process could reuse.
+  static final String coreClashSecret = _generateCoreClashSecret();
+
+  static String _generateCoreClashSecret() {
+    final Random random = Random.secure();
+    return List<String>.generate(
+      32,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
 
   static const String coreSettingsFile = 'umbrella-settings.json';
 

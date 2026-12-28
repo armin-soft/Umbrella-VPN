@@ -10,7 +10,7 @@ VpnNode node(NodeProtocol protocol, Map<String, dynamic> params, {String raw = '
 
 void main() {
   test('known plaintext VLESS and unencrypted shadowsocks get warnings', () {
-    final nodes = EmergencyFeeds.parse('vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@example.org:443?type=ws#plain', 0).nodes;
+    final nodes = EmergencyFeeds.parse('vless://11111111-2222-4333-8444-555555555555@example.org:443?type=ws#plain', 0).nodes;
     expect(nodes, hasLength(1));
     expect(ProxySecurity.warning(nodes.single), contains('بدون TLS'));
     expect(ProxySecurity.description(nodes.single), contains('WS'));

@@ -56,16 +56,16 @@ static parse_cli_fn load_parse_cli(void) {
     if (root_length + wcslen(folders[i]) >= MAX_PATH * 2) {
       continue;
     }
-    wcscpy(folder, exe_path);
-    wcscat(folder, folders[i]);
+    wcscpy_s(folder, MAX_PATH * 2, exe_path);
+    wcscat_s(folder, MAX_PATH * 2, folders[i]);
 
     for (size_t j = 0; j < name_count; j++) {
       wchar_t library_path[MAX_PATH * 2];
       if (wcslen(folder) + wcslen(names[j]) >= MAX_PATH * 2) {
         continue;
       }
-      wcscpy(library_path, folder);
-      wcscat(library_path, names[j]);
+      wcscpy_s(library_path, MAX_PATH * 2, folder);
+      wcscat_s(library_path, MAX_PATH * 2, names[j]);
       if (GetFileAttributesW(library_path) == INVALID_FILE_ATTRIBUTES) {
         continue;
       }
@@ -198,7 +198,7 @@ static void start_owner_watchdog(void) {
   }
   wchar_t *end = NULL;
   const unsigned long parsed = wcstoul(buffer, &end, 10);
-  if (end == buffer || parsed == 0) {
+  if (end == buffer || *end != L'\0' || parsed == 0 || parsed > 0xFFFFFFFFUL) {
     return;
   }
   const DWORD owner_pid = (DWORD)parsed;

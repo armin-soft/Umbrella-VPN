@@ -421,7 +421,7 @@ check(str_contains($SubscriptionSource, 'پروفایل کاربری') && str_co
 $UserLeafParents = [
 'User.php' => ['profile' => 'user_account_menu', 'autoRenewMenu' => 'user_subscriptions_menu', 'transactionHistory' => 'user_wallet_menu', 'subscriptionHistory' => 'user_stats_menu', 'usageAnalytics' => 'user_stats_menu', 'ticketNewStart' => 'منوی پشتیبانی', 'ticketUserList' => 'منوی پشتیبانی'],
 'App-Link.php' => ['filterMenu' => 'user_device_menu', 'notifications' => 'user_device_menu', 'devices' => 'user_device_menu', 'renderTwoStep' => 'user_device_menu'],
-'Subscription.php' => ['buyMenu' => 'user_subscriptions_menu', 'readyPlansMenu' => 'user_subscriptions_menu', 'customPlansMenu' => 'user_subscriptions_menu', 'walletTopupStart' => 'user_wallet_menu'],
+'Subscription.php' => ['readyPlansMenu' => 'user_subscriptions_menu', 'customPlansMenu' => 'user_subscriptions_menu', 'walletTopupStart' => 'user_wallet_menu'],
 'Profile.php' => ['begin' => 'user_account_menu', 'askName' => 'user_account_menu'],
 ];
 foreach ($UserLeafParents as $File => $Methods) {

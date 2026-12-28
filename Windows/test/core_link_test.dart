@@ -23,7 +23,7 @@ void main() {
       final String link = VpnController.linkFor(
         nodeOf(<String, dynamic>{
           'type': 'vless',
-          'id': '9b9d9f5d-9841-45bf-a6b9-0479de273c11',
+          'id': '11111111-2222-4333-8444-555555555555',
           'security': 'reality',
           'sni': 'www.informationsverige.se',
           'pbk': 'abc',
@@ -151,7 +151,7 @@ void main() {
     test('اثر انگشت مرورگر و ALPN حفظ می شوند', () {
       final String link = VpnController.linkFor(
         nodeOf(<String, dynamic>{
-          'id': '9b9d9f5d-9841-45bf-a6b9-0479de273c11',
+          'id': '11111111-2222-4333-8444-555555555555',
           'security': 'reality',
           'pbk': 'Nq3ta7rL_bUIfT7l5OXnu2wPbsgErVikyfW7Ad7OL2E',
           'sid': '792ac262',
@@ -222,7 +222,7 @@ proxies:
     type: vless
     server: direct.umbrella-server.ir
     port: 443
-    uuid: 9b9d9f5d-9841-45bf-a6b9-0479de273c11
+    uuid: 11111111-2222-4333-8444-555555555555
     udp: true
     alpn:
       - http/1.1

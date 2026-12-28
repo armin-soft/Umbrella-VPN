@@ -15,9 +15,14 @@ return is_string($Value) && $Value !== '' ? trim($Value) : $Default;
 private static function loadDotEnv(): void {
 if (self::$Loaded) return;
 self::$Loaded = true;
-$File = dirname(__DIR__, 1) . '/.env';
+$Override = getenv('UMBRELLA_ENV_FILE');
+$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 2) . '/.env', dirname(__DIR__, 1) . '/.env'];
+$File = '';
+foreach ($Candidates as $Candidate) {
+if (is_file($Candidate)) { $File = $Candidate; break; }
+}
 
-if (!is_file($File)) return;
+if ($File === '' || !is_file($File)) return;
 foreach (file($File, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $Line) {
 if (str_starts_with($Line, "\xEF\xBB\xBF")) {
 $Line = substr($Line, 3);
@@ -37,7 +42,7 @@ if (strlen($Value) >= 2 && (($Value[0] === '"' && $Value[-1] === '"') || ($Value
 $Value = substr($Value, 1, -1);
 }
 
-if ($Name !== '' && !array_key_exists($Name, $_SERVER)) {
+if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $Name) === 1 && !array_key_exists($Name, $_SERVER)) {
 $_SERVER[$Name] = $Value;
 }
 }
@@ -60,7 +65,7 @@ return self::get('DB_NAME', self::get('MYSQL_DATABASE'));
 }
 
 public static function getDatabaseUser(): string {
-return self::get('DB_USER', self::get('MYSQL_USER', 'root'));
+return self::get('DB_USER', self::get('MYSQL_USER'));
 }
 
 public static function getDatabasePassword(): string {
@@ -68,7 +73,7 @@ return self::get('DB_PASSWORD', self::get('MYSQL_PASSWORD', ''));
 }
 
 public static function getOtpPatternCode(): string {
-return self::get('IPPANEL_OTP_PATTERN', 'x7fhdaesmlj7vfi');
+return self::get('IPPANEL_OTP_PATTERN');
 }
 
 public static function getAppGatewaySecret(): string {
@@ -204,7 +209,7 @@ return self::get('DATE_TIME_API_URL', 'https://api.armin-soft.ir/Date-Time/');
 }
 
 public static function getDateTimeApiLicense(): string {
-return self::get('DATE_TIME_API_LICENSE', 'd5LAyJxbYst0egh2qNCdc6kWq0gdckmj');
+return self::get('DATE_TIME_API_LICENSE');
 }
 
 public static function showEmergencyConfig(): bool {

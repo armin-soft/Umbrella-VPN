@@ -331,7 +331,7 @@ SubscriptionFlow::payPlan($Context);
 return;
 }
 
-match($Data) {
+$Matched = match($Data) {
 'ایجاد کلاینت' => SubscriptionFlow::retryCreation($Context),
 'بررسی پرداخت' => SubscriptionFlow::verifyPayment($Context),
 'پرداخت کسری کیف پول' => SubscriptionFlow::payTopup($Context),
@@ -406,7 +406,7 @@ match($Data) {
 'admin_2fa_on' => AdminFlow::setTwoStep($Context, true),
 'admin_2fa_off' => AdminFlow::setTwoStep($Context, false),
 'app_devices' => AppFlow::devices($Context),
-'app_notifications' => UserFlow::accountMenu($Context),
+'app_notifications' => AppFlow::notifications($Context),
 'nightly_report_on' => UserFlow::setNightlyReport($Context, true),
 'nightly_report_off' => UserFlow::setNightlyReport($Context, false),
 'nightly_message_toggle' => UserFlow::toggleNightlyReportFromMessage($Context),
@@ -450,7 +450,7 @@ match($Data) {
 'منوی تمدید خودکار' => UserFlow::autoRenewMenu($Context),
 'auto_renew_off' => UserFlow::disableAutoRenew($Context),
 'تغییرات نسخه' => UserFlow::changes($Context),
-default => null,
+default => '__unmatched__',
 };
 
 if (str_starts_with($Data, 'auto_renew_on_')) {
@@ -812,6 +812,10 @@ if (str_starts_with($Data, 'app_device_revoke:')) {
 [$Prefix, $Page] = array_pad(explode(':', substr($Data, strlen('app_device_revoke:')), 2), 2, '0');
 AppFlow::revokeDevice($Context, $Prefix, (int)$Page);
 return;
+}
+
+if (($Matched ?? null) === '__unmatched__' && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'این دکمه دیگر فعال نیست؛ لطفاً از منوی اصلی ادامه دهید.', true);
 }
 }
 

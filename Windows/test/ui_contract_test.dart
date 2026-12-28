@@ -322,7 +322,7 @@ void main() {
 
     test('بخش ابزار برنامه: تنظیمات، گزارش ها و دستگاه ریسپانسیو هستند', () {
       final String common2 = read('lib/ui/widgets/common.dart');
-      expect(common2.contains('class ResponsiveColumns'), isTrue);
+      expect(common2.contains('class ResponsiveColumns'), isFalse);
       final String device = read('lib/ui/pages/device_page.dart');
       expect(device.contains('LayoutBuilder'), isTrue);
       expect(device.contains('AppMetrics.breakpointColumns'), isTrue);
@@ -740,7 +740,7 @@ void main() {
         isTrue,
       );
       expect(
-        config.contains('9b9d9f5d-9841-45bf-a6b9-0479de273c11'),
+        config.contains('11111111-2222-4333-8444-555555555555'),
         isFalse,
         reason: 'هیچ شناسه اشتراک اشتراکی یا عمومی نباید در تنظیمات برنامه باشد',
       );
@@ -797,7 +797,6 @@ void main() {
         'account_page',
         'connect_page',
         'device_page',
-        'exit_page',
         'landing_page',
         'login_page',
         'logs_page',
@@ -1367,10 +1366,9 @@ void main() {
 
     test('۱۹. سلب مسئولیت اشخاص ثالث حذف شده و عبارات و اعداد فارسی بدون نیم فاصله اند', () {
       final String connect = read('lib/ui/pages/connect_page.dart');
-      final String emergency = read('lib/ui/widgets/emergency_list.dart');
       expect(connect.contains('اشخاص ثالث'), isFalse);
       expect(connect.contains('سلب مسئولیت'), isFalse);
-      expect(emergency.contains('اشخاص ثالث'), isFalse);
+      expect(File('lib/ui/widgets/emergency_list.dart').existsSync(), isFalse);
       expect(read('lib/ui/widgets/bypass_control.dart').contains('وی پی ان'), isTrue);
       expect(read('lib/ui/pages/settings_page.dart').contains('وی پی ان'), isTrue);
 

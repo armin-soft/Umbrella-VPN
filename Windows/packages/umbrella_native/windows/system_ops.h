@@ -123,7 +123,6 @@ class SystemOps {
   void ClearLoopbackProxyFast();
 
   std::mutex mutex_;
-  std::map<int, HANDLE> processes_;
   HANDLE core_job_ = nullptr;
   std::atomic<bool> shutdown_clean_{false};
   mutable DWORD last_spawn_error_ = 0;

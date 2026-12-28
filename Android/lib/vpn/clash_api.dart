@@ -557,14 +557,14 @@ class ClashApi {
 
   static Future<CoreProxySnapshot> status({
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 900),
     DateTime? since,
   }) async {
     final Map<String, dynamic>? json = await _getJson(
       path: '/proxies',
       port: port,
-      secret: secret,
+      secret: secret ?? AppConfig.coreClashSecret,
       timeout: timeout,
     );
     if (json == null) {
@@ -576,7 +576,7 @@ class ClashApi {
   static Future<int> testDelay(
     String tag, {
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     String testUrl = 'http://connectivitycheck.gstatic.com/generate_204',
     Duration timeout = const Duration(milliseconds: 4000),
   }) async {
@@ -589,7 +589,7 @@ class ClashApi {
     final Map<String, dynamic>? json = await _getJson(
       path: '/proxies/$encodedTag/delay?url=$encodedUrl&timeout=$ms',
       port: port,
-      secret: secret,
+      secret: secret ?? AppConfig.coreClashSecret,
       timeout: timeout + const Duration(milliseconds: 800),
     );
     if (json == null) {
@@ -602,13 +602,13 @@ class ClashApi {
 
   static Future<CoreTrafficTotals?> trafficTotals({
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 900),
   }) async {
     final Map<String, dynamic>? json = await _getJson(
       path: '/connections',
       port: port,
-      secret: secret,
+      secret: secret ?? AppConfig.coreClashSecret,
       timeout: timeout,
     );
     if (json == null) {
@@ -731,13 +731,13 @@ class ClashApi {
 
   static Future<List<CoreActivitySample>> activeConnections({
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 800),
   }) async {
     final Map<String, dynamic>? json = await _getJson(
       path: '/connections',
       port: port,
-      secret: secret,
+      secret: secret ?? AppConfig.coreClashSecret,
       timeout: timeout,
     );
     if (json == null) return const <CoreActivitySample>[];
@@ -1951,7 +1951,7 @@ class ClashApi {
     String groupTag,
     String targetTag, {
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 1200),
   }) async {
     if (port <= 0 ||
@@ -1968,8 +1968,8 @@ class ClashApi {
       final HttpClientRequest request =
           await client.putUrl(uri).timeout(timeout);
       request.followRedirects = false;
-      if (secret.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $secret');
+      if ((secret ?? AppConfig.coreClashSecret).isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${secret ?? AppConfig.coreClashSecret}');
       }
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(<String, String>{'name': targetTag})));
@@ -1990,7 +1990,7 @@ class ClashApi {
   static Future<bool> closeConnection(
     String id, {
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 800),
   }) async {
     final String cleanId = id.trim();
@@ -2006,8 +2006,8 @@ class ClashApi {
       final HttpClientRequest request =
           await client.deleteUrl(uri).timeout(timeout);
       request.followRedirects = false;
-      if (secret.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $secret');
+      if ((secret ?? AppConfig.coreClashSecret).isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${secret ?? AppConfig.coreClashSecret}');
       }
       final HttpClientResponse response =
           await request.close().timeout(timeout);
@@ -2107,7 +2107,7 @@ class ClashApi {
 
   static Future<WebSocket?> openLogsStream({
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     String level = 'info',
     Duration timeout = const Duration(seconds: 3),
   }) async {
@@ -2123,7 +2123,7 @@ class ClashApi {
         queryParameters: <String, String>{'level': level},
       );
       final Map<String, dynamic> headers = <String, dynamic>{
-        if (secret.isNotEmpty) 'Authorization': 'Bearer $secret',
+        if ((secret ?? AppConfig.coreClashSecret).isNotEmpty) 'Authorization': 'Bearer ${secret ?? AppConfig.coreClashSecret}',
       };
       final WebSocket socket = await WebSocket.connect(
         uri.toString(),
@@ -2140,7 +2140,7 @@ class ClashApi {
 
   static Future<bool> closeAllConnections({
     int port = AppConfig.coreClashPort,
-    String secret = AppConfig.coreClashSecret,
+    String? secret,
     Duration timeout = const Duration(milliseconds: 1000),
   }) async {
     if (port <= 0 || port > 65535) {
@@ -2153,8 +2153,8 @@ class ClashApi {
       final HttpClientRequest request =
           await client.deleteUrl(uri).timeout(timeout);
       request.followRedirects = false;
-      if (secret.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $secret');
+      if ((secret ?? AppConfig.coreClashSecret).isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${secret ?? AppConfig.coreClashSecret}');
       }
       final HttpClientResponse response =
           await request.close().timeout(timeout);

@@ -22,6 +22,13 @@ if (self::$Loaded) {
 return self::$Secret;
 }
 self::$Loaded = true;
+$From_Env = trim(Environment::get('WEBHOOK_SECRET'));
+if (strlen($From_Env) >= 32) {
+return self::$Secret = $From_Env;
+}
+if ($From_Env !== '') {
+error_log('[Umbrella-Bot][Webhook] WEBHOOK_SECRET is too short (minimum 32 characters); ignoring it');
+}
 
 try {
 $Stored = trim((string)Repository::getSetting(self::SECRET_KEY, ''));

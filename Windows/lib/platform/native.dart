@@ -791,9 +791,6 @@ class NativeBridge {
 
   Future<String> dataDir() async => await _invoke<String>('dataDir') ?? '';
 
-  Future<bool> openPath(String path) async =>
-      await _invoke<bool>('openPath', <String, dynamic>{'path': path}) ?? false;
-
   Future<bool> restoreNetworkDefaults() async {
     final bool proxy = await disableSystemProxy();
     await flushDns();

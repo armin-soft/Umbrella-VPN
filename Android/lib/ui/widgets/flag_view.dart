@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/persian.dart';
 import '../../core/theme.dart';
-import '../../models/models.dart';
 
 class FlagView extends StatelessWidget {
   const FlagView({
@@ -52,41 +50,4 @@ class FlagView extends StatelessWidget {
       ),
     );
   }
-}
-
-class FlagLabel extends StatelessWidget {
-  const FlagLabel({
-    super.key,
-    required this.code,
-    this.showName = true,
-    this.width = AppMetrics.flagWidth,
-  });
-
-  final String code;
-  final bool showName;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    final String name = CountryNames.fa(code);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        FlagView(code: code, width: width),
-        if (showName && name.isNotEmpty) ...<Widget>[
-          const SizedBox(width: AppMetrics.space2),
-          Text(
-            Fa.num(name),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class CountryNames {
-  const CountryNames._();
-
-  static String fa(String code) => countryNameFa(code);
 }

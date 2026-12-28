@@ -19,6 +19,9 @@ return self::API_BASE . self::token() . '/' . $Method;
 }
 
 public static function call(string $Method, array $Payload = []): array {
+if (self::token() === '' || preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $Method) !== 1) {
+return ['ok' => false, 'description' => 'bot token or method is not configured'];
+}
 $Response = HttpClient::post(self::url($Method), $Payload);
 
 return $Response['Json'] ?? ['ok' => false];
@@ -370,7 +373,7 @@ if ($FilePath === '' || str_contains($FilePath, '..') || ($FileSize > 0 && $File
 return null;
 }
 
-$Url = 'https://api.telegram.org/file/bot' . $Token . '/' . ltrim($FilePath, '/');
+$Url = 'https://api.telegram.org/file/bot' . $Token . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($FilePath, '/'))));
 $Resp = HttpClient::get($Url, [], 25);
 $Status = (int)($Resp['StatusCode'] ?? 0);
 $Bytes = (string)($Resp['Body'] ?? '');
@@ -387,24 +390,8 @@ return null;
 return ['bytes' => $Bytes, 'mime' => $Mime];
 }
 
-public static function sendMediaGroup(int $Chat_ID, array $Media, array $Markup = []): array {
-foreach ($Media as $Index => $Item) {
-if (is_array($Item) && isset($Item['caption']) && is_string($Item['caption']) && $Item['caption'] !== '') {
-$Caption = method_exists('Helper', 'repairMojibake') ? Helper::repairMojibake($Item['caption']) : $Item['caption'];
-if (method_exists('Helper', 'stripZwnj')) {
-$Caption = Helper::stripZwnj($Caption);
-}
-$Item['caption'] = Helper::digitsToPersian($Caption);
-$Media[$Index] = $Item;
-}
-}
-$Payload = ['chat_id' => $Chat_ID, 'media' => $Media];
-
-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
-return self::call('sendMediaGroup', $Payload);
-}
-
 public static function sendDocument(int $Chat_ID, string $Document_Path, string $Caption = '', array $Markup = []): array {
+if (!is_file($Document_Path)) return ['ok' => false, 'description' => 'document not found'];
 $Fields = [
 'chat_id' => $Chat_ID,
 'document' => new \CURLFile($Document_Path),

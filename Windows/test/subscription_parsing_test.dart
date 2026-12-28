@@ -137,7 +137,7 @@ proxies:
       "outbounds": [
         {"type": "selector", "tag": "select", "outbounds": ["proxy"]},
         {"type": "vless", "tag": "proxy", "server": "de1.example.com",
-         "server_port": 443, "uuid": "9b9d9f5d-9841-45bf-a6b9-0479de273c11",
+         "server_port": 443, "uuid": "11111111-2222-4333-8444-555555555555",
          "tls": {"enabled": true, "server_name": "de1.example.com"},
          "transport": {"type": "ws", "path": "/ws", "headers": {"Host": "de1.example.com"}}},
         {"type": "direct", "tag": "direct"}
@@ -153,7 +153,7 @@ proxies:
       expect(node.host, 'de1.example.com');
       expect(node.port, 443);
       expect(node.protocol, NodeProtocol.vless);
-      expect(node.params['id'], '9b9d9f5d-9841-45bf-a6b9-0479de273c11');
+      expect(node.params['id'], '11111111-2222-4333-8444-555555555555');
       expect(node.params['network'], 'ws');
       expect(node.params['path'], '/ws');
     });
@@ -224,7 +224,7 @@ proxies:
   group('فایل های مستقیم پنل', () {
     test('فهرست Base64 همان لینک های استاندارد را می دهد', () {
       const String line =
-          'vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@ca1.example.com:443'
+          'vless://11111111-2222-4333-8444-555555555555@ca1.example.com:443'
           '?security=tls&sni=ca1.example.com&type=ws&path=%2Fws#Canada';
       final String encoded = base64Encode(utf8.encode(line));
       final ParseReport report =

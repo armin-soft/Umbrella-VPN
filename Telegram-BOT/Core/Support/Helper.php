@@ -297,7 +297,7 @@ if ($Next === 0) static::rememberDateTimeSnapshot($Data);
 return $Data;
 }
 
-error_log('[Umbrella-Bot][Date-Time] ' . $Last_Error . ' | URL=' . $Url);
+error_log('[Umbrella-Bot][Date-Time] ' . $Last_Error);
 throw new RuntimeException($Last_Error !== '' ? $Last_Error : 'دریافت تاریخ و زمان از وب سرویس ناموفق بود.');
 }
 
@@ -772,28 +772,6 @@ if ($Total <= 0) return static::toPersian('0') . '٪';
 return static::formatPercent(($Part / $Total) * 100.0, $Precision) . '٪';
 }
 
-public static function durationLabelFromLabel(?string $Label): string {
-$Label = trim((string)$Label);
-
-if ($Label === '') return 'نامشخص';
-$Days = null;
-
-if (preg_match('/([0-9۰-۹]+)\s*روز/u', $Label, $M) === 1) {
-$Days = (int)static::toEnglish($M[1]);
-}
-
-elseif (preg_match('/([0-9۰-۹]+)\s*ماه/u', $Label, $M) === 1) {
-$Days = (int)static::toEnglish($M[1]) * 30;
-}
-
-elseif (preg_match('/([0-9۰-۹]+)\s*سال/u', $Label, $M) === 1) {
-$Days = (int)static::toEnglish($M[1]) * 365;
-}
-
-if ($Days === null || $Days <= 0) return $Label;
-return static::durationLabel($Days);
-}
-
 public static function formatBytes(int $Bytes, int $Precision = 2): string {
 if ($Bytes <= 0) return self::unitConvert(static::toPersian('0'), 'بایت');
 if ($Bytes < 1024) return self::unitConvert(static::toPersian(number_format($Bytes, 0, '.', '')), 'بایت');
@@ -1097,11 +1075,6 @@ $Medals = [
 if (isset($Medals[$Rank])) return $Medals[$Rank];
 $Cycle = ['🔹', '🔷', '🔸', '🔶', '💠', '🌀', '🌊', '🌙', '🌿', '🍀'];
 return $Cycle[($Rank - 31) % count($Cycle)];
-}
-
-public static function rankBadge(int $Rank): string {
-if ($Rank <= 0) return '🔹 ' . static::rankTitle(0);
-return static::rankMedal($Rank) . ' ' . static::rankTitle($Rank);
 }
 
 public static function rankLine(int $Rank, string $Name, string $Usage, float $Share, float $Bar_Percent = -1.0, string $Marks = '', string $Extra = ''): string {

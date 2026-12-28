@@ -2963,7 +2963,25 @@ bool DeleteRegistryRunEntry(const std::string& root_label,
                             const std::string& reg_path,
                             const std::string& val_name) {
   if (reg_path.empty() || val_name.empty()) return false;
-  HKEY root = (root_label == "HKLM") ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+  // Only the autostart/history keys the scanner itself reports may be
+  // cleaned; never delete arbitrary registry values.
+  const std::string lower_path = ToLowerAscii(reg_path);
+  const std::string prefix =
+      "software\\microsoft\\windows\\currentversion\\";
+  const std::string leaf = lower_path.rfind(prefix, 0) == 0
+                               ? lower_path.substr(prefix.size())
+                               : std::string();
+  if (leaf != "run" && leaf != "runonce" && leaf != "explorer\\runmru") {
+    return false;
+  }
+  HKEY root;
+  if (root_label == "HKLM") {
+    root = HKEY_LOCAL_MACHINE;
+  } else if (root_label == "HKCU") {
+    root = HKEY_CURRENT_USER;
+  } else {
+    return false;
+  }
   HKEY key = nullptr;
   if (RegOpenKeyExW(root, ToWide(reg_path).c_str(), 0, KEY_WRITE, &key) !=
       ERROR_SUCCESS) {
@@ -4359,15 +4377,20 @@ RemediationOutcome SecurityScanner::RemediateThreat(
       took_action = true;
     }
   }
-  if (!target.uninstall_cmd.empty()) {
+  const std::string uninstall_exe =
+      ExtractExePathFromCommand(target.uninstall_cmd);
+  if (!uninstall_exe.empty() && FileExistsW(ToWide(uninstall_exe)) &&
+      !IsNonRemovableSystemFileW(ToWide(uninstall_exe),
+                                 ToLowerAscii(uninstall_exe))) {
     std::wstring cmd = ToWide(target.uninstall_cmd);
+    std::wstring exe_wide = ToWide(uninstall_exe);
     STARTUPINFOW si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
     std::vector<wchar_t> cmd_mut(cmd.begin(), cmd.end());
     cmd_mut.push_back(L'\0');
-    if (CreateProcessW(nullptr, cmd_mut.data(), nullptr, nullptr, FALSE, 0,
-                       nullptr, nullptr, &si, &pi)) {
+    if (CreateProcessW(exe_wide.c_str(), cmd_mut.data(), nullptr, nullptr,
+                       FALSE, 0, nullptr, nullptr, &si, &pi)) {
       took_action = true;
       WaitForSingleObject(pi.hProcess, 15000);
       CloseHandle(pi.hThread);

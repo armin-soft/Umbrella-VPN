@@ -432,7 +432,7 @@ check($OkFallback === true, 'sendPattern falls back to webservice when pattern e
 check(count(HttpClient::$Calls) === 3, 'two pattern attempts plus one webservice fallback');
 check(HttpClient::$Calls[2]['payload']['sending_type'] === 'webservice', 'third call uses webservice sending_type');
 check(!str_contains($ErrLogText, $SecretOtp), 'OTP code never written to PHP error_log');
-check(str_contains($ErrLogText, 'Pattern=' . Environment::$OtpPattern) && str_contains($ErrLogText, 'From=+9850004000'), 'diagnostic log includes Pattern and E.164 From');
+check(!str_contains($ErrLogText, (string)Environment::$OtpPattern) && str_contains($ErrLogText, 'Pattern=***') && str_contains($ErrLogText, 'From=+9850004000') && !str_contains($ErrLogText, '09123456789'), 'diagnostic log masks Pattern and phone, keeps E.164 From');
 foreach (Repository::$SmsLogs as $LogEntry) {
 check(!str_contains((string)$LogEntry['message'], $SecretOtp), 'OTP code never written to SMS_Logs');
 }

@@ -39,6 +39,7 @@ SignTool=signtool
 SignedUninstaller=yes
 #endif
 MinVersion=10.0
+SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin

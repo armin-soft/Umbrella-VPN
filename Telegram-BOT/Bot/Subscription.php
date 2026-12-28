@@ -34,23 +34,6 @@ private const MIN_TOPUP = 80000;
 private function __construct() {
 }
 
-private static function buyMenu(Context $Context, ?\Closure $Send = null): void {
-$Money = Helper::formatCurrency(Repository::getBalance($Context->UserId));
-$Rows = [
-[['text' => "🔄💳به روزرسانی اعتبار حساب", 'callback_data' => "user_wallet_menu"]],
-Menu::back('منوی قبلی', 'user_subscriptions_menu'), Menu::userHome(),
-];
-
-$Text = Common::greet($Context, 'مدیریت اشتراک') . "➖➖➖➖➖➖➖➖➖\n🌏ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی: *{$Money}*\n\n💎وضعیت اشتراک:*❌ندارید*\n\nℹ️برای تهیه اشتراک، از بخش مدیریت اشتراک یکی از گزینه های «💎اشتراک های آماده»، «🛠اشتراک دلخواه» یا «🎁اشتراک رایگان» را انتخاب کنید.\n\n⚠️نکته:همه اشتراک ها ۱ کاربره و با حجم نامحدود می باشد." . Helper::userFooter();
-
-if ($Send !== null) { $Send($Text, TelegramClient::inlineKeyboard($Rows)); return; }
-if ($Context->IsCallback && $Context->MessageId !== null) {
-try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows)); return; } catch (Throwable) {}
-}
-
-TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Rows));
-}
-
 public static function readyPlansMenu(Context $Context): void {
 $Money = Helper::formatCurrency(Repository::getBalance($Context->UserId));
 $Rows = [];

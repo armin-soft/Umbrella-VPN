@@ -3288,7 +3288,7 @@ $KeyboardRows[] = [
 ['text' => '👁رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
 ];
 }
-$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'admin_home']];
+$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'مدیریت']];
 
 $Message = implode("\n", $Lines);
 $Delivered = false;
@@ -3413,7 +3413,7 @@ $KeyboardRows[] = [
 ['text' => '👁رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
 ];
 }
-$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'admin_home']];
+$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'مدیریت']];
 
 $Message = implode("\n", $Lines);
 $Delivered = false;
@@ -4013,12 +4013,10 @@ return [
 private static function diag(): void {
 $Env_Secret = Environment::getAppGatewaySecret();
 
-if ($Env_Secret !== '') {
 $Key = (string)($_GET['key'] ?? '');
 
-if (!hash_equals($Env_Secret, $Key)) {
+if ($Env_Secret === '' || !hash_equals($Env_Secret, $Key)) {
 self::fail(403, 'diag_locked', 'ask the admin for the diag key');
-}
 }
 
 $Env_File = dirname(__DIR__, 2) . '/.env';
@@ -4729,11 +4727,19 @@ return AppSecret::get();
 }
 
 private static function clientIp(): string {
-foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $Key) {
-$Value = trim((string)($_SERVER[$Key] ?? ''));
+$Keys = ['REMOTE_ADDR'];
+$Trust_Proxy = filter_var((string)(getenv('TRUST_PROXY_HEADERS') ?: ''), FILTER_VALIDATE_BOOLEAN);
 
-if ($Value !== '') {
-return mb_substr(explode(',', $Value)[0], 0, 45);
+if ($Trust_Proxy) {
+$Keys = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
+}
+
+foreach ($Keys as $Key) {
+$Value = trim((string)($_SERVER[$Key] ?? ''));
+$Candidate = trim(explode(',', $Value)[0]);
+
+if ($Candidate !== '' && filter_var($Candidate, FILTER_VALIDATE_IP) !== false) {
+return mb_substr($Candidate, 0, 45);
 }
 }
 
@@ -4769,10 +4775,6 @@ return trim(substr($Header, 7));
 }
 
 return trim((string)($_GET['token'] ?? ''));
-}
-
-private static function botLink(): string {
-return BotIdentity::link();
 }
 
 private static function subscriptionUrl(array $Account, string $Base, string $UUID): string {

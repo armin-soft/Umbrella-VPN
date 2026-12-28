@@ -8,7 +8,7 @@ $Ids = array_values(array_unique(array_filter(array_map('intval', $Ids), static 
 if ($Ids === [] || count($Ids) > 3) throw new InvalidArgumentException('Invalid device selection');
 $Token = bin2hex(random_bytes(12));
 Repository::setSetting('DeviceDelete_' . $Admin, json_encode([
- 'token' => $Token, 'chat' => $Chat, 'expires' => time() + 600, 'ids' => $Ids, 'page' => max(0, $Page),
+ 'token_hash' => hash('sha256', $Token), 'chat' => $Chat, 'expires' => time() + 600, 'ids' => $Ids, 'page' => max(0, $Page),
 ], JSON_THROW_ON_ERROR));
 return $Token;
 }
@@ -17,7 +17,7 @@ public static function prepareAll(int $Admin, int $Chat, int $LastId): string {
 if ($LastId <= 0) throw new InvalidArgumentException('Empty device selection');
 $Token = bin2hex(random_bytes(12));
 Repository::setSetting('DeviceDelete_' . $Admin, json_encode([
- 'token' => $Token, 'chat' => $Chat, 'expires' => time() + 600,
+ 'token_hash' => hash('sha256', $Token), 'chat' => $Chat, 'expires' => time() + 600,
  'through' => $LastId, 'page' => 0,
 ], JSON_THROW_ON_ERROR));
 return $Token;
@@ -29,7 +29,7 @@ return Database::getInstance()->transaction(static function (Database $Db) use (
 $Key = 'DeviceDelete_' . $Admin;
 $Record = $Db->fetch('SELECT `Value` FROM `Settings` WHERE `Key` = ? FOR UPDATE', [$Key]);
 $Pending = json_decode((string)($Record['Value'] ?? ''), true);
-if (!is_array($Pending) || !hash_equals((string)($Pending['token'] ?? ''), $Token)
+if (!is_array($Pending) || !hash_equals((string)($Pending['token_hash'] ?? ''), hash('sha256', $Token))
 || (int)($Pending['chat'] ?? 0) !== $Chat || (int)($Pending['expires'] ?? 0) < time()) return ['valid' => false];
 if ($Cancel) {
 $Db->execute('DELETE FROM `Settings` WHERE `Key` = ?', [$Key]);

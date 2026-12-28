@@ -62,12 +62,6 @@ Repository::setSetting(self::pendingKey($UserId), '');
 }
 }
 
-private static function popPendingToken(int $UserId): string {
-$Token = self::peekPendingToken($UserId);
-self::clearPendingToken($UserId);
-return $Token;
-}
-
 public static function resumePendingIfAny(Context $Context): bool {
 if ($Context->ChatId !== $Context->UserId || $Context->UserId <= 0) return false;
 if (UserFlow::membershipStatus($Context->UserId) !== 'member') return false;

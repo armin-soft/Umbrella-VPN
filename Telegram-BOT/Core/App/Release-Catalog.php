@@ -262,7 +262,9 @@ return $Normalized;
 private static function safeGitHubUrl(string $Url): string {
 $Parts = parse_url(trim($Url));
 if (!is_array($Parts) || strtolower((string)($Parts['scheme'] ?? '')) !== 'https'
-|| strtolower((string)($Parts['host'] ?? '')) !== 'github.com') return '';
+|| strtolower((string)($Parts['host'] ?? '')) !== 'github.com'
+|| isset($Parts['user']) || isset($Parts['pass'])
+|| (isset($Parts['port']) && (int)$Parts['port'] !== 443)) return '';
 return $Url;
 }
 }

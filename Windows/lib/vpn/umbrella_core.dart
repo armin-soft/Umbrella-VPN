@@ -1402,21 +1402,6 @@ class UmbrellaCore {
   }
 }
 
-class UmbrellaSession {
-  const UmbrellaSession._();
-
-  static Future<String> writeLinks({
-    required String runDir,
-    required List<String> links,
-  }) async {
-    await Directory(runDir).create(recursive: true);
-    final File file =
-        File('$runDir${Platform.pathSeparator}umbrella-core-link.txt');
-    await file.writeAsString('${links.join('\n')}\n', flush: true);
-    return file.path;
-  }
-}
-
 class PortHolder {
   PortHolder({
     required this.pid,

@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/state/auth_controller.dart';
 import 'package:umbrella_vpn/ui/widgets/common.dart';
-import 'package:umbrella_vpn/ui/widgets/network_settings.dart';
 import 'package:umbrella_vpn/ui/widgets/shell_widgets.dart';
 import 'package:umbrella_vpn/ui/widgets/advanced_network_settings.dart';
 
@@ -134,7 +133,7 @@ void main() {
         child: MaterialApp(
           theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
           home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-            body: Center(child: SizedBox(width: 420, child: SingleChildScrollView(child: NetworkSettings()))),
+            body: Center(child: SizedBox(width: 420, child: SingleChildScrollView(child: AdvancedNetworkSettings()))),
           )),
         ),
       ));
@@ -548,7 +547,7 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 960,
-                child: SingleChildScrollView(child: NetworkSettings()),
+                child: SingleChildScrollView(child: AdvancedNetworkSettings()),
               ),
             ),
           ),
@@ -580,7 +579,7 @@ void main() {
 
     final String subError = AppLogger.redact(
       'ClientException: Failed host lookup: user.umbrella-server.ir, '
-      'uri=https://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/sub/',
+      'uri=https://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/sub/',
     );
     expect(subError, isNot(contains('https://')));
     expect(subError, isNot(contains('umbrella-server')));
@@ -590,7 +589,7 @@ void main() {
 
     AppLogger.instance.clear();
     AppLogger.instance.add(
-      'vless://9b9d9f5d-9841-45bf-a6b9-0479de273c11@edge.example.ir:2053?type=ws&security=tls#Node1',
+      'vless://11111111-2222-4333-8444-555555555555@edge.example.ir:2053?type=ws&security=tls#Node1',
       level: 'error',
       details: const <LogDetail>[
         LogDetail(

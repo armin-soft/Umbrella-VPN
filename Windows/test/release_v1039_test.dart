@@ -45,8 +45,6 @@ void main() {
       final String mainDart = File('lib/main.dart').readAsStringSync();
       final String appShell =
           File('lib/ui/shell/app_shell.dart').readAsStringSync();
-      final String exitPage =
-          File('lib/ui/pages/exit_page.dart').readAsStringSync();
       final String vpn =
           File('lib/vpn/vpn_controller.dart').readAsStringSync();
       final String cli = File('lib/vpn/cli_session.dart').readAsStringSync();
@@ -65,7 +63,7 @@ void main() {
       expect(cli, contains("'/T'"));
       expect(mainDart, contains('vpn.shutdownForExit'));
       expect(appShell, contains('vpn.shutdownForExit()'));
-      expect(exitPage, contains('vpn.shutdownForExit()'));
+      expect(File('lib/ui/pages/exit_page.dart').existsSync(), isFalse);
     });
   });
 

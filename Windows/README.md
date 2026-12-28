@@ -136,11 +136,11 @@ flutter build windows --release
 می شود:
 
 ```
-https://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/all.txt
-https://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/clash/meta/all.yml
-https://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/wireguard/?asn=unknown
-http://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/amnezia/?asn=unknown
-http://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/mieru/?asn=unknown
+https://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/all.txt
+https://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/clash/meta/all.yml
+https://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/wireguard/?asn=unknown
+http://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/amnezia/?asn=unknown
+http://user.umbrella-server.ir/D6qnVQXRwa/11111111-2222-4333-8444-555555555555/mieru/?asn=unknown
 ```
 
 پارسرها: پایه ۶۴ حاوی لینک های `vless`، `vmess`، `trojan`، `ss`، `hysteria2`،
@@ -176,7 +176,7 @@ http://user.umbrella-server.ir/D6qnVQXRwa/9b9d9f5d-9841-45bf-a6b9-0479de273c11/m
 
 ورک‌فلوها و خروجی‌های قبلی GitHub حذف شده‌اند؛ لینک دانلود ساخت خودکار موجود نیست.
 بعد از ساخت دستی خروجی ریلیز و آماده‌سازی هسته‌ها، فایل
-`installer/umbrella.iss` را در Inno Setup 6 باز و Compile کنید.
+`installer/umbrella.iss` را در Inno Setup 7.1.1 باز و Compile کنید.
 خروجی در `installer/output` قرار می‌گیرد. جزئیات در `installer/README.md` است.
 
 ویژگی ها:

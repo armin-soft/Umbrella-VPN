@@ -78,17 +78,18 @@ paint();
 left--;step++;
 },1000);
 paint();
-setTimeout(function(){clearInterval(timer);go();},20000);
+setTimeout(function(){clearInterval(timer);go();},(left+1)*1000);
 })();
 JS;
 
 $Authority = is_string($_GET['a'] ?? null) ? $_GET['a'] : '';
-$User_Id = (int)($_GET['u'] ?? 0);
 
 if (!Zarinpal::validAuthority($Authority) || !Zarinpal::isConfigured()) {
 http_response_code(400);
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Robots-Tag: noindex, nofollow');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 echo '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
 . '<meta name="viewport" content="width=device-width,initial-scale=1">'
 . '<title>تراکنش نامعتبر است | آمبرلا</title>'
@@ -106,6 +107,8 @@ exit;
 
 $Target = Zarinpal::startPayUrl($Authority);
 header('Referrer-Policy: strict-origin-when-cross-origin');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'");
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, no-cache, must-revalidate');

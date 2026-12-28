@@ -34,6 +34,9 @@ TrayIcon::TrayIcon() = default;
 TrayIcon::~TrayIcon() { Destroy(); }
 
 bool TrayIcon::Create(EventCallback callback) {
+  if (window_ != nullptr) {
+    Destroy();
+  }
   callback_ = std::move(callback);
 
   WNDCLASSEXW klass = {};
@@ -117,7 +120,9 @@ bool TrayIcon::SetIconFromFile(const std::string& ico_path) {
     balloon_icon_ = nullptr;
   }
   icon_ = icon;
-  balloon_icon_ = balloon;
+  // ExtractIconEx can hand back one handle for both sizes; owning it twice
+  // would DestroyIcon the same handle twice.
+  balloon_icon_ = (balloon == icon) ? nullptr : balloon;
   owns_icon_ = true;
   data_.hIcon = icon;
   if (window_ != nullptr) {

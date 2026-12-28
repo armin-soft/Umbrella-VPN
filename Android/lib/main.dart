@@ -61,6 +61,13 @@ Future<void> main(List<String> arguments) async {
     };
 
     await LocalStore.instance.init();
+    AppConfig.restoreCoreClashSecret(
+      LocalStore.instance.read('core.clash.secret'),
+    );
+    await LocalStore.instance.write(
+      'core.clash.secret',
+      AppConfig.coreClashSecret,
+    );
     try {
       final Directory supportDir = await getApplicationSupportDirectory();
       final List<String> previousCrashes =

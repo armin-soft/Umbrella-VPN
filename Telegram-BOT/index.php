@@ -22,6 +22,8 @@ require_once __DIR__ . '/Core/Telegram/Webhook.php';
 require_once __DIR__ . '/Core/Telegram/Bot-Identity.php';
 
 header('Content-Type: text/plain; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
 
 try {
 \Schema::ensureInstalled();
@@ -57,23 +59,13 @@ exit;
 }
 }
 
-try {
-\Webhook::ensureRegistered();
-}
-
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Webhook] bootstrap failed: ' . $Error->getMessage());
-}
-
-require_once __DIR__ . '/Config/Environment.php';
 require_once __DIR__ . '/Core/Database/Database.php';
-require_once __DIR__ . '/Core/Storage/Repository.php';
 require_once __DIR__ . '/Core/Database/Schema-App.php';
 
 $App_Path = '';
 
 if (isset($_GET['AppApi'])) {
-$App_Path = (string)$_GET['AppApi'];
+$App_Path = is_string($_GET['AppApi']) ? $_GET['AppApi'] : '';
 }
 
 elseif (isset($_SERVER['PATH_INFO']) && is_string($_SERVER['PATH_INFO'])) {
@@ -120,11 +112,6 @@ exit;
 $Is_Post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 
 if (!$Is_Post) {
-register_shutdown_function(static function (): void {
-require_once __DIR__ . '/Bot/Scheduler.php';
-\Scheduler::tick();
-});
-
 $Visitor_Bot_Link = \BotIdentity::link();
 header('Location: ' . $Visitor_Bot_Link, true, 302);
 exit;
@@ -182,7 +169,7 @@ while (ob_get_level() > 0) {
 }
 
 ignore_user_abort(true);
-@set_time_limit(0);
+@set_time_limit(120);
 
 require_once __DIR__ . '/Bot/Scheduler.php';
 \Scheduler::tick();

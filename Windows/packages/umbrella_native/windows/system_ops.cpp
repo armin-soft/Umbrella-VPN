@@ -65,9 +65,26 @@ std::wstring ToWide(const std::string& value) {
 }
 
 std::string Quote(const std::string& value) {
+  // Windows command-line quoting: escape embedded quotes and double any
+  // backslashes that precede a quote or the closing quote.
   std::string out = "\"";
-  out += value;
-  out += "\"";
+  size_t backslashes = 0;
+  for (char ch : value) {
+    if (ch == '\\') {
+      ++backslashes;
+      continue;
+    }
+    if (ch == '"') {
+      out.append(backslashes * 2 + 1, '\\');
+      out.push_back('"');
+    } else {
+      out.append(backslashes, '\\');
+      out.push_back(ch);
+    }
+    backslashes = 0;
+  }
+  out.append(backslashes * 2, '\\');
+  out.push_back('"');
   return out;
 }
 
@@ -142,7 +159,7 @@ bool DeleteRegistryValue(HKEY root, const std::wstring& path,
 std::wstring ExePathW() {
   wchar_t buffer[MAX_PATH * 2] = {0};
   DWORD size = GetModuleFileNameW(nullptr, buffer, MAX_PATH * 2);
-  if (size == 0) return std::wstring();
+  if (size == 0 || size >= MAX_PATH * 2) return std::wstring();
   return std::wstring(buffer, size);
 }
 
@@ -777,6 +794,7 @@ bool SystemOps::Resolves(const std::string& host) {
 }
 
 int SystemOps::PingHost(const std::string& host, int timeout_ms) {
+  timeout_ms = std::clamp(timeout_ms, 50, 30000);
   WSADATA data;
   if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
   addrinfo hints = {0};
@@ -810,6 +828,8 @@ int SystemOps::PingHost(const std::string& host, int timeout_ms) {
 }
 
 int SystemOps::TcpPing(const std::string& host, int port, int timeout_ms) {
+  if (port <= 0 || port > 65535) return -1;
+  timeout_ms = std::clamp(timeout_ms, 50, 30000);
   WSADATA data;
   if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
   addrinfo hints = {0};
@@ -867,7 +887,10 @@ bool SystemOps::RunAndWait(const std::wstring& command_line) {
                       CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
     return false;
   }
-  WaitForSingleObject(process.hProcess, 15000);
+  if (WaitForSingleObject(process.hProcess, 15000) == WAIT_TIMEOUT) {
+    TerminateProcess(process.hProcess, 1);
+    WaitForSingleObject(process.hProcess, 2000);
+  }
   DWORD exit_code = 1;
   GetExitCodeProcess(process.hProcess, &exit_code);
   CloseHandle(process.hThread);
@@ -879,6 +902,10 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
                      const std::string& work_dir, bool hidden,
                      const std::string& log_path) {
   last_spawn_error_ = 0;
+  if (exe.empty()) {
+    last_spawn_error_ = ERROR_INVALID_PARAMETER;
+    return -1;
+  }
   std::wstring wexe = ToWide(exe);
   std::wstring wargs = ToWide(args);
   std::wstring command_line = ToWide(Quote(exe));
@@ -1198,15 +1225,24 @@ int SystemOps::KillByName(const std::string& exe_name) {
 
 std::vector<int> SystemOps::PidsHoldingPort(int port) {
   std::vector<int> pids;
+  if (port <= 0 || port > 65535) return pids;
   PMIB_TCPTABLE_OWNER_PID table = nullptr;
   DWORD size = 0;
-  GetExtendedTcpTable(nullptr, &size, FALSE, AF_INET,
-                      TCP_TABLE_OWNER_PID_LISTENER, 0);
-  if (size == 0) return pids;
-  table = static_cast<PMIB_TCPTABLE_OWNER_PID>(malloc(size));
-  if (table == nullptr) return pids;
-  const DWORD result = GetExtendedTcpTable(table, &size, FALSE, AF_INET,
-                                           TCP_TABLE_OWNER_PID_LISTENER, 0);
+  DWORD result = ERROR_INSUFFICIENT_BUFFER;
+  for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER;
+       ++attempt) {
+    GetExtendedTcpTable(nullptr, &size, FALSE, AF_INET,
+                        TCP_TABLE_OWNER_PID_LISTENER, 0);
+    if (size == 0) {
+      free(table);
+      return pids;
+    }
+    free(table);
+    table = static_cast<PMIB_TCPTABLE_OWNER_PID>(malloc(size));
+    if (table == nullptr) return pids;
+    result = GetExtendedTcpTable(table, &size, FALSE, AF_INET,
+                                 TCP_TABLE_OWNER_PID_LISTENER, 0);
+  }
   if (result == ERROR_SUCCESS) {
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
       const MIB_TCPROW_OWNER_PID& row = table->table[i];
@@ -1224,6 +1260,7 @@ std::vector<int> SystemOps::PidsHoldingPort(int port) {
 }
 
 std::string SystemOps::ProcessNameOf(int pid) {
+  if (pid <= 0) return std::string();
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                static_cast<DWORD>(pid));
   if (process == nullptr) return std::string();
@@ -1250,6 +1287,7 @@ std::string SystemOps::ForegroundProcessName() {
 }
 
 std::string SystemOps::ProcessPathOf(int pid) {
+  if (pid <= 0) return std::string();
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                static_cast<DWORD>(pid));
   if (process == nullptr) return std::string();
@@ -1511,7 +1549,11 @@ bool SystemOps::DisableSystemProxy() {
 }
 
 bool SystemOps::FlushDns() {
-  return RunAndWait(L"ipconfig /flushdns");
+  wchar_t sys_dir[MAX_PATH] = {0};
+  const UINT sys_len = GetSystemDirectoryW(sys_dir, MAX_PATH);
+  if (sys_len == 0 || sys_len >= MAX_PATH) return false;
+  return RunAndWait(L"\"" + std::wstring(sys_dir, sys_len) +
+                    L"\\ipconfig.exe\" /flushdns");
 }
 
 TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {

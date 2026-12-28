@@ -50,7 +50,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
-  if (mutex != nullptr && GetLastError() == ERROR_ALREADY_EXISTS) {
+  const DWORD mutex_error = GetLastError();
+  if ((mutex != nullptr && mutex_error == ERROR_ALREADY_EXISTS) ||
+      (mutex == nullptr && mutex_error == ERROR_ACCESS_DENIED)) {
     if (!has_autostart) {
       FocusExistingWindow();
     }

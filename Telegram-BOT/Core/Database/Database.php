@@ -36,6 +36,10 @@ if (self::$Connection instanceof PDO) {
 return self::$Connection;
 }
 
+if (preg_match('/^[A-Za-z0-9._-]+$/D', Environment::getDatabaseHost()) !== 1
+|| preg_match('/^[A-Za-z0-9_-]+$/D', Environment::getDatabaseName()) !== 1) {
+throw new RuntimeException('Invalid database host or name configuration');
+}
 $DSN = sprintf(
 'mysql:host=%s;port=%d;dbname=%s;charset=%s',
 Environment::getDatabaseHost(),
@@ -92,14 +96,20 @@ return $this->execute($SQL, $Parameters)->fetchAll();
 }
 
 public function fetchOne(string $SQL, array $Parameters = []): ?array {
-$Row = $this->execute($SQL, $Parameters)->fetch();
-
-return $Row === false ? null : $Row;
+return $this->fetch($SQL, $Parameters);
 }
 
 public function insert(string $Table, array $Data): int {
 if (empty($Data)) return 0;
+if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $Table) !== 1) {
+throw new InvalidArgumentException('Invalid table name');
+}
 $Columns = array_keys($Data);
+foreach ($Columns as $Column) {
+if (!is_string($Column) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $Column) !== 1) {
+throw new InvalidArgumentException('Invalid column name');
+}
+}
 $Placeholders = array_map(static fn(string $C): string => ':' . $C, $Columns);
 $SQL = sprintf(
 'INSERT INTO `%s` (`%s`) VALUES (%s)',
@@ -130,7 +140,6 @@ return [
 'port' => Environment::getDatabasePort(),
 'database' => Environment::getDatabaseName(),
 'user' => Environment::getDatabaseUser(),
-'password' => Environment::getDatabasePassword(),
 ];
 }
 

@@ -4120,22 +4120,6 @@ class SignInStatus {
   }
 }
 
-class PingSample {
-  const PingSample({
-    required this.nodeId,
-    required this.pingMs,
-    required this.jitterMs,
-    required this.ok,
-    required this.at,
-  });
-
-  final String nodeId;
-  final int pingMs;
-  final int jitterMs;
-  final bool ok;
-  final DateTime at;
-}
-
 String countryNameFa(String code) {
   final String key = code.trim().toLowerCase();
   if (key.isEmpty) {

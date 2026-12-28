@@ -216,6 +216,10 @@ class SafeUrlLauncher {
     bool inspectShortenerRedirects = true,
     FilterSettings? contentFilter,
   }) async {
+    const Set<String> allowedSchemes = <String>{'https', 'http', 'tg'};
+    if (!allowedSchemes.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
     final MaliciousLinkMatch? hit = await inspectBeforeOpen(
       uri,
       redirectResolver: redirectResolver,
