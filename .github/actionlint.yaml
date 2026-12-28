@@ -1,0 +1,6 @@
+# actionlint 1.7.12 predates the ubuntu-26.04 hosted runner label
+# (actions/runner-images lists it and ubuntu-latest points to it), so declare
+# it here until actionlint learns the label upstream.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

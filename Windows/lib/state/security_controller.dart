@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/app_config.dart';
 import '../core/malicious_link_guard.dart';
+import '../core/utils.dart';
 import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';

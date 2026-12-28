@@ -1,2 +1,56 @@
+# Secrets and signing material — never commit these.
+.env
+.env.*
+!.env.example
+key.properties
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Build outputs and release staging
+build/
+dist/
+release-assets/
+candidate-assets/
+scan-assets/
+*.apk
+*.aab
+*.ipa
+installer/output/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+
+# Gradle / Android
+.gradle/
+android/.gradle/
+android/app/libs/*.aar
+android/app/libs/*.jar
+captures/
+
+# Windows / CMake
+windows/flutter/ephemeral/
+windows/runner/Debug/
+windows/runner/Release/
+
+# Python
 __pycache__/
 *.pyc
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Sync metadata (reveals local paths and other repos' targets)
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

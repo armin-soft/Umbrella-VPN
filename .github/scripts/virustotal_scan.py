@@ -125,7 +125,11 @@ def _format_stats(payload: dict[str, Any]) -> str:
     suspicious = int(stats.get("suspicious", 0))
     undetected = int(stats.get("undetected", 0))
     harmless = int(stats.get("harmless", 0))
-    total = malicious + suspicious + undetected + harmless
+    total = sum(
+        int(stats.get(k, 0))
+        for k in ("malicious", "suspicious", "undetected", "harmless",
+                  "timeout", "confirmed-timeout", "failure", "type-unsupported")
+    )
     flagged = malicious + suspicious
     if total <= 0:
         return "Queued / Analyzing"
@@ -149,7 +153,7 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
             "name": path.name,
             "size": size_mb,
             "sha256": sha256,
-            "status": f"Skipped (size {size_mb} exceeds 650 MB limit)",
+            "status": f"Error: file size {size_mb} is outside the scannable range (1 byte to 650 MB)",
             "url": report_url,
         }
 
@@ -168,7 +172,7 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
             "name": path.name,
             "size": size_mb,
             "sha256": sha256,
-            "status": f"API error HTTP {code}",
+            "status": f"Error: VirusTotal API HTTP {code}",
             "url": report_url,
         }
 
@@ -183,7 +187,7 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
                     "name": path.name,
                     "size": size_mb,
                     "sha256": sha256,
-                    "status": f"Upload URL error HTTP {url_code}",
+                    "status": f"Error: upload URL HTTP {url_code}",
                     "url": report_url,
                 }
             up_code, up_data = _curl_json("POST", upload_url, api_key, form_file=path)
@@ -201,7 +205,7 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
             "name": path.name,
             "size": size_mb,
             "sha256": sha256,
-            "status": f"Upload failed HTTP {up_code}",
+            "status": f"Error: upload failed HTTP {up_code}",
             "url": report_url,
         }
 
@@ -209,7 +213,7 @@ def scan_file(path: Path, api_key: str) -> dict[str, str]:
         "name": path.name,
         "size": size_mb,
         "sha256": sha256,
-        "status": f"Lookup HTTP {code}",
+        "status": f"Error: lookup HTTP {code}",
         "url": report_url,
     }
 
@@ -232,18 +236,20 @@ def _apk_gate_failures(rows: list[dict[str, str]]) -> list[str]:
     return failures
 
 def main(argv: list[str]) -> int:
+    # Fail-closed: a scan that did not run is a failure, never a green skip.
     gate = os.environ.get("VT_FAIL_APK_DETECTIONS", "").strip() == "1"
     api_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
-    if gate and not api_key:
-        print("::error::VIRUSTOTAL_API_KEY is required for the publish gate.")
-        return 1
     if not api_key:
-        print("::notice::VIRUSTOTAL_API_KEY secret is not set; skipping VirusTotal upload.")
-        _write_summary("## VirusTotal Scan\n\nSkipped because `VIRUSTOTAL_API_KEY` secret is not configured.")
-        return 0
+        print("::error::VIRUSTOTAL_API_KEY secret is not configured; the VirusTotal scan cannot run.")
+        _write_summary("## VirusTotal Scan\n\nFAILED: `VIRUSTOTAL_API_KEY` secret is not configured, so nothing was scanned.")
+        return 1
+    if not re.fullmatch(r"[A-Za-z0-9_\-]+", api_key):
+        print("::error::VIRUSTOTAL_API_KEY contains unexpected characters; refusing to use it.")
+        return 1
 
     files: list[Path] = []
     seen: set[Path] = set()
+    missing: list[str] = []
     for arg in argv:
         p = Path(arg)
         if p.is_file():
@@ -251,16 +257,20 @@ def main(argv: list[str]) -> int:
             if resolved not in seen:
                 seen.add(resolved)
                 files.append(p)
-
+        else:
+            missing.append(arg)
+    if missing:
+        print(f"::error::Files passed to virustotal_scan.py do not exist: {', '.join(missing)}")
+        return 1
     if not files:
-        print("::notice::No release files passed to virustotal_scan.py.")
-        return 0
+        print("::error::No release files passed to virustotal_scan.py; nothing was scanned.")
+        return 1
 
     rows: list[dict[str, str]] = []
     for path in files:
         rows.append(scan_file(path, api_key))
 
-    for wait_secs in (25, 35):
+    for wait_secs in (30, 30, 45, 45, 60, 60, 60, 60):
         pending = [
             r for r in rows
             if r["status"] in ("Submitted (scanning)", "Queued / Analyzing")
@@ -285,6 +295,22 @@ def main(argv: list[str]) -> int:
             f"| `{row['name']}` | {row['size']} | `{row['sha256']}` | **{row['status']}** | [View Report]({row['url']}) |"
         )
     _write_summary("\n".join(lines))
+    unverified = [
+        r for r in rows
+        if r["status"].startswith("Error:")
+        or r["status"] in ("Submitted (scanning)", "Queued / Analyzing")
+    ]
+    if unverified:
+        for row in unverified:
+            print(f"::error title=VirusTotal unverified::{row['name']}: {row['status']}")
+        print("::error::VirusTotal scan did not produce a verified verdict for every file.")
+        return 1
+    detected = [
+        r for r in rows
+        if (m := re.match(r"^(\d+) / (\d+)$", r["status"])) and int(m.group(1)) > 0
+    ]
+    for row in detected:
+        print(f"::warning title=VirusTotal detections::{row['name']}: {row['status']} detections | {row['url']}")
     if gate:
         failures = _apk_gate_failures(rows)
         if failures:
