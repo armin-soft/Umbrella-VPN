@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Gateway_Path = dirname(__DIR__) . '/Core/App/App-Gateway.php';
 $Panel_Path = dirname(__DIR__) . '/Core/Server/Umbrella-Panel.php';
 $Server_Path = dirname(__DIR__) . '/Core/Server/Umbrella-Server.php';

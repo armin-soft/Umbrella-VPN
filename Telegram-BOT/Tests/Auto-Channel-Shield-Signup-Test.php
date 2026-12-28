@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Root = dirname(__DIR__);
 $Passed = 0;
 $Assert = static function (bool $Cond, string $Msg) use (&$Passed): void {

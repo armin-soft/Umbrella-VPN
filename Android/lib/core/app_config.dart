@@ -10,7 +10,6 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.10';
   static const int buildNumber = 19;
-  // Set per beta build with --dart-define=UMBRELLA_PRERELEASE=beta.N; empty for stable.
   static const String preRelease = String.fromEnvironment('UMBRELLA_PRERELEASE');
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
@@ -109,9 +108,6 @@ class AppConfig {
   static const int coreClashPort = 16756;
   static String? _coreClashSecret;
 
-  /// Per-install secret for the loopback Clash API. Generated with a secure
-  /// RNG on first use and persisted by main() via [restoreCoreClashSecret];
-  /// never hardcode a value here (any local app could then control the core).
   static String get coreClashSecret {
     final String? existing = _coreClashSecret;
     if (existing != null && existing.isNotEmpty) {

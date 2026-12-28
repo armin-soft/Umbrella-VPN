@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Root = dirname(__DIR__);
 
 final class Database {

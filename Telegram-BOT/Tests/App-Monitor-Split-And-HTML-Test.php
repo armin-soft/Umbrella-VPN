@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) {
 function mb_strlen(string $S): int { return count(preg_split('//u', $S, -1, PREG_SPLIT_NO_EMPTY) ?: []); }

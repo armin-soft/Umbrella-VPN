@@ -142,8 +142,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(_refreshUpdateNotice());
   }
 
-  /// Once per new version: adds it to the notification list and sends a tray/status-bar
-  /// balloon. The popup on the connect page is separate and stays until dismissed.
   Future<void> _refreshUpdateNotice() async {
     if (!mounted || _updateNoticeBusy || !LocalStore.instance.isReady) return;
     final UpdateInfo? info = _boundUpdates?.available;
@@ -302,13 +300,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     context.maybeRead<AuthController>()?.setAppVisible(visible);
   }
 
-  /// Tells the user, once the tray is ready, that a required update blocks connecting.
   Future<void> _refreshForceUpdate() async {
     if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
       return;
     }
-    // The update popup on the connect page already shows this while the window is open;
-    // the tray balloon is only for when the app is hidden or minimized.
     if (widget.windowService.isVisible) return;
     final TrayService? tray = context.maybeRead<TrayService>();
     if (tray == null) return;
@@ -326,7 +321,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (today?.id != _occasionToday?.id) setState(() => _occasionToday = today);
   }
 
-  /// Updates today's occasion and sends its notice once per exact day.
   Future<void> _refreshOccasion() async {
     if (!mounted) return;
     final DateTime now = DateTime.now();
@@ -340,8 +334,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (due == null || !mounted) return;
     final TrayService? tray = context.maybeRead<TrayService>();
     final bool sent = tray != null && await tray.balloon(due.notice, due.subtitle);
-    // Recorded only after the taskbar/notification really went out; otherwise
-    // the next refresh (timer or app resume) retries the same notice.
     if (sent) await OccasionService.instance.markNoticeShown(due, now);
   }
 

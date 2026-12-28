@@ -3107,7 +3107,6 @@ void main() {
         client: MockClient((http.Request _) async => http.Response('[]', 200)),
         onSync: () => syncGate.future,
       );
-      // This test covers the main-server path only; the emergency feed has its own tests.
       EmergencyFeeds.loadForFailover = null;
       final ToastController toasts = ToastController();
 

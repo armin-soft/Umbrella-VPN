@@ -1,7 +1,5 @@
 version: 2
 updates:
-  # Keep the SHA-pinned actions current; Dependabot updates the pin and the
-  # version comment together.
   - package-ecosystem: github-actions
     directory: /
     schedule:

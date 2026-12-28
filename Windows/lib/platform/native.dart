@@ -77,7 +77,6 @@ class NativeBridge {
     }
   }
 
-
   Future<int> _dartTcpPing(String host, int port, int timeoutMs) async {
     final Stopwatch watch = Stopwatch()..start();
     try {

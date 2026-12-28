@@ -4,7 +4,6 @@ import 'dart:io';
 import '../core/app_config.dart';
 import '../models/models.dart';
 
-/// نتیجه یک آزمایش شبکه (DNS یا TCP) برای تشخیص علت اتصال ناموفق.
 class ProbeStep {
   const ProbeStep({
     required this.outcome,
@@ -13,8 +12,6 @@ class ProbeStep {
     this.detail = '',
   });
 
-  /// `ok`، `timeout`، `reset`، `refused`، `unreachable`، `dns_failed`،
-  /// `skipped` یا `error`.
   final String outcome;
   final String address;
   final int ms;
@@ -30,7 +27,6 @@ class ProbeStep {
       };
 }
 
-/// یک نقطه ی بررسی (میزبان و پورت) با نتیجه ی DNS و TCP.
 class ConnectEndpointCheck {
   const ConnectEndpointCheck({
     required this.label,
@@ -48,7 +44,6 @@ class ConnectEndpointCheck {
   final ProbeStep dns;
   final ProbeStep tcp;
 
-  /// `tcp_open`، `tcp_blocked_suspect`، `refused`، `unreachable` یا `dns_failed`.
   String get verdict {
     if (dns.outcome != 'ok') return 'dns_failed';
     if (tcp.ok) return 'tcp_open';
@@ -74,7 +69,6 @@ class ConnectEndpointCheck {
       };
 }
 
-/// لایه ورودی/خروجی شبکه. در آزمون ها با نسخه ی ساختگی جایگزین می شود.
 class ConnectProbeIo {
   const ConnectProbeIo();
 
@@ -105,12 +99,6 @@ class _Endpoint {
   final String protocol;
 }
 
-/// تشخیص وقتی اتصال به سرورهای غیراضطراری برقرار نمی شود.
-///
-/// روش، شبیه OONI Web Connectivity است: ابتدا DNS، بعد TCP به IP. نتیجه ی
-/// سرورها با چند نقطه ی کنترل (اینترنت عمومی و پنل خود آمبرلا) مقایسه می شود
-/// تا معلوم شود قطعی از سمت اینترنت است یا فقط سرور مقصد از این شبکه باز نیست.
-/// هیچ اطلاعات محرمانه ای (UUID، رمز، پارامتر پروتکل) در گزارش نمی آید.
 class ConnectDiagnostics {
   ConnectDiagnostics._();
 
@@ -119,7 +107,6 @@ class ConnectDiagnostics {
   static const Duration tcpTimeout = Duration(seconds: 5);
   static const int maxLastErrorLength = 300;
 
-  /// خطای سیستمی به یکی از نتیجه های ثابت تبدیل می شود.
   static String classifyError(Object error) {
     if (error is TimeoutException) return 'timeout';
     if (error is TlsException) return 'error';
@@ -152,7 +139,6 @@ class ConnectDiagnostics {
     return 'error';
   }
 
-  /// وضعیت کلی شبکه از روی نتیجه ی نقاط کنترل و سرورهای مقصد.
   static String overallVerdict(
     List<ConnectEndpointCheck> controls,
     List<ConnectEndpointCheck> targets,
@@ -217,7 +203,6 @@ class ConnectDiagnostics {
     return list;
   }
 
-  /// سرورهای اشتراک و اضطراری بدون تکرار. سرورهای اضطراری کنار گذاشته می شوند.
   static List<_Endpoint> _targetsFrom(List<VpnNode> nodes) {
     final Set<String> seen = <String>{};
     final List<_Endpoint> out = <_Endpoint>[];
@@ -329,7 +314,6 @@ class ConnectDiagnostics {
     }
   }
 
-  /// متن کوتاه و فارسی برای نمایش روی صفحه ی اتصال، از روی گزارش.
   static String summaryFor(Map<String, dynamic> report) {
     switch (report['verdict']) {
       case 'no_internet':

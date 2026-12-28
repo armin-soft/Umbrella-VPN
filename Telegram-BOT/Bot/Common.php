@@ -380,10 +380,6 @@ return [];
 }
 }
 
-    /// Tells the user, in the app and on Telegram, when the server changes the
-    /// subscription volume (added or reset) or days (extended). Runs before the
-    /// local write, so $User still holds the previous values. A user's first
-    /// sync (no baseline) stays silent.
     private static function notifySubscriptionChanges(array $User, array $Fields): void {
         try {
             $User_ID = (int)($User['Telegram_ID'] ?? 0);
@@ -425,14 +421,11 @@ return [];
                 : '🔔اشتراک شما تغییر کرد.';
             $Name = trim((string)($User['Full_Name'] ?? ''));
 
-            // App: same facts, no greeting block (the app shows its own header).
-            // One unique key per sync: identical consecutive changes must both arrive.
             $Queued = SystemNotifications::queue($User_ID, 'تغییر اشتراک', implode("\n", $Lines), 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
             if ($Queued === 0) {
                 error_log('[Umbrella-Bot][Subscription-Change] app notice not queued (no trusted app device) | User=' . $User_ID);
             }
 
-            // Telegram: same layout as the other subscription messages (greeting, separator, lines, footer).
             $Chat_ID = (int)($User['Chat_ID'] ?? 0);
             if ($Chat_ID > 0) {
                 TelegramClient::sendMessage(
@@ -671,7 +664,6 @@ $Fields['Free_Plan_Claimed'] = 1;
 try { Repository::setSetting('App_Free_Claimed_' . $Client, '1'); } catch (Throwable) {}
 }
 
-// Compare with the previous local values before they are overwritten below.
 self::notifySubscriptionChanges($User, $Fields);
 
 $Changed = [];

@@ -31,8 +31,6 @@ class ToastOverlay extends StatelessWidget {
             bottom: false,
             child: IgnorePointer(
               ignoring: items.isEmpty,
-              // Several long toasts at a large text scale must scroll
-              // inside a viewport-relative cap instead of overflowing.
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * 0.7,
@@ -379,8 +377,6 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// Shield button beside the theme toggle. It replaces the inline security
-/// banner on the connect page and opens the same security dialog.
 class _SecurityHeaderButton extends StatelessWidget {
   const _SecurityHeaderButton();
 

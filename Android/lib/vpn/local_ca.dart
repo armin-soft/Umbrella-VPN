@@ -318,7 +318,6 @@ class LocalCaManager {
     return host;
   }
 
-
   static final Uint8List _oidEcPublicKey = _derOid(<int>[1, 2, 840, 10045, 2, 1]);
   static final Uint8List _oidPrime256v1 =
       _derOid(<int>[1, 2, 840, 10045, 3, 1, 7]);

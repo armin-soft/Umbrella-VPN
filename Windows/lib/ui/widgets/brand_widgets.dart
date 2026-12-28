@@ -274,12 +274,6 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// Falls snow or rain over the page area on an occasion's exact day.
-///
-/// It is purely visual: pointer input passes through it, and it does not
-/// animate when the system asks for reduced motion. One loop lasts 60 seconds
-/// and every particle completes a whole number of falls per loop, so the
-/// animation restarts without a visible jump.
 class OccasionEffectLayer extends StatefulWidget {
   const OccasionEffectLayer({super.key, required this.occasion});
 
@@ -334,7 +328,6 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
   }
 }
 
-/// Colours chosen for each effect so it stays visible on dark and light themes.
 List<Color> _occasionColors(OccasionEffect effect, bool dark) {
   switch (effect) {
     case OccasionEffect.snow:
@@ -389,7 +382,6 @@ class _OccasionEffectPainter extends CustomPainter {
   final List<Color> colors;
   final int seed;
 
-  /// Fewer, larger symbols for the fruit, trees and moon so they read clearly.
   int get _count {
     switch (effect) {
       case OccasionEffect.pomegranate:
@@ -419,7 +411,6 @@ class _OccasionEffectPainter extends CustomPainter {
       final double spin = random.nextDouble() * math.pi * 2;
       final double fall = (phase + falls * t) % 1.0;
       final double travel = size.height + 40;
-      // Flames rise from the fire; every other symbol falls.
       final double y = rising
           ? size.height + 20 - fall * travel
           : fall * travel - 20;
@@ -431,7 +422,6 @@ class _OccasionEffectPainter extends CustomPainter {
     }
   }
 
-  /// Draws only the active occasion's own symbol, never a generic dot.
   void _paintSymbol(
     Canvas canvas,
     Offset center,
@@ -470,7 +460,6 @@ class _OccasionEffectPainter extends CustomPainter {
     }
   }
 
-  /// Small goldfish: an oval body, a forked tail and an eye (Nowruz haft-sin).
   void _paintGoldfish(
     Canvas canvas,
     Offset center,
@@ -502,7 +491,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Six-armed snow crystal with side branches.
   void _paintSnowflake(
     Canvas canvas,
     Offset center,
@@ -528,7 +516,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Fire: a teardrop flame with a bright inner core.
   void _paintFlame(
     Canvas canvas,
     Offset center,
@@ -558,7 +545,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Five-petal spring blossom with a soft centre.
   void _paintBlossom(
     Canvas canvas,
     Offset center,
@@ -588,7 +574,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Autumn leaf with a midrib and side veins.
   void _paintLeaf(
     Canvas canvas,
     Offset center,
@@ -619,7 +604,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Sizdah Bedar tree: a brown trunk with a round green crown.
   void _paintTree(
     Canvas canvas,
     Offset center,
@@ -642,7 +626,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Ramadan crescent moon with a small five-point star.
   void _paintCrescent(
     Canvas canvas,
     Offset center,
@@ -679,7 +662,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Whole pomegranate with a crown: the only symbol for Yalda.
   void _paintPomegranate(
     Canvas canvas,
     Offset center,
@@ -712,7 +694,6 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Plain falling line, used only as the fallback for unknown effects.
   void _paintRaindrop(Canvas canvas, Offset center, double scale, Color color) {
     final double length = 10 + scale * 0.8;
     final Paint line = Paint()

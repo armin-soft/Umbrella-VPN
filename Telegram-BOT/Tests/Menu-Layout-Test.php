@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 if (!function_exists('mb_strlen')) {
 eval('function mb_strlen(string $Text): int { return count(preg_split("//u", $Text, -1, PREG_SPLIT_NO_EMPTY) ?: []); }');
 }

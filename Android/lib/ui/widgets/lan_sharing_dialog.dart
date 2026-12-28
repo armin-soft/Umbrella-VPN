@@ -555,8 +555,6 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
             .scale(1)
             .clamp(1.0, 2.0)
             .toDouble();
-        // Side by side the port tile (with its 48dp edit button) gets too
-        // narrow at small widths / large text; stack the tiles instead.
         if (constraints.maxWidth / scale < 340) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

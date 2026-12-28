@@ -1654,8 +1654,6 @@ class _PercentRing extends StatelessWidget {
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w900,
                     color: tone,
-                    // Fixed-size ring graphic: keep the percent inside it
-                    // at large text scales.
                     fontSize: (AppMetrics.fontBody /
                                     MediaQuery.textScalerOf(context)
                                         .scale(1)

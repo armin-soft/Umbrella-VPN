@@ -10,7 +10,6 @@ class AppConfig {
   static const String shortName = 'آمبرلا';
   static const String version = '1.0.10';
   static const int buildNumber = 19;
-  // Set per beta build with --dart-define=UMBRELLA_PRERELEASE=beta.N; empty for stable.
   static const String preRelease = String.fromEnvironment('UMBRELLA_PRERELEASE');
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
@@ -108,9 +107,6 @@ class AppConfig {
 
   static const int coreClashPort = 16756;
 
-  // Random per process: the core is configured with this value at launch
-  // (web-secret) and ClashApi sends it back, so both sides always agree
-  // without shipping a known secret that any local process could reuse.
   static final String coreClashSecret = _generateCoreClashSecret();
 
   static String _generateCoreClashSecret() {

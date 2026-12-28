@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Failures = 0;
 function ok(bool $Cond, string $Label): void {
     global $Failures;

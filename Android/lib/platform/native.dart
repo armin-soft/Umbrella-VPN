@@ -638,11 +638,8 @@ class NativeBridge {
 
   Future<int?> processCpuTimeMicros([int? pid]) async => null;
 
-  // Android exposes no DNS-cache flush API; report honestly instead of
-  // pretending the operation happened. Callers ignore the result.
   Future<bool> flushDns() async => false;
 
-  // No Android equivalent of restoring desktop network defaults.
   Future<bool> restoreNetworkDefaults() async => false;
 
   Future<bool> shutdownCores() async => stopCore();

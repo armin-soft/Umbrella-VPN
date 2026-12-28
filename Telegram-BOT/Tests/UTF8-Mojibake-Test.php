@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Root = dirname(__DIR__);
 require_once $Root . '/Core/Support/Helper.php';
 require_once $Root . '/Core/Telegram/Telegram.php';

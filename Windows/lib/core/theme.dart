@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Colours an occasion gives the whole app while it is active.
 class OccasionSkin {
   const OccasionSkin({
     required this.primary,
@@ -331,8 +330,6 @@ class AppTheme {
   static ThemeData light({OccasionSkin? skin}) =>
       skin == null ? _lightCache : _skinned(skin, Brightness.light);
 
-  /// Builds the app theme with an occasion's colours. Dark themes use lighter
-  /// tones so the colours stay readable on dark backgrounds.
   static ThemeData _skinned(OccasionSkin skin, Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
     final UmbrellaColors base = dark ? UmbrellaColors.dark : UmbrellaColors.light;
@@ -762,7 +759,6 @@ class BrandAssets {
     'ramadan',
   };
 
-  /// Busy-state animation for the active occasion, e.g. Connecting-yalda.gif.
   static String forOccasion(String base, String? occasionId) {
     if (occasionId == null || !occasionGifIds.contains(occasionId)) return base;
     final String stem = base.substring(base.lastIndexOf('/') + 1, base.lastIndexOf('.'));

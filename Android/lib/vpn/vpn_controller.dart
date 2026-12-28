@@ -246,7 +246,6 @@ class VpnController extends ChangeNotifier {
   final AppLogger _log = AppLogger.instance;
 
   final ValueChanged<AppSettings>? onSettingsChanged;
-  /// گزارش تشخیص اتصال ناموفق به سرورهای غیراضطراری را برای پشتیبانی می فرستد.
   Future<void> Function(Map<String, dynamic> report)?
       onConnectFailureDiagnostic;
   final VoidCallback? onRequireElevation;
@@ -596,8 +595,6 @@ class VpnController extends ChangeNotifier {
   }
 
   int get activePingMs {
-    // The live value belongs to the current connection only. After a
-    // disconnect it must not stay on screen as if it were still measured.
     if (_livePing > 0 && _status == VpnStatus.connected) {
       return _livePing;
     }
@@ -642,9 +639,6 @@ class VpnController extends ChangeNotifier {
   bool _waitingForNetwork = false;
   bool get waitingForNetwork => _waitingForNetwork;
 
-  /// Image for the connect orb. Busy states keep their own GIF. While connected,
-  /// the kill-switch and turbo settings and a weak link pick their state GIF;
-  /// with no network while disconnected, the No-Internet GIF is shown.
   String get orbImage {
     final String? occasionId = OccasionService.instance.today.value?.id;
     if (_status == VpnStatus.connected) {
@@ -1468,7 +1462,6 @@ class VpnController extends ChangeNotifier {
         ..addAll(normalDirect);
     }
 
-    // Every other usable main server is tried before any emergency node.
     final Set<String> queued = stages.map((VpnNode n) => n.id).toSet();
     final List<VpnNode> restPool = poolNodes
         .where((VpnNode n) => !queued.contains(n.id))
@@ -1766,8 +1759,6 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  // Called only after every main server failed. Fetches the emergency feed once
-  // (cached by the subscription controller) and returns a short, ordered stage list.
   Future<List<VpnNode>> _loadEmergencyStage({
     required String deviceSeed,
     required bool Function(VpnNode node) accepts,
@@ -3416,8 +3407,6 @@ class VpnController extends ChangeNotifier {
     _proxyPort = 0;
   }
 
-  // Each server gets this long to bring its tunnel up before the next one is
-  // tried: 10 s, the same deadline Hiddify gives an on-demand server test.
   static const Duration _tunnelTimeout = Duration(seconds: 10);
   static const Duration _connectBudget = Duration(minutes: 5);
 
@@ -5052,14 +5041,8 @@ class VpnController extends ChangeNotifier {
   static const Duration _connectDiagnosticGap = Duration(minutes: 2);
   String _hostCheckSummary = '';
 
-  /// نتیجه ی بررسی میزبان بعد از شکست اتصال به سرورهای غیراضطراری، به زبان
-  /// فارسی. وقتی اتصال جدیدی شروع شود خالی می شود.
   String get hostCheckSummary => _hostCheckSummary;
 
-  /// بعد از شکست اتصال به سرورهای غیراضطراری، وضعیت شبکه را می سنجد، نتیجه را
-  /// روی صفحه ی اتصال نشان می دهد و گزارش آن را برای پشتیبانی می فرستد. در
-  /// حالت اضطراری یا با فاصله ی کمتر از دو دقیقه از آخرین بررسی، کاری انجام
-  /// نمی شود.
   void _scheduleConnectDiagnostic(List<VpnNode> failed, String reason) {
     if (_emergencySession || _disposed) return;
     final List<VpnNode> targets = failed

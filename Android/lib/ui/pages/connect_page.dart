@@ -270,11 +270,9 @@ class _ConnectPageState extends State<ConnectPage> {
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
     if (updates != null && availableUpdate != null && updates.showBanner) {
-      // The update notice is a popup, so it never shrinks the page layout.
       _scheduleUpdatePopup(updates, availableUpdate);
     }
     if (security != null && security.hasThreats) {
-      // A blocking security finding is a popup, not an inline banner.
       _scheduleSecurityPopup(security);
     }
     final ToastController toasts = context.read<ToastController>();
@@ -804,9 +802,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           .clamp(126.0, maxOrb)
                           .clamp(126.0, (cW - 12).clamp(126.0, 330.0));
 
-                      // Scroll instead of scaling down: at short heights or
-                      // large text the orb, status and buttons keep their
-                      // real size and stay reachable.
                       return SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minHeight: cH),

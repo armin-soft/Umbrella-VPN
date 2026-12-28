@@ -162,8 +162,6 @@ class GradientButton extends StatelessWidget {
     final Color end = Color.lerp(base, Colors.black, 0.35)!;
     final Color foreground = AppTheme.gradientForeground(base, end);
     final Widget child = Container(
-      // Minimum height only: the label must be able to wrap and grow the
-      // button at large text scales instead of being scaled down.
       constraints: BoxConstraints(
         minHeight: math.max(height, AppMetrics.minTouchTarget),
       ),
@@ -613,10 +611,6 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
-    // Viewport-based on purpose: SectionHeader is used inside
-    // IntrinsicHeight rows, where LayoutBuilder cannot report intrinsic
-    // dimensions. The trailing widget wraps instead of scaling down, so
-    // a narrow card on a wide screen degrades gracefully.
     final bool stackTrailing =
         trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
     final Widget titleRow = Row(
@@ -1122,9 +1116,6 @@ class EmptyState extends StatelessWidget {
           ],
         ),
       );
-    // In a bounded, short slot (dialog, landscape) the column must scroll
-    // instead of overflowing; inside an outer scroll view the height is
-    // unbounded and the plain centered content is correct.
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         if (!constraints.maxHeight.isFinite) return Center(child: content);
@@ -1710,7 +1701,6 @@ class IconAction extends StatelessWidget {
         onTap: _withClick(context, onTap),
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-        // Touch footprint is at least 48dp; the visible tile keeps [size].
         child: SizedBox.square(
           dimension: math.max(size, AppMetrics.minTouchTarget),
           child: Center(

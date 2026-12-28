@@ -267,11 +267,9 @@ class _ConnectPageState extends State<ConnectPage> {
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
     if (updates != null && availableUpdate != null && updates.showBanner) {
-      // The update notice is a popup, so it never shrinks the page layout.
       _scheduleUpdatePopup(updates, availableUpdate);
     }
     if (security != null && security.hasThreats) {
-      // A blocking security finding is a popup, not an inline banner.
       _scheduleSecurityPopup(security);
     }
     final ToastController toasts = context.read<ToastController>();
@@ -286,7 +284,6 @@ class _ConnectPageState extends State<ConnectPage> {
     final bool connected = status == VpnStatus.connected;
     final String flagCode = connected ? _connectedFlag(vpn) : '';
     final Account account = auth.account;
-
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {

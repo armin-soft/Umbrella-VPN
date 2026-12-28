@@ -103,7 +103,6 @@ class SubscriptionParser {
     return merged;
   }
 
-
   static bool looksLikeHtml(String raw) {
     final String head = raw.trimLeft().toLowerCase();
     return head.startsWith('<!doctype html') || head.startsWith('<html');
@@ -661,7 +660,6 @@ class SubscriptionParser {
     }
   }
 
-
   static ParseReport parseSingBox(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     final Object? root = _tryJson(body.trim());
@@ -977,7 +975,6 @@ class SubscriptionParser {
     }
   }
 
-
   static ParseReport _parseWireguard(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     final List<String> configs = _extractConfigs(body);
@@ -1188,7 +1185,6 @@ class SubscriptionParser {
     );
   }
 
-
   static ParseReport _parseAmnezia(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     final List<String> configs = _extractConfigs(body);
@@ -1222,7 +1218,6 @@ class SubscriptionParser {
     }
     return report;
   }
-
 
   static ParseReport _parseMieru(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);

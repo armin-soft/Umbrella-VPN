@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Colours an occasion gives the whole app while it is active.
 class OccasionSkin {
   const OccasionSkin({
     required this.primary,
@@ -269,16 +268,12 @@ class AppMetrics {
   static const double iconBoxXl = 48;
   static const double iconBoxHero = 56;
 
-  /// Smallest acceptable touch target (Material accessibility guideline).
-  /// Visuals may stay smaller, but the tappable footprint must reach this.
   static const double minTouchTarget = 48;
 
   static const double controlHeight = 52;
   static const double controlHeightSmall = minTouchTarget;
   static const double controlHeightLarge = 56;
 
-  /// Visual size of icon buttons; the touch footprint is padded up to
-  /// [minTouchTarget] by the button widgets themselves.
   static const double iconButton = 40;
 
   static const double buttonMaxWidth = 240;
@@ -376,8 +371,6 @@ class AppTheme {
   static ThemeData light({OccasionSkin? skin}) =>
       skin == null ? _lightCache : _skinned(skin, Brightness.light);
 
-  /// Builds the app theme with an occasion's colours. Dark themes use lighter
-  /// tones so the colours stay readable on dark backgrounds.
   static ThemeData _skinned(OccasionSkin skin, Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
     final UmbrellaColors base = dark ? UmbrellaColors.dark : UmbrellaColors.light;
@@ -811,7 +804,6 @@ class BrandAssets {
     'ramadan',
   };
 
-  /// Busy-state animation for the active occasion, e.g. Connecting-yalda.gif.
   static String forOccasion(String base, String? occasionId) {
     if (occasionId == null || !occasionGifIds.contains(occasionId)) return base;
     final String stem = base.substring(base.lastIndexOf('/') + 1, base.lastIndexOf('.'));

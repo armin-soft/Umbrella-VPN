@@ -105,8 +105,6 @@ class AdvancedNetworkSettings extends StatelessWidget {
                   .scale(1)
                   .clamp(1.0, 2.0)
                   .toDouble();
-              // Three segments cannot keep readable labels in a narrow
-              // card or at a large text scale; stack full-width options.
               if (constraints.maxWidth / scale < 420) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

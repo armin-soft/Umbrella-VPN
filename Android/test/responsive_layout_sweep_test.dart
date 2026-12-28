@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/ui/widgets/common.dart';
 
-// پیمایش اندازه‌های نماینده از باریک‌ترین حالت تا ultrawide و ارتفاع کوتاه،
-// با مقیاس متن ۱۰۰٪ و ۲۰۰٪. هر سرریز RenderFlex خطای تست است.
 const List<Size> _sizes = <Size>[
   Size(320, 480),
   Size(360, 740),

@@ -664,7 +664,6 @@ void main() {
       expect(BrandAssets.all.contains(BrandAssets.securityShield), isTrue);
       expect(BrandAssets.all.contains(BrandAssets.securityAlert), isTrue);
 
-      // The shield lives in the title bar beside the theme toggle, not on the connect page.
       final String connectSrc = File('lib/ui/pages/connect_page.dart').readAsStringSync();
       expect(connectSrc.contains('SecurityShieldLogo'), isFalse);
       final String shellSrc = File('lib/ui/widgets/shell_widgets.dart').readAsStringSync();

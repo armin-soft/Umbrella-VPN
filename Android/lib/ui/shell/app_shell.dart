@@ -139,8 +139,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(_refreshUpdateNotice());
   }
 
-  /// Once per new version: adds it to the notification list and sends a tray/status-bar
-  /// balloon. The popup on the connect page is separate and stays until dismissed.
   Future<void> _refreshUpdateNotice() async {
     if (!mounted || _updateNoticeBusy || !LocalStore.instance.isReady) return;
     final UpdateInfo? info = _boundUpdates?.available;
@@ -282,13 +280,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Tells the user, once the tray is ready, that a required update blocks connecting.
   Future<void> _refreshForceUpdate() async {
     if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
       return;
     }
-    // The update popup on the connect page already shows this while the window is open;
-    // the tray balloon is only for when the app is hidden or minimized.
     if (widget.windowService.isVisible) return;
     final TrayService? tray = context.maybeRead<TrayService>();
     if (tray == null) return;
@@ -306,7 +301,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (today?.id != _occasionToday?.id) setState(() => _occasionToday = today);
   }
 
-  /// Updates today's occasion and sends its notice once per exact day.
   Future<void> _refreshOccasion() async {
     if (!mounted) return;
     final DateTime now = DateTime.now();
@@ -318,12 +312,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(_refreshForceUpdate());
     final TrayService? tray = context.maybeRead<TrayService>();
     if (today == null) {
-      // The pinned occasion notice goes away once its days are over.
       unawaited(tray?.cancelOccasionNotice());
       return;
     }
-    // Pinned on every refresh while the occasion lasts. Its first send is
-    // recorded only after it really reached the shade, so a failure retries.
     final Occasion? due = await OccasionService.instance.pendingNotice(now);
     if (!mounted) return;
     final bool pinned = tray != null && await tray.pinOccasionNotice(today.notice, today.subtitle);
@@ -551,7 +542,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final bool compact = viewport.width < AppMetrics.breakpointPhone && !landscapePhone;
     final double textScale =
         MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
-    // While the keyboard is open the bottom bar only steals form space.
     final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     final Widget pageStack = Center(
@@ -677,8 +667,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                     ),
                     child: NavigationBar(
-                    // Grow with the label text scale so labels are not
-                    // clipped at large accessibility sizes.
                     height: AppMetrics.space10 +
                         AppMetrics.space4 +
                         (textScale - 1) * AppMetrics.space4,

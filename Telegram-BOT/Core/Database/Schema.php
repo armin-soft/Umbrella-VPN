@@ -298,8 +298,6 @@ PRIMARY KEY (`ID`),
 KEY `IDX_Ticket_Messages_Ticket_ID` (`Ticket_ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
-
-
 'SMS_Templates' => "CREATE TABLE IF NOT EXISTS `SMS_Templates` (
 `ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 `Code` VARCHAR(50) NOT NULL,

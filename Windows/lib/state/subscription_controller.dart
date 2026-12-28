@@ -97,7 +97,6 @@ class SubscriptionController extends ChangeNotifier {
   int _emergencyGeneration = 0;
   String _emergencyError = '';
   int _emergencyUnavailableSources = 0;
-  // Emergency is always on for a signed-in account; the server flag is ignored.
   bool get emergencyEnabled => _auth.signedIn;
   DateTime? _emergencyFetchedAt;
   bool get emergencyLoading => _emergencyLoading;
@@ -119,7 +118,6 @@ class SubscriptionController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // Deferred: this runs from an auth listener that may fire during a build.
     scheduleMicrotask(() => unawaited(loadEmergencyForFailover()));
   }
 
@@ -129,7 +127,6 @@ class SubscriptionController extends ChangeNotifier {
     if (fetchedAt != null && _vpn.emergencyNodes.isNotEmpty) {
       return _vpn.emergencyNodes;
     }
-    // Downloaded once per app version; later launches read the saved copy.
     final List<VpnNode> stored = _readStoredEmergency();
     if (stored.isNotEmpty) {
       _emergencyGeneration++;

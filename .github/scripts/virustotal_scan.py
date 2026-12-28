@@ -236,7 +236,6 @@ def _apk_gate_failures(rows: list[dict[str, str]]) -> list[str]:
     return failures
 
 def main(argv: list[str]) -> int:
-    # Fail-closed: a scan that did not run is a failure, never a green skip.
     gate = os.environ.get("VT_FAIL_APK_DETECTIONS", "").strip() == "1"
     api_key = os.environ.get("VIRUSTOTAL_API_KEY", "").strip()
     if not api_key:

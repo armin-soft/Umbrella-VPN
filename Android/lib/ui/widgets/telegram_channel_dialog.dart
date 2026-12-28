@@ -587,8 +587,6 @@ class _TelegramHeader extends StatelessWidget {
       colors,
       theme.brightness,
     );
-    // Shrink the decorative header on short (landscape) viewports so the
-    // dialog actions stay near the fold; avatar follows the header.
     final double headerHeight = (MediaQuery.sizeOf(context).height * 0.42)
         .clamp(AppMetrics.space10 * 3, AppMetrics.telegramHeaderHeight)
         .toDouble();

@@ -338,8 +338,6 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// Shield button beside the theme toggle. It replaces the inline security
-/// banner on the connect page and opens the same security dialog.
 class _SecurityHeaderButton extends StatelessWidget {
   const _SecurityHeaderButton();
 

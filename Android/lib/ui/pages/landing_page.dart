@@ -95,8 +95,6 @@ class _LandingPageState extends State<LandingPage>
                 if (constraints.maxWidth < AppMetrics.breakpointColumns * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0)) {
                   return _compactLanding(context, colors);
                 }
-                // Cap the two columns on ultrawide screens instead of
-                // stretching them edge to edge.
                 return Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(

@@ -768,9 +768,6 @@ class _MemoryAndStorageCard extends StatelessWidget {
                             Theme.of(context).textTheme.labelLarge?.copyWith(
                                   color: ramTone,
                                   fontWeight: FontWeight.w900,
-                                  // The ring is a fixed-size graphic; keep
-                                  // the percent inside it at large scales
-                                  // (the full value is repeated beside it).
                                   fontSize: (AppMetrics.fontBody /
                                     MediaQuery.textScalerOf(context)
                                         .scale(1)

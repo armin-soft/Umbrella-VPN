@@ -101,7 +101,6 @@ self::fail(500, 'gateway_error', 'internal error');
 }
 }
 
-
 private static function start(array $Body): void {
 $Phone = \Helper::normalizePhone((string)($Body['phone'] ?? ''));
 $First = trim((string)(preg_replace('/\s+/u', ' ', \Helper::stripZwnj((string)($Body['first_name'] ?? ''))) ?? ''));
@@ -782,7 +781,6 @@ error_log('[Umbrella-Bot][Gateway] approval notification failed for ' . $Challen
 
 return true;
 }
-
 
 private static function botMembershipStatus(): void {
 $Session = self::sessionRow(self::bearer());
@@ -4068,7 +4066,6 @@ $Out['signin_table'] = 'error';
 
 self::ok($Out);
 }
-
 
 private static function otpGlobalCapReached(): bool {
 $Max = Environment::getAppOtpMaxHourly();

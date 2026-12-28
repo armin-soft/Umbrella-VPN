@@ -812,7 +812,6 @@ class AuthController extends ChangeNotifier {
     return ok;
   }
 
-
   Future<bool> submitPhone(String rawPhone) async {
     _revokingSession = false;
     final String phone = IranPhone.normalize(rawPhone);
@@ -863,7 +862,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-
   Future<bool> submitProfile(String first, String last) async {
     _error = '';
     if (!IranPhone.validName(first) || !IranPhone.validName(last)) {
@@ -902,7 +900,6 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
     }
   }
-
 
   Future<bool> verifyCode(String code) async {
     _error = '';

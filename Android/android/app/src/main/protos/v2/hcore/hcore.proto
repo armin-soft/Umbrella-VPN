@@ -297,7 +297,6 @@ message IsAdminResponse {
   bool is_admin = 1;
 }
 
-
 enum AdminPreference {
   ADMIN_PREFERENCE_UNSET = 0;
   ADMIN_PREFERENCE_PREFER_ADMIN = 1;

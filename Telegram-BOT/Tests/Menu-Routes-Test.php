@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Root = dirname(__DIR__);
 $Dispatcher = (string)file_get_contents($Root . '/Bot/Dispatcher.php');
 

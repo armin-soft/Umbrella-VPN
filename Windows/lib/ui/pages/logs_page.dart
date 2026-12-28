@@ -424,7 +424,6 @@ class _LogsPageState extends State<LogsPage> {
                       ),
                     );
                   }
-                  // Newest first, with a date heading before each day's entries.
                   final List<Object> rows = <Object>[];
                   String currentDay = '';
                   for (final LogLine entry in lines) {

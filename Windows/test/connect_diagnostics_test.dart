@@ -17,8 +17,6 @@ VpnNode _node(String id, String host, int port, {String source = 'sub-1'}) {
   );
 }
 
-/// شبکه ساختگی: مجموعه ای از میزبان ها DNS ندارند و مجموعه ای از
-/// نشانی:پورت ها خطای TCP مشخص برمی گردانند.
 class _FakeIo extends ConnectProbeIo {
   _FakeIo({
     this.dnsFails = const <String>{},

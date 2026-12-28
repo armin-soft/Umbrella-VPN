@@ -2676,7 +2676,6 @@ class AppSettings {
         LanSharing.isValidPassword(rawSecret) ? rawSecret : '';
 
     return AppSettings(
-      // Older saves carried the old dark default; follow the device once.
       theme: json['themeDefaultVersion'] == 2
           ? pick(ThemePreference.values, json['theme'], ThemePreference.system)
           : ThemePreference.system,

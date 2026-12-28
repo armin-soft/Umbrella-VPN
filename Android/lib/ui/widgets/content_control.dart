@@ -588,8 +588,6 @@ class _ContentControlCardState extends State<ContentControlCard> {
                 label: const Text('افزودن'),
               ),
             );
-              // At narrow widths / large text the field would be squeezed
-              // beside the button; stack them full-width instead.
               if (constraints.maxWidth / scale < 360) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

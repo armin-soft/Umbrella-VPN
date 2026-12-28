@@ -2963,8 +2963,6 @@ bool DeleteRegistryRunEntry(const std::string& root_label,
                             const std::string& reg_path,
                             const std::string& val_name) {
   if (reg_path.empty() || val_name.empty()) return false;
-  // Only the autostart/history keys the scanner itself reports may be
-  // cleaned; never delete arbitrary registry values.
   const std::string lower_path = ToLowerAscii(reg_path);
   const std::string prefix =
       "software\\microsoft\\windows\\currentversion\\";

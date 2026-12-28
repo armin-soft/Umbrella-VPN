@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $Checks = 0;
 function check(bool $Cond, string $Msg): void {
     global $Checks;

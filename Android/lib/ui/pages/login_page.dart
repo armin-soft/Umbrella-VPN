@@ -223,8 +223,6 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       );
                     }
-                    // SafeArea for side/bottom insets plus a content cap
-                    // so the columns do not stretch on ultrawide screens.
                     return SafeArea(
                       top: false,
                       child: Center(
@@ -591,8 +589,6 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: AppMetrics.space5),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
-            // Six digits plus letter spacing must fit the real field
-            // width at the current text scale; shrink both together.
             final double scale = MediaQuery.textScalerOf(context)
                 .scale(1)
                 .clamp(1.0, 2.0)

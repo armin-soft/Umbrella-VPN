@@ -409,7 +409,6 @@ class TrayService {
     }
   }
 
-  /// Returns true only when the balloon was actually handed to the tray.
   Future<bool> balloon(String title, String body, {bool warning = false}) async {
     if (!_initialized) {
       return false;
@@ -1066,7 +1065,6 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      // An interrupted download leaves its partial file; continue from there.
       final int existing =
           await partFile.exists() ? await partFile.length() : 0;
 
@@ -1079,7 +1077,6 @@ class UpdateService {
           await _client.send(request).timeout(const Duration(seconds: 30));
       if (existing > 0 &&
           (response.statusCode == 200 || response.statusCode == 416)) {
-        // The server ignored the range or it no longer fits: start over.
         await response.stream.drain<void>();
         await partFile.delete();
         return await download(
@@ -1103,7 +1100,6 @@ class UpdateService {
       final ByteConversionSink hashSink =
           sha256.startChunkedConversion(capture);
       if (resuming) {
-        // The digest covers the whole file, so hash the bytes already on disk.
         await for (final List<int> chunk in partFile.openRead()) {
           hashSink.add(chunk);
         }
@@ -1140,7 +1136,6 @@ class UpdateService {
       hashSink.close();
 
       if (received <= 0 || (total > 0 && received < total)) {
-        // Incomplete: keep the partial file so the next attempt resumes it.
         return null;
       }
 
@@ -1167,7 +1162,6 @@ class UpdateService {
     }
   }
 
-  /// Full size from a `Content-Range: bytes a-b/total` header, if present.
   static int? _rangeTotal(String? header) {
     if (header == null) return null;
     final int slash = header.lastIndexOf('/');
@@ -1232,7 +1226,6 @@ class UpdateService {
   }
 }
 
-/// Which falling effect an occasion uses on its exact day.
 enum OccasionEffect {
   snow,
   rain,
@@ -1252,13 +1245,6 @@ enum OccasionEffect {
   }
 }
 
-/// A calendar occasion that is active on one exact day only.
-///
-/// `rule` decides how that day is found:
-/// * `jalali`: a fixed Persian (Solar Hijri) month and day, for example 30 Azar.
-/// * `gregorian`: a fixed Gregorian month and day, for example 25 December.
-/// * `chaharshanbe_suri`: the Tuesday night before the last Wednesday of Esfand.
-/// * `hijri`: a fixed Islamic (Hijri) month and day every year, for example 1 Ramadan.
 class Occasion {
   const Occasion({
     required this.id,
@@ -1288,10 +1274,8 @@ class Occasion {
   final String rule;
   final int month;
   final int day;
-  /// Gregorian year, used only by the exact rule (0 otherwise).
   final int year;
   final OccasionEffect effect;
-  /// How many days the occasion lasts, counted from its start day.
   final int days;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
@@ -1314,7 +1298,6 @@ class Occasion {
     );
   }
 
-  /// True while [now] (device local time) is within the occasion's days.
   bool isActiveOn(DateTime now) {
     for (int back = 0; back < days; back++) {
       if (occursOn(DateTime(now.year, now.month, now.day - back))) return true;
@@ -1322,7 +1305,6 @@ class Occasion {
     return false;
   }
 
-  /// True only when [now] (device local time) is this occasion's start day.
   bool occursOn(DateTime now) {
     final DateTime date = DateTime(now.year, now.month, now.day);
     if (rule == 'exact') {
@@ -1342,9 +1324,6 @@ class Occasion {
     return jalali.month == month && jalali.day == day;
   }
 
-  /// Tabular (arithmetic) Islamic calendar: the Hijri month and day of [date].
-  /// Ramadan starts on the day that returns (9, 1). Moon sighting can move the
-  /// real day by one, so this is an estimate that repeats every Islamic year.
   static (int, int) _tabularHijri(DateTime date) {
     final int dayNumber = DateTime.utc(date.year, date.month, date.day)
             .millisecondsSinceEpoch ~/
@@ -1396,9 +1375,6 @@ class Occasion {
   }
 }
 
-/// Occasion switch sent by the server. [key] is 'auto' or one occasion id.
-/// Server-driven minimum app version. While enabled and the installed version is
-/// older than [minVersion], connecting is blocked until the user updates.
 class ForceUpdateControl {
   ForceUpdateControl._();
 
@@ -1411,13 +1387,11 @@ class ForceUpdateControl {
   bool get enabled => _enabled;
   String get minVersion => _minVersion;
 
-  /// True when this installed version is below the required minimum.
   bool get requiresUpdate =>
       _enabled &&
       _minVersion.isNotEmpty &&
       UpdateInfo.compareVersions(AppConfig.version, _minVersion) < 0;
 
-  /// Restores the last value the server sent, so an offline start keeps the rule.
   Future<void> load() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -1428,12 +1402,9 @@ class ForceUpdateControl {
       _enabled = decoded['enabled'] == true;
       _minVersion = JsonX.text(decoded['min_version']).trim();
     } catch (_) {
-      // A damaged saved value must never block startup; the next server reply fixes it.
     }
   }
 
-  /// Applies the `force_update` block of a gateway response. An absent block keeps
-  /// the previous value, so older servers do not switch the rule off by accident.
   void apply(Map<String, dynamic> json) {
     if (json.isEmpty) return;
     final bool enabled = json['enabled'] == true;
@@ -1452,7 +1423,6 @@ class ForceUpdateControl {
         jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
       );
     } catch (_) {
-      // Keeping the in-memory value is enough for this session.
     }
   }
 }
@@ -1484,7 +1454,6 @@ class OccasionService {
 
   List<Occasion> get items => _items;
 
-  /// Today's occasion, shared with the app root so the whole skin follows it.
   final ValueNotifier<Occasion?> today = ValueNotifier<Occasion?>(null);
 
   void publishToday(Occasion? occasion) {
@@ -1505,10 +1474,8 @@ class OccasionService {
     }
   }
 
-  /// Applies the server switch; an empty map keeps the date-based rules.
   void applyRemoteControl(Map<String, dynamic> json) {
     _control = OccasionControl.fromJson(json);
-    // The skin reads `today`, so a switch (or its removal) applies at once.
     publishToday(activeAt(DateTime.now()));
   }
 
@@ -1531,39 +1498,30 @@ class OccasionService {
     return null;
   }
 
-  /// Title bar while connected: 'متصل (نام مناسبت)' on an occasion's days, else [plain].
   String connectedTitleBar(String plain) {
     final Occasion? occasion = activeAt(DateTime.now());
     return occasion == null ? plain : 'متصل (${occasion.title})';
   }
 
-  /// Identifies one occasion notice, so each exact day notifies once.
   static String noticeKey(Occasion occasion, DateTime now) {
     return '${occasion.id}@${now.year}-${now.month}-${now.day}';
   }
 
-  /// Today's occasion when its notice has not been shown yet, otherwise null.
   Occasion? dueNotice(DateTime now, Set<String> shown) {
     final Occasion? today = activeAt(now);
     if (today == null || shown.contains(noticeKey(today, now))) return null;
-    // A multi-day occasion is announced once, on its start day. Only an
-    // occasion picked from the server may be announced on any day.
     final OccasionControl? control = _control;
     final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
     if (!today.occursOn(now) && !pickedByServer) return null;
     return today;
   }
 
-  /// Returns the occasion notice that still has to go out. Nothing is recorded
-  /// here: the caller records it with [markNoticeShown] only after the taskbar
-  /// or notification was really sent, so a failed send is retried later.
   Future<Occasion?> pendingNotice(DateTime now) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
     return dueNotice(now, shown.toSet());
   }
 
-  /// Records that [occasion]'s notice for [now]'s day was delivered.
   Future<void> markNoticeShown(Occasion occasion, DateTime now) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];

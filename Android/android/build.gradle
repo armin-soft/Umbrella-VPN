@@ -9,8 +9,6 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
-// Plugins built against older Android APIs fail the AAR metadata check of
-// Android Gradle Plugin 9, so every library module compiles against API 36.
 subprojects {
     afterEvaluate { project ->
         if (project.hasProperty('android')) {

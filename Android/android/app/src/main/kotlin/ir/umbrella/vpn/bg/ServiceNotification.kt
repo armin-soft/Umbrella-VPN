@@ -333,7 +333,6 @@ class ServiceNotification(
             )
         }
 
-        /// Occasion notice that stays in the shade (ongoing) until it is cancelled.
         fun showOccasionNotice(context: Context, title: String, body: String) {
             if (!Settings.notificationsEnabled) return
             ensureAlertChannel(context)

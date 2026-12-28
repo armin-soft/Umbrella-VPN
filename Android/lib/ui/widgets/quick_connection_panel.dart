@@ -226,8 +226,6 @@ class _LanSharingRow extends StatelessWidget {
               .scale(1)
               .clamp(1.0, 2.0)
               .toDouble();
-          // The QR button duplicates tapping the tile itself; drop it
-          // when it would squeeze the title at narrow widths/large text.
           final bool showQrButton = constraints.maxWidth / scale >= 400;
           return Material(
         color: colors.surfaceHigh.withValues(alpha: 0.35),

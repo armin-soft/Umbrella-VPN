@@ -65,8 +65,6 @@ std::wstring ToWide(const std::string& value) {
 }
 
 std::string Quote(const std::string& value) {
-  // Windows command-line quoting: escape embedded quotes and double any
-  // backslashes that precede a quote or the closing quote.
   std::string out = "\"";
   size_t backslashes = 0;
   for (char ch : value) {

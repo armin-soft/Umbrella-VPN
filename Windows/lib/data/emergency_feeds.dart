@@ -16,7 +16,6 @@ class EmergencyFeeds {
     'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt',
   ];
   static const int maxBytes = 16 * 1024 * 1024;
-  // Set by SubscriptionController; loads the feed only after every main server failed.
   static Future<List<VpnNode>> Function()? loadForFailover;
   static const Duration timeout = Duration(seconds: 15);
 
@@ -45,7 +44,6 @@ class EmergencyFeeds {
         collected.add(chunk);
       }
       final Uint8List bytes = collected.takeBytes();
-      // Decode and parse off the UI isolate: a ~10 MB feed froze the app.
       return await Isolate.run(() => parse(utf8.decode(bytes, allowMalformed: true), index));
     } on Object {
       return const EmergencyFeedResult(error: 'منبع اضطراری در دسترس نیست.');

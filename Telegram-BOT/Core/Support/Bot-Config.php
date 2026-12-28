@@ -23,8 +23,6 @@ $Stored = trim((string)Repository::getSetting(self::KEY_VERSION, ''));
 return $Stored !== '' ? $Stored : trim(Environment::getRobotVersion());
 }
 
-// The emergency toggle was removed from the bot, so only the environment setting
-// decides. A stale stored value must not keep the feature on.
 public static function showEmergency(): bool {
 return Environment::showEmergencyConfig();
 }
@@ -40,7 +38,6 @@ Repository::setSetting(self::KEY_VERSION, trim($Version));
 }
 
 public static function isNowruzMenuConfigured(): bool {
-// The Nowruz menu is automatic: it is offered only during its season.
 return true;
 }
 
@@ -71,11 +68,8 @@ return [
 ];
 }
 
-/// Latest stable app version; the bot's "آخرین نسخه پایدار" button sets the minimum to this.
 public const LATEST_STABLE_FALLBACK = '1.0.8';
 
-/// Latest stable version read from GitHub releases (cached by ReleaseCatalog);
-/// the fallback is used only when GitHub cannot be read.
 public static function latestStableVersion(): string {
 foreach (['android', 'windows'] as $Platform) {
 $Tag = (string)(ReleaseCatalog::forPlatform($Platform)['stable']['tag'] ?? '');
@@ -206,7 +200,6 @@ $Stored = trim((string)Repository::getSetting($Key, ''));
 return $Stored !== '' ? 'panel' : 'env';
 }
 
-
 public static function getPlanPrice(int|string $Months): float {
 $Stored = trim((string)Repository::getSetting('Plan_Price_' . $Months, ''));
 $Price = $Stored !== '' ? (float)$Stored : (float)Environment::get('PLAN_PRICE_' . $Months);
@@ -223,7 +216,6 @@ $Month_Price = self::getPlanPrice(1);
 
 return $Month_Price > 0 ? $Month_Price / 30.0 : Environment::getCustomDayRate();
 }
-
 
 public static function getCustomMinDays(): int {
 $Stored = trim((string)Repository::getSetting('Custom_Min_Days', ''));
@@ -264,7 +256,6 @@ Repository::setSetting('Custom_Min_GB', (string)max(0.1, $GB));
 public static function setCustomMaxGB(float $GB): void {
 Repository::setSetting('Custom_Max_GB', (string)max(0.1, $GB));
 }
-
 
 public static function getSupportUrl(): string {
 $Stored = trim((string)Repository::getSetting('Support_Url', ''));
@@ -335,7 +326,6 @@ public static function setTelegramChannelId(string $Channel_Id): void {
 Repository::setSetting('Telegram_Channel_ID', trim($Channel_Id));
 }
 
-
 public const KEY_ANN_ENABLED = 'App_Ann_Enabled';
 public const KEY_ANN_VERSION = 'App_Ann_Version';
 public const KEY_ANN_TITLE = 'App_Ann_Title';
@@ -350,7 +340,6 @@ public const DEFAULT_ANN_TITLE = 'به کانال رسمی آمبرلا بپیو
 public const DEFAULT_ANN_BODY = '☂️ فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.';
 public const DEFAULT_ANN_BTN_TEXT = 'عضویت در کانال رسمی';
 public const DEFAULT_ANN_INTERVAL_HOURS = 168;
-
 
 public const KEY_PROMO_ENABLED = 'App_Promo_Enabled';
 public const KEY_PROMO_VERSION = 'App_Promo_Version';
