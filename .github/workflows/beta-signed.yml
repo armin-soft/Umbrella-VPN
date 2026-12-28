@@ -1,0 +1,193 @@
+name: Beta signed APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-signed-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build signed beta APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: Android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read version from pubspec
+        id: version
+        run: |
+          set -euo pipefail
+          full=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n1 | tr -d '[:space:]')
+          name="${full%%+*}"
+          if [ -z "$name" ]; then
+            echo "::error::Could not read version from Android/pubspec.yaml"
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Building version $full"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: 'Android/android/**/*.gradle*'
+
+      - name: Install Android SDK 36 and NDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found on this runner image."
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+
+      - name: Set up Flutter 3.50.4
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Prepare Gradle wrapper and fetch packages
+        run: |
+          set -euo pipefail
+          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            scaffold="$RUNNER_TEMP/umbrella_android_scaffold"
+            rm -rf "$scaffold"
+            flutter create --platforms=android --project-name umbrella_vpn "$scaffold"
+            mkdir -p android/gradle/wrapper
+            cp "$scaffold/android/gradlew" android/gradlew
+            cp "$scaffold/android/gradlew.bat" android/gradlew.bat
+            cp "$scaffold/android/gradle/wrapper/gradle-wrapper.jar" \
+              android/gradle/wrapper/gradle-wrapper.jar
+            chmod +x android/gradlew
+          fi
+          flutter pub get
+
+      - name: Download and verify hiddify core
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, shutil, tarfile, urllib.request
+
+          manifest = json.load(open('assets/cores/manifest.json'))
+          core = next(c for c in manifest['cores'] if c['id'] == 'hiddify')
+          archive = os.path.join(os.environ['RUNNER_TEMP'], 'hiddify-lib-android.tar.gz')
+          req = urllib.request.Request(core['url'], headers={'User-Agent': 'Umbrella-CI'})
+          with urllib.request.urlopen(req, timeout=120) as resp, open(archive, 'wb') as out:
+              shutil.copyfileobj(resp, out)
+          actual = hashlib.sha256(open(archive, 'rb').read()).hexdigest().lower()
+          if actual != core['sha256'].lower():
+              raise SystemExit('hiddify core SHA-256 mismatch')
+          extract_dir = os.path.join(os.environ['RUNNER_TEMP'], 'hiddify-core-android')
+          shutil.rmtree(extract_dir, ignore_errors=True)
+          os.makedirs(extract_dir)
+          with tarfile.open(archive, 'r:gz') as tf:
+              tf.extractall(extract_dir, filter='data')
+          aars = [os.path.join(root, f)
+                  for root, _, files in os.walk(extract_dir)
+                  for f in files if f.endswith('.aar')]
+          if len(aars) != 1:
+              raise SystemExit(f'Expected exactly one .aar, found {len(aars)}')
+          libs = os.path.join('android', 'app', 'libs')
+          os.makedirs(libs, exist_ok=True)
+          shutil.copy2(aars[0], os.path.join(libs, core['binary']))
+          print('hiddify core verified and installed.')
+          PY
+
+      - name: Configure release signing (fail-closed)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ -n "${ANDROID_KEY_ALIAS:-}" ] || missing+=(ANDROID_KEY_ALIAS)
+          [ -n "${ANDROID_KEY_PASSWORD:-}" ] || missing+=(ANDROID_KEY_PASSWORD)
+          [ -n "${ANDROID_STORE_PASSWORD:-}" ] || missing+=(ANDROID_STORE_PASSWORD)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing signing secret(s): ${missing[*]}. Refusing to build a debug-signed APK."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/umbrella-release.jks
+          test -s android/app/umbrella-release.jks
+          keytool -list -keystore android/app/umbrella-release.jks \
+            -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_STORE_PASSWORD > /dev/null
+          {
+            echo "storeFile=umbrella-release.jks"
+            echo "storePassword=$ANDROID_STORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          echo 'Release signing configured.'
+
+      - name: Build release APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            --dart-define=UMBRELLA_PRERELEASE=beta.1 \
+            --target-platform android-arm,android-arm64,android-x64
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "dist/UmbrellaVPN-${VERSION_NAME}.apk"
+          apksigner_bin=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
+          if [ -z "$apksigner_bin" ]; then
+            echo "::error::apksigner not found."
+            exit 1
+          fi
+          certs=$("$apksigner_bin" verify --print-certs "dist/UmbrellaVPN-${VERSION_NAME}.apk")
+          echo "$certs"
+          if echo "$certs" | grep -qi 'Android Debug'; then
+            echo "::error::APK is debug-signed; refusing to upload."
+            exit 1
+          fi
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Remove signing material
+        if: ${{ always() }}
+        run: rm -f android/app/umbrella-release.jks android/key.properties
+
+      - name: Upload signed beta APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: UmbrellaVPN-${{ steps.version.outputs.name }}-signed
+          path: |
+            Android/dist/*.apk
+            Android/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
