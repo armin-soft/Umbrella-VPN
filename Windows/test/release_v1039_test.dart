@@ -722,26 +722,24 @@ void main() {
   });
 
   group('نسخه ۱.۰.۸ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
-    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.0.10 است', () {
-      expect(AppConfig.version, '1.0.10');
-      expect(AppConfig.versionLabel, '1.0.10');
-      expect(AppConfig.buildNumber, 19);
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.0.10+19'));
+    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.1.0 بتا است', () {
+      expect(AppConfig.version, '1.1.0');
+      expect(AppConfig.versionLabel, '1.1.0-beta.1');
+      expect(AppConfig.buildNumber, 20);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.1.0-beta.1+20'));
       expect(
         File('installer/umbrella.iss').readAsStringSync(),
-        contains('#define AppVersion "1.0.10"'),
+        contains('#define AppVersion "1.1.0-beta.1"'),
       );
       expect(
         File('windows/CMakeLists.txt').readAsStringSync(),
-        contains('project(UmbrellaVPN VERSION "1.0.10" LANGUAGES C CXX)'),
+        contains('project(UmbrellaVPN VERSION "1.1.0" LANGUAGES C CXX)'),
       );
-      final String workflow =
-          File('../.github/workflows/windows-draft.yml').readAsStringSync();
-      expect(workflow, contains('name: UmbrellaVPN-Setup-1.0.10-x64'));
+      expect(File('../.github/workflows/windows-draft.yml').existsSync(), isFalse);
       expect(
         File('packages/umbrella_native/windows/winhttp_client.cpp')
             .readAsStringSync(),
-        contains('UmbrellaVPN/1.0.10'),
+        contains('UmbrellaVPN/1.1.0-beta.1'),
       );
       expect(CoreRuntime.cacheSchemaVersion, 'umbrella-runtime-v10');
       final Map<String, dynamic> manifest =
@@ -1271,8 +1269,8 @@ void main() {
           File('windows/runner/Runner.rc').readAsStringSync();
       expect(runnerRc, contains('FILEVERSION 1,0,10,0'));
       expect(runnerRc, contains('PRODUCTVERSION 1,0,10,0'));
-      expect(runnerRc, contains('VALUE "FileVersion", "1.0.10.0"'));
-      expect(runnerRc, contains('VALUE "ProductVersion", "1.0.10.0"'));
+      expect(runnerRc, contains('VALUE "FileVersion", "1.1.0.0"'));
+      expect(runnerRc, contains('VALUE "ProductVersion", "1.1.0.0"'));
       expect(runnerRc, contains('VALUE "CompanyName", "Umbrella"'));
 
       final String notices = File('THIRD-PARTY-NOTICES.txt').readAsStringSync();

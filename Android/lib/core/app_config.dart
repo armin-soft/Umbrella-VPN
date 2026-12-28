@@ -8,13 +8,16 @@ class AppConfig {
 
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
-  static const String version = '1.0.10';
-  static const int buildNumber = 19;
-  static const String preRelease = String.fromEnvironment('UMBRELLA_PRERELEASE');
+  static const String version = '1.1.0';
+  static const int buildNumber = 20;
+  static const String preRelease = String.fromEnvironment(
+    'UMBRELLA_PRERELEASE',
+    defaultValue: 'beta.1',
+  );
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
 
-  static String get versionLabel => version;
+  static String get versionLabel => installedVersion;
   static String get versionPhrase => Fa.num('نسخه ${version.split('.').join('٫')}');
 
   static const String company = 'آرمین سافت';

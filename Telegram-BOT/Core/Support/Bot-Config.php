@@ -68,7 +68,8 @@ return [
 ];
 }
 
-public const LATEST_STABLE_FALLBACK = '1.0.8';
+public const LATEST_STABLE_FALLBACK = '1.0.10';
+public const LATEST_BETA_FALLBACK = '1.1.0-beta.1';
 
 public static function latestStableVersion(): string {
 foreach (['android', 'windows'] as $Platform) {
@@ -78,6 +79,16 @@ $Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
 if (preg_match('/^\d+\.\d+\.\d+$/D', $Version) === 1) return $Version;
 }
 return self::LATEST_STABLE_FALLBACK;
+}
+
+public static function latestBetaVersion(): string {
+foreach (['android', 'windows'] as $Platform) {
+$Tag = (string)(ReleaseCatalog::forPlatform($Platform)['beta']['tag'] ?? '');
+$Version = preg_replace('/^v/i', '', trim($Tag)) ?? '';
+$Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
+if (preg_match('/^\d+\.\d+\.\d+[-.](?:alpha|beta|rc|pre|preview|dev|nightly|canary)(?:[.-]?\d+)?$/iD', $Version) === 1) return $Version;
+}
+return self::LATEST_BETA_FALLBACK;
 }
 
 public static function forceUpdateEnabled(): bool {

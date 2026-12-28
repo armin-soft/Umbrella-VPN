@@ -38,8 +38,8 @@ def dartDefines = (project.findProperty('dart-defines') ?: '').toString().split(
         .findAll { it }
         .collect { new String(it.decodeBase64(), 'UTF-8') }
 
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '18'
-def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.10'
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '20'
+def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.1.0-beta.1'
 
 android {
     namespace 'ir.umbrella.vpn'
