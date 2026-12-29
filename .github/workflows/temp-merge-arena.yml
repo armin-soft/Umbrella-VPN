@@ -1,0 +1,24 @@
+name: Temp merge arena into Default
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  merge:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Record arena as merged into Default
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'armin-soft'
+          git config user.email 'armin-soft@users.noreply.github.com'
+          git fetch origin Default arena/5cc3937d-umbrella-vpn
+          test "$(git diff --name-only origin/Default origin/arena/5cc3937d-umbrella-vpn)" = '.github/workflows/temp-merge-arena.yml'
+          merge=$(git commit-tree 'origin/Default^{tree}' -p origin/Default -p origin/arena/5cc3937d-umbrella-vpn -m 'Merge arena/5cc3937d-umbrella-vpn into Default')
+          echo "Merge commit: $merge"
+          git show -s --format='%H parents:%P' "$merge"
+          git push origin "$merge:Default"
