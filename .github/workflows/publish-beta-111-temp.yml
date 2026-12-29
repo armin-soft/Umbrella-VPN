@@ -11,14 +11,14 @@ jobs:
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: UmbrellaVPN-beta-apks
+          name: UmbrellaVPN-1.1.1-beta.1-signed
           path: dist-apk
           run-id: 52499895360
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Download Windows artifact
         uses: actions/download-artifact@v4
         with:
-          name: UmbrellaVPN-beta-windows-installer
+          name: UmbrellaVPN-Setup-1.1.1-beta.1-x64
           path: dist-win
           run-id: 52506053521
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -27,6 +27,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
+          find dist-apk dist-win -type f -print
           mkdir -p dist
           cp dist-apk/UmbrellaVPN-1.1.1-beta.1-universal.apk dist/
           cp dist-apk/UmbrellaVPN-1.1.1-beta.1-armeabi-v7a.apk dist/
