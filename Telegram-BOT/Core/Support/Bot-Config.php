@@ -69,7 +69,7 @@ return [
 }
 
 public const LATEST_STABLE_FALLBACK = '1.0.10';
-public const LATEST_BETA_FALLBACK = '1.1.2-beta.1';
+public const LATEST_BETA_FALLBACK = '1.1.3-beta.1';
 
 public static function latestStableVersion(): string {
 $Versions = [];

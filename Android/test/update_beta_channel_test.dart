@@ -11,10 +11,10 @@ void main() {
       expect(UpdateInfo.compareVersions('1.0.10', '1.0.10-beta.4'), greaterThan(0));
     });
 
-    test('the 1.1.2 beta build identifies itself as 1.1.2-beta.1', () {
+    test('the 1.1.3 beta build identifies itself as 1.1.3-beta.1', () {
       expect(AppConfig.preRelease, 'beta.1');
-      expect(AppConfig.installedVersion, '1.1.2-beta.1');
-      expect(AppConfig.version, '1.1.2');
+      expect(AppConfig.installedVersion, '1.1.3-beta.1');
+      expect(AppConfig.version, '1.1.3');
     });
 
     test('the stable 1.0.9 release is offered to every 1.0.9 beta user', () {
