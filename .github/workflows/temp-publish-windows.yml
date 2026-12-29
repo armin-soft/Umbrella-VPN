@@ -1,0 +1,62 @@
+name: Temp publish Windows beta
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-Setup-1.1.0-beta.1-x64
+          path: artifact
+          run-id: 52461603291
+          github-token: ${{ github.token }}
+      - name: Publish and rename release assets
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -R artifact
+          repo=armin-soft/Umbrella-VPN-Releases
+          tag=1.1.0-beta.1
+          exe=artifact/UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe
+          win_sums=artifact/SHA256SUMS-windows.txt
+          test -f "$exe"
+          test -f "$win_sums"
+          gh release upload "$tag" "$exe" "$win_sums" --repo "$repo" --clobber
+          gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | [.id, .name] | @tsv' > assets.tsv
+          cat assets.tsv
+          declare -A rename=(
+            ["UmbrellaVPN-1.1.0-beta.1.apk"]="UmbrellaVPN-1.1.0-beta.1-universal.apk"
+            ["UmbrellaVPN-1.1.0-beta.1-android-arm.apk"]="UmbrellaVPN-1.1.0-beta.1-armeabi-v7a.apk"
+            ["UmbrellaVPN-1.1.0-beta.1-android-arm64.apk"]="UmbrellaVPN-1.1.0-beta.1-arm64-v8a.apk"
+            ["UmbrellaVPN-1.1.0-beta.1-android-x64.apk"]="UmbrellaVPN-1.1.0-beta.1-x86_64.apk"
+          )
+          while IFS=$'\t' read -r id name; do
+            new="${rename[$name]:-}"
+            if [ -n "$new" ]; then
+              echo "Renaming $name -> $new"
+              gh api --method PATCH "repos/$repo/releases/assets/$id" -f name="$new" --jq .name
+            fi
+          done < assets.tsv
+          mkdir -p work
+          gh release download "$tag" --repo "$repo" --pattern SHA256SUMS.txt --dir work --clobber
+          sed -i -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-arm64\.apk/UmbrellaVPN-1.1.0-beta.1-arm64-v8a.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-arm\.apk/UmbrellaVPN-1.1.0-beta.1-armeabi-v7a.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-x64\.apk/UmbrellaVPN-1.1.0-beta.1-x86_64.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1\.apk/UmbrellaVPN-1.1.0-beta.1-universal.apk/g' work/SHA256SUMS.txt
+          if ! grep -q 'UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe' work/SHA256SUMS.txt; then cat "$win_sums" >> work/SHA256SUMS.txt; fi
+          cat work/SHA256SUMS.txt
+          gh release upload "$tag" work/SHA256SUMS.txt --repo "$repo" --clobber
+          gh release view "$tag" --repo "$repo" --json body --jq .body > notes.md
+          sed -i -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-arm64\.apk/UmbrellaVPN-1.1.0-beta.1-arm64-v8a.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-arm\.apk/UmbrellaVPN-1.1.0-beta.1-armeabi-v7a.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1-android-x64\.apk/UmbrellaVPN-1.1.0-beta.1-x86_64.apk/g' -e 's/UmbrellaVPN-1\.1\.0-beta\.1\.apk/UmbrellaVPN-1.1.0-beta.1-universal.apk/g' notes.md
+          if ! grep -q 'UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe' notes.md; then
+            awk '/^- SHA256SUMS.txt/ && !done {print "- UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe — نصب‌کننده ویندوز (x64)"; print "- SHA256SUMS-windows.txt — چک‌سام SHA-256 نصب‌کننده ویندوز"; done=1} {print}' notes.md > notes2.md
+            mv notes2.md notes.md
+          fi
+          if ! grep -q 'UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe' notes.md; then printf '%s\n' '- UmbrellaVPN-Setup-1.1.0-beta.1-x64.exe — نصب‌کننده ویندوز (x64)' '- SHA256SUMS-windows.txt — چک‌سام SHA-256 نصب‌کننده ویندوز' >> notes.md; fi
+          cat notes.md
+          gh release edit "$tag" --repo "$repo" --notes-file notes.md
+          gh release view "$tag" --repo "$repo" --json assets,isPrerelease,url --jq '{url, isPrerelease, assets: [.assets[].name]}'
