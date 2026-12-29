@@ -146,7 +146,11 @@ class GradientButton extends StatelessWidget {
     final Color end = Color.lerp(base, Colors.black, 0.35)!;
     final Color foreground = AppTheme.gradientForeground(base, end);
     final Widget child = Container(
-      constraints: BoxConstraints(minHeight: height),
+      constraints: BoxConstraints(
+        minHeight: height < AppMetrics.minTouchTarget
+            ? AppMetrics.minTouchTarget
+            : height,
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppMetrics.space6,
         vertical: AppMetrics.space2,
@@ -1068,8 +1072,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Center(
-      child: Padding(
+    final Widget content = Padding(
         padding: const EdgeInsets.all(AppMetrics.space7),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1103,7 +1106,17 @@ class EmptyState extends StatelessWidget {
             ],
           ],
         ),
-      ),
+      );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (!constraints.maxHeight.isFinite) return Center(child: content);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: content),
+          ),
+        );
+      },
     );
   }
 }

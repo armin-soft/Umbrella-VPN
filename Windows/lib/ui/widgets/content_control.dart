@@ -341,7 +341,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
         : filteredDomains;
 
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

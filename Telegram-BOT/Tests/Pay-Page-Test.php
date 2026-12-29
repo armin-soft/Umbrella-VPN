@@ -15,9 +15,13 @@ function checkPayPage(bool $condition, string $message): void {
     }
 }
 
-checkPayPage(str_contains($source, 'color-scheme:light;--bg:#f3f6fb'), 'payment page uses a bright, accessible background');
-checkPayPage(str_contains($source, '--brand:#e11d2e'), 'payment accent matches Umbrella red');
-checkPayPage(str_contains($source, '--brand-deep:#8e0e1b'), 'payment gradient matches Umbrella deep red');
+checkPayPage(str_contains($source, 'color-scheme:dark;--bg:#07080B;--surface:#12141B;--surface-high:#1A1D26;--border:#272B37;--text:#F3F5F9;--muted:#9AA2B4'), 'payment page uses the app dark palette');
+checkPayPage(str_contains($source, '@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#F5F6FA;--surface:#FFFFFF;'), 'payment page follows the system light palette');
+checkPayPage(str_contains($source, '--border:#E1E5EF;--text:#10131C;--muted:#5B6478;--primary:#D21027'), 'payment light tokens match the app');
+checkPayPage(str_contains($source, '.cta{position:relative;display:flex;') && str_contains($source, 'min-height:56px') && str_contains($source, '.back{display:inline-flex;') && str_contains($source, 'min-height:48px'), 'payment touch targets are at least 48px');
+checkPayPage(!str_contains($source, 'style="'), 'payment page has no inline styles');
+checkPayPage(str_contains($source, '--primary:#E11D2E'), 'payment accent matches Umbrella red');
+checkPayPage(str_contains($source, '--primary-deep:#8E0E1B'), 'payment gradient matches Umbrella deep red');
 checkPayPage(!str_contains($source, 'cdn.jsdelivr.net'), 'payment page has no third-party font dependency');
 checkPayPage(str_contains($source, "src:url('Resources/Fonts/Vazirmatn-Regular.ttf')"), 'payment page loads the local Persian font');
 checkPayPage(str_contains($source, 'src="Logo.png"') && is_file(__DIR__ . '/../Logo.png'), 'payment page uses the real Umbrella logo');

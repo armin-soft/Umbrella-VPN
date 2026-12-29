@@ -25,6 +25,7 @@ import 'package:umbrella_vpn/ui/pages/logs_page.dart';
 import 'package:umbrella_vpn/ui/pages/settings_page.dart';
 import 'package:umbrella_vpn/ui/pages/updates_page.dart';
 import 'package:umbrella_vpn/ui/widgets/common.dart';
+import 'package:umbrella_vpn/ui/widgets/shell_widgets.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
 import 'package:umbrella_vpn/vpn/vpn_controller.dart';
 
@@ -132,7 +133,9 @@ void main() {
   });
 
   for (final size in <Size>[
+    const Size(640, 480),
     const Size(800, 480),
+    const Size(1024, 768),
     const Size(1080, 700),
     const Size(1120, 720),
     const Size(1280, 720),
@@ -211,7 +214,13 @@ void main() {
                   : Scaffold(
                       body: Row(
                         children: <Widget>[
-                          const SizedBox(width: AppMetrics.navWidthCompact),
+                          SizedBox(
+                            width: size.width < AppMetrics.breakpointNav
+                                ? AppMetrics.navWidthCompact
+                                : (size.width < AppMetrics.breakpointNavWide
+                                    ? AppMetrics.navWidthMedium
+                                    : AppMetrics.navWidthWide),
+                          ),
                           Expanded(
                             child: TickerMode(
                               enabled: false,
@@ -292,6 +301,74 @@ void main() {
         updates.dispose();
         vpn.dispose();
         expect(problems, isEmpty, reason: problems.join('\n'));
+      });
+    }
+  }
+
+  for (final (double width, double expectedNav) in <(double, double)>[
+    (640, AppMetrics.navWidthCompact),
+    (800, AppMetrics.navWidthCompact),
+    (1024, AppMetrics.navWidthMedium),
+    (1280, AppMetrics.navWidthWide),
+    (1920, AppMetrics.navWidthWide),
+  ]) {
+    for (final double textScale in <double>[1.0, 2.0]) {
+      testWidgets(
+          'side nav adapts at ${width.toInt()} wide, text $textScale',
+          (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 480));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.dark(),
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQueryData(
+              size: Size(width, 480),
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: child!,
+            ),
+          ),
+          home: Scaffold(
+            body: Row(
+              children: <Widget>[
+                SideNav(
+                  destinations: const <NavDestination>[
+                    NavDestination(
+                        label: 'اتصال',
+                        icon: Icons.shield_outlined,
+                        activeIcon: Icons.shield_rounded),
+                    NavDestination(
+                        label: 'دستگاه من',
+                        icon: Icons.computer_outlined,
+                        activeIcon: Icons.computer_rounded),
+                    NavDestination(
+                        label: 'به روز رسانی',
+                        icon: Icons.system_update_outlined,
+                        activeIcon: Icons.system_update_rounded),
+                  ],
+                  index: 0,
+                  onSelect: (_) {},
+                  status: VpnStatus.disconnected,
+                  updateAvailable: true,
+                ),
+                const Expanded(child: SizedBox()),
+              ],
+            ),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(SideNav)).width, expectedNav);
+        if (expectedNav > AppMetrics.navWidthCompact) {
+          final Finder item = find.ancestor(
+            of: find.text('اتصال'),
+            matching: find.byType(InkWell),
+          );
+          expect(tester.getSize(item.first).height,
+              greaterThanOrEqualTo(AppMetrics.minTouchTarget));
+        }
       });
     }
   }

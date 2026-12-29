@@ -98,7 +98,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
         available?.changelogItems ?? const <String>[];
 
     return SingleChildScrollView(
-      padding: AppMetrics.pagePadding,
+      padding: AppMetrics.responsivePagePadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -124,7 +124,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           const SizedBox(height: AppMetrics.space4),
 
           GlassCard(
-            padding: AppMetrics.cardPadding,
+            padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,15 +163,13 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       ),
                     );
                     if (constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0) >= AppMetrics.breakpointCompact) {
-                      return IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Expanded(child: stableTile),
-                            const SizedBox(width: AppMetrics.space3),
-                            Expanded(child: betaTile),
-                          ],
-                        ),
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(child: stableTile),
+                          const SizedBox(width: AppMetrics.space3),
+                          Expanded(child: betaTile),
+                        ],
                       );
                     }
                     return Column(
@@ -219,7 +217,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           if (hasUpdate)
             GlassCard(
               key: const ValueKey<String>('updates-page-download-card'),
-              padding: AppMetrics.cardPadding,
+              padding: AppMetrics.responsiveCardPadding(context),
               radius: AppMetrics.radiusXl,
               borderColor: (available.preRelease ? colors.info : colors.primary)
                   .withValues(alpha: 0.35),
@@ -357,7 +355,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
               updates.error.isEmpty)
             GlassCard(
               key: const ValueKey<String>('updates-page-up-to-date-card'),
-              padding: AppMetrics.cardPadding,
+              padding: AppMetrics.responsiveCardPadding(context),
               radius: AppMetrics.radiusXl,
               child: SectionHeader(
                 icon: Icons.verified_rounded,
@@ -378,7 +376,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           else
             GlassCard(
               key: const ValueKey<String>('updates-page-download-card'),
-              padding: AppMetrics.cardPadding,
+              padding: AppMetrics.responsiveCardPadding(context),
               radius: AppMetrics.radiusXl,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -459,7 +457,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           const SizedBox(height: AppMetrics.space4),
 
           GlassCard(
-            padding: AppMetrics.cardPadding,
+            padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

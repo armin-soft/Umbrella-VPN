@@ -73,4 +73,61 @@ void main() {
     })));
     expect(palette, UmbrellaColors.light);
   });
+
+  test('shared Android design tokens: breakpoints, touch target, font', () {
+    expect(AppMetrics.breakpointPhone, 600);
+    expect(AppMetrics.breakpointNav, 840);
+    expect(AppMetrics.breakpointNavWide, 1120);
+    expect(AppMetrics.breakpointCompact, 520);
+    expect(AppMetrics.breakpointGrid, 640);
+    expect(AppMetrics.breakpointColumns, 720);
+    expect(AppMetrics.minTouchTarget, 48);
+    expect(AppMetrics.controlHeightSmall, AppMetrics.minTouchTarget);
+    expect(AppMetrics.navItemHeight, AppMetrics.minTouchTarget);
+    for (final ThemeData theme in <ThemeData>[AppTheme.dark(), AppTheme.light()]) {
+      expect(theme.textTheme.bodyMedium?.fontFamily, AppTheme.fontFamily);
+      expect(
+        theme.filledButtonTheme.style?.minimumSize?.resolve(<WidgetState>{})?.height,
+        AppMetrics.minTouchTarget,
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.minimumSize?.resolve(<WidgetState>{})?.height,
+        AppMetrics.minTouchTarget,
+      );
+      expect(
+        theme.textButtonTheme.style?.minimumSize?.resolve(<WidgetState>{})?.height,
+        AppMetrics.minTouchTarget,
+      );
+    }
+  });
+
+  for (final (Size size, bool compact, bool tablet, double pageH) in <(Size, bool, bool, double)>[
+    (const Size(640, 480), false, true, AppMetrics.space5),
+    (const Size(800, 480), false, true, AppMetrics.space5),
+    (const Size(1280, 800), false, true, AppMetrics.space6),
+    (const Size(1920, 1080), false, true, AppMetrics.space6),
+    (const Size(500, 800), true, false, AppMetrics.space4),
+  ]) {
+    testWidgets('responsive helpers at $size', (WidgetTester tester) async {
+      late bool isCompact;
+      late bool isTablet;
+      late EdgeInsets pagePad;
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark(),
+        home: MediaQuery(
+          data: MediaQueryData(size: size),
+          child: Builder(builder: (BuildContext context) {
+            isCompact = AppMetrics.isCompactWidth(context);
+            isTablet = AppMetrics.isTablet(context);
+            pagePad = AppMetrics.responsivePagePadding(context);
+            return const SizedBox();
+          }),
+        ),
+      ));
+      expect(isCompact, compact);
+      expect(isTablet, tablet);
+      expect(pagePad.left, pageH);
+      expect(pagePad.right, pageH);
+    });
+  }
 }

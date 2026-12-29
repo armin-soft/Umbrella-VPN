@@ -738,6 +738,7 @@ class _FamilySection extends StatelessWidget {
       context: context,
       builder: (BuildContext context) => StatefulBuilder(
         builder: (BuildContext context, StateSetter setState) => AlertDialog(
+          scrollable: true,
           title: const Text('پروفایل عضو خانواده'),
           content: SingleChildScrollView(
             child: Column(
@@ -947,6 +948,7 @@ void _showText(BuildContext context, String title, String body) {
   unawaited(showDialog<void>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: SingleChildScrollView(child: SelectableText(body)),
       actions: <Widget>[

@@ -237,7 +237,7 @@ class _LandingPageState extends State<LandingPage>
 
   Widget _compactLanding(BuildContext context, UmbrellaColors colors) {
     return SingleChildScrollView(
-      padding: AppMetrics.pagePadding,
+      padding: AppMetrics.responsivePagePadding(context),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
@@ -258,7 +258,7 @@ class _LandingPageState extends State<LandingPage>
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppMetrics.space3),
                   child: GlassCard(
-                    padding: AppMetrics.cardPadding,
+                    padding: AppMetrics.responsiveCardPadding(context),
                     radius: AppMetrics.radiusLg,
                     child: Row(children: <Widget>[
                       IconSquare(icon: item.$1, color: colors.primary, size: AppMetrics.iconBoxLg),

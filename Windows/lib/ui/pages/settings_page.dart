@@ -255,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage>
         child: Focus(
           autofocus: true,
           child: Padding(
-            padding: AppMetrics.pagePadding,
+            padding: AppMetrics.responsivePagePadding(context),
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
                 final double scale = MediaQuery.textScalerOf(context)
@@ -328,7 +328,7 @@ class _SettingsPageState extends State<SettingsPage>
         .toList(growable: false);
     return SingleChildScrollView(
       key: const PageStorageKey<String>('settings-root-scroll'),
-      padding: AppMetrics.pagePadding,
+      padding: AppMetrics.responsivePagePadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1954,6 +1954,8 @@ class _ValueInputDialogState extends State<_ValueInputDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return AlertDialog(
+      scrollable: true,
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
@@ -2031,7 +2033,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassCard(
       radius: AppMetrics.radiusXl,
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

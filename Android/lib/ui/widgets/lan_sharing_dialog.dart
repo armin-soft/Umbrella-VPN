@@ -595,16 +595,18 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
           borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
           border: Border.all(color: colors.danger.withValues(alpha: 0.28)),
         ),
-        child: Row(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppMetrics.space2,
+          runSpacing: AppMetrics.space1,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                'رمز تنظیم نشده',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.danger,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
+            Text(
+              'رمز تنظیم نشده',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: colors.danger,
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
             InkWell(
               borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
@@ -817,7 +819,7 @@ class _ShareQrBox extends StatelessWidget {
               ),
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.square,
-                color: Color(0xFF151822),
+                color: AppTheme.qrSurface,
               ),
             ),
             Container(

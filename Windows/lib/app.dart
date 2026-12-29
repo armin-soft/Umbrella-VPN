@@ -149,17 +149,25 @@ class _AppLockGateState extends State<AppLockGate> {
     }
     return Scaffold(
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          padding: AppMetrics.responsivePagePadding(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppMetrics.controlMaxWidth,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const Icon(Icons.lock_rounded, size: 48),
-                const SizedBox(height: 16),
-                const Text('برنامه قفل است؛ رمز را وارد کنید.'),
-                const SizedBox(height: 16),
+                const Icon(
+                  Icons.lock_rounded,
+                  size: AppMetrics.iconBoxXl,
+                ),
+                const SizedBox(height: AppMetrics.space4),
+                const Text(
+                  'برنامه قفل است؛ رمز را وارد کنید.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppMetrics.space4),
                 TextField(
                   controller: _pin,
                   obscureText: true,
@@ -170,7 +178,7 @@ class _AppLockGateState extends State<AppLockGate> {
                   ),
                   onSubmitted: (_) => _tryUnlock(settings),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppMetrics.space4),
                 FilledButton(
                   onPressed: () => _tryUnlock(settings),
                   child: const Text('باز کردن قفل'),

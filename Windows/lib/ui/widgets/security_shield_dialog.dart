@@ -165,10 +165,7 @@ class SecurityShieldDialog extends StatelessWidget {
         final UmbrellaColors colors = dialogContext.colors;
         return Dialog(
           backgroundColor: colors.surface,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppMetrics.space4,
-            vertical: AppMetrics.space5,
-          ),
+          insetPadding: AppMetrics.responsivePagePadding(dialogContext),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
             side: BorderSide(color: colors.border),
@@ -219,6 +216,7 @@ class SecurityShieldDialog extends StatelessWidget {
         security?.neutralizedEvents ?? const <NeutralizedSecurityEvent>[];
 
     return Dialog(
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
@@ -232,7 +230,7 @@ class SecurityShieldDialog extends StatelessWidget {
           maxHeight: AppMetrics.dialogMaxHeight,
         ),
         child: Padding(
-          padding: AppMetrics.cardPadding,
+          padding: AppMetrics.responsiveCardPadding(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,

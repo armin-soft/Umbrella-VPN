@@ -792,7 +792,7 @@ void main() {
       ]) {
         final String text = read('lib/ui/pages/$page.dart');
         expect(text.contains('PageHeader('), isTrue, reason: page);
-        expect(text.contains('padding: AppMetrics.pagePadding'), isTrue, reason: page);
+        expect(text.contains('padding: AppMetrics.responsivePagePadding(context)'), isTrue, reason: page);
       }
       for (final String page in <String>[
         'about_page',
@@ -845,7 +845,7 @@ void main() {
       ]) {
         expect(
           read('lib/ui/pages/$page.dart')
-              .contains('padding: AppMetrics.pagePadding'),
+              .contains('padding: AppMetrics.responsivePagePadding(context)'),
           isTrue,
           reason: page,
         );
@@ -1042,7 +1042,7 @@ void main() {
         isTrue,
       );
       expect(
-        RegExp('static const double controlHeightSmall = 44').hasMatch(theme),
+        RegExp('static const double controlHeightSmall = minTouchTarget').hasMatch(theme),
         isTrue,
       );
       expect(
@@ -1134,6 +1134,14 @@ void main() {
       expect(navBreak, greaterThan(minWindow),
           reason: 'مرز نوار کناری باید بالای کمینه پنجره باشد');
       expect(navWideBreak, greaterThan(navBreak));
+      expect(navBreak, 840);
+      expect(navWideBreak, 1120);
+      expect(theme.contains('static const double breakpointPhone = 600'), isTrue);
+      expect(theme.contains('static const double breakpointCompact = 520'), isTrue);
+      expect(theme.contains('static const double breakpointGrid = 640'), isTrue);
+      expect(theme.contains('static const double breakpointColumns = 720'), isTrue);
+      expect(theme.contains('static const double minTouchTarget = 48'), isTrue);
+      expect(theme.contains('responsivePagePadding'), isTrue);
       final String nav = read('lib/ui/widgets/shell_widgets.dart');
       expect(nav.contains('navWidthCompact'), isTrue);
       expect(nav.contains('navWidthMedium'), isTrue);
@@ -1263,15 +1271,16 @@ void main() {
 
     test('۸. کارت اتصال دست کم به اندازه تمام فضای صفحه است', () {
       final String page = read('lib/ui/pages/connect_page.dart');
-      expect(page.contains('minHeight: (constraints.maxHeight - 2 * AppMetrics.space6)'), isTrue);
-      expect(page.contains('padding: AppMetrics.pagePadding'), isTrue);
+      expect(page.contains('minHeight: (constraints.maxHeight - pagePad.vertical)'), isTrue);
+      expect(page.contains('padding: pagePad'), isTrue);
+      expect(page.contains('responsivePagePadding(context)'), isTrue);
       expect(page.contains('LayoutBuilder('), isTrue);
     });
 
     test('۹. نام آمبرلا در سمت چپ نوار عنوان قرار گرفته است', () {
       final String shell = read('lib/ui/widgets/shell_widgets.dart');
       final String bar = shell.substring(shell.indexOf('class TitleBar'), shell.indexOf('class _HeaderIconButton'));
-      expect(bar.indexOf('Text(Fa.num(AppConfig.appName)'), greaterThan(bar.indexOf('onToggleTheme')));
+      expect(bar.indexOf('Fa.num(AppConfig.appName)'), greaterThan(bar.indexOf('onToggleTheme')));
     });
 
     test('۱۰. اجرای CLI مسیر اجرایی و آرگومان ها را جدا و امن می فرستد', () {

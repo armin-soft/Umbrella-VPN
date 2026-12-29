@@ -189,7 +189,9 @@ class AdvancedNetworkSettings extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
       backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppMetrics.radiusXxl),
+        ),
       ),
       builder: (BuildContext sheetContext) => _InstalledAppsSheet(
         native: native,

@@ -109,7 +109,7 @@ class _LoginPageState extends State<LoginPage> {
                   builder: (context, constraints) {
                     if (constraints.maxWidth < AppMetrics.breakpointColumns * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0)) {
                       return SingleChildScrollView(
-                        padding: AppMetrics.pagePadding,
+                        padding: AppMetrics.responsivePagePadding(context),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),

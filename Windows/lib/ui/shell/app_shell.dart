@@ -704,7 +704,7 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return Dialog(
-      insetPadding: const EdgeInsets.all(AppMetrics.space7),
+      insetPadding: AppMetrics.responsivePagePadding(context),
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: AppMetrics.dialogMaxWidth,

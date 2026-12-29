@@ -290,13 +290,17 @@ class _ConnectPageState extends State<ConnectPage> {
         final double preferredOrb = constraints.maxHeight < 650
             ? 240
             : (constraints.maxHeight < 780 ? 290 : 330);
-        final double availableOrb = (constraints.maxWidth - 2 * AppMetrics.space6 - 2 * AppMetrics.space6).clamp(100.0, 330.0);
+        final EdgeInsets pagePad = AppMetrics.responsivePagePadding(context);
+        final double availableOrb =
+            (constraints.maxWidth - pagePad.horizontal - 2 * AppMetrics.space6)
+                .clamp(100.0, 330.0);
         final double orb = preferredOrb.clamp(100.0, availableOrb);
         return SingleChildScrollView(
-          padding: AppMetrics.pagePadding,
+          padding: pagePad,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 2 * AppMetrics.space6).clamp(0.0, double.infinity),
+              minHeight: (constraints.maxHeight - pagePad.vertical)
+                  .clamp(0.0, double.infinity),
             ),
             child: GlassCard(
               radius: AppMetrics.radiusHuge,
@@ -905,7 +909,7 @@ class _UpdateBanner extends StatelessWidget {
         ? OutlinedButton(
             key: const ValueKey<String>('connect-update-action-button'),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
               ),
@@ -918,7 +922,7 @@ class _UpdateBanner extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: accent,
               foregroundColor: colors.onPrimary,
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
               textStyle: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: AppMetrics.fontButton,
@@ -946,7 +950,7 @@ class _UpdateBanner extends StatelessWidget {
         ? TextButton(
             key: const ValueKey<String>('connect-update-dismiss-button'),
             style: TextButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
+              minimumSize: const Size.fromHeight(AppMetrics.minTouchTarget),
               foregroundColor: colors.textSecondary,
             ),
             onPressed: withUiClick(context, updates.dismissBanner),

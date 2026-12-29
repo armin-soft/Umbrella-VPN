@@ -822,7 +822,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
           Padding(
-            padding: AppMetrics.pagePadding,
+            padding: AppMetrics.responsivePagePadding(context),
             child: const PageHeader(
               title: 'حساب من',
               eyebrow: 'حساب و سرویس',
@@ -998,41 +998,35 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                   .clamp(1.0, 2.0).toDouble();
               final double width = constraints.maxWidth / scale;
               if (width >= AppMetrics.breakpointColumns) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      for (int i = 0; i < kpiCards.length; i++) ...<Widget>[
-                        if (i > 0) const SizedBox(width: AppMetrics.space3),
-                        Expanded(child: kpiCards[i]),
-                      ],
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (int i = 0; i < kpiCards.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(width: AppMetrics.space3),
+                      Expanded(child: kpiCards[i]),
                     ],
-                  ),
+                  ],
                 );
               }
               if (width >= AppMetrics.breakpointCompact) {
                 return Column(
                   children: <Widget>[
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Expanded(child: kpiCards[0]),
-                          const SizedBox(width: AppMetrics.space3),
-                          Expanded(child: kpiCards[1]),
-                        ],
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: kpiCards[0]),
+                        const SizedBox(width: AppMetrics.space3),
+                        Expanded(child: kpiCards[1]),
+                      ],
                     ),
                     const SizedBox(height: AppMetrics.space3),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Expanded(child: kpiCards[2]),
-                          const SizedBox(width: AppMetrics.space3),
-                          Expanded(child: kpiCards[3]),
-                        ],
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: kpiCards[2]),
+                        const SizedBox(width: AppMetrics.space3),
+                        Expanded(child: kpiCards[3]),
+                      ],
                     ),
                   ],
                 );
@@ -1082,15 +1076,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                   ],
                 );
               }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Expanded(child: usage),
-                    const SizedBox(width: AppMetrics.space5),
-                    Expanded(child: days),
-                  ],
-                ),
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: usage),
+                  const SizedBox(width: AppMetrics.space5),
+                  Expanded(child: days),
+                ],
               );
             },
           ),
@@ -1109,7 +1101,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         children: <Widget>[
           if (auth.botLinked != true) ...<Widget>[
             GlassCard(
-              padding: AppMetrics.cardPadding,
+              padding: AppMetrics.responsiveCardPadding(context),
               radius: AppMetrics.radiusXl,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1227,7 +1219,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           GlassCard(
-            padding: AppMetrics.cardPadding,
+            padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1393,7 +1385,7 @@ class _UsageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1507,7 +1499,7 @@ class _DaysCard extends StatelessWidget {
     final double remPct = account.timeRemainingPercent(now);
 
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1750,7 +1742,7 @@ class _WalletCard extends StatelessWidget {
 
     return GlassCard(
       key: const ValueKey<String>('account-wallet-card'),
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       borderColor: colors.primary.withValues(alpha: 0.28),
       child: Column(
@@ -1988,7 +1980,7 @@ class _ActiveSubscriptionCard extends StatelessWidget {
 
     return GlassCard(
       key: const ValueKey<String>('account-active-subscription'),
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       borderColor: colors.success.withValues(alpha: 0.36),
       child: Column(
@@ -2067,7 +2059,7 @@ class _PaidPlansCard extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     final Color noticeColor = renewalTone ?? colors.warning;
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       borderColor: (renewalTone ?? colors.primary).withValues(alpha: 0.34),
       child: Column(
@@ -2290,7 +2282,7 @@ class _GiftPlansCard extends StatelessWidget {
     ];
 
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       borderColor: colors.primary.withValues(alpha: 0.34),
       child: Column(
@@ -2313,15 +2305,13 @@ class _GiftPlansCard extends StatelessWidget {
             builder: (BuildContext context, BoxConstraints constraints) {
               if (tiles.length == 2 &&
                   constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0) >= AppMetrics.breakpointCompact) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Expanded(child: tiles[0]),
-                      const SizedBox(width: AppMetrics.space3),
-                      Expanded(child: tiles[1]),
-                    ],
-                  ),
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: tiles[0]),
+                    const SizedBox(width: AppMetrics.space3),
+                    Expanded(child: tiles[1]),
+                  ],
                 );
               }
               return Column(

@@ -114,7 +114,7 @@ class _LockScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Icon(Icons.fingerprint_rounded,
-                    size: 72, color: colors.primary),
+                    size: AppMetrics.overlayIcon, color: colors.primary),
                 const SizedBox(height: AppMetrics.space4),
                 Text(
                   'آمبرلا قفل است',

@@ -254,8 +254,8 @@ class MenuPageBackdrop extends StatelessWidget {
         Positioned(
           top: -AppMetrics.space10 * 3,
           right: -AppMetrics.space10 * 2,
-          width: 540,
-          height: 540,
+          width: AppMetrics.backdropGlow,
+          height: AppMetrics.backdropGlow,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: DecoratedBox(
@@ -276,8 +276,8 @@ class MenuPageBackdrop extends StatelessWidget {
         Positioned(
           bottom: -AppMetrics.space10 * 4,
           left: -AppMetrics.space10 * 3,
-          width: 620,
-          height: 620,
+          width: AppMetrics.backdropGlowLarge,
+          height: AppMetrics.backdropGlowLarge,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: DecoratedBox(
@@ -686,7 +686,14 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final Color tone = color ?? colors.textSecondary;
-    return Container(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: math.min(
+          AppMetrics.pillMaxWidth,
+          MediaQuery.sizeOf(context).width * 0.64,
+        ),
+      ),
+      child: Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
         vertical: AppMetrics.space1,
@@ -719,6 +726,7 @@ class Pill extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

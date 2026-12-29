@@ -18,7 +18,7 @@ class AboutPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return SingleChildScrollView(
-      padding: AppMetrics.pagePadding,
+      padding: AppMetrics.responsivePagePadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -31,7 +31,7 @@ class AboutPage extends StatelessWidget {
           ),
           const SizedBox(height: AppMetrics.space4),
           GlassCard(
-            padding: AppMetrics.cardPadding,
+            padding: AppMetrics.responsiveCardPadding(context),
             radius: AppMetrics.radiusXl,
             child: Text(
               Fa.num(
@@ -61,15 +61,13 @@ class AboutPage extends StatelessWidget {
                   ],
                 );
               }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Expanded(child: developer),
-                    const SizedBox(width: AppMetrics.space4),
-                    Expanded(child: check),
-                  ],
-                ),
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: developer),
+                  const SizedBox(width: AppMetrics.space4),
+                  Expanded(child: check),
+                ],
               );
             },
           ),
@@ -94,7 +92,7 @@ class _DeveloperCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,7 +151,7 @@ class _AccessCheckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

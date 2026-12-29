@@ -215,7 +215,7 @@ class TitleBar extends StatelessWidget {
     final double windowWidth = MediaQuery.sizeOf(context).width;
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
     final bool showAppName = windowWidth >= AppMetrics.breakpointCompact &&
-        !(textScale > 1.5 && windowWidth < AppMetrics.breakpointColumns);
+        !(textScale > 1.5 && windowWidth < AppMetrics.breakpointNav);
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(
@@ -326,7 +326,13 @@ class TitleBar extends StatelessWidget {
                   ),
                   if (showAppName) ...<Widget>[
                     const SizedBox(width: AppMetrics.space2),
-                    Text(Fa.num(AppConfig.appName), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary)),
+                    Text(
+                      Fa.num(AppConfig.appName),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colors.textPrimary,
+                          ),
+                    ),
                   ],
                 ],
               ),
@@ -680,14 +686,17 @@ class SideNav extends StatelessWidget {
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: withUiClick(context, onStatusTap),
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppMetrics.space4),
-                              child: Container(
+                            child: SizedBox(
+                              width: AppMetrics.minTouchTarget,
+                              height: AppMetrics.minTouchTarget,
+                              child: Center(
+                                child: Container(
                                 width: AppMetrics.space3,
                                 height: AppMetrics.space3,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: statusTone,
+                                ),
                                 ),
                               ),
                             ),
@@ -713,8 +722,12 @@ class SideNav extends StatelessWidget {
                           ),
                         ),
                       )
-                    else
-                      Row(
+                    else if (!compact)
+                      Wrap(
+                        spacing: AppMetrics.space2,
+                        runSpacing: AppMetrics.space2,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           Text(
                             Fa.num(AppConfig.versionLabel),
@@ -723,7 +736,6 @@ class SideNav extends StatelessWidget {
                                 .labelSmall
                                 ?.copyWith(color: colors.textSecondary),
                           ),
-                          const Spacer(),
                           if (updateAvailable)
                             Pill(
                               label: 'به روز رسانی',

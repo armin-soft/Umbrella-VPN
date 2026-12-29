@@ -91,13 +91,14 @@ class _ConnectPageState extends State<ConnectPage> {
                   });
                 }
                 return AlertDialog(
+                  scrollable: true,
                   contentPadding: EdgeInsets.zero,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
                   ),
                   content: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
+                    constraints: const BoxConstraints(maxWidth: AppMetrics.telegramDialogWidth),
                     child: SingleChildScrollView(
                       child: _UpdateBanner(
                         updates: updates,
@@ -538,7 +539,7 @@ class _ConnectPageState extends State<ConnectPage> {
                       ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontSize: dense ? 21 : 26,
+                            fontSize: dense ? AppMetrics.fontStatusDense : AppMetrics.fontStatus,
                             height: 1.25,
                             fontWeight: FontWeight.w900,
                             color: tone,

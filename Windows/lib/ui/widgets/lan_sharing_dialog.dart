@@ -264,6 +264,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
     );
 
     return Dialog(
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXxl),
@@ -538,8 +539,9 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                       borderRadius:
                           BorderRadius.circular(AppMetrics.radiusPill),
                       onTap: withUiClick(context, onEditPort),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppMetrics.space3),
+                      child: SizedBox(
+                        width: AppMetrics.minTouchTarget,
+                        height: AppMetrics.minTouchTarget,
                         child: Icon(
                           Icons.edit_rounded,
                           size: AppMetrics.iconSm,
@@ -692,8 +694,9 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
               InkWell(
                 borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
                 onTap: withUiClick(context, onEditPassword),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space3),
+                child: SizedBox(
+                  width: AppMetrics.minTouchTarget,
+                  height: AppMetrics.minTouchTarget,
                   child: Icon(
                     Icons.edit_rounded,
                     size: AppMetrics.iconSm,
@@ -1016,6 +1019,8 @@ class _PortEditorDialogState extends State<_PortEditorDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return AlertDialog(
+      scrollable: true,
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXl),

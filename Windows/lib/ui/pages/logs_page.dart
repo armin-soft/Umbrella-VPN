@@ -387,7 +387,7 @@ class _LogsPageState extends State<LogsPage> {
       ],
     );
     return Padding(
-      padding: AppMetrics.pagePadding,
+      padding: AppMetrics.responsivePagePadding(context),
       child: LayoutBuilder(builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
         final compactHeight = constraints.maxHeight < 500 * scale;
@@ -572,7 +572,7 @@ class _LogsPageState extends State<LogsPage> {
                                                 horizontal: AppMetrics.space2,
                                                 vertical: AppMetrics.space1,
                                               ),
-                                              minimumSize: const Size(64, 44),
+                                              minimumSize: const Size(64, AppMetrics.minTouchTarget),
                                               foregroundColor: tone,
                                             ),
                                           ),
@@ -673,7 +673,7 @@ class _DetailPanel extends StatelessWidget {
                 ),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space2, vertical: AppMetrics.space1),
-                  minimumSize: const Size(64, 44),
+                  minimumSize: const Size(64, AppMetrics.minTouchTarget),
                   foregroundColor: colors.info,
                 ),
               ),

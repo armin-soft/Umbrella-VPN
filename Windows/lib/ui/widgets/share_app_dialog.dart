@@ -151,6 +151,7 @@ class _ShareAppDialogState extends State<ShareAppDialog> {
         _platform == ShareTargetPlatform.android ? 'اندروید' : 'ویندوز';
 
     return Dialog(
+      insetPadding: AppMetrics.responsivePagePadding(context),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXxl),

@@ -274,15 +274,13 @@ class _DevicePageState extends State<DevicePage> {
             .clamp(1.0, 2.0)
             .toDouble();
         if (constraints.maxWidth / scale >= AppMetrics.breakpointColumns) {
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Expanded(child: memoryCard),
-                const SizedBox(width: AppMetrics.space5),
-                Expanded(child: hardwareCard),
-              ],
-            ),
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: memoryCard),
+              const SizedBox(width: AppMetrics.space5),
+              Expanded(child: hardwareCard),
+            ],
           );
         }
         return Column(
@@ -297,7 +295,7 @@ class _DevicePageState extends State<DevicePage> {
     );
     final Widget networkCard = GlassCard(
       key: const ValueKey<String>('device-network-card'),
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -381,7 +379,7 @@ class _DevicePageState extends State<DevicePage> {
     );
     final Widget identityCard = GlassCard(
       key: const ValueKey<String>('device-identity-card'),
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -499,7 +497,7 @@ class _DevicePageState extends State<DevicePage> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
           Padding(
-            padding: AppMetrics.pagePadding,
+            padding: AppMetrics.responsivePagePadding(context),
             child: PageHeader(
               title: 'دستگاه من',
               eyebrow: 'وضعیت و مشخصات دستگاه',
@@ -680,7 +678,7 @@ class _MemoryAndStorageCard extends StatelessWidget {
             : (ramPct >= 70 ? 'متعادل' : 'سبک و بهینه'));
 
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -852,7 +850,7 @@ class _ProcessorAndSystemCard extends StatelessWidget {
         ? 'نسخه رسمی پایدار'
         : device.osVersionLabelFa;
     return GlassCard(
-      padding: AppMetrics.cardPadding,
+      padding: AppMetrics.responsiveCardPadding(context),
       radius: AppMetrics.radiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

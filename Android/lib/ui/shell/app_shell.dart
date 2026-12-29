@@ -387,7 +387,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
       backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppMetrics.radiusXxl),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return SafeArea(
@@ -409,7 +411,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     height: 4,
                     decoration: BoxDecoration(
                       color: colors.border,
-                      borderRadius: BorderRadius.circular(99),
+                      borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
                     ),
                   ),
                 ),
@@ -962,8 +964,9 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      Wrap(
+                        spacing: AppMetrics.space2,
+                        runSpacing: AppMetrics.space2,
                         children: <Widget>[
                           _FilterChip(
                             icon: Icons.inbox_rounded,
@@ -972,7 +975,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                             selected: !_unreadOnly,
                             onTap: () => setState(() => _unreadOnly = false),
                           ),
-                          const SizedBox(width: AppMetrics.space2),
                           _FilterChip(
                             icon: Icons.mark_email_unread_rounded,
                             label: 'خوانده نشده',

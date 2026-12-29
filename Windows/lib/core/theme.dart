@@ -198,6 +198,44 @@ class AppMetrics {
 
   static const EdgeInsets cardPadding = EdgeInsets.all(space5);
 
+  static bool isCompactWidth(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < breakpointPhone;
+
+  static bool isTablet(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= breakpointPhone;
+
+  static bool isLandscapePhone(BuildContext context) {
+    final Size size = MediaQuery.sizeOf(context);
+    return size.width > size.height && size.height < 520;
+  }
+
+  static EdgeInsets responsivePagePadding(BuildContext context) {
+    final Size size = MediaQuery.sizeOf(context);
+    final double h = size.width < 420
+        ? space3
+        : (size.width < breakpointPhone
+            ? space4
+            : (size.width < breakpointNav ? space5 : space6));
+    final double v = size.height < 520
+        ? space2
+        : (size.height < 700 || size.width < 420 ? space3 : h);
+    return EdgeInsets.symmetric(horizontal: h, vertical: v);
+  }
+
+  static EdgeInsets responsiveBodyPadding(BuildContext context) {
+    final EdgeInsets base = responsivePagePadding(context);
+    return EdgeInsets.only(
+      left: base.left,
+      right: base.right,
+      bottom: base.bottom,
+    );
+  }
+
+  static EdgeInsets responsiveCardPadding(BuildContext context) {
+    final double width = MediaQuery.sizeOf(context).width;
+    return EdgeInsets.all(width < 420 ? space4 : space5);
+  }
+
   static const double radiusXs = 6;
   static const double radiusSm = 8;
   static const double radiusMd = 12;
@@ -230,8 +268,10 @@ class AppMetrics {
   static const double iconBoxXl = 48;
   static const double iconBoxHero = 56;
 
+  static const double minTouchTarget = 48;
+
   static const double controlHeight = 52;
-  static const double controlHeightSmall = 44;
+  static const double controlHeightSmall = minTouchTarget;
   static const double controlHeightLarge = 56;
 
   static const double iconButton = 40;
@@ -239,7 +279,7 @@ class AppMetrics {
   static const double buttonMaxWidth = 240;
   static const double controlMaxWidth = 420;
 
-  static const double navItemHeight = 44;
+  static const double navItemHeight = minTouchTarget;
 
   static const double titleBarHeight = 54;
   static const double windowButtonWidth = 48;
@@ -248,12 +288,13 @@ class AppMetrics {
   static const double navWidthMedium = 188;
   static const double navWidthWide = 236;
 
-  static const double breakpointNav = 1200;
-  static const double breakpointNavWide = 1440;
+  static const double breakpointPhone = 600;
+  static const double breakpointNav = 840;
+  static const double breakpointNavWide = 1120;
 
-  static const double breakpointCompact = 560;
-  static const double breakpointGrid = 720;
-  static const double breakpointColumns = 820;
+  static const double breakpointCompact = 520;
+  static const double breakpointGrid = 640;
+  static const double breakpointColumns = 720;
 
   static const double maxContentWidth = 1180;
 
@@ -396,7 +437,10 @@ class AppTheme {
       fontFamilyFallback: const <String>[
         'Segoe UI',
         'Segoe UI Symbol',
+        'Roboto',
+        'Noto Sans Arabic',
         'Tahoma',
+        'sans-serif',
       ],
       colorScheme: scheme.copyWith(
         primaryContainer: palette.primarySoft,
@@ -672,6 +716,8 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: palette.primary,
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,
@@ -683,7 +729,8 @@ class AppTheme {
           backgroundColor: palette.primary,
           foregroundColor: palette.onPrimary,
           elevation: 0,
-          minimumSize: const Size(0, AppMetrics.controlHeightSmall),
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,
@@ -714,7 +761,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
-          minimumSize: const Size(0, AppMetrics.controlHeightSmall),
+          minimumSize: const Size(0, AppMetrics.minTouchTarget),
+          tapTargetSize: MaterialTapTargetSize.padded,
           textStyle: TextStyle(
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,

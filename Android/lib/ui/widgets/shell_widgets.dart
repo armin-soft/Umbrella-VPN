@@ -301,7 +301,7 @@ class TitleBar extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: tone.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
                               border: Border.all(
                                 color: tone.withValues(alpha: 0.3),
                               ),

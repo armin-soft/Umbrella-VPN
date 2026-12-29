@@ -15,6 +15,8 @@ const List<Size> _sizes = <Size>[
   Size(1440, 900),
   Size(1920, 1080),
   Size(640, 360),
+  Size(640, 480),
+  Size(800, 480),
 ];
 
 const List<double> _textScales = <double>[1.0, 2.0];
@@ -61,7 +63,7 @@ void main() {
       final String label =
           '${size.width.toInt()}×${size.height.toInt()} با متن ${(scale * 100).toInt()}٪';
 
-      testWidgets('نوار اعلان در $label بدون سرریز و با هدف لمسی ۴۴ است',
+      testWidgets('نوار اعلان در $label بدون سرریز و با هدف لمسی ۴۸ است',
           (WidgetTester tester) async {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -86,12 +88,12 @@ void main() {
 
         final Size close =
             tester.getSize(find.byKey(const Key('promo_banner_dismiss_button')));
-        expect(close.width, greaterThanOrEqualTo(44));
-        expect(close.height, greaterThanOrEqualTo(44));
+        expect(close.width, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
+        expect(close.height, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
 
         final Size action =
             tester.getSize(find.byKey(const Key('promo_banner_action_button')));
-        expect(action.height, greaterThanOrEqualTo(44));
+        expect(action.height, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
       });
 
       testWidgets('گفت و گوی اعلان در $label بدون سرریز است',

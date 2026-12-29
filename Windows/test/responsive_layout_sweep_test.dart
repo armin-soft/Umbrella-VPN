@@ -119,8 +119,8 @@ void main() {
 
           final Size iconAction =
               tester.getSize(find.byKey(const Key('sweep_icon_action')));
-          expect(iconAction.width, greaterThanOrEqualTo(44));
-          expect(iconAction.height, greaterThanOrEqualTo(44));
+          expect(iconAction.width, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
+          expect(iconAction.height, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
         },
       );
     }

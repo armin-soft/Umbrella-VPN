@@ -262,7 +262,10 @@ class SecurityShieldDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Row(
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  child: Row(
                 children: <Widget>[
                   SecurityShieldLogo(
                     danger: danger,
@@ -300,6 +303,8 @@ class SecurityShieldDialog extends StatelessWidget {
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
+                  ),
+                ),
               ),
               Expanded(
                 child: SingleChildScrollView(
@@ -598,7 +603,10 @@ class SecurityShieldDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppMetrics.space3),
-              Wrap(
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  child: Wrap(
                 spacing: AppMetrics.space2,
                 runSpacing: AppMetrics.space2,
                 alignment: WrapAlignment.spaceBetween,
@@ -655,6 +663,8 @@ class SecurityShieldDialog extends StatelessWidget {
                     child: const Text('بستن'),
                   ),
                 ],
+                  ),
+                ),
               ),
             ],
           ),
