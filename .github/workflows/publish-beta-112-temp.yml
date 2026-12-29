@@ -17,13 +17,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: UmbrellaVPN-beta-apk-1.1.2-beta.1
+          name: UmbrellaVPN-1.1.2-beta.1-signed
           run-id: 52543751054
           github-token: ${{ github.token }}
           path: out
       - uses: actions/download-artifact@v4
         with:
-          name: UmbrellaVPN-beta-windows-1.1.2-beta.1
+          name: UmbrellaVPN-Setup-1.1.2-beta.1-x64
           run-id: 52543794159
           github-token: ${{ github.token }}
           path: out
