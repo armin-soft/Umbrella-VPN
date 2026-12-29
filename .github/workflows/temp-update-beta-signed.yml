@@ -1,0 +1,33 @@
+name: Temp update beta-signed
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASES_TOKEN }}
+      - name: Update APK asset names on both branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for branch in Default arena/5cc3937d-umbrella-vpn; do
+            git checkout "$branch"
+            file=.github/workflows/beta-signed.yml
+            sed -i -e 's|-android-arm64\.apk|-arm64-v8a.apk|g' -e 's|-android-arm\.apk|-armeabi-v7a.apk|g' -e 's|-android-x64\.apk|-x86_64.apk|g' -e 's|dist/UmbrellaVPN-${VERSION_NAME}\.apk|dist/UmbrellaVPN-${VERSION_NAME}-universal.apk|g' "$file"
+            grep -n 'UmbrellaVPN-${VERSION_NAME}' "$file"
+            git diff -- "$file"
+            if ! git diff --quiet -- "$file"; then
+              git add "$file"
+              git commit -m 'Use update-picker APK asset names'
+              git push origin "HEAD:$branch"
+            else
+              echo "No change needed on $branch"
+            fi
+          done
