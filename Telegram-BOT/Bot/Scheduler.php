@@ -222,18 +222,14 @@ catch (Throwable) {}
 public static function purgeUserActivityIfDue(): void {
 if (!class_exists('Database') || !method_exists(Repository::class, 'getSetting') || !method_exists(Repository::class, 'setSetting')) return;
 $Now = time();
-$Last = (int)Repository::getSetting('Last_User_Activity_Reset_At', 0);
-$Db = Database::getInstance();
 try {
-if ($Last <= 0) {
-$Db->execute('DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?', [$Now - 86400, 'screen']);
+$Last = (int)Repository::getSetting('Last_User_Activity_Reset_At', 0);
+if ($Last > 0 && ($Now - $Last) < 3600) return;
+Database::getInstance()->execute(
+'DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?',
+[$Now - 86400, 'screen']
+);
 Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-return;
-}
-if (($Now - $Last) >= 86400) {
-$Db->execute('DELETE FROM `App_User_Activity`', []);
-Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-}
 }
 catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Scheduler] purgeUserActivityIfDue failed: ' . $Error->getMessage());

@@ -109,10 +109,12 @@ $Check($Initial['enabled'] === false && $Initial['custom_domains'] === [], 'star
 $Step1 = AppFilter::applyDomainChanges($UUID, ['https://www.alpha.com', 'beta.org', 'alpha.com'], [], 'bot');
 $Check($Step1['added'] === ['alpha.com', 'beta.org'], 'adds two unique normalized domains');
 $Check($Step1['duplicates'] === ['alpha.com'], 'flags duplicate in same batch');
-$Check($Step1['settings']['enabled'] === true, 'auto-enables filter when custom domains are added');
+$Check($Step1['settings']['enabled'] === false, 'master switch is sticky: adding custom domains does not turn the filter on');
 $Check($Step1['settings']['custom_domains'] === ['alpha.com', 'beta.org'], 'persists domains in DB');
 $Check($Step1['settings']['updated_by'] === 'bot', 'records bot as source');
-$Check(str_contains(AppFilter::summary($Step1['settings']), 'دامنه های سفارشی: ۲ مورد'), 'summary shows custom domain count');
+$Check(str_contains(AppFilter::summary($Step1['settings']), 'آماده فعال سازی') && str_contains(AppFilter::summary($Step1['settings']), '۲ دامنه سفارشی'), 'summary shows saved domains waiting for the master switch');
+AppFilter::save($UUID, ['enabled' => true, 'categories' => [], 'custom_domains' => ['alpha.com', 'beta.org']], 'bot');
+$Check(AppFilter::load($UUID)['enabled'] === true, 'explicit master switch turns the filter on');
 
 $Alpha_Token = AppFilter::domainToken('alpha.com');
 $Check(strlen($Alpha_Token) === 12 && strlen('app_fdom_del:' . $Alpha_Token . ':99') <= 64, 'callback_data stays well under 64 bytes');
@@ -124,7 +126,7 @@ $Check($Del['settings']['enabled'] === true, 'stays enabled while beta.org remai
 $Del2 = AppFilter::removeDomainByToken($UUID, AppFilter::domainToken('beta.org'), 'bot');
 $Check($Del2['removed'] === 'beta.org', 'removes last custom domain');
 $Check($Del2['settings']['custom_domains'] === [], 'custom domain list is empty');
-$Check($Del2['settings']['enabled'] === false, 'auto-disables when no categories and no custom domains remain');
+$Check($Del2['settings']['enabled'] === false, 'removing the last rule cannot leave the filter enabled with no rules');
 
 $From_App = AppFilter::save($UUID, [
 'enabled' => true,
@@ -142,8 +144,20 @@ $Check($Cleared['enabled'] === true, 'clearDomains stays enabled because categor
 
 AppFilter::toggle($UUID, 'adult', 'bot');
 $After_Last_Toggle = AppFilter::toggle($UUID, 'ads', 'bot');
-$Check($After_Last_Toggle['categories'] === [] && $After_Last_Toggle['enabled'] === false, 'toggling off last category auto-disables filter');
+$Check($After_Last_Toggle['categories'] === [] && $After_Last_Toggle['enabled'] === false, 'toggling off last category leaves no enabled empty filter');
+$Sticky_Toggle = AppFilter::toggle($UUID, 'adult', 'bot');
+$Check($Sticky_Toggle['categories'] === ['adult'] && $Sticky_Toggle['enabled'] === false, 'master switch is sticky: toggling a category on does not re-enable the filter');
+$Sticky_Domain = AppFilter::applyDomainChanges($UUID, ['sticky.example'], [], 'bot');
+$Check($Sticky_Domain['settings']['enabled'] === false && in_array('sticky.example', $Sticky_Domain['settings']['custom_domains'], true), 'master switch is sticky: adding a domain does not re-enable the filter');
+$Dead = AppFilter::save($UUID, ['enabled' => true, 'categories' => ['social', 'streaming', 'dating', 'violence', 'messaging', 'adult'], 'custom_domains' => []], 'app');
+$Check($Dead['categories'] === ['adult'], 'dead legacy categories are dropped on save, only supported categories remain');
+$Check(AppFilter::toggle($UUID, 'social', 'bot')['categories'] === ['adult'], 'dead legacy category cannot be toggled back on');
+$Check(!isset(AppFilter::CATEGORIES['social']) && AppFilter::CATEGORIES === AppFilter::BOT_CATEGORIES, 'supported category list contains only categories with client rules');
+if (function_exists('idn_to_ascii')) {
+$Check(AppFilter::normalizeDomain('مثال.ایران') === 'xn--mgbh0fb.xn--mgba3a4f16a', 'IDN domain normalizes to punycode');
+}
 
+AppFilter::save($UUID, ['enabled' => false, 'categories' => [], 'custom_domains' => []], 'bot');
 $Many = [];
 for ($I = 1; $I <= AppFilter::MAX_CUSTOM_DOMAINS + 5; $I++) {
 $Many[] = "site{$I}.example.com";

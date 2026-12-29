@@ -37,8 +37,8 @@ def dartDefines = (project.findProperty('dart-defines') ?: '').toString().split(
         .findAll { it }
         .collect { new String(it.decodeBase64(), 'UTF-8') }
 
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '20'
-def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.1.0-beta.1'
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '21'
+def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.1.1-beta.1'
 
 android {
     namespace 'ir.umbrella.vpn'
@@ -55,7 +55,6 @@ android {
             jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
         }
     }
-
 
     defaultConfig {
         applicationId "ir.umbrella.vpn"

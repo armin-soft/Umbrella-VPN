@@ -126,7 +126,8 @@ void main() {
     final String page = File('lib/ui/pages/connect_page.dart').readAsStringSync();
     expect(page.contains("'به سرور آمبرلا متصل شد'"), isTrue);
     final String shell = File('lib/ui/widgets/shell_widgets.dart').readAsStringSync();
-    expect(shell.contains('connectedTitleBar(current.label)'), isTrue);
+    expect(shell.contains('connectedTitleBar('), isTrue);
+    expect(shell.contains("'متصل'"), isTrue);
     final String services = File('lib/platform/services.dart').readAsStringSync();
     expect(services.contains("'متصل (\${occasion.title})'"), isTrue);
   });

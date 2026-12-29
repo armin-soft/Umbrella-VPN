@@ -143,7 +143,7 @@ void main() {
       await tester.enterText(mtu, '1279');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
-      expect(controller.settings.mtu, 9000);
+      expect(controller.settings.mtu, 1400);
       expect(find.text('عددی بین ۱۲۸۰ و ۹۰۰۰ وارد کنید'), findsOneWidget);
       await tester.enterText(mtu, '1400');
       await tester.testTextInput.receiveAction(TextInputAction.done);

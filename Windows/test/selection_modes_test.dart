@@ -42,7 +42,7 @@ void main() {
     expect(result.node?.id, 'b');
   });
 
-  test('حالت خودکار سرور پین شده را حتی اگر کندتر باشد در اولویت می گذارد', () {
+  test('حالت خودکار برای سرور پین شده فقط امتیاز محدود می دهد', () {
     final SelectionResult result = NodeBalancer().pick(
       nodes: <VpnNode>[
         node('fast', 35),
@@ -51,7 +51,7 @@ void main() {
       mode: SelectionMode.auto,
       deviceSeed: 'device-1',
     );
-    expect(result.node?.id, 'pinned');
+    expect(result.node?.id, 'fast');
   });
 
   test('وضعیت پین سرور در cache JSON حفظ می شود', () {

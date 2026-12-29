@@ -191,7 +191,7 @@ Future<void> main(List<String> arguments) async {
         }
         final SecurityScanResult scan = await security.ensureCleanBeforeConnect();
         final List<SecurityThreat> blocking = scan.threats
-            .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+            .where((SecurityThreat t) => !t.isConflictingVpn)
             .toList();
         if (blocking.isEmpty) {
           return '';
@@ -206,9 +206,7 @@ Future<void> main(List<String> arguments) async {
           settings.landingSeen &&
           auth.signedIn &&
           auth.account.canConnect &&
-          !security.threats.any(
-            (SecurityThreat t) => t.key != 'vpn:active_other_tunnel',
-          ),
+          !security.hasBlockingThreats,
     );
     security.onThreatBlockedWhileConnected = (List<SecurityThreat> threats) {
       final String names =

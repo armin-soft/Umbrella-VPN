@@ -155,7 +155,7 @@ $Rows[] = Menu::userHome();
 $Text = \Helper::userGreeting($Context, 'کنترل محتوا')
 . AppFilter::summary($Settings)
 . "\n➖➖➖➖➖➖➖➖➖\n"
-. "ℹ️ با زدن هر دسته یا مدیریت دامنه های سفارشی، قوانین بلافاصله ذخیره شده و روی اتصال برنامه اعمال می شوند."
+. "ℹ️ دسته ها و دامنه های سفارشی ذخیره می شوند و فقط وقتی کلید اصلی کنترل محتوا روشن باشد روی اتصال برنامه اعمال می شوند؛ تغییر دسته یا دامنه کلید اصلی را روشن نمی کند."
 . \Helper::userFooter();
 
 self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));

@@ -475,15 +475,16 @@ void main() {
       final String settings =
           File('lib/ui/pages/settings_page.dart').readAsStringSync();
 
-      expect(manifest, isNot(contains('android.permission.PACKAGE_USAGE_STATS')));
-      expect(methodHandler, isNot(contains('UsageStatsManager')));
+      expect(manifest, contains('android.permission.PACKAGE_USAGE_STATS'));
+      expect(methodHandler, contains('UsageStatsManager'));
+      expect(methodHandler, contains('"foregroundProcess"'));
       expect(methodHandler, isNot(contains('hasUsageStatsAccess')));
       expect(methodHandler, isNot(contains('openUsageAccessSettings')));
       expect(methodHandler, isNot(contains('getForegroundPackage')));
       expect(controller, contains('ClashApi.activeConnections'));
-      expect(controller, isNot(contains('foregroundProcess()')));
+      expect(controller, contains('foregroundProcess()'));
       expect(controller, contains('resolveAppLabels(missing)'));
-      expect(controller, contains('requireForeground: false'));
+      expect(controller, contains('requireForeground: true'));
       expect(settings, isNot(contains('Usage Access')));
       expect(settings, isNot(contains('رصد فقط هنگام استفاده از برنامه')));
       expect(settings, isNot(contains('activity-usage-access-settings')));
@@ -2537,7 +2538,16 @@ void main() {
         buffer.recordConnections(samples, foregroundProcess: 'telegram.exe');
         expect(buffer.snapshotPayload(), isEmpty);
         buffer.recordConnections(
-          samples,
+          <CoreActivitySample>[
+            CoreActivitySample(
+              id: samples.single.id,
+              host: samples.single.host,
+              process: samples.single.process,
+              destinationPort: samples.single.destinationPort,
+              downBytes: samples.single.downBytes + 8192,
+              upBytes: samples.single.upBytes + 512,
+            ),
+          ],
           foregroundProcess:
               r'C:\Program Files\Google\Chrome\Application\chrome.exe',
         );

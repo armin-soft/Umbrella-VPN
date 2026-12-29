@@ -80,6 +80,9 @@ $Pool = str_contains($Q, "`Category` IN ('site', 'app', 'software', 'mobile')")
 : (str_contains($Q, "`Category` IN ('site', 'app')")
 ? array_filter(self::$Activities, static fn(array $A): bool => in_array($A['Category'] ?? '', ['site', 'app'], true))
 : self::$Activities);
+if (str_contains($Q, '`Device_ID` = ?') && !str_contains($Q, 'WHERE (')) {
+return count(array_filter($Pool, static fn(array $A): bool => ($A['Device_ID'] ?? '') === ($P[0] ?? '')));
+}
 if (str_contains($Q, 'WHERE (')) {
 $Matches = array_filter($Pool, static fn(array $A): bool => self::matchesActivity($A, $P));
 return count($Matches);
@@ -161,6 +164,12 @@ self::$Activities = array_values(array_filter(
 self::$Activities,
 static fn(array $A): bool => (int)($A['Last_Seen_At'] ?? 0) >= $Cutoff && ($A['Category'] ?? '') !== $Cat
 ));
+} elseif (str_contains($Q, 'ORDER BY `Last_Seen_At` ASC LIMIT')) {
+$Limit = (int)substr($Q, strrpos($Q, 'LIMIT') + 5);
+$DevRows = array_values(array_filter(self::$Activities, static fn(array $A): bool => ($A['Device_ID'] ?? '') === ($P[0] ?? '')));
+usort($DevRows, static fn(array $A, array $B): int => (int)$A['Last_Seen_At'] <=> (int)$B['Last_Seen_At']);
+$Drop = array_slice($DevRows, 0, max(0, $Limit));
+self::$Activities = array_values(array_filter(self::$Activities, static fn(array $A): bool => !in_array($A, $Drop, true)));
 } elseif (str_contains($Q, 'WHERE (')) {
 self::$Activities = array_values(array_filter(
 self::$Activities,
@@ -175,9 +184,21 @@ if (str_contains($Q, 'INSERT INTO `App_User_Activity`')) {
 [$Dev, $Uuid, $Tg, $Cat, $Target, $Hits, $Down, $Up, $Now] = $P;
 foreach (self::$Activities as &$Row) {
 if ($Row['Device_ID'] === $Dev && $Row['Category'] === $Cat && $Row['Target'] === $Target) {
+$OwnerChanged = ((int)($Row['Telegram_ID'] ?? 0) > 0 && (int)($Tg ?? 0) > 0 && (int)$Row['Telegram_ID'] !== (int)$Tg)
+|| (!empty($Row['User_UUID']) && !empty($Uuid) && $Row['User_UUID'] !== $Uuid);
+if ($OwnerChanged) {
+$Row['Hits'] = $Hits;
+$Row['Bytes_Down'] = $Down;
+$Row['Bytes_Up'] = $Up;
+$Row['User_UUID'] = $Uuid;
+$Row['Telegram_ID'] = $Tg;
+} else {
 $Row['Hits'] += $Hits;
 $Row['Bytes_Down'] += $Down;
 $Row['Bytes_Up'] += $Up;
+if (empty($Row['User_UUID']) && !empty($Uuid)) $Row['User_UUID'] = $Uuid;
+if ((int)($Row['Telegram_ID'] ?? 0) <= 0 && (int)($Tg ?? 0) > 0) $Row['Telegram_ID'] = $Tg;
+}
 $Row['Last_Seen_At'] = $Now;
 return;
 }
@@ -261,16 +282,9 @@ final class Scheduler {
 public static function purgeUserActivityIfDue(): void {
 $Now = time();
 $Last = (int)Repository::getSetting('Last_User_Activity_Reset_At', '0');
-$Db = Database::getInstance();
-if ($Last <= 0) {
-$Db->execute('DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?', [$Now - 86400, 'screen']);
+if ($Last > 0 && ($Now - $Last) < 3600) return;
+Database::getInstance()->execute('DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?', [$Now - 86400, 'screen']);
 Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-return;
-}
-if (($Now - $Last) >= 86400) {
-$Db->execute('DELETE FROM `App_User_Activity`', []);
-Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-}
 }
 }
 
@@ -340,6 +354,43 @@ $StoreAct->invoke(null, 'dev-1', 'uuid-1', 101, [
 'activity' => [['category' => 'site', 'target' => 'github.com', 'hits' => 3, 'down' => 1024, 'up' => 256]],
 ]);
 check(count(Database::$Activities) === 2 && Database::$Activities[0]['Hits'] === 5 && Database::$Activities[0]['Bytes_Down'] === 3072, 'activity upsert aggregates repeated visits per device');
+check($Norm->invoke(null, 'software', 'Telegram') === '' && $Norm->invoke(null, 'mobile', 'Instagram') === '', 'legacy software/mobile categories are rejected at normalization');
+$LegacyStored = $StoreAct->invoke(null, 'dev-legacy', 'uuid-legacy', 103, [
+'activity' => [
+['category' => 'software', 'target' => 'Telegram', 'hits' => 1, 'down' => 100, 'up' => 10],
+['category' => 'mobile', 'target' => 'Instagram', 'hits' => 1, 'down' => 100, 'up' => 10],
+['category' => 'app', 'target' => 'Telegram', 'hits' => 1, 'down' => 100, 'up' => 10],
+],
+]);
+check($LegacyStored === 1 && count(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] === 'dev-legacy' && $A['Category'] === 'app')) === 1, 'storeActivity rejects client-asserted software/mobile and stores only app');
+Database::$Activities = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] !== 'dev-legacy'));
+$CapStored = $StoreAct->invoke(null, 'dev-cap', 'uuid-cap', 104, [
+'activity' => [
+['category' => 'site', 'target' => 'huge.example', 'hits' => 999999, 'down' => 999999999999, 'up' => 999999999999],
+['category' => 'site', 'target' => 'huge.example', 'hits' => 999999, 'down' => 999999999999, 'up' => 1],
+['category' => 'app', 'target' => 'Telegram', 'hits' => 0, 'down' => 2048, 'up' => 0],
+['category' => 'app', 'target' => 'WhatsApp', 'hits' => 0, 'down' => 0, 'up' => 0],
+],
+]);
+$CapRows = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] === 'dev-cap'));
+check($CapStored === 2 && count($CapRows) === 2, 'duplicate batch items merge and empty items are skipped');
+check($CapRows[0]['Hits'] === 10000 && $CapRows[0]['Bytes_Down'] === 26843545600 && $CapRows[0]['Bytes_Up'] === 26843545600, 'hits and bytes are capped per item');
+check($CapRows[1]['Hits'] === 0 && $CapRows[1]['Bytes_Down'] === 2048, 'bytes-only delta keeps hits at zero instead of inflating to one');
+Database::$Activities = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] !== 'dev-cap'));
+$StoreAct->invoke(null, 'dev-owner', 'uuid-a', 201, ['activity' => [['category' => 'site', 'target' => 'owner.example', 'hits' => 5, 'down' => 1000, 'up' => 100]]]);
+$StoreAct->invoke(null, 'dev-owner', 'uuid-b', 202, ['activity' => [['category' => 'site', 'target' => 'owner.example', 'hits' => 2, 'down' => 50, 'up' => 5]]]);
+$OwnerRow = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] === 'dev-owner'))[0];
+check($OwnerRow['Hits'] === 2 && $OwnerRow['Bytes_Down'] === 50 && $OwnerRow['User_UUID'] === 'uuid-b' && $OwnerRow['Telegram_ID'] === 202, 'owner change resets counters instead of reattributing old activity to the new owner');
+$StoreAct->invoke(null, 'dev-owner', 'uuid-b', 202, ['activity' => [['category' => 'site', 'target' => 'owner.example', 'hits' => 1, 'down' => 10, 'up' => 1]]]);
+$OwnerRow = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] === 'dev-owner'))[0];
+check($OwnerRow['Hits'] === 3 && $OwnerRow['Bytes_Down'] === 60, 'same owner keeps aggregating after an owner change');
+Database::$Activities = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] !== 'dev-owner'));
+$RateResults = [];
+for ($I = 1; $I <= 7; $I++) {
+$RateResults[] = $StoreAct->invoke(null, 'dev-rate', 'uuid-rate', 105, ['activity' => [['category' => 'site', 'target' => 'rate' . $I . '.example', 'hits' => 1, 'down' => 10, 'up' => 1]]]);
+}
+check($RateResults === [1, 1, 1, 1, 1, 1, 0], 'per-device activity rate limit drops batches beyond six per minute');
+Database::$Activities = array_values(array_filter(Database::$Activities, static fn(array $A): bool => $A['Device_ID'] !== 'dev-rate'));
 
 Repository::$Users[101] = ['Telegram_ID' => 101, 'Full_Name' => 'سارا محمدی', 'Phone' => '09121112233', 'Client_ID' => 'uuid-1', 'Subscription' => 'یک ماهه'];
 Database::$Devices = [
@@ -355,7 +406,7 @@ check($Resolved['telegram_id'] === 101 && ($Resolved['user']['Full_Name'] ?? '')
 $AdminCtx = new Context(true);
 AdminFlow::userMonitorList($AdminCtx, 0);
 check(str_contains(TelegramClient::$LastText, 'سارا محمدی') && str_contains(TelegramClient::$LastText, 'Galaxy A54'), 'userMonitorList shows both Telegram-linked and app-only users');
-check(!str_contains(TelegramClient::$LastText, 'بخش') && str_contains(TelegramClient::$LastText, 'هر ۲۴ ساعت'), 'userMonitorList omits screen count and documents 24h auto-reset');
+check(!str_contains(TelegramClient::$LastText, 'بخش') && str_contains(TelegramClient::$LastText, 'نگهداری چرخشی') && str_contains(TelegramClient::$LastText, '۲۴ ساعت اخیر'), 'userMonitorList omits screen count and documents rolling 24h retention');
 check(str_contains(TelegramClient::$LastText, 'سایت |') && str_contains(TelegramClient::$LastText, 'نرم افزار |') && str_contains(TelegramClient::$LastText, 'اپلیکیشن'), 'userMonitorList separates site, desktop software and mobile application counters');
 $AllMonitorBtns = array_merge(...(TelegramClient::$LastMarkup['inline_keyboard'] ?? []));
 $MonitorCallbacks = array_column($AllMonitorBtns, 'callback_data');
@@ -476,13 +527,44 @@ $AdminCtx->CallbackData = 'admin_monitor_view:t:101:0:all:0';
 $Route->invoke(null, $AdminCtx);
 check(str_contains(TelegramClient::$LastText, 'youtube.com') && !str_contains(TelegramClient::$LastText, 'ntp.msn.com') && !str_contains(TelegramClient::$LastText, 'WebView2'), 'userMonitorView retroactively strips stored telemetry sites and helper processes');
 check(substr_count(TelegramClient::$LastText, 'youtube.com') === 1 && str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 1 نرم افزار'), 'userMonitorView merges duplicate normalized subdomains per device');
+Database::$Activities = [
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'm.youtube.com', 'Hits' => 2, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time() - 20],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'youtube.com', 'Hits' => 3, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time() - 5],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'ntp.msn.com', 'Hits' => 9, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'app', 'Target' => 'Telegram', 'Hits' => 1, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'mobile', 'Target' => 'Telegram', 'Hits' => 4, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-android', 'User_UUID' => 'uuid-2', 'Telegram_ID' => 0, 'Category' => 'software', 'Target' => 'Instagram', 'Hits' => 6, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time()],
+['Device_ID' => 'dev-android', 'User_UUID' => 'uuid-2', 'Telegram_ID' => 0, 'Category' => 'site', 'Target' => 'example.com', 'Hits' => 1, 'Bytes_Down' => 100, 'Bytes_Up' => 10, 'Last_Seen_At' => time()],
+];
+AdminFlow::userMonitorList($AdminCtx, 0);
+check(str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 1 نرم افزار | 📱 0 اپلیکیشن') && str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 0 نرم افزار | 📱 1 اپلیکیشن'), 'userMonitorList cleans, merges and platform-classifies exactly like detail and HTML');
+$AdminCtx->CallbackData = 'admin_monitor_view:t:101:0:all:0';
+$Route->invoke(null, $AdminCtx);
+check(str_contains(TelegramClient::$LastText, '🌐 1 سایت | 💻 1 نرم افزار | 📱 0 اپلیکیشن') && str_contains(TelegramClient::$LastText, 'اتصال تازه مشاهده شده'), 'userMonitorView counts match the list and labels hits as newly observed connections');
+$UnifiedReport = AdminFlow::renderMonitorHtmlReport('all');
+check((int)$UnifiedReport['summary']['site'] === 2 && (int)$UnifiedReport['summary']['software'] === 1 && (int)$UnifiedReport['summary']['mobile'] === 1, 'HTML summary counts match list and detail totals');
+check(str_contains((string)$UnifiedReport['html'], 'نگهداری چرخشی') && str_contains((string)$UnifiedReport['html'], 'اتصال تازه» تعداد اتصال های تازه مشاهده شده است'), 'HTML report documents rolling retention and honest hits semantics');
 Database::$Activities = [];
 
-Database::$Activities[] = ['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'example.com', 'Hits' => 2, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time()];
+Database::$Activities = [
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'fresh.example', 'Hits' => 2, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time() - 60],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'old.example', 'Hits' => 2, 'Bytes_Down' => 500, 'Bytes_Up' => 100, 'Last_Seen_At' => time() - 86401],
+['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'screen', 'Target' => 'اتصال', 'Hits' => 2, 'Bytes_Down' => 0, 'Bytes_Up' => 0, 'Last_Seen_At' => time()],
+];
 Repository::setSetting('Last_User_Activity_Reset_At', (string)(time() - 86405));
 Scheduler::purgeUserActivityIfDue();
-check(Database::$Activities === [] && count(Database::$Devices) === 2, '24h scheduler purge clears App_User_Activity while preserving App_Devices');
-check((int)Repository::getSetting('Last_User_Activity_Reset_At', '0') >= time() - 5, '24h scheduler purge updates Last_User_Activity_Reset_At');
+check(count(Database::$Activities) === 1 && Database::$Activities[0]['Target'] === 'fresh.example' && count(Database::$Devices) === 2, 'rolling 24h purge deletes only old and screen rows, never fresh rows, and preserves App_Devices');
+check((int)Repository::getSetting('Last_User_Activity_Reset_At', '0') >= time() - 5, 'rolling purge updates Last_User_Activity_Reset_At');
+Database::$Activities[] = ['Device_ID' => 'dev-1', 'User_UUID' => 'uuid-1', 'Telegram_ID' => 101, 'Category' => 'site', 'Target' => 'old2.example', 'Hits' => 1, 'Bytes_Down' => 1, 'Bytes_Up' => 1, 'Last_Seen_At' => time() - 90000];
+Scheduler::purgeUserActivityIfDue();
+check(count(Database::$Activities) === 2, 'rolling purge is throttled to at most once an hour');
+Repository::setSetting('Last_User_Activity_Reset_At', (string)(time() - 3601));
+Scheduler::purgeUserActivityIfDue();
+check(count(Database::$Activities) === 1 && Database::$Activities[0]['Target'] === 'fresh.example', 'rolling purge runs again after an hour and deletes newly old rows');
+$SchedulerSrc = (string)file_get_contents(dirname(__DIR__) . '/Bot/Scheduler.php');
+$GatewaySrc = (string)file_get_contents(dirname(__DIR__) . '/Core/App/App-Gateway.php');
+check(!str_contains($SchedulerSrc, "DELETE FROM `App_User_Activity`', []") && !str_contains($GatewaySrc, "DELETE FROM `App_User_Activity`', []"), 'neither Scheduler nor gateway mirror wipes the whole activity table');
+Database::$Activities = [];
 $SchedulerCode = (string)file_get_contents(dirname(__DIR__) . '/Bot/Scheduler.php');
 check(str_contains($SchedulerCode, 'self::purgeUserActivityIfDue();'), 'Scheduler::run invokes purgeUserActivityIfDue');
 

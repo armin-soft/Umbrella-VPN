@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/state/security_allowlist.dart';
 
-SecurityThreat _threat({String path = '', String target = ''}) => SecurityThreat(
+SecurityThreat _threat({String path = '', String target = '', String sha256 = ''}) =>
+    SecurityThreat(
       key: 'k-$path$target',
       name: 'sample',
       category: 'malware',
@@ -13,108 +14,111 @@ SecurityThreat _threat({String path = '', String target = ''}) => SecurityThreat
       detail: '',
       path: path,
       target: target,
+      sha256: sha256,
     );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late Directory dir;
+  setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    dir = await Directory.systemTemp.createTemp('allowlist-test-');
+  });
+  tearDown(() async {
+    if (await dir.exists()) await dir.delete(recursive: true);
   });
 
-  group('security allowlist matching', () {
-    test('a folder covers its contents but not a sibling with the same prefix', () async {
-      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      expect(await list.add('/storage/emulated/0/Download/Safe'), isTrue);
+  Future<File> makeFile(String rel, String content) async {
+    final File f = File('${dir.path}/$rel');
+    await f.parent.create(recursive: true);
+    await f.writeAsString(content);
+    return f;
+  }
 
-      expect(list.allowsPath('/storage/emulated/0/Download/Safe'), isTrue);
-      expect(
-        list.allowsPath('/storage/emulated/0/Download/Safe/tool/setup.apk'),
-        isTrue,
-      );
-      expect(list.allowsPath('/storage/emulated/0/Download/Safe2/x.apk'), isFalse);
-      expect(list.allowsPath('/storage/emulated/0/Download'), isFalse);
+  group('security allowlist matching (SHA-256 bound)', () {
+    test('a folder allowlists its current files by hash, not future files', () async {
+      final File a = await makeFile('Safe/tool/setup.apk', 'setup-v1');
+      final File sibling = await makeFile('Safe2/x.apk', 'x');
+      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
+      expect(await list.add('${dir.path}/Safe'), isTrue);
+
+      expect(list.allowsPath(a.path), isTrue);
+      expect(list.allowsPath(sibling.path), isFalse);
+      expect(list.allowsPath('${dir.path}/Safe'), isFalse);
+      final File dropped = await makeFile('Safe/dropped.apk', 'evil');
+      expect(list.allowsPath(dropped.path), isFalse);
+      await a.writeAsString('setup-v2-replaced');
+      expect(list.allowsPath(a.path), isFalse);
     });
 
     test('a single selected file is allowed and its neighbours are not', () async {
+      final File a = await makeFile('a.apk', 'a');
+      final File b = await makeFile('b.apk', 'b');
       final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      await list.add('/storage/emulated/0/Download/a.apk');
+      expect(await list.add(a.path), isTrue);
+      expect(list.allowsPath(a.path), isTrue);
+      expect(list.allowsPath(b.path), isFalse);
+    });
 
-      expect(list.allowsPath('/storage/emulated/0/Download/a.apk'), isTrue);
-      expect(list.allowsPath('/storage/emulated/0/Download/b.apk'), isFalse);
+    test('missing paths cannot be allowlisted (no path-only trust)', () async {
+      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
+      expect(await list.add('${dir.path}/nope.apk'), isFalse);
+      expect(list.isEmpty, isTrue);
     });
 
     test('several files can be allowed one by one', () async {
+      final File a = await makeFile('a.apk', 'a');
+      final File c = await makeFile('c.apk', 'c');
       final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      await list.add('/storage/emulated/0/Download/a.apk');
-      await list.add('/storage/emulated/0/Download/c.apk');
-
+      await list.add(a.path);
+      await list.add(c.path);
       expect(list.paths, hasLength(2));
-      expect(list.allowsPath('/storage/emulated/0/Download/c.apk'), isTrue);
+      expect(list.allowsPath(c.path), isTrue);
     });
 
-    test('adding a child of an allowed folder changes nothing, adding a parent absorbs children', () async {
+    test('threat exemption requires the bound hash', () async {
+      final File a = await makeFile('Safe/x.apk', 'x-v1');
       final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      await list.add('/storage/emulated/0/Download/Safe/child');
-      expect(await list.add('/storage/emulated/0/Download/Safe'), isTrue);
-      expect(list.paths, <String>['/storage/emulated/0/Download/Safe']);
-
-      expect(await list.add('/storage/emulated/0/Download/Safe/deep'), isFalse);
-      expect(list.paths, hasLength(1));
-    });
-
-    test('trailing separators and backslashes are normalised', () async {
-      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: true);
-      await list.add(r'C:\Users\Ali\Tools\');
-
-      expect(list.allowsPath(r'c:\users\ali\tools\x.exe'), isTrue);
-      expect(list.allowsPath('C:/Users/Ali/Tools/sub/y.exe'), isTrue);
-      expect(list.allowsPath(r'C:\Users\Ali\Tools2\z.exe'), isFalse);
-    });
-
-    test('Android paths keep case-sensitive matching', () {
-      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      expect(list.allowsPath('/storage/emulated/0/Download/a.apk'), isFalse);
-      expect(list.allowsPath(''), isFalse);
-    });
-
-    test('a threat is exempt when its file path or target is allowed', () async {
-      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
-      await list.add('/storage/emulated/0/Download/Safe');
-
+      await list.add(a.path);
+      final String bound = list.entries.single.sha256;
+      expect(list.allows(_threat(path: a.path, sha256: bound)), isTrue);
       expect(
-        list.allows(_threat(path: '/storage/emulated/0/Download/Safe/x.apk')),
-        isTrue,
-      );
-      expect(
-        list.allows(_threat(target: '/storage/emulated/0/Download/Safe/y.apk')),
-        isTrue,
-      );
-      expect(
-        list.allows(_threat(path: '/storage/emulated/0/Download/evil.apk')),
+        list.allows(_threat(path: a.path, sha256: '0' * 64)),
         isFalse,
       );
       expect(list.allows(_threat(target: 'https://evil.example/x')), isFalse);
+    });
+
+    test('legacy path-only entries are not trusted', () async {
+      final File a = await makeFile('a.apk', 'a');
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SecurityAllowlist.legacyPrefsKey: <String>[a.path],
+      });
+      final SecurityAllowlist list = SecurityAllowlist(caseInsensitive: false);
+      await list.ready;
+      expect(list.isEmpty, isTrue);
+      expect(list.allowsPath(a.path), isFalse);
     });
   });
 
   group('security allowlist persistence', () {
     test('entries survive a restart and can be removed', () async {
+      final File a = await makeFile('a.apk', 'a');
+      final File b = await makeFile('Safe/b.apk', 'b');
       final SecurityAllowlist first = SecurityAllowlist(caseInsensitive: false);
-      await first.add('/storage/emulated/0/Download/Safe');
-      await first.add('/storage/emulated/0/Download/a.apk');
+      await first.add(a.path);
+      await first.add(b.path);
 
       final SecurityAllowlist second = SecurityAllowlist(caseInsensitive: false);
       await second.ready;
-      expect(second.paths, containsAll(<String>[
-        '/storage/emulated/0/Download/Safe',
-        '/storage/emulated/0/Download/a.apk',
-      ]));
+      expect(second.paths, containsAll(<String>[a.path, b.path]));
+      expect(second.allowsPath(a.path), isTrue);
 
-      await second.remove('/storage/emulated/0/Download/a.apk');
+      await second.remove(a.path);
       final SecurityAllowlist third = SecurityAllowlist(caseInsensitive: false);
       await third.ready;
-      expect(third.paths, <String>['/storage/emulated/0/Download/Safe']);
+      expect(third.paths, <String>[b.path]);
     });
 
     test('a broken preference store leaves an empty list instead of crashing', () async {

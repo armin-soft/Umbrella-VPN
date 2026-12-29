@@ -800,6 +800,14 @@ class NativeBridge {
     }
   }
 
+  Future<String> foregroundProcess() async {
+    try {
+      return await _invoke<String>('foregroundProcess') ?? '';
+    } on Object {
+      return '';
+    }
+  }
+
   Future<Map<String, String>> resolveAppLabels(List<String> packages) async {
     if (packages.isEmpty) return const <String, String>{};
     try {

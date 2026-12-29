@@ -142,9 +142,7 @@ return '';
 private static function classifyMonitorActivity(array $Row, array $DeviceKindMap = [], string $FallbackKind = ''): string {
 $Cat = strtolower(trim((string)($Row['Category'] ?? '')));
 if ($Cat === 'site') return 'site';
-if ($Cat === 'software') return 'software';
-if ($Cat === 'mobile') return 'mobile';
-if ($Cat !== 'app') return 'software';
+if (!in_array($Cat, ['app', 'software', 'mobile'], true)) return 'software';
 
 $DevId = (string)($Row['Device_ID'] ?? '');
 if ($DevId !== '' && isset($DeviceKindMap[$DevId]) && $DeviceKindMap[$DevId] !== '') {
@@ -179,7 +177,9 @@ if (preg_match('/^(?:com|org|net|ir|io|app|me|cab|tv|us|co|dev|chat|ai|xyz|pro)\
 return 'mobile';
 }
 
-return $FallbackKind !== '' ? $FallbackKind : 'software';
+if ($FallbackKind !== '') return $FallbackKind;
+if ($Cat === 'software' || $Cat === 'mobile') return $Cat;
+return 'software';
 }
 
 private static function fetchMonitorSignInNameMap(Database $Db): array {
@@ -248,33 +248,24 @@ $DeviceKindMap[$Did] = self::deviceCategoryKind((string)($Dev['Platform'] ?? '')
 $ActivityStats = [];
 try {
 $StatRows = $Db->fetchAll(
-'SELECT `Device_ID`, `Category`, COUNT(*) AS `Cnt`, COALESCE(MAX(`Last_Seen_At`), 0) AS `Last_At` '
-. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') GROUP BY `Device_ID`, `Category`',
+'SELECT `Device_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At` '
+. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\')',
 []
 );
+$RowsByDevice = [];
 foreach ($StatRows as $Stat) {
 $DevId = (string)($Stat['Device_ID'] ?? '');
 if ($DevId === '') continue;
-if (!isset($ActivityStats[$DevId])) {
-$ActivityStats[$DevId] = ['site' => 0, 'software' => 0, 'mobile' => 0, 'last' => 0];
+$RowsByDevice[$DevId][] = $Stat;
 }
-$Cat = strtolower((string)($Stat['Category'] ?? ''));
-$Cnt = (int)($Stat['Cnt'] ?? 0);
-if ($Cat === 'site') {
-$ActivityStats[$DevId]['site'] += $Cnt;
-} elseif ($Cat === 'software') {
-$ActivityStats[$DevId]['software'] += $Cnt;
-} elseif ($Cat === 'mobile') {
-$ActivityStats[$DevId]['mobile'] += $Cnt;
-} elseif ($Cat === 'app') {
-$Kind = $DeviceKindMap[$DevId] ?? '';
-if ($Kind === 'mobile') {
-$ActivityStats[$DevId]['mobile'] += $Cnt;
-} else {
-$ActivityStats[$DevId]['software'] += $Cnt;
-}
-}
-$ActivityStats[$DevId]['last'] = max($ActivityStats[$DevId]['last'], (int)($Stat['Last_At'] ?? 0));
+foreach ($RowsByDevice as $DevId => $DevRows) {
+$Agg = self::aggregateMonitorActivities($DevRows, $DeviceKindMap, $DeviceKindMap[$DevId] ?? '');
+$ActivityStats[$DevId] = [
+'site' => $Agg['counts']['site'],
+'software' => $Agg['counts']['software'],
+'mobile' => $Agg['counts']['mobile'],
+'last' => $Agg['last'],
+];
 }
 } catch (Throwable) {}
 
@@ -353,7 +344,7 @@ $Text = Helper::adminGreeting($Context, 'رصد کاربران')
 . Menu::section('👁', 'پایش لحظه ای کاربران در اپلیکیشن و نرم افزار آمبرلا', [
 '👥تعداد کاربران ثبت شده: ' . Helper::toPersian((string)$Total) . ' کاربر',
 '📄صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount),
-'🔄بازنشانی خودکار تاریخچه رصد: هر ۲۴ ساعت',
+'🔄نگهداری چرخشی تاریخچه رصد: فقط ۲۴ ساعت اخیر؛ رکوردهای قدیمی تر خودکار حذف می شوند',
 'ℹ️روی نام هر کاربر کلیک کنید تا دامنه ها و پردازش های ثبت شده از اتصال های شبکه را جداگانه ببینید.',
 ]);
 
@@ -704,6 +695,39 @@ $Row['Target'] = $Display;
 return $Row;
 }
 
+private static function aggregateMonitorActivities(array $RawActivities, array $DeviceKindMap = [], string $FallbackKind = ''): array {
+$ByKey = [];
+foreach ($RawActivities as $RawAct) {
+if (!is_array($RawAct)) continue;
+$Cleaned = self::cleanMonitorActivityRow($RawAct);
+if ($Cleaned === null) continue;
+$Classified = self::classifyMonitorActivity($Cleaned, $DeviceKindMap, $FallbackKind);
+$Cleaned['_classified'] = $Classified;
+$MergeKey = ((string)($Cleaned['Device_ID'] ?? '')) . '|' . $Classified . '|' . strtolower((string)($Cleaned['Target'] ?? ''));
+if (!isset($ByKey[$MergeKey])) {
+$ByKey[$MergeKey] = $Cleaned;
+} else {
+$ByKey[$MergeKey]['Hits'] = (int)($ByKey[$MergeKey]['Hits'] ?? 0) + (int)($Cleaned['Hits'] ?? 0);
+$ByKey[$MergeKey]['Bytes_Down'] = (int)($ByKey[$MergeKey]['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Down'] ?? 0);
+$ByKey[$MergeKey]['Bytes_Up'] = (int)($ByKey[$MergeKey]['Bytes_Up'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
+$ByKey[$MergeKey]['Last_Seen_At'] = max((int)($ByKey[$MergeKey]['Last_Seen_At'] ?? 0), (int)($Cleaned['Last_Seen_At'] ?? 0));
+}
+}
+$Activities = array_values($ByKey);
+$Counts = ['site' => 0, 'software' => 0, 'mobile' => 0];
+$Hits = 0;
+$Bytes = 0;
+$Last = 0;
+foreach ($Activities as $ActRow) {
+$Classified = (string)($ActRow['_classified'] ?? '');
+if (isset($Counts[$Classified])) $Counts[$Classified]++;
+$Hits += (int)($ActRow['Hits'] ?? 0);
+$Bytes += (int)($ActRow['Bytes_Down'] ?? 0) + (int)($ActRow['Bytes_Up'] ?? 0);
+$Last = max($Last, (int)($ActRow['Last_Seen_At'] ?? 0));
+}
+return ['activities' => $Activities, 'counts' => $Counts, 'hits' => $Hits, 'bytes' => $Bytes, 'last' => $Last];
+}
+
 private static function normalizeMonitorCategory(string $Category): string
 {
     if (in_array($Category, ['software', 'mobile', 'app'], true)) {
@@ -768,28 +792,9 @@ elseif ($Kind === 'mobile') $HasMobile = true;
 }
 $FallbackKind = ($HasMobile && !$HasDesktop) ? 'mobile' : (($HasDesktop && !$HasMobile) ? 'software' : '');
 
-$AllActivitiesByKey = [];
-foreach ($RawActivities as $RawAct) {
-$Cleaned = self::cleanMonitorActivityRow($RawAct);
-if ($Cleaned === null) continue;
-$Classified = self::classifyMonitorActivity($Cleaned, $DeviceKindMap, $FallbackKind);
-$Cleaned['_classified'] = $Classified;
-$MergeKey = ((string)($Cleaned['Device_ID'] ?? '')) . '|' . $Classified . '|' . strtolower((string)($Cleaned['Target'] ?? ''));
-if (!isset($AllActivitiesByKey[$MergeKey])) {
-$AllActivitiesByKey[$MergeKey] = $Cleaned;
-} else {
-$AllActivitiesByKey[$MergeKey]['Hits'] = (int)($AllActivitiesByKey[$MergeKey]['Hits'] ?? 0) + (int)($Cleaned['Hits'] ?? 0);
-$AllActivitiesByKey[$MergeKey]['Bytes_Down'] = (int)($AllActivitiesByKey[$MergeKey]['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Down'] ?? 0);
-$AllActivitiesByKey[$MergeKey]['Bytes_Up'] = (int)($AllActivitiesByKey[$MergeKey]['Bytes_Up'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
-$AllActivitiesByKey[$MergeKey]['Last_Seen_At'] = max((int)($AllActivitiesByKey[$MergeKey]['Last_Seen_At'] ?? 0), (int)($Cleaned['Last_Seen_At'] ?? 0));
-}
-}
-$AllActivities = array_values($AllActivitiesByKey);
-$Counts = ['site' => 0, 'software' => 0, 'mobile' => 0];
-foreach ($AllActivities as $ActRow) {
-$Classified = (string)($ActRow['_classified'] ?? '');
-if (isset($Counts[$Classified])) $Counts[$Classified]++;
-}
+$Agg = self::aggregateMonitorActivities($RawActivities, $DeviceKindMap, $FallbackKind);
+$AllActivities = $Agg['activities'];
+$Counts = $Agg['counts'];
 
 $Filtered = match ($Category) {
 'site' => array_values(array_filter($AllActivities, static fn(array $A): bool => ($A['_classified'] ?? '') === 'site')),
@@ -816,7 +821,7 @@ $Text = Helper::adminGreeting($Context, 'رصد فعالیت کاربر')
 . ($DisplayUsername !== '' ? '🏷نام کاربری: @' . self::listText($DisplayUsername) . "\n" : '')
 . ($DisplayPhone !== '' ? '📞شماره موبایل: <code>' . self::listText(Helper::toPersian($DisplayPhone)) . "</code>\n" : '')
 . '📊آمار کل رصد: 🌐 ' . Helper::toPersian((string)$Counts['site']) . ' سایت | 💻 ' . Helper::toPersian((string)$Counts['software']) . ' نرم افزار | 📱 ' . Helper::toPersian((string)$Counts['mobile']) . " اپلیکیشن\n"
-. "🔄بازنشانی خودکار: هر ۲۴ ساعت\n"
+. "🔄نگهداری چرخشی: فقط ۲۴ ساعت اخیر\n"
 . "➖➖➖➖➖➖➖➖➖\n"
 . '📱<b>دستگاه های کاربر (' . Helper::toPersian((string)count($DeviceRows)) . "):</b>\n";
 
@@ -846,7 +851,7 @@ default => '👁 همه دامنه ها و پردازش های ثبت شده',
 $Text .= "\n➖➖➖➖➖➖➖➖➖\n<b>{$CatLabel}</b> (صفحه " . Helper::toPersian((string)($InnerPage + 1)) . ' از ' . Helper::toPersian((string)$InnerPages) . "):\n\n";
 
 if ($Visible === []) {
-$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی، برنامه هایی که در اتصال فعال ترافیک دارند و دامنه های مرورگر هنگام فعال بودن اتصال ثبت می شوند.)</i>\n";
+$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی فقط اتصال هایی ثبت می شوند که با پردازش پیش زمینه هم خوان باشند؛ در اندروید این کار به دسترسی Usage Access نیاز دارد و بدون آن هیچ رکورد تازه ای ساخته نمی شود، پس خالی بودن این بخش به تنهایی ثابت نمی کند کاربر فعال نبوده است.)</i>\n";
 }
 
 foreach ($Visible as $Item) {
@@ -864,7 +869,7 @@ $DevName = $DeviceMap[$DevIdItem] ?? '';
 $WhenTs = (int)($Item['Last_Seen_At'] ?? 0);
 $WhenText = $WhenTs > 0 ? Helper::formatDateTimeText((string)$WhenTs) : '';
 
-$Line = "{$TypeBadge} · <code>{$TargetLabel}</code> — " . Helper::toPersian((string)$Hits) . ' اتصال';
+$Line = "{$TypeBadge} · <code>{$TargetLabel}</code> — " . Helper::toPersian((string)$Hits) . ' اتصال تازه مشاهده شده';
 if ($Bytes > 0) {
 $Line .= ' | ' . Helper::formatBytes($Bytes);
 }
@@ -1426,34 +1431,15 @@ $LastSeenTs = max($LastSeenTs, $Ts);
 }
 $FallbackKind = ($HasMobile && !$HasDesktop) ? 'mobile' : (($HasDesktop && !$HasMobile) ? 'software' : '');
 
-$MergedBuckets = ['site' => [], 'software' => [], 'mobile' => []];
-$UserBytes = 0;
-$UserHits = 0;
-foreach ((array)($Entry['activities'] ?? []) as $RawAct) {
-$Cleaned = self::cleanMonitorActivityRow($RawAct);
-if ($Cleaned === null) continue;
-$Kind = self::classifyMonitorActivity($Cleaned, $DeviceKindMap, $FallbackKind);
-$Cleaned['_classified'] = $Kind;
-$HitsVal = (int)($Cleaned['Hits'] ?? 1);
-$Bytes = (int)($Cleaned['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
-$UserBytes += $Bytes;
-$UserHits += $HitsVal;
-$LastSeenTs = max($LastSeenTs, (int)($Cleaned['Last_Seen_At'] ?? 0));
-$MergeKey = ((string)($Cleaned['Device_ID'] ?? '')) . '|' . strtolower((string)($Cleaned['Target'] ?? ''));
-if (!isset($MergedBuckets[$Kind][$MergeKey])) {
-$MergedBuckets[$Kind][$MergeKey] = $Cleaned;
-} else {
-$MergedBuckets[$Kind][$MergeKey]['Hits'] = (int)($MergedBuckets[$Kind][$MergeKey]['Hits'] ?? 0) + $HitsVal;
-$MergedBuckets[$Kind][$MergeKey]['Bytes_Down'] = (int)($MergedBuckets[$Kind][$MergeKey]['Bytes_Down'] ?? 0) + (int)($Cleaned['Bytes_Down'] ?? 0);
-$MergedBuckets[$Kind][$MergeKey]['Bytes_Up'] = (int)($MergedBuckets[$Kind][$MergeKey]['Bytes_Up'] ?? 0) + (int)($Cleaned['Bytes_Up'] ?? 0);
-$MergedBuckets[$Kind][$MergeKey]['Last_Seen_At'] = max((int)($MergedBuckets[$Kind][$MergeKey]['Last_Seen_At'] ?? 0), (int)($Cleaned['Last_Seen_At'] ?? 0));
+$Agg = self::aggregateMonitorActivities((array)($Entry['activities'] ?? []), $DeviceKindMap, $FallbackKind);
+$Buckets = ['site' => [], 'software' => [], 'mobile' => []];
+foreach ($Agg['activities'] as $ActRow) {
+$Kind = (string)($ActRow['_classified'] ?? 'software');
+if (isset($Buckets[$Kind])) $Buckets[$Kind][] = $ActRow;
 }
-}
-$Buckets = [
-'site' => array_values($MergedBuckets['site']),
-'software' => array_values($MergedBuckets['software']),
-'mobile' => array_values($MergedBuckets['mobile']),
-];
+$UserBytes = $Agg['bytes'];
+$UserHits = $Agg['hits'];
+$LastSeenTs = max($LastSeenTs, $Agg['last']);
 
 $Summary['users']++;
 $Summary['devices'] += count($DeviceRows);
@@ -1580,7 +1566,7 @@ $RowNumFa = self::faNumber($AIdx + 1);
 $RowsHtml .= '<tr class="act-row" data-search="' . self::htmlEsc(strtolower($TargetVal . ' ' . $DevName)) . '">'
 . '<td class="num-col" data-label="ردیف"><span class="row-num-pill">' . self::htmlEsc($RowNumFa) . '</span></td>'
 . '<td data-label="نام / نشانی" class="target-cell"><div class="target-wrap"><code class="target-code" dir="auto">' . self::htmlEsc($TargetDisplay) . '</code><div class="mini-bar"><span class="' . $CatKey . '" style="width:' . $BarPct . '%"></span></div></div></td>'
-. '<td data-label="اتصال ها" class="hits-col"><span class="hit-chip">' . self::htmlEsc($Hits) . ' اتصال</span></td>'
+. '<td data-label="اتصال تازه" class="hits-col"><span class="hit-chip">' . self::htmlEsc($Hits) . ' اتصال تازه</span></td>'
 . '<td data-label="ترافیک" class="mono-col">' . self::htmlEsc($Bytes) . '</td>'
 . '<td data-label="دستگاه">' . self::htmlEsc($DevName) . '</td>'
 . '<td data-label="آخرین زمان" class="time-col">' . self::htmlEsc($WhenStr) . '</td>'
@@ -1591,7 +1577,7 @@ $RowsHtml = '<tr><td colspan="6" class="empty">' . self::htmlEsc($EmptyMsg) . '<
 }
 return '<div class="cat-block cat-' . $CatKey . '" data-cat="' . $CatKey . '">'
 . '<div class="cat-head"><h4 class="ico-title">' . self::monitorSvg($IconId) . '<span>' . self::htmlEsc($Heading) . '</span></h4><span class="pill ' . $CatKey . '">' . $CountFa . ' مورد</span></div>'
-. '<div class="table-wrap"><table><thead><tr><th class="col-num">#</th><th>نام / نشانی</th><th>اتصال ها</th><th>ترافیک</th><th>دستگاه</th><th>آخرین زمان</th></tr></thead><tbody>'
+. '<div class="table-wrap"><table><thead><tr><th class="col-num">#</th><th>نام / نشانی</th><th>اتصال تازه</th><th>ترافیک</th><th>دستگاه</th><th>آخرین زمان</th></tr></thead><tbody>'
 . $RowsHtml
 . '</tbody></table></div></div>';
 };
@@ -1812,14 +1798,14 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<div class="hero-badges">'
 . '<span class="live-pill"><span class="live-dot"></span><span>پایش هوشمند آمبرلا</span></span>'
 . '<span class="hero-badge-item">' . self::monitorSvg('i-clock', 'ico-sm') . '<span>تاریخ تهیه: ' . self::htmlEsc($GeneratedAt) . '</span></span>'
-. '<span class="hero-badge-item">' . self::monitorSvg('i-refresh', 'ico-sm') . '<span>بازنشانی خودکار: هر ۲۴ ساعت</span></span>'
+. '<span class="hero-badge-item">' . self::monitorSvg('i-refresh', 'ico-sm') . '<span>نگهداری چرخشی: فقط ۲۴ ساعت اخیر</span></span>'
 . '</div></div></div>'
 . '<div class="actions">'
 . '<button type="button" class="btn" id="themeBtn" onclick="toggleTheme()">' . self::monitorSvg('i-sun', 'ico-sm') . '<span id="themeTxt">تم روشن</span></button>'
 . '<button type="button" class="btn" id="expandAllBtn" onclick="toggleAllCards()">' . self::monitorSvg('i-expand', 'ico-sm') . '<span id="expandTxt">جمع کردن همه</span></button>'
 . '<button type="button" class="btn primary" onclick="window.print()">' . self::monitorSvg('i-print', 'ico-sm') . '<span>چاپ / ذخیره PDF</span></button>'
 . '</div></header>'
-. '<aside class="monitor-note" role="note">این گزارش فقط ترافیک شبکه و نام میزبان یا دامنه اتصال های شناسایی شده را نشان می دهد، نه تاریخچه مرور. ثبت ترافیک به تنهایی اثبات نمی کند کاربر برنامه یا صفحه ای را فعالانه یا در پیش زمینه استفاده کرده باشد؛ نام برنامه فقط وقتی ثبت می شود که نام دقیق آن از سیستم خوانده شده باشد؛ صفحه یا تب دیده شده را مشخص نمی کند. URL کامل، شامل scheme، مسیر و query string، محتوای صفحه و عبارت جستجو ذخیره نمی شود و از این داده ها نیز به دست نمی آید. در کلاینت های فعلی، اتصال فقط وقتی به رصد برنامه یا دامنه افزوده می شود که با پردازش پیش زمینه هم خوان باشد؛ Android برای این کار به دسترسی Usage Access نیاز دارد و بدون آن رکورد تازه ای ساخته نمی شود. درخواست های تب ها یا سرویس های پس زمینه مرورگر هم ممکن است ثبت شوند.</aside>'
+. '<aside class="monitor-note" role="note">این گزارش فقط ترافیک شبکه و نام میزبان یا دامنه اتصال های شناسایی شده را نشان می دهد، نه تاریخچه مرور. ثبت ترافیک به تنهایی اثبات نمی کند کاربر برنامه یا صفحه ای را فعالانه یا در پیش زمینه استفاده کرده باشد؛ نام برنامه فقط وقتی ثبت می شود که نام دقیق آن از سیستم خوانده شده باشد؛ صفحه یا تب دیده شده را مشخص نمی کند. URL کامل، شامل scheme، مسیر و query string، محتوای صفحه و عبارت جستجو ذخیره نمی شود و از این داده ها نیز به دست نمی آید. در کلاینت های فعلی، اتصال فقط وقتی به رصد برنامه یا دامنه افزوده می شود که با پردازش پیش زمینه هم خوان باشد؛ Android برای این کار به دسترسی Usage Access نیاز دارد و بدون آن رکورد تازه ای ساخته نمی شود. درخواست های تب ها یا سرویس های پس زمینه مرورگر هم ممکن است ثبت شوند. عدد «اتصال تازه» تعداد اتصال های تازه مشاهده شده است، نه تعداد بازدید، کلیک یا مدت استفاده؛ یک اتصال ممکن است هم در بخش سایت و هم در بخش برنامه شمرده شود و ردیف های قدیمی تر از ۲۴ ساعت به صورت چرخشی حذف می شوند.</aside>'
 . '<section class="stats">'
 . '<div class="stat brand"><div class="stat-ico">' . self::monitorSvg('i-users', 'ico-lg') . '</div><div class="stat-body"><div class="k">کاربران فعال</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['users'])) . '</div><div class="subv">در پنل رصد</div></div></div>'
 . '<div class="stat"><div class="stat-ico">' . self::monitorSvg('i-devices', 'ico-lg') . '</div><div class="stat-body"><div class="k">دستگاه های کاربر</div><div class="v">' . self::htmlEsc(self::faNumber($Summary['devices'])) . '</div><div class="subv">' . self::htmlEsc(self::faNumber($Summary['trusted_devices'])) . ' دستگاه مجاز</div></div></div>'
@@ -1839,7 +1825,7 @@ $Html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><m
 . '<div class="toolbar">'
 . '<div class="tool-top">'
 . '<div class="search-box"><span class="search-ico">' . self::monitorSvg('i-search') . '</span><input id="q" class="search" type="search" placeholder="جستجو بر اساس نام کاربر، موبایل، تلگرام، دستگاه، IP، سایت یا برنامه..." oninput="applyFilter()"><button type="button" id="clearQ" class="clear-q" onclick="clearSearch()" title="پاک کردن">' . self::monitorSvg('i-x', 'ico-sm') . '</button></div>'
-. '<div class="sort-wrap"><span class="sort-ico">' . self::monitorSvg('i-sort', 'ico-sm') . '</span><select id="sortSel" class="sort-sel" onchange="sortCards(this.value)"><option value="last">مرتب سازی: آخرین فعالیت</option><option value="bytes">مرتب سازی: بیشترین ترافیک</option><option value="hits">مرتب سازی: بیشترین تعداد اتصال</option></select><span class="sort-chev">' . self::monitorSvg('i-chevron', 'ico-sm') . '</span></div>'
+. '<div class="sort-wrap"><span class="sort-ico">' . self::monitorSvg('i-sort', 'ico-sm') . '</span><select id="sortSel" class="sort-sel" onchange="sortCards(this.value)"><option value="last">مرتب سازی: آخرین فعالیت</option><option value="bytes">مرتب سازی: بیشترین ترافیک</option><option value="hits">مرتب سازی: بیشترین اتصال تازه</option></select><span class="sort-chev">' . self::monitorSvg('i-chevron', 'ico-sm') . '</span></div>'
 . '</div>'
 . '<div class="tool-bot">'
 . '<div class="filters">'

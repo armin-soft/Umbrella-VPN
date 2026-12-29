@@ -16,16 +16,7 @@ public const BOT_CATEGORIES = [
 'ads' => 'تبلیغات و ردیاب ها',
 ];
 
-public const CATEGORIES = [
-'adult' => 'محتوای بزرگسال',
-'social' => 'شبکه های اجتماعی',
-'gambling' => 'شرط بندی',
-'ads' => 'تبلیغات و ردیاب ها',
-'streaming' => 'ویدیو و پخش',
-'dating' => 'دوستیابی',
-'violence' => 'محتوای خشن',
-'messaging' => 'پیام رسان ها',
-];
+public const CATEGORIES = self::BOT_CATEGORIES;
 
 private const COLUMNS = [
 'adult' => 'Adult',
@@ -267,7 +258,7 @@ $Categories = self::categoryList($Settings['categories'] ?? []);
 $Raw_Domains = $Settings['custom_domains'] ?? [];
 $Domains = self::splitDomains(is_array($Raw_Domains) ? implode("\n", array_map('strval', $Raw_Domains)) : (string)$Raw_Domains);
 return [
-'enabled' => self::boolOf($Settings['enabled'] ?? false),
+'enabled' => self::boolOf($Settings['enabled'] ?? false) && ($Categories !== [] || $Domains !== []),
 'categories' => $Categories,
 'custom_domains' => $Domains,
 'updated_by' => (string)($Settings['updated_by'] ?? 'app'),
@@ -307,10 +298,11 @@ $Categories[] = $Key;
 }
 }
 
+$Domains = self::splitDomains((string)($Row['Custom_Domains'] ?? ''));
 return [
-'enabled' => (int)($Row['Enabled'] ?? 0) === 1,
+'enabled' => (int)($Row['Enabled'] ?? 0) === 1 && ($Categories !== [] || $Domains !== []),
 'categories' => $Categories,
-'custom_domains' => self::splitDomains((string)($Row['Custom_Domains'] ?? '')),
+'custom_domains' => $Domains,
 'updated_by' => (string)($Row['Updated_By'] ?? 'app'),
 'updated_at' => (string)($Row['Updated_At'] ?? ''),
 ];
@@ -379,12 +371,6 @@ $Current_Global = self::loadGlobal();
 $Snapshot_Personal = is_array($Settings['personal'] ?? null)
 ? self::cleanPersonal($Settings['personal'])
 : self::load($UUID);
-$Current_Personal = self::load($UUID);
-$Preserved_Categories = array_values(array_filter(
-$Current_Personal['categories'],
-static fn(string $Category): bool => !isset(self::BOT_CATEGORIES[$Category])
-));
-
 $Reserved_Categories = [];
 $Reserved_Domains = [];
 foreach ([$Snapshot_Global, $Current_Global] as $Policy) {
@@ -402,7 +388,6 @@ $Categories = array_values(array_filter(
 $Submitted_Categories,
 static fn(string $Category): bool => !in_array($Category, $Reserved_Categories, true)
 ));
-$Categories = array_values(array_unique(array_merge($Categories, $Preserved_Categories)));
 $Domains = array_values(array_filter(
 $Submitted_Domains,
 static fn(string $Domain): bool => !in_array($Domain, $Reserved_Domains, true)
@@ -419,19 +404,9 @@ $Domains,
 array_values(array_intersect($Snapshot_Personal['custom_domains'], $Reserved_Domains))
 )));
 
-$Added_Categories = array_values(array_filter(
-array_diff($Categories, $Snapshot_Personal['categories']),
-static fn(string $Category): bool => isset(self::BOT_CATEGORIES[$Category])
-));
-$Added_Domains = array_values(array_diff($Domains, $Snapshot_Personal['custom_domains']));
-$Added_Rule = $Added_Categories !== [] || $Added_Domains !== [];
-if (empty($Snapshot_Personal['enabled'])) {
 $Categories = array_values(array_unique(array_merge($Snapshot_Personal['categories'], $Categories)));
 $Domains = array_values(array_unique(array_merge($Snapshot_Personal['custom_domains'], $Domains)));
-$Enabled = $Added_Rule;
-} else {
-$Enabled = !empty($Snapshot_Personal['enabled']) || $Added_Rule;
-}
+$Enabled = !empty($Snapshot_Personal['enabled']);
 }
 else {
 $Enabled = self::boolOf($Settings['enabled'] ?? false);
@@ -458,7 +433,7 @@ $Categories = array_values(array_filter($Categories, static fn(string $Item): bo
 $Categories[] = $Category;
 }
 return self::saveGlobal([
-'enabled' => $Categories !== [] || $Current['custom_domains'] !== [],
+'enabled' => !empty($Current['enabled']) && ($Categories !== [] || $Current['custom_domains'] !== []),
 'categories' => $Categories,
 'custom_domains' => $Current['custom_domains'],
 ]);
@@ -496,7 +471,7 @@ $Added[] = $Domain;
 if ($Added !== [] || $Removed !== []) {
 $Has_Rules = $Current['categories'] !== [] || $Domains !== [];
 self::saveGlobal([
-'enabled' => $Added !== [] || (!empty($Current['enabled']) && $Has_Rules),
+'enabled' => !empty($Current['enabled']) && $Has_Rules,
 'categories' => $Current['categories'],
 'custom_domains' => $Domains,
 ]);
@@ -554,14 +529,15 @@ $Categories = self::categoryList($Settings['categories'] ?? ($Settings['category
 $Raw_Domains = $Settings['custom_domains'] ?? '';
 $Domains = self::splitDomains(is_array($Raw_Domains) ? implode("\n", array_map('strval', $Raw_Domains)) : (string)$Raw_Domains);
 
+$Enabled = $Enabled && ($Categories !== [] || $Domains !== []);
 $Values = [
 'Enabled' => $Enabled ? 1 : 0,
 'Custom_Domains' => implode("\n", $Domains),
 'Updated_By' => in_array($Source, ['app', 'bot', 'admin'], true) ? $Source : 'app',
 ];
 
-foreach (self::CATEGORIES as $Key => $Label) {
-$Values[self::COLUMNS[$Key]] = in_array($Key, $Categories, true) ? 1 : 0;
+foreach (self::COLUMNS as $Key => $Column) {
+$Values[$Column] = in_array($Key, $Categories, true) ? 1 : 0;
 }
 
 $Columns = array_keys($Values);
@@ -593,7 +569,7 @@ else {
 $Categories[] = $Category;
 }
 
-$Next_Enabled = $Categories !== [] || $Current['custom_domains'] !== [];
+$Next_Enabled = !empty($Current['enabled']) && ($Categories !== [] || $Current['custom_domains'] !== []);
 
 return self::save($UUID, [
 'enabled' => $Next_Enabled,
@@ -644,9 +620,7 @@ $Added[] = $Clean;
 
 if ($Added !== [] || $Removed !== []) {
 $Has_Any = $Current['categories'] !== [] || $Domains !== [];
-$Next_Enabled = $Added !== []
-? true
-: (!empty($Current['enabled']) && $Has_Any);
+$Next_Enabled = !empty($Current['enabled']) && $Has_Any;
 $Current = self::save($UUID, [
 'enabled' => $Next_Enabled,
 'categories' => $Current['categories'],

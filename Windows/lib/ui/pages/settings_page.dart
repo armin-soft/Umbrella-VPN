@@ -820,7 +820,7 @@ class _SettingsPageState extends State<SettingsPage>
       if (!mounted) return;
       if (res.ok && vpn.httpsCaTrusted) {
         if (enableAfterInstall && !settings.settings.httpsAdFilter) {
-          await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
+          await _enableDeepFilter(vpn, settings, toasts);
         }
         toasts.success(
           'گواهی محلی در ویندوز نصب شد',
@@ -926,6 +926,35 @@ class _SettingsPageState extends State<SettingsPage>
     }
   }
 
+  Future<void> _enableDeepFilter(
+    VpnController vpn,
+    SettingsController settings,
+    ToastController toasts,
+  ) async {
+    final AuthController? auth = context.maybeRead<AuthController>();
+    if (auth != null &&
+        auth.signedIn &&
+        !auth.filter.activeBotCategories.contains('ads')) {
+      if (auth.filter.globalEnabled) {
+        toasts.info(
+          'دسته تبلیغات توسط مدیریت سراسری خاموش است و فیلتر عمیق بدون آن اجرا نمی شود',
+          'فیلتر عمیق',
+        );
+      } else {
+        final FilterSettings next = auth.filter.copyWith(
+          enabled: true,
+          categories: <String>[...auth.filter.activeBotCategories, 'ads'],
+          customDomains: auth.filter.normalizedCustomDomains,
+        );
+        final bool ok = await auth.saveFilter(next);
+        if (ok) {
+          toasts.success('دسته «تبلیغات و ردیاب ها» خودکار فعال شد');
+        }
+      }
+    }
+    await _enableDeepFilter(vpn, settings, toasts);
+  }
+
   Widget _buildHttpsAdFilterSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -945,7 +974,7 @@ class _SettingsPageState extends State<SettingsPage>
           icon: Icons.filter_center_focus_rounded,
           title: 'فیلتر عمیق تبلیغات HTTPS (یوتیوب و وبسایت ها)',
           subtitle:
-              'حذف تبلیغات ویدیویی یوتیوب در مرورگر و پنهان سازی کادرها و بنرهای تبلیغاتی وبسایت ها با گواهی محلی اختصاصی دستگاه',
+              'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
           value: cfg.httpsAdFilter,
           onChanged: (bool next) async {
             if (!next) {
@@ -964,7 +993,7 @@ class _SettingsPageState extends State<SettingsPage>
               );
               return;
             }
-            await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
+            await _enableDeepFilter(vpn, settings, toasts);
           },
         ),
         const SizedBox(height: AppMetrics.space2),
@@ -1118,6 +1147,19 @@ class _SettingsPageState extends State<SettingsPage>
                       },
                     ),
                   ],
+                ),
+              ],
+              if (cfg.httpsAdFilter) ...<Widget>[
+                const SizedBox(height: AppMetrics.space2),
+                Text(
+                  Fa.num(vpn.httpsFilterState.labelFa),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: vpn.httpsFilterState ==
+                                HttpsFilterState.running
+                            ? colors.success
+                            : colors.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ],
               if (vpn.isHttpsFilterProxyActive || stats.interceptedConnections > 0) ...<Widget>[

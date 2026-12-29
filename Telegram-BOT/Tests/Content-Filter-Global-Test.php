@@ -63,7 +63,7 @@ $Global = AppFilter::saveGlobal([
 'custom_domains' => ['https://www.global.example/path'],
 ]);
 $Check($Global['enabled'] === true, 'global policy is enabled when it has rules');
-$Check($Global['categories'] === ['adult', 'gambling', 'ads'], 'global categories accept the three supported bot categories and reject app-only ones');
+$Check($Global['categories'] === ['adult', 'gambling', 'ads'], 'global categories accept the three supported categories and drop dead legacy ones');
 $Check($Global['custom_domains'] === ['global.example'], 'global domains are normalized');
 
 $Personal = AppFilter::save('account-one', [
@@ -73,17 +73,17 @@ $Personal = AppFilter::save('account-one', [
 ], 'app');
 $Effective = AppFilter::loadEffective('account-one');
 $Check($Effective['enabled'] === true, 'effective filter is enabled');
-$Check($Effective['categories'] === ['adult', 'gambling', 'ads', 'dating'], 'global and active personal categories are merged');
+$Check($Effective['categories'] === ['adult', 'gambling', 'ads'], 'global and active personal categories are merged and dead legacy dating is dropped');
 $Check($Effective['custom_domains'] === ['global.example', 'personal.example'], 'global domains are placed first');
 $Check($Effective['global']['enabled'] === true && $Effective['personal']['enabled'] === true, 'response carries global and personal snapshots');
 
 $Edit = $Effective;
-$Edit['categories'][] = 'messaging'; // app-only categories remain personal
+$Edit['categories'][] = 'messaging'; // dead legacy category must be dropped
 $Edit['custom_domains'][] = 'new-personal.example';
 $Saved = AppFilter::saveFromApp('account-one', $Edit);
 $Personal_After = AppFilter::load('account-one');
 $Check(!in_array('adult', $Personal_After['categories'], true), 'admin category is not copied into per-account storage');
-$Check(in_array('messaging', $Personal_After['categories'], true), 'app can still save app-only personal categories');
+$Check(!in_array('messaging', $Personal_After['categories'], true), 'dead legacy categories are dropped instead of preserved-but-hidden');
 $Check(!in_array('global.example', $Personal_After['custom_domains'], true), 'admin domain is not copied into per-account storage');
 $Check(in_array('new-personal.example', $Personal_After['custom_domains'], true), 'app can still save personal domains');
 $Check(in_array('adult', $Saved['categories'], true) && in_array('global.example', $Saved['custom_domains'], true), 'saved response still enforces global policy');
@@ -94,7 +94,7 @@ $Windows_View['categories'] = array_values(array_intersect($Windows_View['catego
 $Windows_View['personal']['categories'] = array_values(array_intersect($Windows_View['personal']['categories'], array_keys(AppFilter::BOT_CATEGORIES)));
 AppFilter::saveFromApp('account-one', $Windows_View);
 $Check(in_array('ads', AppFilter::load('account-one')['categories'], true), 'Windows save preserves the selected ads category');
-$Check(in_array('messaging', AppFilter::load('account-one')['categories'], true), 'Windows save preserves personal categories not exposed by its UI');
+$Check(!in_array('messaging', AppFilter::load('account-one')['categories'], true), 'Windows save does not resurrect dead legacy categories');
 
 AppFilter::save('account-hidden-disabled', [
 'enabled' => false,
@@ -106,7 +106,7 @@ $Hidden_Disabled['categories'] = array_values(array_intersect($Hidden_Disabled['
 $Hidden_Disabled['personal']['categories'] = [];
 AppFilter::saveFromApp('account-hidden-disabled', $Hidden_Disabled);
 $Hidden_Personal = AppFilter::load('account-hidden-disabled');
-$Check(!$Hidden_Personal['enabled'] && in_array('messaging', $Hidden_Personal['categories'], true), 'hidden personal categories stay saved without enabling a disabled filter');
+$Check(!$Hidden_Personal['enabled'] && $Hidden_Personal['categories'] === [], 'dead-only personal settings read as off with no categories');
 
 AppFilter::save('account-two', [
 'enabled' => false,
@@ -124,8 +124,12 @@ $Check($Unchanged['enabled'] === true, 'global filter remains active after a per
 $Edit_Personal = $Disabled_Personal;
 $Edit_Personal['custom_domains'][] = 'added-personal.example';
 $Enabled_Personal = AppFilter::saveFromApp('account-two', $Edit_Personal);
-$Check(AppFilter::load('account-two')['enabled'] === true, 'adding a personal rule enables that personal policy');
-$Check(in_array('dating', $Enabled_Personal['categories'], true) && in_array('added-personal.example', $Enabled_Personal['custom_domains'], true), 'adding a personal rule preserves its saved settings');
+$Check(AppFilter::load('account-two')['enabled'] === false, 'master switch is sticky: adding a personal rule does not enable a disabled personal policy');
+$Check(in_array('added-personal.example', AppFilter::load('account-two')['custom_domains'], true) && !in_array('added-personal.example', $Enabled_Personal['custom_domains'], true), 'added personal rule is saved but inactive while the personal master switch is off');
+$Enable_Personal = AppFilter::loadEffective('account-two');
+$Enable_Personal['personal']['enabled'] = true;
+$Enabled_View = AppFilter::saveFromApp('account-two', $Enable_Personal);
+$Check(AppFilter::load('account-two')['enabled'] === true && in_array('added-personal.example', $Enabled_View['custom_domains'], true), 'explicit personal master switch in the snapshot enables the saved personal rules');
 
 AppFilter::saveGlobal([
 'enabled' => false,
@@ -136,6 +140,15 @@ $After_Global_Off = AppFilter::loadEffective('account-one');
 $Check($After_Global_Off['enabled'] === true, 'personal filter continues after the administrator disables global rules');
 $Check(!in_array('adult', $After_Global_Off['categories'], true), 'disabled global rules are removed from effective output');
 $Check(!in_array('global.example', $After_Global_Off['custom_domains'], true), 'disabled global domains are removed from effective output');
+
+$Sticky_Global = AppFilter::toggleGlobalCategory('ads');
+$Check($Sticky_Global['enabled'] === false && $Sticky_Global['categories'] === ['adult', 'gambling', 'ads'], 'global master switch is sticky: toggling a category does not re-enable global filtering');
+$Sticky_Global_Domain = AppFilter::applyGlobalDomainChanges(['sticky-global.example']);
+$Check($Sticky_Global_Domain['settings']['enabled'] === false && in_array('sticky-global.example', $Sticky_Global_Domain['settings']['custom_domains'], true), 'global master switch is sticky: adding a global domain does not re-enable global filtering');
+$Global_On = AppFilter::saveGlobal(['enabled' => true, 'categories' => $Sticky_Global_Domain['settings']['categories'], 'custom_domains' => $Sticky_Global_Domain['settings']['custom_domains']]);
+$Check($Global_On['enabled'] === true, 'explicit global master switch turns global filtering on');
+$Global_Still_On = AppFilter::toggleGlobalCategory('adult');
+$Check($Global_Still_On['enabled'] === true && $Global_Still_On['categories'] === ['gambling', 'ads'], 'toggling a category while global filtering is on keeps it on');
 
 $Empty = AppFilter::saveGlobal(['enabled' => true, 'categories' => [], 'custom_domains' => []]);
 $Check($Empty['enabled'] === false, 'empty global policy cannot be enabled');

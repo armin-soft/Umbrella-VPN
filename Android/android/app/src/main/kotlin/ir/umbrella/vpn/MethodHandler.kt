@@ -3,6 +3,8 @@ package ir.umbrella.vpn
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -211,6 +213,9 @@ class MethodHandler(
                     body = call.argument<String>("body") ?: "",
                 )
             }
+            "foregroundProcess" -> result.answerNow(call.method) {
+                handleForegroundProcess()
+            }
             "resolveAppLabels" -> result.answerNow(call.method) {
                 handleResolveAppLabels(
                     call.argument<List<String>>("packages").orEmpty(),
@@ -256,6 +261,30 @@ class MethodHandler(
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun handleForegroundProcess(): String {
+        return runCatching {
+            val manager = activity.getSystemService(Context.USAGE_STATS_SERVICE)
+                as? UsageStatsManager ?: return ""
+            val now = System.currentTimeMillis()
+            val events = manager.queryEvents(now - 120_000, now)
+            val event = UsageEvents.Event()
+            var foreground = ""
+            var latest = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if ((event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                        event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) &&
+                    event.timeStamp >= latest &&
+                    !event.packageName.isNullOrEmpty()
+                ) {
+                    latest = event.timeStamp
+                    foreground = event.packageName
+                }
+            }
+            if (foreground.isEmpty() || now - latest > 120_000) "" else foreground
+        }.getOrDefault("")
     }
 
     private fun hasInstallPackagesManifestPermission(): Boolean {

@@ -218,4 +218,5 @@ class StoreKeys {
   static const String nodesCache = 'nodes-cache.json';
   static const String debugLogUntil = 'logs.debugUntil';
   static const String legacyPanelProfile = 'panel-profile.yml';
+  static const String roundRobinCursor = 'vpn.roundRobinCursor';
 }

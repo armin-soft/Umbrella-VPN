@@ -149,37 +149,73 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
                 }
             }
 
+            fun isInstalled(pkg: String): Boolean = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    packageManager.getPackageInfo(
+                        pkg,
+                        android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(pkg, 0)
+                }
+                true
+            }.getOrDefault(false)
+
+            fun applyInclude(packages: List<String>): Boolean {
+                var added = 0
+                packages.map { it.trim() }
+                    .filter { it.isNotEmpty() && it != packageName }
+                    .distinct()
+                    .forEach { pkg ->
+                        if (!isInstalled(pkg)) {
+                            Log.w(TAG, "per-app include skips unknown package $pkg")
+                        } else if (runCatching { builder.addAllowedApplication(pkg) }.isSuccess) {
+                            added++
+                        }
+                    }
+                return added > 0
+            }
+
+            fun applyExclude(packages: List<String>) {
+                packages.map { it.trim() }
+                    .filter { it.isNotEmpty() && it != packageName }
+                    .distinct()
+                    .forEach { pkg ->
+                        runCatching { builder.addDisallowedApplication(pkg) }
+                            .onFailure { err -> Log.w(TAG, "addDisallowedApplication $pkg", err) }
+                    }
+                excludeSelfPackage(builder)
+            }
+
             if (Settings.perAppProxyEnabled) {
                 val appList = Settings.perAppProxyList
                 if (Settings.perAppProxyMode == PerAppProxyMode.INCLUDE) {
-                    appList.forEach {
-                        if (it != packageName) {
-                            runCatching { builder.addAllowedApplication(it) }
-                                .onFailure { err -> Log.w(TAG, "addAllowedApplication $it", err) }
-                        }
+                    if (!applyInclude(appList)) {
+                        Log.w(TAG, "per-app include list empty/self-only/invalid; falling back to full tunnel")
+                        applyExclude(emptyList())
                     }
                 } else {
-                    appList.forEach {
-                        runCatching { builder.addDisallowedApplication(it) }
-                            .onFailure { err -> Log.w(TAG, "addDisallowedApplication $it", err) }
-                    }
-                    excludeSelfPackage(builder)
+                    applyExclude(appList)
                 }
             } else {
+                val includePackages = mutableListOf<String>()
                 val includePackage = options.includePackage
-                if (includePackage.hasNext()) {
-                    while (includePackage.hasNext()) {
-                        val pkg = includePackage.next()
-                        if (pkg != packageName) {
-                            runCatching { builder.addAllowedApplication(pkg) }
-                        }
+                while (includePackage.hasNext()) {
+                    includePackages.add(includePackage.next())
+                }
+                if (includePackages.isNotEmpty()) {
+                    if (!applyInclude(includePackages)) {
+                        Log.w(TAG, "core include list empty/self-only/invalid; falling back to full tunnel")
+                        applyExclude(emptyList())
                     }
                 } else {
+                    val excludePackages = mutableListOf<String>()
                     val excludePackage = options.excludePackage
                     while (excludePackage.hasNext()) {
-                        runCatching { builder.addDisallowedApplication(excludePackage.next()) }
+                        excludePackages.add(excludePackage.next())
                     }
-                    excludeSelfPackage(builder)
+                    applyExclude(excludePackages)
                 }
             }
         }

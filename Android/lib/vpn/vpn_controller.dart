@@ -212,6 +212,24 @@ class LaunchPlan {
   final bool systemProxy;
 }
 
+enum HttpsFilterState {
+  off,
+  adsCategoryOff,
+  caUntrusted,
+  running,
+  startFailed;
+
+  String get labelFa => switch (this) {
+        HttpsFilterState.off => 'فیلتر عمیق خاموش است',
+        HttpsFilterState.adsCategoryOff =>
+          'دسته «تبلیغات و ردیاب ها» در کنترل محتوا خاموش است؛ فیلتر عمیق بدون آن اجرا نمی شود',
+        HttpsFilterState.caUntrusted =>
+          'گواهی محلی نصب/تایید نشده است؛ فیلتر عمیق در حالت ایمن متوقف است',
+        HttpsFilterState.running => 'فیلتر عمیق در حال اجرا است',
+        HttpsFilterState.startFailed => 'راه اندازی فیلتر عمیق ناموفق بود',
+      };
+}
+
 class VpnController extends ChangeNotifier {
   VpnController({
     required NativeBridge native,
@@ -242,7 +260,24 @@ class VpnController extends ChangeNotifier {
   final CoreProvisioner _provisioner;
   final PingService _ping;
   final CorePinger _corePing;
-  final NodeBalancer _balancer = NodeBalancer();
+  final NodeBalancer _balancer = NodeBalancer(
+    onRoundRobinCursorChanged: (int cursor) {
+      if (LocalStore.instance.isReady) {
+        unawaited(
+          LocalStore.instance.writeInt(StoreKeys.roundRobinCursor, cursor),
+        );
+      }
+    },
+  );
+  bool _balancerCursorRestored = false;
+
+  void _restoreBalancerCursor() {
+    if (_balancerCursorRestored || !LocalStore.instance.isReady) return;
+    _balancerCursorRestored = true;
+    _balancer.restoreRoundRobinCursor(
+      LocalStore.instance.readInt(StoreKeys.roundRobinCursor),
+    );
+  }
   final AppLogger _log = AppLogger.instance;
 
   final ValueChanged<AppSettings>? onSettingsChanged;
@@ -464,10 +499,24 @@ class VpnController extends ChangeNotifier {
   }
 
   final bool _lastPlanNeedsCore = false;
-  bool get killSwitchOn => false;
-
   int _livePing = 0;
-  int get livePing => _livePing;
+  DateTime? _livePingAt;
+
+  int? get livePing {
+    if (_status != VpnStatus.connected ||
+        !PingService.plausible(_livePing) ||
+        _livePingAt == null ||
+        DateTime.now().difference(_livePingAt!) >
+            const Duration(seconds: 120)) {
+      return null;
+    }
+    return _livePing;
+  }
+
+  void _setLivePing(int ms) {
+    _livePing = PingService.plausible(ms) ? ms : 0;
+    _livePingAt = _livePing > 0 ? DateTime.now() : null;
+  }
   int _lastNotifiedPingMs = 0;
 
   void _syncConnectedNotificationPing() {
@@ -545,6 +594,43 @@ class VpnController extends ChangeNotifier {
         SelectionMode.auto || SelectionMode.manual => 'lowest',
       };
 
+  Future<bool> _selectAndVerifyOutbound() async {
+    if (_singleNodeSession) return true;
+    final String desired = _desiredSelectGroup;
+    final bool selected = await ClashApi.selectOutbound('select', desired);
+    if (!selected) {
+      _log.add('انتخاب گروه خروجی «$desired» توسط هسته تایید نشد.',
+          level: 'error');
+      return false;
+    }
+    for (int attempt = 0; attempt < 3; attempt++) {
+      final CoreProxySnapshot snapshot = await ClashApi.status(
+        timeout: const Duration(milliseconds: 900),
+      );
+      if (_cancelRequested || _disposed) return false;
+      if (snapshot.reachable && snapshot.selectNow == desired) {
+        if (snapshot.activeDelayMs > 0) return true;
+        if (snapshot.activeTag.isNotEmpty) {
+          final int delay = await ClashApi.testDelay(
+            snapshot.activeTag,
+            timeout: const Duration(seconds: 4),
+          );
+          if (PingService.plausible(delay)) {
+            _setLivePing(delay);
+            return true;
+          }
+        }
+        _log.add('گروه خروجی انتخاب شد ولی مسیر فعال پاسخ نداد.',
+            level: 'error');
+        return false;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    _log.add('انتخاب گروه خروجی «$desired» در هسته اعمال نشد.',
+        level: 'error');
+    return false;
+  }
+
   void updateContentFilter(FilterSettings next) {
     if (_contentFilter.sameEffectAs(next)) {
       _contentFilter = next;
@@ -595,8 +681,9 @@ class VpnController extends ChangeNotifier {
   }
 
   int get activePingMs {
-    if (_livePing > 0 && _status == VpnStatus.connected) {
-      return _livePing;
+    final int? live = livePing;
+    if (live != null) {
+      return live;
     }
     if (_status.busy || _status == VpnStatus.failed) {
       return 0;
@@ -605,10 +692,7 @@ class VpnController extends ChangeNotifier {
     if (node == null) {
       return 0;
     }
-    if (PingService.plausible(node.pingMs)) {
-      return node.pingMs;
-    }
-    return 0;
+    return PingService.freshPingMs(node) ?? 0;
   }
 
   int _pingProgressDone = 0;
@@ -642,9 +726,6 @@ class VpnController extends ChangeNotifier {
   String get orbImage {
     final String? occasionId = OccasionService.instance.today.value?.id;
     if (_status == VpnStatus.connected) {
-      if (_settings.killSwitch) {
-        return BrandAssets.forOccasion(BrandAssets.killSwitch, occasionId);
-      }
       if (_settings.turboMode) {
         return BrandAssets.forOccasion(BrandAssets.turbo, occasionId);
       }
@@ -1121,7 +1202,6 @@ class VpnController extends ChangeNotifier {
         a.autoFailover != b.autoFailover ||
         a.stickyMinutes != b.stickyMinutes ||
         a.freeCorePorts != b.freeCorePorts ||
-        a.killSwitch != b.killSwitch ||
         a.showCli != b.showCli ||
         a.tunStack != b.tunStack ||
         a.mtu != b.mtu ||
@@ -1371,6 +1451,7 @@ class VpnController extends ChangeNotifier {
     required bool allowFailover,
     required bool emergencyOnly,
     required bool Function(VpnNode node) accepts,
+    bool advanceRoundRobin = true,
   }) {
     if (emergencyOnly) {
       final List<VpnNode> emUsable = emergencyNodes.where(accepts).toList();
@@ -1390,6 +1471,7 @@ class VpnController extends ChangeNotifier {
           preferredNodeId: preferredNodeId,
           stickyMinutes: stickyMinutes,
           allowFailover: allowFailover,
+          advanceRoundRobin: advanceRoundRobin,
         );
         emStages.add(picked.node ?? emPool.first);
       }
@@ -1423,6 +1505,7 @@ class VpnController extends ChangeNotifier {
         preferredNodeId: preferredNodeId,
         stickyMinutes: stickyMinutes,
         allowFailover: allowFailover,
+        advanceRoundRobin: advanceRoundRobin,
       );
       pickedPool = picked.node ?? poolNodes.first;
     }
@@ -1489,6 +1572,7 @@ class VpnController extends ChangeNotifier {
         preferredNodeId: '',
         stickyMinutes: stickyMinutes,
         allowFailover: allowFailover,
+        advanceRoundRobin: false,
       );
       stages.add(emPicked.node ?? emPool.first);
     }
@@ -1587,6 +1671,7 @@ class VpnController extends ChangeNotifier {
     final String deviceSeed = _device.machineId.isNotEmpty
         ? _device.machineId
         : _device.hostname;
+    _restoreBalancerCursor();
     final List<VpnNode> autoStages = requested == null
         ? buildAutoCandidates(
             personalNodes: _nodes,
@@ -1785,6 +1870,7 @@ class VpnController extends ChangeNotifier {
       stickyMinutes: _settings.stickyMinutes,
       allowFailover: _settings.autoFailover,
       emergencyOnly: true,
+      advanceRoundRobin: false,
       accepts: accepts,
     );
     const int maxAttempts = 10;
@@ -1855,7 +1941,7 @@ class VpnController extends ChangeNotifier {
 
   Future<_AttemptResult> _attempt(VpnNode node) async {
     _activeNode = node;
-    _livePing = 0;
+    _setLivePing(0);
     _stats = TunnelStats.empty;
     _notify();
 
@@ -1978,7 +2064,17 @@ class VpnController extends ChangeNotifier {
         continue;
       }
 
-      await _applyAndroidRuntimePatch(plan);
+      final bool patchOk = await _applyAndroidRuntimePatch(plan);
+      if (!patchOk &&
+          (_contentFilter.hasActiveRules || _settings.httpsAdFilter)) {
+        _log.add(
+          'پیکربندی فیلتر اعمال نشد و اتصال بدون فیلتر برقرار نمی شود.',
+          level: 'error',
+        );
+        await _stopCores();
+        await _disableProxy();
+        continue;
+      }
       if (_cancelRequested || _disposed) {
         await _stopCores();
         await _disableProxy();
@@ -2036,8 +2132,6 @@ class VpnController extends ChangeNotifier {
             if (snapshot.connectivity == CoreConnectivityState.started) {
               if (PingService.plausible(snapshot.activeDelayMs)) {
                 initialDelayMs = snapshot.activeDelayMs;
-              } else if (PingService.plausible(snapshot.bestDelayMs)) {
-                initialDelayMs = snapshot.bestDelayMs;
               }
               initialIpInfo = snapshot.exitIpInfo;
               if (!_activeChain.enabled) {
@@ -2111,13 +2205,23 @@ class VpnController extends ChangeNotifier {
         await _disableProxy();
         return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
       }
+      if (!await _selectAndVerifyOutbound()) {
+        await _stopCores();
+        await _disableProxy();
+        continue;
+      }
+      if (_cancelRequested || _disposed) {
+        await _stopCores();
+        await _disableProxy();
+        return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
+      }
       _connectedAt = DateTime.now();
       _sessionStartUtc = sessionStart;
       _activeCoreLogPath = _coreLogPath(plan);
       _tunnelVerified = true;
       _healthFailures = 0;
       if (initialDelayMs > 0) {
-        _livePing = initialDelayMs;
+        _setLivePing(initialDelayMs);
       }
       if (initialIpInfo != null && initialIpInfo!.ip.isNotEmpty) {
         _geo = GeoInfo.fromJson(initialIpInfo!.toGeoJson());
@@ -2161,9 +2265,6 @@ class VpnController extends ChangeNotifier {
           }
         }),
       );
-      if (!_singleNodeSession) {
-        unawaited(ClashApi.selectOutbound('select', _desiredSelectGroup));
-      }
       if (_contentFilter.hasActiveRules) {
         unawaited(_native.flushDns());
       }
@@ -2436,6 +2537,7 @@ class VpnController extends ChangeNotifier {
       stickyMinutes: _settings.stickyMinutes,
       allowFailover: _settings.autoFailover,
       emergencyOnly: false,
+      advanceRoundRobin: false,
       accepts: (VpnNode n) =>
           usable(n) && !n.disabled && !DirectProfile.handles(n),
     );
@@ -2927,6 +3029,9 @@ class VpnController extends ChangeNotifier {
         httpsCfg.filterPort! > 0 &&
         httpsCfg.egressPort != null &&
         httpsCfg.egressPort! > 0;
+    final String coreVersionStamp = _provisioner.catalog
+        .map((CoreInfo c) => '${c.id}=${c.version}')
+        .join(',');
     final String runtimeKey = CoreRuntime.runtimeCacheKey(
       preparedLinks: prepared.links,
       fullSettings: _lastSettingsMap ?? rawSettings,
@@ -2935,6 +3040,9 @@ class VpnController extends ChangeNotifier {
       hasHttpsFilter: hasHttpsFilter,
       httpsFilterBroadMode: httpsCfg.broadMode,
       localRuleSetPaths: _provisioner.localRuleSetPaths,
+      coreVersion: coreVersionStamp,
+      ruleSetContentHash:
+          await CoreRuntime.ruleSetContentHash(_provisioner.localRuleSetPaths),
     );
 
     File? compiledConfig = await CoreRuntime.loadCachedRuntime(
@@ -2958,6 +3066,7 @@ class VpnController extends ChangeNotifier {
           settingsPath: settingsPath,
           stickyMinutes: _settings.stickyMinutes,
           native: _native,
+          coreVersion: coreVersionStamp,
           cancelled: () =>
               _cancelRequested || _disposed || preparationEpoch != _connectionEpoch,
         );
@@ -2994,6 +3103,7 @@ class VpnController extends ChangeNotifier {
           settingsPath: settingsPath,
           stickyMinutes: _settings.stickyMinutes,
           native: _native,
+          coreVersion: coreVersionStamp,
           cancelled: () =>
               _cancelRequested || _disposed || preparationEpoch != _connectionEpoch,
         );
@@ -3048,19 +3158,19 @@ class VpnController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _applyAndroidRuntimePatch(LaunchPlan plan) async {
+  Future<bool> _applyAndroidRuntimePatch(LaunchPlan plan) async {
     if (_lastLaunchUsedRawConfig || !_native.available || _cancelRequested || _disposed) {
-      return;
+      return true;
     }
     try {
       final String sep = Platform.pathSeparator;
       final File currentFile = File(
         '${_provisioner.dataDir}${sep}work${sep}data${sep}current-config.json',
       );
-      if (!await currentFile.exists()) return;
+      if (!await currentFile.exists()) return false;
       final String rawCurrent = await currentFile.readAsString();
       final Object? decoded = jsonDecode(rawCurrent);
-      if (decoded is! Map<String, dynamic>) return;
+      if (decoded is! Map<String, dynamic>) return false;
 
       final Set<String> profileTags = <String>{};
       const Set<String> internalTags = <String>{
@@ -3182,7 +3292,7 @@ class VpnController extends ChangeNotifier {
       );
       final String compatEncoded = jsonEncode(decoded);
       if (compatEncoded == rawNormalized) {
-        return;
+        return true;
       }
       final File hotReloadFile =
           File('${plan.runDir}${sep}runtime-hotreload.json');
@@ -3192,14 +3302,17 @@ class VpnController extends ChangeNotifier {
         configPath: hotReloadFile.path,
         profileName: AppConfig.appName,
       );
-      if (!reloaded.ok && reloaded.message.isNotEmpty) {
+      if (!reloaded.ok) {
         _log.add(
           'پیکربندی تکمیلی اندروید اعمال نشد: ${reloaded.message}',
           level: 'warning',
         );
+        return false;
       }
+      return true;
     } catch (err) {
       _log.add('خطا در اعمال پیکربندی تکمیلی اندروید: $err', level: 'warning');
+      return false;
     }
   }
 
@@ -3509,7 +3622,7 @@ class VpnController extends ChangeNotifier {
       }
       if (PingService.plausible(snapshot.activeDelayMs) &&
           _livePing != snapshot.activeDelayMs) {
-        _livePing = snapshot.activeDelayMs;
+        _setLivePing(snapshot.activeDelayMs);
       }
 
       if (geo.ip.isEmpty && allowRetry && !_activeChain.enabled) {
@@ -3726,7 +3839,7 @@ class VpnController extends ChangeNotifier {
 
   void _startLiveMeasurement({int initialPingMs = 0}) {
     _liveTimer?.cancel();
-    _livePing = PingService.plausible(initialPingMs) ? initialPingMs : 0;
+    _setLivePing(initialPingMs);
     _link?.close();
     _link = null;
     final int epoch = _connectionEpoch;
@@ -3765,12 +3878,12 @@ class VpnController extends ChangeNotifier {
     bool changed = false;
     final int delay = PingService.plausible(snapshot.activeDelayMs)
         ? snapshot.activeDelayMs
-        : (PingService.plausible(snapshot.bestDelayMs)
-            ? snapshot.bestDelayMs
-            : 0);
+        : 0;
     if (delay > 0 && _livePing != delay) {
-      _livePing = delay;
+      _setLivePing(delay);
       changed = true;
+    } else if (delay > 0) {
+      _livePingAt = DateTime.now();
     }
     _syncConnectedNotificationPing();
     final CoreExitIpInfo? coreIp = snapshot.exitIpInfo;
@@ -3819,7 +3932,7 @@ class VpnController extends ChangeNotifier {
     }
     final int ms = await link.fetch(TunnelProbe.probeUrl);
     if (ms > 0) {
-      _livePing = ms;
+      _setLivePing(ms);
       _syncConnectedNotificationPing();
       _notify();
     }
@@ -3836,7 +3949,7 @@ class VpnController extends ChangeNotifier {
       timeout: const Duration(seconds: 4),
     );
     if (ms > 0) {
-      _livePing = ms;
+      _setLivePing(ms);
       _syncConnectedNotificationPing();
       _notify();
     }
@@ -3897,7 +4010,7 @@ class VpnController extends ChangeNotifier {
     _liveTimer = null;
     _link?.close();
     _link = null;
-    _livePing = 0;
+    _setLivePing(0);
     _sessionStartUtc = null;
     _liveSpeed = 0;
     _speedMeasuredAt = null;
@@ -3980,10 +4093,16 @@ class VpnController extends ChangeNotifier {
             }
           }
         }
+        final String foregroundProcess = await _native
+            .foregroundProcess()
+            .timeout(const Duration(milliseconds: 350),
+                onTimeout: () => '')
+            .catchError((Object _) => '');
         ActivityMonitorBuffer.instance.recordConnections(
           samples,
           resolvedLabels: _resolvedProcessLabels,
-          requireForeground: false,
+          foregroundProcess: foregroundProcess,
+          requireForeground: true,
         );
         if (onNetworkConnectionsObserved != null) {
           unawaited(onNetworkConnectionsObserved!(samples));
@@ -4396,6 +4515,9 @@ class VpnController extends ChangeNotifier {
   HttpsFilterStats get httpsFilterStats => _httpsFilterStats;
   bool get isHttpsFilterProxyActive => _httpsFilterProxy?.isRunning ?? false;
 
+  HttpsFilterState _httpsFilterState = HttpsFilterState.off;
+  HttpsFilterState get httpsFilterState => _httpsFilterState;
+
   String get _httpsCaStorageDir {
     final String base = _provisioner.dataDir.trim();
     if (base.isNotEmpty) {
@@ -4491,12 +4613,16 @@ class VpnController extends ChangeNotifier {
         !_settings.httpsAdFilter ||
         _disposed ||
         _shuttingDown) {
+      _httpsFilterState = !_settings.httpsAdFilter
+          ? HttpsFilterState.off
+          : HttpsFilterState.adsCategoryOff;
       await _stopHttpsFilterProxy();
       return (filterPort: null, egressPort: null, secret: '', broadMode: broad);
     }
 
     final bool trusted = await refreshHttpsCaStatus(notify: false);
     if (!trusted) {
+      _httpsFilterState = HttpsFilterState.caUntrusted;
       await _stopHttpsFilterProxy();
       _log.add(
         'فیلتر عمیق HTTPS به دلیل نصب نبودن گواهی محلی روی سیستم متوقف ماند تا مرورگرها خطای گواهی ندهند.',
@@ -4530,6 +4656,7 @@ class VpnController extends ChangeNotifier {
         egressSecret: _httpsFilterSecret,
       );
       await proxy.start();
+      _httpsFilterState = HttpsFilterState.running;
       _httpsFilterStats = proxy.stats;
       return (
         filterPort: proxy.proxyPort,
@@ -4538,6 +4665,7 @@ class VpnController extends ChangeNotifier {
         broadMode: broad,
       );
     } catch (error) {
+      _httpsFilterState = HttpsFilterState.startFailed;
       await _stopHttpsFilterProxy();
       _log.add(
         'راه اندازی موتور فیلتر عمیق HTTPS ممکن نشد: $error',
@@ -5136,8 +5264,10 @@ class VpnController extends ChangeNotifier {
     _notify();
   }
 
-  VpnNode? get recommended =>
-      _balancer.preview(_nodes, _settings.selectionMode, _device.machineId);
+  VpnNode? get recommended {
+    _restoreBalancerCursor();
+    return _balancer.preview(_nodes, _settings.selectionMode, _device.machineId);
+  }
 
   void _setStatus(VpnStatus status, String message) {
     _status = status;

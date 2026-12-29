@@ -8,8 +8,8 @@ class AppConfig {
 
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
-  static const String version = '1.1.0';
-  static const int buildNumber = 20;
+  static const String version = '1.1.1';
+  static const int buildNumber = 21;
   static const String preRelease = String.fromEnvironment(
     'UMBRELLA_PRERELEASE',
     defaultValue: 'beta.1',
@@ -94,7 +94,7 @@ class AppConfig {
 
   static const String tunAddress = '172.19.0.1/28';
   static const String tunAddress6 = 'fdfe:dcba:9876::1/126';
-  static const int defaultMtu = 9000;
+  static const int defaultMtu = 1400;
 
   static const String speedTestUrl =
       'https://speed.cloudflare.com/__down?bytes=1000000';

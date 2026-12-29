@@ -28,6 +28,9 @@ final class AppGateway {
 private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 private const FREE_PLAN_GB = 3;
 private const FREE_PLAN_DAYS = 1;
+private const MAX_ACTIVITY_BYTES_PER_ITEM = 26843545600; // 25 GiB
+private const MAX_ACTIVITY_HITS_PER_ITEM = 10000;
+private const ACTIVITY_BATCHES_PER_MINUTE = 6;
 private function __construct() {
 }
 
@@ -2532,19 +2535,34 @@ Scheduler::purgeUserActivityIfDue();
 return;
 }
 $Now = time();
-$Last = (int)Repository::getSetting('Last_User_Activity_Reset_At', 0);
-$Db = Database::getInstance();
 try {
-if ($Last <= 0) {
-$Db->execute('DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?', [$Now - 86400, 'screen']);
+$Last = (int)Repository::getSetting('Last_User_Activity_Reset_At', 0);
+if ($Last > 0 && ($Now - $Last) < 3600) return;
+Database::getInstance()->execute(
+'DELETE FROM `App_User_Activity` WHERE `Last_Seen_At` < ? OR `Category` = ?',
+[$Now - 86400, 'screen']
+);
 Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-return;
-}
-if (($Now - $Last) >= 86400) {
-$Db->execute('DELETE FROM `App_User_Activity`', []);
-Repository::setSetting('Last_User_Activity_Reset_At', (string)$Now);
-}
 } catch (Throwable) {}
+}
+
+private static function activityRateLimitAllows(string $DeviceId, int $Now): bool {
+try {
+$Key = 'app_activity_rl_' . md5($DeviceId);
+$Raw = (string)Repository::getSetting($Key, '');
+$Parts = explode(':', $Raw);
+$WindowStart = (int)($Parts[0] ?? 0);
+$Count = (int)($Parts[1] ?? 0);
+if ($WindowStart <= 0 || ($Now - $WindowStart) >= 60 || $WindowStart > $Now) {
+Repository::setSetting($Key, $Now . ':1');
+return true;
+}
+if ($Count >= self::ACTIVITY_BATCHES_PER_MINUTE) return false;
+Repository::setSetting($Key, $WindowStart . ':' . ($Count + 1));
+return true;
+} catch (Throwable) {
+return true;
+}
 }
 
 private static function storeActivity(string $DeviceId, string $UUID, int $TelegramId, array $Body): int {
@@ -2557,33 +2575,49 @@ $Items = is_array($Body['activity'] ?? null) ? $Body['activity'] : [];
 if ($Items === []) return 0;
 
 $Now = time();
-$Count = 0;
-$Db = Database::getInstance();
+if (!self::activityRateLimitAllows($DeviceId, $Now)) return 0;
 
+$Merged = [];
 foreach (array_slice($Items, 0, 60) as $Raw) {
 if (!is_array($Raw)) continue;
 $Category = strtolower(trim((string)($Raw['category'] ?? '')));
-if (!in_array($Category, ['site', 'app', 'software', 'mobile'], true)) continue;
+if (!in_array($Category, ['site', 'app'], true)) continue;
 
 $Target = self::normalizeActivityTarget($Category, (string)($Raw['target'] ?? ''));
 if ($Target === '') continue;
 
-$Hits = max(1, min(10000, (int)($Raw['hits'] ?? 1)));
-$Down = max(0, (int)($Raw['down'] ?? 0));
-$Up = max(0, (int)($Raw['up'] ?? 0));
+$Hits = max(0, min(self::MAX_ACTIVITY_HITS_PER_ITEM, (int)($Raw['hits'] ?? 0)));
+$Down = max(0, min(self::MAX_ACTIVITY_BYTES_PER_ITEM, (int)($Raw['down'] ?? 0)));
+$Up = max(0, min(self::MAX_ACTIVITY_BYTES_PER_ITEM, (int)($Raw['up'] ?? 0)));
+if ($Hits === 0 && $Down === 0 && $Up === 0) continue;
 
+$Key = $Category . '|' . $Target;
+if (!isset($Merged[$Key])) {
+$Merged[$Key] = ['category' => $Category, 'target' => $Target, 'hits' => 0, 'down' => 0, 'up' => 0];
+}
+$Merged[$Key]['hits'] = min(self::MAX_ACTIVITY_HITS_PER_ITEM, $Merged[$Key]['hits'] + $Hits);
+$Merged[$Key]['down'] = min(self::MAX_ACTIVITY_BYTES_PER_ITEM, $Merged[$Key]['down'] + $Down);
+$Merged[$Key]['up'] = min(self::MAX_ACTIVITY_BYTES_PER_ITEM, $Merged[$Key]['up'] + $Up);
+}
+if ($Merged === []) return 0;
+
+$Count = 0;
+$Db = Database::getInstance();
+$OwnerChanged = '((`Telegram_ID` IS NOT NULL AND VALUES(`Telegram_ID`) IS NOT NULL AND `Telegram_ID` <> VALUES(`Telegram_ID`))'
+. ' OR (`User_UUID` IS NOT NULL AND VALUES(`User_UUID`) IS NOT NULL AND `User_UUID` <> VALUES(`User_UUID`)))';
+foreach ($Merged as $Item) {
 try {
 $Db->execute(
 'INSERT INTO `App_User_Activity` (`Device_ID`, `User_UUID`, `Telegram_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At`)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
-`User_UUID` = COALESCE(NULLIF(VALUES(`User_UUID`), \'\'), `User_UUID`),
-`Telegram_ID` = COALESCE(NULLIF(VALUES(`Telegram_ID`), 0), `Telegram_ID`),
-`Hits` = LEAST(4294967295, `Hits` + VALUES(`Hits`)),
-`Bytes_Down` = `Bytes_Down` + VALUES(`Bytes_Down`),
-`Bytes_Up` = `Bytes_Up` + VALUES(`Bytes_Up`),
+`Hits` = CASE WHEN ' . $OwnerChanged . ' THEN VALUES(`Hits`) ELSE LEAST(4294967295, `Hits` + VALUES(`Hits`)) END,
+`Bytes_Down` = CASE WHEN ' . $OwnerChanged . ' THEN VALUES(`Bytes_Down`) ELSE LEAST(109951162777600, `Bytes_Down` + VALUES(`Bytes_Down`)) END,
+`Bytes_Up` = CASE WHEN ' . $OwnerChanged . ' THEN VALUES(`Bytes_Up`) ELSE LEAST(109951162777600, `Bytes_Up` + VALUES(`Bytes_Up`)) END,
+`User_UUID` = CASE WHEN ' . $OwnerChanged . ' THEN VALUES(`User_UUID`) ELSE COALESCE(NULLIF(VALUES(`User_UUID`), \'\'), `User_UUID`) END,
+`Telegram_ID` = CASE WHEN ' . $OwnerChanged . ' THEN VALUES(`Telegram_ID`) ELSE COALESCE(NULLIF(VALUES(`Telegram_ID`), 0), `Telegram_ID`) END,
 `Last_Seen_At` = VALUES(`Last_Seen_At`)',
-[$DeviceId, $UUID !== '' && $UUID !== '_' ? $UUID : null, $TelegramId > 0 ? $TelegramId : null, $Category, $Target, $Hits, $Down, $Up, $Now]
+[$DeviceId, $UUID !== '' && $UUID !== '_' ? $UUID : null, $TelegramId > 0 ? $TelegramId : null, $Item['category'], $Item['target'], $Item['hits'], $Item['down'], $Item['up'], $Now]
 );
 $Count++;
 } catch (Throwable $Error) {
@@ -2612,7 +2646,7 @@ if ($Category === 'site') {
 return self::normalizeSiteTarget($Clean);
 }
 
-if ($Category === 'app' || $Category === 'software' || $Category === 'mobile') {
+if ($Category === 'app') {
 $Display = self::normalizeAppDisplayName($Clean);
 return self::isPackageIdentifier($Display) ? '' : $Display;
 }

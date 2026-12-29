@@ -286,6 +286,12 @@ Database::$Activities = [
 AdminFlow::userMonitorList($AdminCtx, 0);
 check(str_contains(TelegramClient::$LastText, 'هدیه مرادی'), 'userMonitorList renders registered full name for unlinked app/software user');
 check(str_contains(TelegramClient::$LastText, '🌐 2 سایت | 💻 2 نرم افزار | 📱 2 اپلیکیشن'), 'userMonitorList displays accurate separate counts for site, software, and mobile apps');
+$Classify = new ReflectionMethod(AdminFlow::class, 'classifyMonitorActivity');
+check($Classify->invoke(null, ['Category' => 'mobile', 'Device_ID' => 'dev-win', 'Target' => 'Telegram'], ['dev-win' => 'software'], '') === 'software', 'legacy mobile row on a Windows device is classified by platform, not client category');
+check($Classify->invoke(null, ['Category' => 'software', 'Device_ID' => 'dev-hediye', 'Target' => 'Instagram'], ['dev-hediye' => 'mobile'], '') === 'mobile', 'legacy software row on an Android device is classified by platform, not client category');
+check($Classify->invoke(null, ['Category' => 'mobile', 'Device_ID' => 'dev-unknown', 'Target' => 'Some App'], [], '') === 'mobile', 'legacy category is only a fallback when the device platform is unknown');
+$SplitReport = AdminFlow::renderMonitorHtmlReport('d:1');
+check((int)$SplitReport['summary']['site'] === 2 && (int)$SplitReport['summary']['software'] === 2 && (int)$SplitReport['summary']['mobile'] === 2, 'HTML counts match the monitor list counts for the same rows');
 
 $Route = new ReflectionMethod(Dispatcher::class, 'routeCallbackInner');
 $AdminCtx->CallbackData = 'admin_monitor_tab:d:1:0:app';

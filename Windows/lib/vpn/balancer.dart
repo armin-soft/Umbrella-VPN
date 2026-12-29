@@ -10,9 +10,35 @@ class SelectionResult {
 }
 
 class NodeBalancer {
-  NodeBalancer();
+  NodeBalancer({
+    int initialRoundRobinCursor = 0,
+    this.onRoundRobinCursorChanged,
+    DateTime Function()? clock,
+  })  : _roundRobinIndex =
+            initialRoundRobinCursor < 0 ? 0 : initialRoundRobinCursor,
+        _clock = clock ?? DateTime.now;
 
-  int _roundRobinIndex = 0;
+  final void Function(int cursor)? onRoundRobinCursorChanged;
+  final DateTime Function() _clock;
+
+  static const Duration pingTtl = Duration(minutes: 10);
+
+  int _roundRobinIndex;
+
+  int get roundRobinCursor => _roundRobinIndex;
+
+  void restoreRoundRobinCursor(int cursor) {
+    if (cursor >= 0) {
+      _roundRobinIndex = cursor;
+    }
+  }
+
+  bool hasFreshPing(VpnNode node) {
+    if (!node.hasPing) return false;
+    final DateTime? at = node.checkedAt;
+    if (at == null) return false;
+    return _clock().difference(at) <= pingTtl;
+  }
   String _stickyNodeId = '';
   DateTime? _stickySince;
   final Map<String, DateTime> _failures = <String, DateTime>{};
@@ -21,7 +47,7 @@ class NodeBalancer {
     if (nodeId.isEmpty) {
       return;
     }
-    _failures[nodeId] = DateTime.now();
+    _failures[nodeId] = _clock();
   }
 
   bool recentlyFailed(VpnNode node, {int cooldownSeconds = 120}) {
@@ -29,7 +55,7 @@ class NodeBalancer {
     if (at == null) {
       return false;
     }
-    return DateTime.now().difference(at).inSeconds < cooldownSeconds;
+    return _clock().difference(at).inSeconds < cooldownSeconds;
   }
 
   SelectionResult pick({
@@ -39,6 +65,7 @@ class NodeBalancer {
     String preferredNodeId = '',
     int stickyMinutes = 30,
     bool allowFailover = true,
+    bool advanceRoundRobin = true,
   }) {
     final List<VpnNode> all = nodes
         .where((VpnNode node) => !node.disabled && node.host.isNotEmpty)
@@ -61,9 +88,15 @@ class NodeBalancer {
               : 'سرور انتخابی شما.',
         );
       case SelectionMode.roundRobin:
-        final int index = _roundRobinIndex % usable.length;
-        _roundRobinIndex = (index + 1) % usable.length;
-        final VpnNode node = usable[index];
+        final List<VpnNode> ordered = List<VpnNode>.of(usable)
+          ..sort((VpnNode a, VpnNode b) =>
+              stableIdentity(a).compareTo(stableIdentity(b)));
+        final int index = _roundRobinIndex % ordered.length;
+        if (advanceRoundRobin) {
+          _roundRobinIndex = index + 1;
+          onRoundRobinCursorChanged?.call(_roundRobinIndex);
+        }
+        final VpnNode node = ordered[index];
         return SelectionResult(
           node: node,
           reason: 'انتخاب گردشی برای پخش بار.',
@@ -76,7 +109,7 @@ class NodeBalancer {
         );
       case SelectionMode.stickySession:
         final bool sameSession = _stickySince != null &&
-            DateTime.now().difference(_stickySince!) <
+            _clock().difference(_stickySince!) <
                 Duration(minutes: stickyMinutes);
         final VpnNode? sticky = _byId(usable, _stickyNodeId);
         if (sameSession && sticky != null) {
@@ -88,10 +121,10 @@ class NodeBalancer {
         if (allowFailover && preferredNodeId.isNotEmpty) {
           final VpnNode? preferred = _byId(usable, preferredNodeId);
           if (preferred != null &&
-              preferred.hasPing &&
+              hasFreshPing(preferred) &&
               preferred.stability > 0.55) {
             _stickyNodeId = preferred.id;
-            _stickySince = DateTime.now();
+            _stickySince = _clock();
             return SelectionResult(
               node: preferred,
               reason: 'سرور قبلی شما پایدار بود و نگه داشته شد.',
@@ -101,7 +134,7 @@ class NodeBalancer {
         final VpnNode? best = _bestAuto(usable);
         if (best != null) {
           _stickyNodeId = best.id;
-          _stickySince = DateTime.now();
+          _stickySince = _clock();
         }
         return SelectionResult(
           node: best,
@@ -109,15 +142,6 @@ class NodeBalancer {
         );
       case SelectionMode.auto:
         final VpnNode? current = _byId(usable, preferredNodeId);
-        final VpnNode? bestPinned = _bestAuto(
-          usable.where((VpnNode node) => node.favorite).toList(),
-        );
-        if (bestPinned != null) {
-          return SelectionResult(
-            node: bestPinned,
-            reason: 'سرور پین شده شما برای نگه داشتن در مجموعه سریع انتخاب شد.',
-          );
-        }
         final VpnNode? best = _bestAuto(usable);
         if (best == null) {
           final VpnNode? fallbackPinned =
@@ -127,7 +151,9 @@ class NodeBalancer {
             reason: 'پینگی اندازه گیری نشد؛ نزدیک ترین گزینه انتخاب شد.',
           );
         }
-        if (current != null && current.hasPing && current.pingMs <= best.pingMs * 1.2) {
+        if (current != null &&
+            hasFreshPing(current) &&
+            current.pingMs <= best.pingMs * 1.2) {
           return SelectionResult(
             node: current,
             reason: 'سرور فعلی همچنان پایدار و نزدیک به بهترین است.',
@@ -154,7 +180,7 @@ class NodeBalancer {
 
   VpnNode? _bestAuto(List<VpnNode> nodes) {
     final List<VpnNode> measured =
-        nodes.where((VpnNode node) => node.hasPing).toList();
+        nodes.where(hasFreshPing).toList();
     if (measured.isEmpty) {
       return null;
     }
@@ -164,35 +190,49 @@ class NodeBalancer {
 
   double score(VpnNode node) => _score(node);
 
+  static const double favoriteBonusFraction = 0.15;
+  static const double favoriteBonusCapMs = 30;
+
   double _score(VpnNode node) {
     final double stability = node.stability <= 0 ? 0.35 : node.stability;
     final double penalty = 1.6 - stability;
-    return node.pingMs * penalty + node.jitterMs * 0.8;
+    final double raw = node.pingMs * penalty + node.jitterMs * 0.8;
+    if (!node.favorite) return raw;
+    final double bonus =
+        math.min(raw * favoriteBonusFraction, favoriteBonusCapMs);
+    return raw - bonus;
   }
 
+  static String stableIdentity(VpnNode node) =>
+      '${node.protocol.name}|${node.host.trim().toLowerCase()}|${node.port}';
+
   VpnNode _consistentHash(List<VpnNode> nodes, String seed) {
-    final List<int> ring = nodes
-        .map((VpnNode node) => _fnv1a('${node.id}|$seed'))
-        .toList();
-    final int key = _fnv1a(seed);
-    int bestIndex = 0;
-    int bestDistance = 1 << 31;
-    for (int i = 0; i < ring.length; i++) {
-      final int distance = (ring[i] - key).abs();
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
+    VpnNode? best;
+    int bestScore = -1;
+    for (final VpnNode node in nodes) {
+      final int score = _fnv1a('$seed|${stableIdentity(node)}');
+      if (score > bestScore ||
+          (score == bestScore &&
+              best != null &&
+              stableIdentity(node).compareTo(stableIdentity(best)) < 0)) {
+        best = node;
+        bestScore = score;
       }
     }
-    return nodes[bestIndex];
+    return best ?? nodes.first;
   }
 
   int _fnv1a(String value) {
     int hash = 0x811C9DC5;
     for (final int byte in value.codeUnits) {
-      hash ^= byte;
-      hash = (hash * 0x01000193) & 0x7FFFFFFF;
+      hash ^= byte & 0xFF;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+      hash ^= (byte >> 8) & 0xFF;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
     }
+    hash ^= hash >> 16;
+    hash = (hash * 0x7FEB352D) & 0xFFFFFFFF;
+    hash ^= hash >> 15;
     return hash;
   }
 
@@ -206,7 +246,10 @@ class NodeBalancer {
       case SelectionMode.consistentHash:
         return _consistentHash(usable, seed);
       case SelectionMode.roundRobin:
-        return usable[_roundRobinIndex % usable.length];
+        final List<VpnNode> ordered = List<VpnNode>.of(usable)
+          ..sort((VpnNode a, VpnNode b) =>
+              stableIdentity(a).compareTo(stableIdentity(b)));
+        return ordered[_roundRobinIndex % ordered.length];
       default:
         return _bestAuto(usable) ?? usable.first;
     }
@@ -219,14 +262,14 @@ class NodeBalancer {
 
   void markConnected(String nodeId) {
     _stickyNodeId = nodeId;
-    _stickySince = DateTime.now();
+    _stickySince = _clock();
   }
 
   Duration get stickyAge {
     if (_stickySince == null) {
       return Duration.zero;
     }
-    return DateTime.now().difference(_stickySince!);
+    return _clock().difference(_stickySince!);
   }
 
   int get worstPenaltyMs => math.max(0, 0);

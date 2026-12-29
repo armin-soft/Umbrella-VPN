@@ -569,6 +569,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           child: Stack(
                             fit: StackFit.expand,
                             children: <Widget>[
+                              if (_occasionToday != null && occasionEffects)
+                                Positioned.fill(
+                                  child: OccasionEffectLayer(
+                                    occasion: _occasionToday!,
+                                  ),
+                                ),
                               Offstage(
                                 offstage: _index != 1,
                                 child: TickerMode(
@@ -596,12 +602,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                           child: _buildActivePage(_index),
                                         ),
                                 ),
-                                if (_occasionToday != null && occasionEffects)
-                                  Positioned.fill(
-                                    child: OccasionEffectLayer(
-                                      occasion: _occasionToday!,
-                                    ),
-                                  ),
                             ],
                           ),
                         ),

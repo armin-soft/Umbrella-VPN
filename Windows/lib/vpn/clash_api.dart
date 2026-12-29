@@ -67,6 +67,7 @@ class CoreProxySnapshot {
     required this.reachable,
     this.connectivity = CoreConnectivityState.offline,
     this.activeTag = '',
+    this.selectNow = '',
     this.activeDelayMs = 0,
     this.bestTag = '',
     this.bestDelayMs = 0,
@@ -85,6 +86,8 @@ class CoreProxySnapshot {
   final bool reachable;
   final CoreConnectivityState connectivity;
   final String activeTag;
+
+  final String selectNow;
   final int activeDelayMs;
   final String bestTag;
   final int bestDelayMs;
@@ -95,9 +98,7 @@ class CoreProxySnapshot {
   final CoreExitIpInfo? exitIpInfo;
 
   bool get hasLiveSelection =>
-      connectivity == CoreConnectivityState.started ||
-      activeDelayMs > 0 ||
-      aliveCount > 0;
+      connectivity == CoreConnectivityState.started && activeDelayMs > 0;
 
   bool get allTestedAndDead =>
       connectivity == CoreConnectivityState.noAvailableProxies ||
@@ -168,6 +169,9 @@ class ActivityMonitorBuffer {
     final String foregroundIdentity =
         ClashApi.processIdentity(foregroundProcess);
     for (final CoreActivitySample sample in samples) {
+      if (sample.id.trim().isEmpty) {
+        continue;
+      }
       final String appLabel = sample.process.isNotEmpty
           ? ClashApi.exactProcessLabel(
               sample.process,
@@ -184,31 +188,28 @@ class ActivityMonitorBuffer {
           (foregroundIdentity.isNotEmpty &&
               processIdentity.isNotEmpty &&
               processIdentity == foregroundIdentity);
-      if (!foregroundMatches ||
-          sampleTotalBytes < _minimumActivityBytesForMonitoring) {
-        continue;
-      }
-
       final String connId = sample.id.trim();
       int deltaDown = sample.downBytes;
       int deltaUp = sample.upBytes;
       bool isNew = true;
-      if (connId.isNotEmpty) {
-        final ({int down, int up})? prev = _watermarks[connId];
-        if (prev != null) {
-          isNew = false;
-          deltaDown =
-              sample.downBytes >= prev.down ? sample.downBytes - prev.down : 0;
-          deltaUp = sample.upBytes >= prev.up ? sample.upBytes - prev.up : 0;
+      final ({int down, int up})? prev = _watermarks[connId];
+      if (prev != null) {
+        isNew = false;
+        deltaDown =
+            sample.downBytes >= prev.down ? sample.downBytes - prev.down : 0;
+        deltaUp = sample.upBytes >= prev.up ? sample.upBytes - prev.up : 0;
+      }
+      _watermarks[connId] = (down: sample.downBytes, up: sample.upBytes);
+      if (_watermarks.length > 600) {
+        final List<String> oldest =
+            _watermarks.keys.take(_watermarks.length - 400).toList();
+        for (final String k in oldest) {
+          _watermarks.remove(k);
         }
-        _watermarks[connId] = (down: sample.downBytes, up: sample.upBytes);
-        if (_watermarks.length > 600) {
-          final List<String> oldest =
-              _watermarks.keys.take(_watermarks.length - 400).toList();
-          for (final String k in oldest) {
-            _watermarks.remove(k);
-          }
-        }
+      }
+      if (!foregroundMatches ||
+          sampleTotalBytes < _minimumActivityBytesForMonitoring) {
+        continue;
       }
 
       final bool allowSite =
@@ -485,10 +486,6 @@ class ClashApi {
             : 0;
     final int activeDelay = activeState > 0 ? activeState : 0;
 
-    final int lowestGroupDelay = proxies.containsKey('lowest')
-        ? classifyDelay(proxies['lowest']!)
-        : 0;
-
     int alive = 0;
     int failed = 0;
     int untested = 0;
@@ -515,7 +512,7 @@ class ClashApi {
     }
 
     final CoreConnectivityState connectivity;
-    if (lowestGroupDelay > 0 || activeDelay > 0 || alive > 0) {
+    if (activeDelay > 0) {
       connectivity = CoreConnectivityState.started;
     } else if (leafTags.isNotEmpty && untested == 0 && failed >= leafTags.length) {
       connectivity = CoreConnectivityState.noAvailableProxies;
@@ -527,23 +524,14 @@ class ClashApi {
     if (activeTag.isNotEmpty && proxies.containsKey(activeTag)) {
       exitIpInfo = extractIpInfo(proxies[activeTag]!);
     }
-    if (exitIpInfo == null && bestTag.isNotEmpty && proxies.containsKey(bestTag)) {
-      exitIpInfo = extractIpInfo(proxies[bestTag]!);
-    }
-    if (exitIpInfo == null && alive > 0) {
-      for (final String tag in leafTags) {
-        final Map<String, dynamic>? info = proxies[tag];
-        if (info != null && classifyDelay(info) > 0) {
-          exitIpInfo = extractIpInfo(info);
-          if (exitIpInfo != null) break;
-        }
-      }
-    }
 
     return CoreProxySnapshot(
       reachable: true,
       connectivity: connectivity,
       activeTag: activeTag,
+      selectNow: proxies.containsKey('select')
+          ? '${proxies['select']!['now'] ?? ''}'
+          : '',
       activeDelayMs: activeDelay,
       bestTag: bestTag,
       bestDelayMs: bestDelay,
@@ -2075,6 +2063,7 @@ class ClashApi {
         matchedRuleHint = 'adult';
       } else if (lower.contains('umbrella-filter-gambling') ||
           lower.contains('filter-gambling') ||
+          lower.contains('category-gambling') ||
           lower.contains('category-betting')) {
         matchedRuleHint = 'gambling';
       } else if (lower.contains('umbrella-filter-custom')) {

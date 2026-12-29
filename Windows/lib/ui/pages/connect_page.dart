@@ -269,7 +269,7 @@ class _ConnectPageState extends State<ConnectPage> {
     if (updates != null && availableUpdate != null && updates.showBanner) {
       _scheduleUpdatePopup(updates, availableUpdate);
     }
-    if (security != null && security.hasThreats) {
+    if (security != null && security.hasBlockingThreats) {
       _scheduleSecurityPopup(security);
     }
     final ToastController toasts = context.read<ToastController>();
@@ -748,20 +748,32 @@ class _ConnectionStatTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
                   Fa.num(label),
+                  maxLines: 1,
+                  softWrap: false,
                   style: Theme.of(context)
                       .textTheme
                       .labelSmall
                       ?.copyWith(color: colors.textSecondary),
+                  ),
                 ),
                 const SizedBox(height: AppMetrics.space1),
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
                   Fa.num(value),
+                  maxLines: 1,
+                  softWrap: false,
                   style: Theme.of(context)
                       .textTheme
                       .titleSmall
                       ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),

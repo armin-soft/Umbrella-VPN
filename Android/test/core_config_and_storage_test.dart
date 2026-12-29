@@ -13,16 +13,16 @@ void main() {
 
   group('AppConfig Android invariants', () {
     test('pins expected package ID, ports, and TUN defaults', () {
-      expect(AppConfig.version, '1.1.0');
-      expect(AppConfig.versionLabel, '1.1.0-beta.1');
-      expect(AppConfig.buildNumber, 20);
+      expect(AppConfig.version, '1.1.1');
+      expect(AppConfig.versionLabel, '1.1.1-beta.1');
+      expect(AppConfig.buildNumber, 21);
       expect(AppConfig.androidPackageId, 'ir.umbrella.vpn');
       expect(AppConfig.tunAdapterHint, 'tun0');
       expect(AppConfig.coreGrpcPort, 17078);
       expect(AppConfig.coreUtilityGrpcPort, 17079);
       expect(AppConfig.coreClashPort, 16756);
       expect(AppConfig.httpPortUmbrella, 12334);
-      expect(AppConfig.defaultMtu, 9000);
+      expect(AppConfig.defaultMtu, 1400);
       expect(
         AppConfig.releasesListApiUrl,
         contains('armin-soft/Umbrella-VPN-Releases'),

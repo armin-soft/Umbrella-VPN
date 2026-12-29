@@ -2100,6 +2100,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> signOut({bool callServer = true}) async {
+    ActivityMonitorBuffer.instance.clear();
     _pollTimer?.cancel();
     _clockTimer?.cancel();
     _heartbeatTimer?.cancel();

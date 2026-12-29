@@ -13,6 +13,25 @@ class CoreRuntime {
 
   static const String cacheSchemaVersion = 'umbrella-android-runtime-v12-tun-only';
 
+  static Future<String> ruleSetContentHash(
+    Map<String, String>? localRuleSetPaths,
+  ) async {
+    final List<MapEntry<String, String>> entries =
+        (localRuleSetPaths ?? const <String, String>{}).entries.toList()
+          ..sort((MapEntry<String, String> a, MapEntry<String, String> b) =>
+              a.key.compareTo(b.key));
+    final List<String> parts = <String>[];
+    for (final MapEntry<String, String> e in entries) {
+      try {
+        final List<int> bytes = await File(e.value).readAsBytes();
+        parts.add('${e.key.trim().toLowerCase()}=${sha256.convert(bytes)}');
+      } catch (_) {
+        parts.add('${e.key.trim().toLowerCase()}=missing');
+      }
+    }
+    return sha256.convert(utf8.encode(parts.join('|'))).toString();
+  }
+
   static String runtimeCacheKey({
     required List<String> preparedLinks,
     required Map<String, dynamic> fullSettings,
@@ -21,6 +40,8 @@ class CoreRuntime {
     bool hasHttpsFilter = false,
     bool httpsFilterBroadMode = false,
     Map<String, String>? localRuleSetPaths,
+    String coreVersion = '',
+    String ruleSetContentHash = '',
   }) {
     final Map<String, dynamic> strippedSettings =
         Map<String, dynamic>.of(fullSettings)
@@ -42,6 +63,8 @@ class CoreRuntime {
       'links': preparedLinks,
       'settings': _canonicalize(strippedSettings),
       'local': localKeys,
+      'coreVersion': coreVersion,
+      'ruleSetHash': ruleSetContentHash,
     });
     return sha256.convert(utf8.encode(payload)).toString();
   }
@@ -245,6 +268,7 @@ class CoreRuntime {
     int? clashApiPort,
     int stickyMinutes = 15,
     bool useCache = true,
+    String coreVersion = '',
     @visibleForTesting bool? forceAndroidPlatform,
   }) async {
     final String sep = Platform.pathSeparator;
@@ -261,7 +285,8 @@ class CoreRuntime {
       final File parsedFile = File('$runDir${sep}parsed.json');
       final File cacheStampFile = File('$runDir${sep}parsed.cache.sha256');
       final String cacheKey = sha256
-          .convert(utf8.encode('$cacheSchemaVersion|android|${rawLinks.trim()}'))
+          .convert(utf8.encode(
+              '$cacheSchemaVersion|android|core=$coreVersion|${rawLinks.trim()}'))
           .toString();
 
       if (useCache &&

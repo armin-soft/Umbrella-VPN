@@ -2321,7 +2321,6 @@ class AppSettings {
   const AppSettings({
     this.theme = ThemePreference.system,
     this.autoConnect = false,
-    this.killSwitch = false,
     this.freeCorePorts = true,
     this.startWithWindows = false,
     this.minimizeToTray = true,
@@ -2333,7 +2332,8 @@ class AppSettings {
     this.autoFailover = true,
     this.stickyMinutes = 30,
     this.tunStack = TunStack.auto,
-    this.mtu = 9000,
+    this.mtu = AppConfig.defaultMtu,
+    this.mtuExplicit = false,
     this.blockIpv6 = true,
     this.ipv6RouteMode = Ipv6RouteMode.ipv4Only,
     this.strictRoute = true,
@@ -2343,7 +2343,6 @@ class AppSettings {
     this.allowConnectionFromLan = false,
     this.lanSharingPort = LanSharing.defaultLanPort,
     this.lanSharingPassword = '',
-    this.dnsOverTunnel = true,
     this.remoteDns = NetworkDns.defaultRemote,
     this.directDns = NetworkDns.defaultDirect,
     this.remoteDnsStrategy = DnsDomainStrategy.asIs,
@@ -2378,7 +2377,6 @@ class AppSettings {
 
   final ThemePreference theme;
   final bool autoConnect;
-  final bool killSwitch;
 
   final bool freeCorePorts;
   final bool startWithWindows;
@@ -2392,6 +2390,7 @@ class AppSettings {
   final int stickyMinutes;
   final TunStack tunStack;
   final int mtu;
+  final bool mtuExplicit;
   final bool blockIpv6;
   final Ipv6RouteMode ipv6RouteMode;
   final bool strictRoute;
@@ -2401,7 +2400,6 @@ class AppSettings {
   final bool allowConnectionFromLan;
   final int lanSharingPort;
   final String lanSharingPassword;
-  final bool dnsOverTunnel;
   final String remoteDns;
   final String directDns;
   final DnsDomainStrategy remoteDnsStrategy;
@@ -2438,7 +2436,6 @@ class AppSettings {
   AppSettings copyWith({
     ThemePreference? theme,
     bool? autoConnect,
-    bool? killSwitch,
     bool? freeCorePorts,
     bool? startWithWindows,
     bool? startOnBoot,
@@ -2452,6 +2449,7 @@ class AppSettings {
     int? stickyMinutes,
     TunStack? tunStack,
     int? mtu,
+    bool? mtuExplicit,
     bool? blockIpv6,
     Ipv6RouteMode? ipv6RouteMode,
     bool? strictRoute,
@@ -2461,7 +2459,6 @@ class AppSettings {
     bool? allowConnectionFromLan,
     int? lanSharingPort,
     String? lanSharingPassword,
-    bool? dnsOverTunnel,
     String? remoteDns,
     String? directDns,
     DnsDomainStrategy? remoteDnsStrategy,
@@ -2503,7 +2500,6 @@ class AppSettings {
     return AppSettings(
       theme: theme ?? this.theme,
       autoConnect: autoConnect ?? this.autoConnect,
-      killSwitch: killSwitch ?? this.killSwitch,
       freeCorePorts: freeCorePorts ?? this.freeCorePorts,
       startWithWindows: startOnBoot ?? startWithWindows ?? this.startWithWindows,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
@@ -2516,6 +2512,7 @@ class AppSettings {
       stickyMinutes: stickyMinutes ?? this.stickyMinutes,
       tunStack: tunStack ?? this.tunStack,
       mtu: mtu ?? this.mtu,
+      mtuExplicit: mtuExplicit ?? (mtu != null ? true : this.mtuExplicit),
       blockIpv6: nextBlockIpv6,
       ipv6RouteMode: nextIpv6Mode,
       strictRoute: strictRoute ?? this.strictRoute,
@@ -2526,7 +2523,6 @@ class AppSettings {
           allowConnectionFromLan ?? this.allowConnectionFromLan,
       lanSharingPort: lanSharingPort ?? this.lanSharingPort,
       lanSharingPassword: lanSharingPassword ?? this.lanSharingPassword,
-      dnsOverTunnel: dnsOverTunnel ?? this.dnsOverTunnel,
       remoteDns: remoteDns ?? this.remoteDns,
       directDns: directDns ?? this.directDns,
       remoteDnsStrategy: remoteDnsStrategy ?? this.remoteDnsStrategy,
@@ -2572,6 +2568,18 @@ class AppSettings {
 
   bool get tunMode => true;
 
+  static const int legacyDefaultMtu = 9000;
+
+  static int _migratedMtu(Map<String, dynamic> json) {
+    final int stored =
+        JsonX.integer(json['mtu'], AppConfig.defaultMtu).clamp(1280, 9000);
+    if (stored == legacyDefaultMtu &&
+        !JsonX.boolean(json['mtuExplicit'])) {
+      return AppConfig.defaultMtu;
+    }
+    return stored;
+  }
+
   static String normalizeHttpsAdFilterMode(String raw) =>
       raw.trim().toLowerCase() == 'broad' ? 'broad' : 'smart';
 
@@ -2579,7 +2587,6 @@ class AppSettings {
         'theme': theme.name,
         'themeDefaultVersion': 2,
         'autoConnect': autoConnect,
-        'killSwitch': killSwitch,
         'freeCorePorts': freeCorePorts,
         'tunMode': true,
         'connectionModeVersion': currentTunnelOnlyVersion,
@@ -2594,6 +2601,7 @@ class AppSettings {
         'stickyMinutes': stickyMinutes,
         'tunStack': tunStack.name,
         'mtu': mtu,
+        'mtuExplicit': mtuExplicit,
         'blockIpv6': blockIpv6,
         'ipv6RouteMode': ipv6RouteMode.name,
         'strictRoute': strictRoute,
@@ -2603,7 +2611,6 @@ class AppSettings {
         'allowConnectionFromLan': allowConnectionFromLan,
         'lanSharingPort': lanSharingPort,
         'lanSharingPassword': lanSharingPassword,
-        'dnsOverTunnel': dnsOverTunnel,
         'remoteDns': remoteDns,
         'directDns': directDns,
         'remoteDnsStrategy': remoteDnsStrategy.name,
@@ -2682,7 +2689,6 @@ class AppSettings {
       autoConnect: json['autoConnectPreferenceVersion'] ==
               currentAutoConnectPreferenceVersion &&
           JsonX.boolean(json['autoConnect']),
-      killSwitch: JsonX.boolean(json['killSwitch'], fallback: false),
       freeCorePorts: JsonX.boolean(json['freeCorePorts'], fallback: true),
       startWithWindows: JsonX.boolean(json['startWithWindows']),
       minimizeToTray: JsonX.boolean(json['minimizeToTray'], fallback: true),
@@ -2698,7 +2704,8 @@ class AppSettings {
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
-      mtu: JsonX.integer(json['mtu'], 9000).clamp(1280, 9000),
+      mtu: _migratedMtu(json),
+      mtuExplicit: JsonX.boolean(json['mtuExplicit']),
       blockIpv6: parsedIpv6Mode == Ipv6RouteMode.ipv4Only,
       ipv6RouteMode: parsedIpv6Mode,
       strictRoute: JsonX.boolean(json['strictRoute'], fallback: true),
@@ -2708,7 +2715,6 @@ class AppSettings {
       allowConnectionFromLan: JsonX.boolean(json['allowConnectionFromLan']),
       lanSharingPort: validLanPort,
       lanSharingPassword: validSecret,
-      dnsOverTunnel: JsonX.boolean(json['dnsOverTunnel'], fallback: true),
       remoteDns: json['coreDefaultsVersion'] != currentCoreDefaultsVersion &&
               const <String>{
                 '1.1.1.1',

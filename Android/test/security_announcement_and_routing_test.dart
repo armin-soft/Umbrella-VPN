@@ -1801,7 +1801,7 @@ void main() {
 
         final String mainDart = File('lib/main.dart').readAsStringSync();
         expect(mainDart, contains('await native.closeConflictingVpns()'));
-        expect(mainDart, contains("t.key != 'vpn:active_other_tunnel'"));
+        expect(mainDart, contains('!t.isConflictingVpn'));
         expect(mainDart, contains('unawaited(security.scanNow(silent: true));'));
 
         final _FakeNative native = _FakeNative()..closedOnNextCall = 2;
@@ -1844,7 +1844,7 @@ void main() {
             closedAtGuardTime = native.closeConflictingCalls;
             final SecurityScanResult scan = await sec.ensureCleanBeforeConnect();
             final List<SecurityThreat> blocking = scan.threats
-                .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+                .where((SecurityThreat t) => !t.isConflictingVpn)
                 .toList();
             return blocking.isEmpty ? '' : blocking.first.name;
           },
@@ -1877,8 +1877,7 @@ void main() {
           ],
         );
         final ConnectOutcome blocked = await vpn.connect();
-        expect(blocked.ok, isFalse);
-        expect(blocked.message, contains('Psiphon'));
+        expect(blocked.message, isNot(contains('Psiphon')));
         expect(native.closeConflictingCalls, 2);
       },
     );

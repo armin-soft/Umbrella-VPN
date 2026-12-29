@@ -205,7 +205,16 @@ void main() {
       buffer.recordConnections(samples, foregroundProcess: 'telegram.exe');
       expect(buffer.snapshotPayload(), isEmpty);
       buffer.recordConnections(
-        samples,
+        <CoreActivitySample>[
+          CoreActivitySample(
+            id: samples.single.id,
+            host: samples.single.host,
+            process: samples.single.process,
+            destinationPort: samples.single.destinationPort,
+            downBytes: samples.single.downBytes + 8192,
+            upBytes: samples.single.upBytes + 512,
+          ),
+        ],
         foregroundProcess:
             r'C:\Program Files\Google\Chrome\Application\chrome.exe',
       );

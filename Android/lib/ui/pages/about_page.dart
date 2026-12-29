@@ -30,6 +30,22 @@ class AboutPage extends StatelessWidget {
             icon: Icons.info_rounded,
           ),
           const SizedBox(height: AppMetrics.space4),
+          GlassCard(
+            padding: AppMetrics.responsiveCardPadding(context),
+            radius: AppMetrics.radiusXl,
+            child: Text(
+              Fa.num(
+                'شفافیت پایش فعالیت: برای گزارش فعالیت، فقط برنامه یا سایتی که در پیش زمینه دستگاه باز است ثبت می شود'
+                ' و این کار نیازمند دسترسی «دسترسی به آمار استفاده» (Usage Access) است؛ بدون آن هیچ فعالیتی ثبت نمی شود. '
+                'ترافیک پس زمینه به شما نسبت داده نمی شود و با خروج از حساب، داده های ثبت شده پاک می شوند.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                    height: 1.6,
+                  ),
+            ),
+          ),
+          const SizedBox(height: AppMetrics.space4),
 
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {

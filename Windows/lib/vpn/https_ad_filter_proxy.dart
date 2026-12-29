@@ -596,6 +596,17 @@ ad-slot-renderer {
 }
 
 class HttpsAdFilterProxy {
+  static const int maxInspectableBodyBytes = 16 * 1024 * 1024;
+
+  static bool isUtf8Charset(String? contentType) {
+    if (contentType == null) return true;
+    final RegExpMatch? m = RegExp(r'charset\s*=\s*"?([^";\s]+)"?')
+        .firstMatch(contentType.toLowerCase());
+    if (m == null) return true;
+    final String cs = m.group(1)!.trim();
+    return cs == 'utf-8' || cs == 'utf8' || cs == 'us-ascii' || cs == 'ascii';
+  }
+
   HttpsAdFilterProxy({
     required this.caManager,
     this.broadMode = false,
@@ -1055,7 +1066,7 @@ class HttpsAdFilterProxy {
         ).timeout(const Duration(seconds: 10));
         _ignoreSocketDone(tlsClient);
       } catch (_) {
-        if (broadMode && _autoPinBypassHosts.add(host)) {
+        if (_autoPinBypassHosts.add(host)) {
           onLog?.call(
             'دامنه $host گواهی پین شده داشت و خودکار در فهرست عبور مستقیم قرار گرفت.',
           );
@@ -1108,7 +1119,7 @@ class HttpsAdFilterProxy {
             .readHeaders(maxBytes: 65536)
             .timeout(const Duration(seconds: 30), onTimeout: () => null);
         if (reqHead == null) {
-          if (!handledAnyHttp && broadMode) {
+          if (!handledAnyHttp) {
             _autoPinBypassHosts.add(host);
           }
           break;
@@ -1300,8 +1311,12 @@ class HttpsAdFilterProxy {
                 target.contains('/watch') ||
                 target.contains('/playlist'));
 
-        final bool shouldInspectBody =
-            supportedEncoding && (isHtml || isYouTubeJson);
+        final int? declaredLength =
+            int.tryParse(resHead.firstHeader('content-length') ?? '');
+        final bool shouldInspectBody = supportedEncoding &&
+            (isHtml || isYouTubeJson) &&
+            (declaredLength == null ||
+                declaredLength <= maxInspectableBodyBytes);
 
         if (!shouldInspectBody) {
           tlsClient.add(resHead.rawHeaderBytes);
@@ -1317,11 +1332,10 @@ class HttpsAdFilterProxy {
           continue;
         }
 
-        final ({Uint8List bytes, bool complete, bool wasChunked, bool readToEof})
-            buffered = await _readBufferedBody(
+        final buffered = await _readBufferedBody(
           upstreamReader!,
           resHead,
-          maxBytes: 16 * 1024 * 1024,
+          maxBytes: maxInspectableBodyBytes,
         );
         if (!buffered.complete) {
           if (buffered.wasChunked) {
@@ -1344,7 +1358,27 @@ class HttpsAdFilterProxy {
           if (buffered.bytes.isNotEmpty) {
             tlsClient.add(buffered.bytes);
           }
+          if (buffered.pendingBytes.isNotEmpty) {
+            tlsClient.add(buffered.pendingBytes);
+          }
+          if (buffered.wasChunked && buffered.overflowChunkSize > 0) {
+            await upstreamReader!
+                .forwardChunkRemainder(buffered.overflowChunkSize, tlsClient);
+          } else if (buffered.remainingLength > 0) {
+            await upstreamReader!
+                .forwardExact(buffered.remainingLength, tlsClient);
+          } else if (buffered.readToEof) {
+            await for (final Uint8List chunk
+                in upstreamReader!.remainingStream()) {
+              tlsClient.add(chunk);
+            }
+          }
           await tlsClient.flush().catchError((_) {});
+          if (buffered.remainingLength > 0 &&
+              !_wantsConnectionClose(resHead) &&
+              !_wantsConnectionClose(reqHead)) {
+            continue;
+          }
           break;
         }
 
@@ -1403,6 +1437,9 @@ class HttpsAdFilterProxy {
     required bool isYouTubeJson,
     required _ParsedHttpHead resHead,
   }) {
+    if (!isUtf8Charset(resHead.firstHeader('content-type'))) {
+      return null;
+    }
     try {
       List<int> decodedBytes;
       if (contentEncoding == 'gzip' || contentEncoding == 'x-gzip') {
@@ -1460,6 +1497,11 @@ class HttpsAdFilterProxy {
       if (lk == 'content-length' ||
           lk == 'transfer-encoding' ||
           lk == 'content-encoding') {
+        continue;
+      }
+      if (lk == 'content-type') {
+        final String base = h.value.split(';').first.trim();
+        sb.write('Content-Type: $base; charset=utf-8\r\n');
         continue;
       }
       if (lk == 'content-security-policy' && cspNonce != null) {
@@ -1756,7 +1798,7 @@ class HttpsAdFilterProxy {
   ) async {
     final String te = (head.firstHeader('transfer-encoding') ?? '').toLowerCase();
     if (te.contains('chunked')) {
-      final ({Uint8List bytes, bool complete}) r =
+      final ({Uint8List bytes, bool complete, int overflowChunkSize}) r =
           await reader.readChunked(maxBytes: 2 * 1024 * 1024);
       return r.complete ? r.bytes : null;
     }
@@ -1806,21 +1848,32 @@ class HttpsAdFilterProxy {
     }
   }
 
-  Future<({Uint8List bytes, bool complete, bool wasChunked, bool readToEof})>
-      _readBufferedBody(
+  Future<
+      ({
+        Uint8List bytes,
+        bool complete,
+        bool wasChunked,
+        bool readToEof,
+        int overflowChunkSize,
+        int remainingLength,
+        Uint8List pendingBytes,
+      })> _readBufferedBody(
     _HttpStreamReader reader,
     _ParsedHttpHead head, {
     required int maxBytes,
   }) async {
     final String te = (head.firstHeader('transfer-encoding') ?? '').toLowerCase();
     if (te.contains('chunked')) {
-      final ({Uint8List bytes, bool complete}) r =
+      final ({Uint8List bytes, bool complete, int overflowChunkSize}) r =
           await reader.readChunked(maxBytes: maxBytes);
       return (
         bytes: r.bytes,
         complete: r.complete,
         wasChunked: true,
         readToEof: false,
+        overflowChunkSize: r.overflowChunkSize,
+        remainingLength: 0,
+        pendingBytes: Uint8List(0),
       );
     }
     final int? len = int.tryParse(head.firstHeader('content-length') ?? '');
@@ -1831,6 +1884,9 @@ class HttpsAdFilterProxy {
           complete: true,
           wasChunked: false,
           readToEof: false,
+          overflowChunkSize: 0,
+          remainingLength: 0,
+          pendingBytes: Uint8List(0),
         );
       }
       if (len > maxBytes) {
@@ -1839,6 +1895,9 @@ class HttpsAdFilterProxy {
           complete: false,
           wasChunked: false,
           readToEof: false,
+          overflowChunkSize: 0,
+          remainingLength: len,
+          pendingBytes: Uint8List(0),
         );
       }
       final Uint8List data = await reader.readExact(len);
@@ -1847,6 +1906,9 @@ class HttpsAdFilterProxy {
         complete: data.length == len,
         wasChunked: false,
         readToEof: false,
+        overflowChunkSize: 0,
+        remainingLength: len - data.length,
+        pendingBytes: Uint8List(0),
       );
     }
     final BytesBuilder bb = BytesBuilder(copy: false);
@@ -1857,6 +1919,9 @@ class HttpsAdFilterProxy {
           complete: false,
           wasChunked: false,
           readToEof: true,
+          overflowChunkSize: 0,
+          remainingLength: 0,
+          pendingBytes: chunk,
         );
       }
       bb.add(chunk);
@@ -1866,6 +1931,9 @@ class HttpsAdFilterProxy {
       complete: true,
       wasChunked: false,
       readToEof: true,
+      overflowChunkSize: 0,
+      remainingLength: 0,
+      pendingBytes: Uint8List(0),
     );
   }
 
@@ -2033,33 +2101,38 @@ class _HttpStreamReader {
     }
   }
 
-  Future<({Uint8List bytes, bool complete})> readChunked({
+  Future<({Uint8List bytes, bool complete, int overflowChunkSize})>
+      readChunked({
     required int maxBytes,
   }) async {
     final BytesBuilder out = BytesBuilder(copy: false);
     while (true) {
       final String? sizeLine = await _readLineCrlf();
       if (sizeLine == null) {
-        return (bytes: out.takeBytes(), complete: false);
+        return (bytes: out.takeBytes(), complete: false, overflowChunkSize: 0);
       }
       final String hexPart = sizeLine.split(';').first.trim();
       final int? chunkSize = int.tryParse(hexPart, radix: 16);
       if (chunkSize == null || chunkSize < 0) {
-        return (bytes: out.takeBytes(), complete: false);
+        return (bytes: out.takeBytes(), complete: false, overflowChunkSize: 0);
       }
       if (chunkSize == 0) {
         while (true) {
           final String? tr = await _readLineCrlf();
           if (tr == null || tr.isEmpty) break;
         }
-        return (bytes: out.takeBytes(), complete: true);
+        return (bytes: out.takeBytes(), complete: true, overflowChunkSize: 0);
       }
       if (out.length + chunkSize > maxBytes) {
-        return (bytes: out.takeBytes(), complete: false);
+        return (
+          bytes: out.takeBytes(),
+          complete: false,
+          overflowChunkSize: chunkSize,
+        );
       }
       final Uint8List data = await readExact(chunkSize);
       if (data.length != chunkSize) {
-        return (bytes: out.takeBytes(), complete: false);
+        return (bytes: out.takeBytes(), complete: false, overflowChunkSize: 0);
       }
       out.add(data);
       await _readLineCrlf();
@@ -2079,6 +2152,12 @@ class _HttpStreamReader {
         remaining -= take;
       }
     }
+  }
+
+  Future<void> forwardChunkRemainder(int chunkSize, IOSink sink) async {
+    await forwardExact(chunkSize, sink);
+    await _readLineCrlf();
+    await forwardRawChunked(sink);
   }
 
   Future<void> forwardRawChunked(IOSink sink) async {

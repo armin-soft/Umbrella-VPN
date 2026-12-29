@@ -175,6 +175,20 @@ class UmbrellaCore {
     bool matchesSuffix(String suffix) =>
         probe == suffix || probe.endsWith('.$suffix');
 
+    if (!filter.globalEnabled) {
+      for (final String rawTarget in filter.bypassDomains) {
+        final String? target = FilterSettings.normalizeBypassTarget(rawTarget);
+        if (target != null &&
+            !FilterSettings.isIpOrCidr(target) &&
+            matchesSuffix(target)) {
+          return null;
+        }
+      }
+      if (filter.bypassIran && probe.endsWith('.ir')) {
+        return null;
+      }
+    }
+
     for (final String custom in filter.normalizedCustomDomains) {
       if (matchesSuffix(custom)) {
         return 'custom';
@@ -910,7 +924,6 @@ class UmbrellaCore {
         'app-analytics-services',
         'doubleverify',
         'adsafeprotected',
-        'adserver',
         'popads',
         'propellerads',
         'adsterra',
@@ -928,6 +941,7 @@ class UmbrellaCore {
         r'^(?:[a-z0-9-]+\.)*adtrafficquality\.google$',
         r'^(?:[a-z0-9-]+\.)*(?:doubleclick\.net|googlesyndication\.com|googleadservices\.com)$',
         r'^(?:[a-z0-9-]+\.)*(?:yektanet|tapsell|sabavision|adivery|raykaad|adnegah)\.(?:com|ir|net|org)$',
+        r'(?:^|\.)adserver[0-9]*\.[a-z0-9-]+(?:\.[a-z]{2,})?$',
       ],
     ),
   };
@@ -998,7 +1012,8 @@ class UmbrellaCore {
         startOrder: 0,
         includeRemoteRuleSets: includeFilterRuleSets,
       );
-      combinedRules.addAll(filterRules);
+      final List<Map<String, dynamic>> bypassRules =
+          <Map<String, dynamic>>[];
       if (contentFilter != null && contentFilter.bypassDomains.isNotEmpty) {
         final List<String> directDomains = <String>[];
         final List<String> directCidrs = <String>[];
@@ -1016,8 +1031,8 @@ class UmbrellaCore {
           }
         }
         if (directDomains.isNotEmpty) {
-          combinedRules.add(<String, dynamic>{
-            'list_order': combinedRules.length,
+          bypassRules.add(<String, dynamic>{
+            'list_order': 0,
             'enabled': true,
             'name': 'umbrella-bypass-user',
             'outbound': 'direct',
@@ -1025,8 +1040,8 @@ class UmbrellaCore {
           });
         }
         if (directCidrs.isNotEmpty) {
-          combinedRules.add(<String, dynamic>{
-            'list_order': combinedRules.length,
+          bypassRules.add(<String, dynamic>{
+            'list_order': 0,
             'enabled': true,
             'name': 'umbrella-bypass-user-ip',
             'outbound': 'direct',
@@ -1035,15 +1050,15 @@ class UmbrellaCore {
         }
       }
       if (contentFilter?.bypassIran ?? false) {
-        combinedRules.add(<String, dynamic>{
-          'list_order': combinedRules.length, 'enabled': true,
+        bypassRules.add(<String, dynamic>{
+          'list_order': 0, 'enabled': true,
           'name': 'umbrella-bypass-iran', 'outbound': 'direct',
           'domain_suffix': <String>['.ir'],
         });
         if (includeFilterRuleSets) {
           for (final String url in regionalRuleSetUrls('ir')) {
-            combinedRules.add(<String, dynamic>{
-              'list_order': combinedRules.length, 'enabled': true,
+            bypassRules.add(<String, dynamic>{
+              'list_order': 0, 'enabled': true,
               'name': 'umbrella-bypass-iran-set', 'outbound': 'direct',
               'rule_set': <String>[url],
             });
@@ -1051,6 +1066,15 @@ class UmbrellaCore {
         }
       }
 
+      if (contentFilter?.globalEnabled ?? false) {
+        combinedRules
+          ..addAll(filterRules)
+          ..addAll(bypassRules);
+      } else {
+        combinedRules
+          ..addAll(bypassRules)
+          ..addAll(filterRules);
+      }
       if (!isolatedProbe && includeFilterRuleSets) {
         combinedRules.add(<String, dynamic>{
           'list_order': combinedRules.length,
@@ -1070,6 +1094,9 @@ class UmbrellaCore {
         }
       }
 
+    }
+    for (int i = 0; i < combinedRules.length; i++) {
+      combinedRules[i]['list_order'] = i;
     }
     final int validLanPort = networkSettings != null &&
             LanSharing.isValidPort(
@@ -1120,7 +1147,7 @@ class UmbrellaCore {
               networkSettings.tunStack == TunStack.auto
           ? 'sing15'
           : networkSettings.tunStack.name,
-      'mtu': (networkSettings?.mtu ?? 9000).clamp(1280, 9000),
+      'mtu': (networkSettings?.mtu ?? AppConfig.defaultMtu).clamp(1280, 9000),
       'strict-route': networkSettings?.strictRoute ?? true,
       'auto-redirect': true,
       'router-mode': false,

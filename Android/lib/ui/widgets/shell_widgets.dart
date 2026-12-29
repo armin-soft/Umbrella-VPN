@@ -213,6 +213,7 @@ class TitleBar extends StatelessWidget {
         current == null ? colors.primary : VpnVisuals.color(context, current);
     final Size viewport = MediaQuery.sizeOf(context);
     final bool tightWidth = viewport.width < 380;
+    final bool compactHeader = viewport.width < 520;
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
 
     return Container(
@@ -229,8 +230,8 @@ class TitleBar extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Flexible(
-                flex: 4,
+              Expanded(
+                flex: 3,
                 child: Padding(
                   padding: EdgeInsetsDirectional.only(
                     start: tightWidth ? AppMetrics.space3 : AppMetrics.space4,
@@ -262,7 +263,9 @@ class TitleBar extends StatelessWidget {
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
                         child: Text(
-                          Fa.num(AppConfig.appName),
+                          Fa.num(compactHeader
+                              ? AppConfig.shortName
+                              : AppConfig.appName),
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
@@ -277,8 +280,8 @@ class TitleBar extends StatelessWidget {
                   ),
                 ),
               ),
-              Expanded(
-                flex: 3,
+              Flexible(
+                flex: 2,
                 child: Center(
                   child: current == null
                       ? const SizedBox.shrink()
@@ -321,8 +324,11 @@ class TitleBar extends StatelessWidget {
                                 Flexible(
                                   child: Text(
                                     Fa.num(current == VpnStatus.connected
-                                        ? OccasionService.instance
-                                            .connectedTitleBar(current.label)
+                                        ? (compactHeader
+                                            ? 'متصل'
+                                            : OccasionService.instance
+                                                .connectedTitleBar(
+                                                    current.label))
                                         : current.label),
                                     maxLines: 1,
                                     softWrap: false,

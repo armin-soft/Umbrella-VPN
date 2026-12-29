@@ -71,7 +71,7 @@ class SecurityStatusBadge extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final UmbrellaColors colors = context.colors;
-    final bool danger = security.hasThreats;
+    final bool danger = security.hasBlockingThreats;
     final bool scanning = security.scanning && !security.hasCompletedInitialScan;
     final Color fg = danger
         ? colors.danger

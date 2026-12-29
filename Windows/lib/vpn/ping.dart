@@ -4,35 +4,60 @@ import 'dart:math' as math;
 import '../models/models.dart';
 import '../platform/native.dart';
 
+enum PingKind { tcp, tunnel }
+
 class PingService {
-  PingService(this._native);
+  PingService(this._native, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now;
 
   final NativeBridge _native;
-  final Map<String, List<int>> _history = <String, List<int>>{};
+  final DateTime Function() _clock;
+  final Map<String, List<int>> _tcpHistory = <String, List<int>>{};
+  final Map<String, List<int>> _tunnelHistory = <String, List<int>>{};
 
   static const int minRealMs = 4;
 
+  static const Duration pingTtl = Duration(minutes: 10);
+
   static bool plausible(int ms) => ms >= minRealMs;
 
-  Future<VpnNode> measure(VpnNode node, {int attempts = 2}) async {
+  static int medianOf(List<int> samples) {
+    if (samples.isEmpty) return 0;
+    final List<int> sorted = List<int>.of(samples)..sort();
+    final int mid = sorted.length ~/ 2;
+    if (sorted.length.isOdd) return sorted[mid];
+    return ((sorted[mid - 1] + sorted[mid]) / 2).round();
+  }
+
+  static int? freshPingMs(
+    VpnNode node, {
+    DateTime? now,
+    Duration ttl = pingTtl,
+  }) {
+    if (!plausible(node.pingMs)) return null;
+    final DateTime? at = node.checkedAt;
+    if (at == null) return null;
+    if ((now ?? DateTime.now()).difference(at) > ttl) return null;
+    return node.pingMs;
+  }
+
+  Map<String, List<int>> _historyFor(PingKind kind) =>
+      kind == PingKind.tcp ? _tcpHistory : _tunnelHistory;
+
+  List<int> historyFor(String nodeId, PingKind kind) =>
+      List<int>.unmodifiable(_historyFor(kind)[nodeId] ?? const <int>[]);
+
+  Future<VpnNode> measure(VpnNode node, {int attempts = 3}) async {
     final List<int> samples = <int>[];
-    int icmpBest = -1;
-    int tcpBest = -1;
 
     for (int attempt = 0; attempt < attempts; attempt++) {
       final int tcp = await _native.tcpPing(node.host, node.port, timeoutMs: 1200);
       final int icmp = tcp >= 0 ? -1 : await _native.ping(node.host, timeoutMs: 1200);
-      if (icmp >= 0) {
-        icmpBest = icmpBest < 0 ? icmp : math.min(icmpBest, icmp);
+      final int sample = _sample(icmp, tcp);
+      if (sample > 0) {
+        samples.add(sample);
       }
-      if (tcp >= 0) {
-        tcpBest = tcpBest < 0 ? tcp : math.min(tcpBest, tcp);
-      }
-      final int best = _best(icmp, tcp);
-      if (best > 0) {
-        samples.add(best);
-      }
-      if (attempt == 0) {
+      if (attempt + 1 < attempts) {
         await Future<void>.delayed(const Duration(milliseconds: 120));
       }
     }
@@ -42,27 +67,34 @@ class PingService {
         pingMs: 0,
         jitterMs: 0,
         stability: 0,
-        checkedAt: DateTime.now(),
+        checkedAt: _clock(),
       );
     }
 
-    return _derive(node, samples.reduce(math.min));
+    final List<int> history = _historyFor(PingKind.tcp)
+        .putIfAbsent(node.id, () => <int>[]);
+    history.add(medianOf(samples));
+    if (history.length > 6) {
+      history.removeAt(0);
+    }
+    return _derive(node, history);
   }
 
   VpnNode withTunnelDelay(VpnNode node, int delayMs) {
-    if (delayMs <= 0) {
+    if (!plausible(delayMs)) {
       return node;
     }
-    final List<int> history = _history.putIfAbsent(node.id, () => <int>[]);
+    final List<int> history = _historyFor(PingKind.tunnel)
+        .putIfAbsent(node.id, () => <int>[]);
     history.add(delayMs);
     if (history.length > 6) {
       history.removeAt(0);
     }
-    return _derive(node, history.reduce(math.min));
+    return _derive(node, history);
   }
 
-  VpnNode _derive(VpnNode node, int bestPing) {
-    final List<int> history = _history[node.id] ?? <int>[bestPing];
+  VpnNode _derive(VpnNode node, List<int> history) {
+    final int ping = medianOf(history);
     final double average =
         history.reduce((int a, int b) => a + b) / history.length;
     final double variance = history.length < 2
@@ -74,29 +106,26 @@ class PingService {
     final int jitter = math.sqrt(variance).round();
 
     final double stability = (1 -
-            ((jitter / math.max(bestPing, 40)).clamp(0.0, 0.65)) -
-            ((bestPing / 900).clamp(0.0, 0.3)))
+            ((jitter / math.max(ping, 40)).clamp(0.0, 0.65)) -
+            ((ping / 900).clamp(0.0, 0.3)))
         .clamp(0.0, 1.0);
 
     return node.copyWith(
-      pingMs: bestPing,
+      pingMs: ping,
       jitterMs: jitter,
       stability: stability,
-      checkedAt: DateTime.now(),
+      checkedAt: _clock(),
     );
   }
 
-  int _best(int icmp, int tcp) {
+  int _sample(int icmp, int tcp) {
     final int icmpSafe = plausible(icmp) ? icmp : -1;
     final int tcpSafe = plausible(tcp) ? tcp : -1;
-    if (icmpSafe >= 0 && tcpSafe >= 0) {
-      return math.min(icmpSafe, tcpSafe);
+    if (tcpSafe >= 0) {
+      return tcpSafe;
     }
     if (icmpSafe >= 0) {
       return icmpSafe;
-    }
-    if (tcpSafe >= 0) {
-      return tcpSafe;
     }
     return -1;
   }
@@ -133,5 +162,8 @@ class PingService {
     return result;
   }
 
-  void forget(String nodeId) => _history.remove(nodeId);
+  void forget(String nodeId) {
+    _tcpHistory.remove(nodeId);
+    _tunnelHistory.remove(nodeId);
+  }
 }

@@ -72,7 +72,9 @@ class SecurityScannerController extends ChangeNotifier {
         ? _lastResult.scannedAtMs
         : (_lastScannedAt?.millisecondsSinceEpoch ?? 0);
     return <String, dynamic>{
-      'security_status': _lastResult.hasThreats ? 'warning' : 'safe',
+      'security_status': degraded
+          ? 'degraded'
+          : (_lastResult.hasThreats ? 'warning' : 'safe'),
       if (scannedAt > 0) 'scanned_at_ms': scannedAt,
       'scanned_files': _lastResult.scannedFiles,
       'scanned_apps': _lastResult.scannedApps,
@@ -88,17 +90,32 @@ class SecurityScannerController extends ChangeNotifier {
   List<NeutralizedSecurityEvent> get neutralizedEvents =>
       List<NeutralizedSecurityEvent>.unmodifiable(_neutralizedEvents);
   bool get hasThreats => _lastResult.hasThreats;
-  bool get isClean => !_lastResult.hasThreats;
+
+  List<SecurityThreat> get blockingThreats => _lastResult.threats
+      .where((SecurityThreat t) => !t.isConflictingVpn)
+      .toList(growable: false);
+  bool get hasBlockingThreats => blockingThreats.isNotEmpty;
+  bool get onlyConflictingVpns =>
+      hasThreats && !hasBlockingThreats;
+
+  bool get degraded => !_native.available;
+  bool get isClean => !degraded && !_lastResult.hasThreats;
   bool get hasCompletedInitialScan => _hasCompletedInitialScan;
   DateTime? get lastScannedAt => _lastScannedAt;
   String get lastMessage => _lastMessage;
 
   String get shortBadgeLabel {
+    if (degraded) {
+      return 'سپر امنیتی در دسترس نیست';
+    }
     if (_scanning && !_hasCompletedInitialScan) {
       return 'در حال پایش امنیتی';
     }
-    if (hasThreats) {
-      return 'هشدار امنیتی (${Fa.num(threats.length)})';
+    if (hasBlockingThreats) {
+      return 'هشدار امنیتی (${Fa.num(blockingThreats.length)})';
+    }
+    if (onlyConflictingVpns) {
+      return 'فیلترشکن دیگری شناسایی شد';
     }
     return 'دستگاه ایمن است';
   }
@@ -385,8 +402,11 @@ class SecurityScannerController extends ChangeNotifier {
         );
       }
 
-      if (effective.hasThreats && (isVpnActive?.call() ?? false)) {
-        onThreatBlockedWhileConnected?.call(effective.threats);
+      final List<SecurityThreat> blockingNow = effective.threats
+          .where((SecurityThreat t) => !t.isConflictingVpn)
+          .toList(growable: false);
+      if (blockingNow.isNotEmpty && (isVpnActive?.call() ?? false)) {
+        onThreatBlockedWhileConnected?.call(blockingNow);
       }
     }
 
@@ -555,7 +575,8 @@ class SecurityScannerController extends ChangeNotifier {
       final int prevNeutralizedCount = _neutralizedEvents.length;
       final SecurityScanResult evaluated =
           await _evaluateScanResult(quick, updateLastResult: false);
-      if (evaluated.hasThreats) {
+      if (evaluated.threats
+          .any((SecurityThreat t) => !t.isConflictingVpn)) {
         _lastMessage =
             'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
         notifyListeners();
@@ -565,7 +586,7 @@ class SecurityScannerController extends ChangeNotifier {
       return evaluated;
     }
     final SecurityScanResult result = await scanNow(silent: false);
-    if (result.hasThreats) {
+    if (result.threats.any((SecurityThreat t) => !t.isConflictingVpn)) {
       _lastMessage =
           'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
       notifyListeners();

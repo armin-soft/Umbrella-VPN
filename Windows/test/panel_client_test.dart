@@ -149,6 +149,6 @@ void main() {
   });
 
   test('نسخهٔ ویندوز با نسخهٔ انتشار همسان است', () {
-    expect(AppConfig.version, '1.1.0');
+    expect(AppConfig.version, '1.1.1');
   });
 }

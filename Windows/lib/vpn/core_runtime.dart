@@ -12,6 +12,35 @@ class CoreRuntime {
 
   static const String cacheSchemaVersion = 'umbrella-runtime-v10';
 
+  static String runtimeCacheKey({
+    required List<String> preparedLinks,
+    required Map<String, dynamic> fullSettings,
+    required int stickyMinutes,
+    required bool hasBlockPage,
+    bool hasHttpsFilter = false,
+    bool httpsFilterBroadMode = false,
+    Map<String, String>? localRuleSetPaths,
+    String coreVersion = '',
+    String ruleSetContentHash = '',
+  }) {
+    final List<String> localKeys =
+        (localRuleSetPaths ?? const <String, String>{}).keys.toList()..sort();
+    return sha256
+        .convert(utf8.encode(jsonEncode(<String, dynamic>{
+          'v': cacheSchemaVersion,
+          'sticky': stickyMinutes,
+          'blockPage': hasBlockPage,
+          'httpsFilter': hasHttpsFilter,
+          'httpsBroad': httpsFilterBroadMode,
+          'links': preparedLinks,
+          'settings': fullSettings,
+          'local': localKeys,
+          'coreVersion': coreVersion,
+          'ruleSetHash': ruleSetContentHash,
+        })))
+        .toString();
+  }
+
   static int _nonce = 0;
 
   static Future<File> compile({
@@ -55,13 +84,14 @@ class CoreRuntime {
         .where((String k) => k.isNotEmpty)
         .toList()
       ..sort();
+    final String ruleSetHash = await _ruleSetContentHash(localRuleSetPaths);
     final String secretDigest = (httpsFilterSecret != null &&
             httpsFilterSecret.isNotEmpty)
         ? sha256.convert(utf8.encode(httpsFilterSecret)).toString()
         : '';
     final String runtimeKey = _sha256(<List<int>>[
       utf8.encode(
-        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|https=${httpsFilterPort ?? 'none'}|egress=${httpsFilterEgressPort ?? 'none'}|sec=$secretDigest|broad=$httpsFilterBroadMode|sticky=$stickyMinutes|local=${localKeys.join(',')}|',
+        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|https=${httpsFilterPort ?? 'none'}|egress=${httpsFilterEgressPort ?? 'none'}|sec=$secretDigest|broad=$httpsFilterBroadMode|sticky=$stickyMinutes|local=${localKeys.join(',')}|rulesets=$ruleSetHash|',
       ),
       _canonicalSettingsBytes(settingsBytes),
     ]);
@@ -206,6 +236,25 @@ class CoreRuntime {
     } on Object {
     }
     return raw;
+  }
+
+  static Future<String> _ruleSetContentHash(
+    Map<String, String>? localRuleSetPaths,
+  ) async {
+    final List<MapEntry<String, String>> entries =
+        (localRuleSetPaths ?? const <String, String>{}).entries.toList()
+          ..sort((MapEntry<String, String> a, MapEntry<String, String> b) =>
+              a.key.compareTo(b.key));
+    final List<String> parts = <String>[];
+    for (final MapEntry<String, String> e in entries) {
+      try {
+        final List<int> bytes = await File(e.value).readAsBytes();
+        parts.add('${e.key.trim().toLowerCase()}=${sha256.convert(bytes)}');
+      } catch (_) {
+        parts.add('${e.key.trim().toLowerCase()}=missing');
+      }
+    }
+    return sha256.convert(utf8.encode(parts.join('|'))).toString();
   }
 
   static Future<String> _engineStamp(String executable, String workDir) async {

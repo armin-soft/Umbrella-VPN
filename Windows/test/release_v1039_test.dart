@@ -722,24 +722,24 @@ void main() {
   });
 
   group('نسخه ۱.۰.۸ — هسته ۵.۹.۱۵ و یکپارچگی نسخه در همه فایل ها', () {
-    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.1.0 بتا است', () {
-      expect(AppConfig.version, '1.1.0');
-      expect(AppConfig.versionLabel, '1.1.0-beta.1');
-      expect(AppConfig.buildNumber, 20);
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.1.0-beta.1+20'));
+    test('مانیفست هسته به 5.9.15 با چک سام رسمی ارتقا یافته و نسخه برنامه در همه جا 1.1.1 بتا است', () {
+      expect(AppConfig.version, '1.1.1');
+      expect(AppConfig.versionLabel, '1.1.1-beta.1');
+      expect(AppConfig.buildNumber, 21);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.1.1-beta.1+21'));
       expect(
         File('installer/umbrella.iss').readAsStringSync(),
-        contains('#define AppVersion "1.1.0-beta.1"'),
+        contains('#define AppVersion "1.1.1-beta.1"'),
       );
       expect(
         File('windows/CMakeLists.txt').readAsStringSync(),
-        contains('project(UmbrellaVPN VERSION "1.1.0" LANGUAGES C CXX)'),
+        contains('project(UmbrellaVPN VERSION "1.1.1" LANGUAGES C CXX)'),
       );
       expect(File('../.github/workflows/windows-draft.yml').existsSync(), isFalse);
       expect(
         File('packages/umbrella_native/windows/winhttp_client.cpp')
             .readAsStringSync(),
-        contains('UmbrellaVPN/1.1.0-beta.1'),
+        contains('UmbrellaVPN/1.1.1-beta.1'),
       );
       expect(CoreRuntime.cacheSchemaVersion, 'umbrella-runtime-v10');
       final Map<String, dynamic> manifest =
@@ -1087,7 +1087,7 @@ void main() {
         r'مسیر C:\Users\Ali123\Downloads\bad2.exe و /sdcard/Download/2026/app1.apk',
       );
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
-      expect(AppConfig.versionPhrase, contains('۱٫۰٫۱۰'));
+      expect(AppConfig.versionPhrase, contains('۱٫۱٫۱'));
 
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
       final List<String> allLabels = <String>[
@@ -1267,10 +1267,10 @@ void main() {
 
       final String runnerRc =
           File('windows/runner/Runner.rc').readAsStringSync();
-      expect(runnerRc, contains('FILEVERSION 1,0,10,0'));
-      expect(runnerRc, contains('PRODUCTVERSION 1,0,10,0'));
-      expect(runnerRc, contains('VALUE "FileVersion", "1.1.0.0"'));
-      expect(runnerRc, contains('VALUE "ProductVersion", "1.1.0.0"'));
+      expect(runnerRc, contains('FILEVERSION 1,1,1,0'));
+      expect(runnerRc, contains('PRODUCTVERSION 1,1,1,0'));
+      expect(runnerRc, contains('VALUE "FileVersion", "1.1.1.0"'));
+      expect(runnerRc, contains('VALUE "ProductVersion", "1.1.1.0"'));
       expect(runnerRc, contains('VALUE "CompanyName", "Umbrella"'));
 
       final String notices = File('THIRD-PARTY-NOTICES.txt').readAsStringSync();

@@ -184,10 +184,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(freeCorePorts: value));
   }
 
-  Future<void> setKillSwitch(bool value) async {
-    await update(_settings.copyWith(killSwitch: value));
-  }
-
   Future<void> migrateConnectionMode() async {
     final Map<String, dynamic> stored =
         LocalStore.instance.readJson(StoreKeys.settings);
@@ -399,10 +395,6 @@ class SettingsController extends ChangeNotifier {
       if (!seen.add(rule.process.trim().toLowerCase())) throw const FormatException('قانون تکراری برای برنامه');
     }
     await update(_settings.copyWith(appRoutes: rules));
-  }
-
-  Future<void> setDnsOverTunnel(bool value) async {
-    await update(_settings.copyWith(dnsOverTunnel: value));
   }
 
   Future<void> setOccasionEffects(bool value) async {
