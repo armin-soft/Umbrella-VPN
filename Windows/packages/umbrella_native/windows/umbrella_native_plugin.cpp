@@ -809,9 +809,9 @@ void UmbrellaNativePlugin::HandleMethodCall(
   }
   if (method == "killSwitchEnable") {
     std::vector<std::string> programs;
-    if (args != nullptr) {
-      auto it = args->find(flutter::EncodableValue("programs"));
-      if (it != args->end()) {
+    {
+      auto it = args.find(flutter::EncodableValue("programs"));
+      if (it != args.end()) {
         if (const auto* list =
                 std::get_if<flutter::EncodableList>(&it->second)) {
           for (const auto& item : *list) {
