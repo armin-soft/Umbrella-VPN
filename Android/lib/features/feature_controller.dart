@@ -162,7 +162,6 @@ class FeatureController extends ChangeNotifier {
     }
   }
 
-
   void recordEvent(SecurityEventKind kind, {String detail = ''}) {
     _events.add(SecurityEvent(kind: kind, at: DateTime.now(), detail: detail));
     if (_events.length > 500) {
@@ -191,7 +190,6 @@ class FeatureController extends ChangeNotifier {
             _settings.dnsTrackerBlocking || _settings.dnsMalwareBlocking,
       );
 
-
   void _restoreBenchmarks() {
     BenchmarkRegistry.instance.restore(<NodeBenchmark>[
       for (final Object? raw in LocalStore.instance.readJsonList(benchmarksKey))
@@ -206,7 +204,6 @@ class FeatureController extends ChangeNotifier {
     ));
     notifyListeners();
   }
-
 
   List<FamilyProfile> _readProfiles() => <FamilyProfile>[
         for (final Object? raw in LocalStore.instance.readJsonList(profilesKey))
@@ -323,7 +320,6 @@ class FeatureController extends ChangeNotifier {
     return FamilyPolicy.exhaustedApps(profile, usage);
   }
 
-
   void _restoreWifiMemory() {
     final Map<String, dynamic> raw =
         LocalStore.instance.readJson(wifiMemoryKey);
@@ -415,7 +411,6 @@ class FeatureController extends ChangeNotifier {
     _wifiMemory[current.ssid] = current;
     await update(_settings.copyWith(knownWifiSsids: known));
   }
-
 
   Future<bool> unlockWithBiometric() async {
     final bool ok = await native.authenticateBiometric();

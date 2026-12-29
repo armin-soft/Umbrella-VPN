@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 if (!class_exists('Database', false)) {
 require_once __DIR__ . '/../Database/Database.php';
 }
@@ -37,7 +36,6 @@ public static function intSetting(string $Key, int $Default, int $Min, int $Max)
 $Value = (int)self::setting($Key, (string)$Default);
 return max($Min, min($Max, $Value));
 }
-
 
 public static function normalizeCode(string $Code): string {
 $Code = strtoupper(trim($Code));
@@ -122,7 +120,6 @@ return [
 public static function familyLimit(): int {
 return self::intSetting('Family_Max_Members', 5, 1, 50);
 }
-
 
 public static function findDiscount(string $Code): ?array {
 $Code = self::normalizeCode($Code);
@@ -226,7 +223,6 @@ $Existing = self::findDiscount($Code);
 return $Existing !== null ? self::discountPayload($Existing) + ['percent' => $Offer['percent'], 'days_left' => $Offer['days_left']] : null;
 }
 
-
 public static function loyaltyBalance(int $User_ID): array {
 $Row = self::db()->fetch('SELECT * FROM `Commerce_Loyalty` WHERE `User_ID` = ? LIMIT 1', [$User_ID]);
 return [
@@ -297,7 +293,6 @@ ON DUPLICATE KEY UPDATE `Points` = `Points` + VALUES(`Points`), `Updated_At` = V
 );
 return true;
 }
-
 
 public static function reserveQuote(int $User_ID, array $Quote, string $Purpose = 'purchase'): array {
 $Existing = self::pendingQuote($User_ID);
@@ -373,7 +368,6 @@ self::db()->execute(
 return true;
 }
 
-
 public static function issueInvoice(int $User_ID, string $Kind, string $Description, int $Amount, int $Discount, int $Payable, string $Method, string $Ref): array {
 $Ref = mb_substr(trim($Ref), 0, 190);
 if ($Ref === '') $Ref = 'inv-' . bin2hex(random_bytes(10));
@@ -435,7 +429,6 @@ $Rows = self::db()->fetchAll(
 );
 return array_map(static fn(array $Row): array => self::invoicePayload($Row), is_array($Rows) ? $Rows : []);
 }
-
 
 public static function referralCodeFor(int $User_ID): string {
 $Row = self::db()->fetch('SELECT `Code` FROM `Commerce_Referral_Codes` WHERE `User_ID` = ? LIMIT 1', [$User_ID]);
@@ -533,7 +526,6 @@ $Fresh = self::db()->fetch('SELECT * FROM `Commerce_Referrals` WHERE `Referee_ID
 return self::referralPayload(is_array($Fresh) ? $Fresh : $Row);
 }
 
-
 public static function createGift(int $Creator_ID, string $Plan_Month, int $Days, float $GB, int $Price): array {
 $Plain = 'GIFT-' . strtoupper(bin2hex(random_bytes(8)));
 self::db()->execute(
@@ -595,7 +587,6 @@ return array_map(static fn(array $Row): array => [
 'redeemed_at' => (int)($Row['Redeemed_At'] ?? 0),
 ], is_array($Rows) ? $Rows : []);
 }
-
 
 public static function normalizePhone(string $Phone): string {
 if (class_exists('Helper', false) && method_exists('Helper', 'normalizePhone')) {
@@ -660,7 +651,6 @@ return self::db()->execute(
 [$Member_Row_ID, $Owner_ID]
 )->rowCount() > 0;
 }
-
 
 public static function cardDestination(): ?array {
 $Number = (string)preg_replace('/[^0-9]/', '', self::setting('Card_To_Card_Number'));
@@ -735,7 +725,6 @@ self::onPaidPurchase((int)$Row['User_ID'], (int)$Row['Amount'], 'card:' . $ID, '
 return self::cardPayload(self::db()->fetch('SELECT * FROM `Commerce_Card_Payments` WHERE `ID` = ? LIMIT 1', [$ID]) ?? $Row);
 }
 
-
 public static function portForwardingSupported(): bool {
 return false;
 }
@@ -788,7 +777,6 @@ WHERE `ID` = ? AND `Status` = 'pending_manual'",
 return self::portPayload(self::db()->fetch('SELECT * FROM `Commerce_Port_Requests` WHERE `ID` = ? LIMIT 1', [$ID]) ?? $Row);
 }
 
-
 public static function onPaidPurchase(int $User_ID, int $Paid_Toman, string $Ref, string $Description, string $Method, int $Amount = 0, int $Discount = 0): array {
 $Invoice = self::issueInvoice(
 $User_ID, 'purchase', $Description,
@@ -815,7 +803,6 @@ $User_ID, (int)$Row['Payable'], $Ref !== '' ? $Ref : (string)$Row['Quote_ID'],
 $Description, $Method, (int)$Row['Price'], $Discount
 );
 }
-
 
 public static function salesStats(): array {
 $Base = [];
@@ -859,7 +846,6 @@ return [
 ];
 }
 
-
 public static function transparencyReport(): array {
 return [
 'scope' => 'telegram_bot_and_app_gateway',
@@ -891,7 +877,6 @@ return [
 'generated_at' => time(),
 ];
 }
-
 
 public static function serverLoadPayload(?array $Json, int $Status = 200): array {
 if (!is_array($Json) || $Status < 200 || $Status >= 300) {
@@ -957,7 +942,6 @@ return ['available' => false, 'reason' => 'panel_unavailable', 'http_status' => 
 $Json = $Response['Json'] ?? null;
 return self::serverLoadPayload(is_array($Json) ? $Json : null, (int)($Response['StatusCode'] ?? 0));
 }
-
 
 public static function base32Encode(string $Bytes): string {
 $Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

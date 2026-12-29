@@ -6,7 +6,6 @@ import 'package:crypto/crypto.dart';
 import '../core/malicious_link_guard.dart';
 import '../models/models.dart';
 
-
 class EntryBenchmark {
   const EntryBenchmark({
     required this.nodeId,

@@ -6,7 +6,6 @@ import '../core/theme.dart';
 import 'feature_settings.dart';
 import 'security_center.dart';
 
-
 enum Season { spring, summer, autumn, winter }
 
 class SeasonalTheme {
@@ -99,7 +98,6 @@ OccasionSkin? resolveSkin({
   if (settings.seasonalTheme) return SeasonalTheme.forDate(now).skin;
   return occasionSkin;
 }
-
 
 class TutorialStep {
   const TutorialStep({
@@ -197,7 +195,6 @@ class TutorialController extends ChangeNotifier {
   }
 }
 
-
 enum VoiceAction {
   connect,
   disconnect,
@@ -279,7 +276,6 @@ class QuickShortcut {
   ];
 }
 
-
 enum AppLockState { disabled, locked, unlocked }
 
 class AppLockController {
@@ -318,7 +314,6 @@ class AppLockController {
 
   void lockNow() => _unlockedAt = null;
 }
-
 
 enum WifiDecision { ignore, autoConnect, warnEvilTwin }
 

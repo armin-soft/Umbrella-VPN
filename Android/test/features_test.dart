@@ -451,7 +451,7 @@ void main() {
 
     test('transparency report is explicit', () {
       final String text = TransparencyReport(
-        appVersion: '1.1.1',
+        appVersion: '1.1.2',
         gatewayHost: 'gateway.example.ir',
         generatedAt: DateTime(2026, 12, 29),
       ).toPersianText();

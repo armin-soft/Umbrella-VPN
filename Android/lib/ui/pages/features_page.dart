@@ -364,7 +364,6 @@ class FeaturesPage extends StatelessWidget {
   }
 }
 
-
 class _SpeedSection extends StatelessWidget {
   const _SpeedSection({required this.vpn});
 
@@ -484,7 +483,6 @@ class _SpeedChartPainter extends CustomPainter {
   bool shouldRepaint(_SpeedChartPainter old) =>
       old.samples != samples || old.color != color;
 }
-
 
 class _ListsSection extends StatefulWidget {
   const _ListsSection({required this.features});
@@ -643,7 +641,6 @@ class _ListsSectionState extends State<_ListsSection> {
     );
   }
 }
-
 
 class _FamilySection extends StatelessWidget {
   const _FamilySection({required this.features});
@@ -830,7 +827,6 @@ class _FamilySection extends StatelessWidget {
     ));
   }
 }
-
 
 class _LinkScanSection extends StatefulWidget {
   const _LinkScanSection({required this.features});

@@ -903,7 +903,6 @@ class NativeBridge {
     return ok ?? false;
   }
 
-
   Future<String?> vaultEncrypt(String plaintext) =>
       _invoke<String>('vaultEncrypt', <String, dynamic>{'value': plaintext});
 

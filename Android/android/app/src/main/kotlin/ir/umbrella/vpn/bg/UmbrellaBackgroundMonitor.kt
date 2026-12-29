@@ -318,7 +318,7 @@ object UmbrellaBackgroundMonitor {
                 put("token", token)
                 put("device_id", Settings.bgDeviceId)
                 put("platform", "Android")
-                put("app_version", Settings.bgAppVersion.ifBlank { "1.1.1-beta.1" })
+                put("app_version", Settings.bgAppVersion.ifBlank { "1.1.2-beta.1" })
                 put("sync_all", true)
                 put("security_status", securityStatus)
                 put("scanned_at_ms", scannedAtMs)
@@ -373,7 +373,7 @@ object UmbrellaBackgroundMonitor {
             } else {
                 "$base/$route"
             }
-            val appVer = Settings.bgAppVersion.ifBlank { "1.1.1-beta.1" }
+            val appVer = Settings.bgAppVersion.ifBlank { "1.1.2-beta.1" }
             val req = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json, text/plain, */*")

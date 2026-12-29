@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-
 $N = 0;
 function checkAudit(bool $Ok, string $Message): void {
     global $N;

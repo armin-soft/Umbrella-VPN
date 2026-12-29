@@ -43,7 +43,6 @@ object FeatureNative {
     @Volatile
     var speechCallback: ((String?) -> Unit)? = null
 
-
     private fun vaultKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
@@ -85,7 +84,6 @@ object FeatureNative {
         cipher.init(Cipher.DECRYPT_MODE, vaultKey(), GCMParameterSpec(128, iv))
         String(cipher.doFinal(body), Charsets.UTF_8)
     }.getOrNull()
-
 
     fun biometricStatus(context: Context): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "unavailable"
@@ -136,7 +134,6 @@ object FeatureNative {
         )
     }
 
-
     fun wifiSnapshot(context: Context): Map<String, Any?> {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val network = connectivity?.activeNetwork
@@ -167,7 +164,6 @@ object FeatureNative {
             "isWifi" to isWifi,
         )
     }
-
 
     fun hasUsageAccess(context: Context): Boolean {
         val manager = context.getSystemService(UsageStatsManager::class.java) ?: return false
@@ -212,7 +208,6 @@ object FeatureNative {
         true
     }.getOrDefault(false)
 
-
     fun isAlwaysOnVpn(context: Context): Boolean {
         val app = runCatching {
             AndroidSettings.Secure.getString(
@@ -232,7 +227,6 @@ object FeatureNative {
     fun killSwitchIntent(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("kill_switch", false)
-
 
     fun updateConnectWidget(context: Context, connected: Boolean): Boolean {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -272,7 +266,6 @@ object FeatureNative {
             true
         }.getOrDefault(false)
     }
-
 
     fun recognizeSpeech(activity: Activity, done: (String?) -> Unit) {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
