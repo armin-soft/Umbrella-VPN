@@ -162,13 +162,13 @@ jobs:
             --target-platform android-arm,android-arm64,android-x64
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
-            "dist/UmbrellaVPN-${VERSION_NAME}.apk"
+            "dist/UmbrellaVPN-${VERSION_NAME}-universal.apk"
           flutter build apk --release --split-per-abi \
             --dart-define=UMBRELLA_PRERELEASE=beta.1 \
             --target-platform android-arm,android-arm64,android-x64
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-android-arm.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-android-arm64.apk"
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-android-x64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-x86_64.apk"
           apksigner_bin=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
           if [ -z "$apksigner_bin" ]; then
             echo "::error::apksigner not found."
