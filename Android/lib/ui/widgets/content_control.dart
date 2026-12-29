@@ -354,7 +354,8 @@ class _ContentControlCardState extends State<ContentControlCard> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Pill(
+                Flexible(
+                  child: Pill(
                   label: _statusBadgeLabel(
                     filter,
                     activeCatCount,
@@ -365,6 +366,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
                       ? Icons.verified_user_rounded
                       : Icons.shield_outlined,
                   dense: true,
+                  ),
                 ),
                 const SizedBox(width: AppMetrics.space2),
                 Switch.adaptive(

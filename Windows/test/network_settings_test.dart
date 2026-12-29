@@ -30,7 +30,7 @@ void main() {
     for (final bool tun in <bool>[true, false]) {
       final Map<String, dynamic> json = build(reloaded, tun: tun);
       expect(json['mtu'], 1400);
-      expect(json['strict-route'], false);
+      expect(json['strict-route'], true);
       expect(json['ipv6-mode'], 'ipv4_only');
       expect(json['remote-dns-address'], original.remoteDns);
       expect(json['direct-dns-address'], original.directDns);
@@ -54,7 +54,7 @@ void main() {
       'remoteDns': 'https://unknown.invalid/dns-query',
       'directDns': '',
     });
-    expect(settings.mtu, 9000);
+    expect(settings.mtu, 1400);
     expect(settings.tunStack, TunStack.auto);
     expect(build(settings)['remote-dns-address'], NetworkDns.defaultRemote);
     expect(build(settings)['direct-dns-address'], NetworkDns.defaultDirect);
@@ -164,7 +164,7 @@ proxies:
     expect(ping, contains('networkSettings: settings'));
     expect(controller, contains('settingsPath: settingsPath,'));
     expect(controller, contains('linksPath: sessionLinks.path'));
-    expect(controller, contains("['srun', '-c', runtime.path, '-D', plan.runDir]"));
+    expect(controller, contains("'srun',\n      '-c',\n      runtime.path,"));
     expect(controller, contains('LinkPreparation.prepare('));
     expect(ping, contains('LinkPreparation.prepare('));
     expect(controller, contains('args: args,')); // CLI and background share arguments.

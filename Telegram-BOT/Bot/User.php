@@ -15,6 +15,7 @@ require_once __DIR__ . '/../Core/Support/Http.php';
 require_once __DIR__ . '/../Core/Storage/Repository.php';
 require_once __DIR__ . '/../Core/Subscription/Auto-Renew.php';
 require_once __DIR__ . '/../Config/Environment.php';
+require_once __DIR__ . '/../Core/Commerce/Commerce.php';
 
 final class UserFlow {
 private const AUTO_RENEW_PLANS = [
@@ -735,9 +736,53 @@ self::categoryMenu($Context, 'مدیریت اشتراک', $Rows);
 public static function walletMenu(Context $Context): void {
 $Rows = Menu::rows([
 [['💰شارژ کیف پول', 'شارژ اعتبار حساب کاربری']],
+[['🎁پاداش، تخفیف و هدیه', 'user_commerce_menu']],
 [['📋سابقه تراکنش', 'سابقه تراکنش']],
 ]);
 self::categoryMenu($Context, 'کیف پول و مالی', $Rows);
+}
+
+public static function commerceMenu(Context $Context): void {
+$User_ID = $Context->UserId;
+$Referral = ['code' => '', 'invited' => 0, 'rewarded' => 0, 'earned_toman' => 0];
+$Loyalty = ['points' => 0, 'point_value_toman' => 0];
+$Campaigns = [];
+$Invoices = [];
+try { $Referral = Commerce::referralStatus($User_ID); } catch (Throwable) {}
+try { $Loyalty = Commerce::loyaltyBalance($User_ID); } catch (Throwable) {}
+try { $Campaigns = Commerce::activeCampaigns(); } catch (Throwable) {}
+try { $Invoices = Commerce::listInvoices($User_ID, 3); } catch (Throwable) {}
+$Text = Common::greet($Context, 'پاداش، تخفیف و هدیه')
+. "🎁*کد معرف شما:* `" . $Referral['code'] . "`\n"
+. "├─👥دعوت شده: *" . Helper::toPersian((string)$Referral['invited']) . "* نفر\n"
+. "├─✅پاداش گرفته: *" . Helper::toPersian((string)$Referral['rewarded']) . "* نفر\n"
+. "└─💰مجموع پاداش: *" . Helper::formatCurrency((float)$Referral['earned_toman']) . "*\n\n"
+. "⭐️*امتیاز وفاداری:* *" . Helper::toPersian((string)$Loyalty['points']) . "* امتیاز"
+. " (هر امتیاز " . Helper::formatCurrency((float)$Loyalty['point_value_toman']) . ")\n\n";
+if ($Campaigns !== []) {
+$Text .= "🔥*کمپین های فعال:*\n";
+foreach (array_slice($Campaigns, 0, 5) as $Campaign) {
+$Text .= "├─`" . $Campaign['code'] . "` " . ($Campaign['title'] !== '' ? $Campaign['title'] . ' ' : '')
+. "(" . Helper::toPersian((string)(int)$Campaign['value']) . ($Campaign['kind'] === 'percent' ? '٪' : ' تومان') . ")\n";
+}
+$Text .= "\n";
+}
+if ($Invoices !== []) {
+$Text .= "🧾*آخرین فاکتورها:*\n";
+foreach ($Invoices as $Invoice) {
+$Text .= "├─`" . $Invoice['invoice_no'] . "` " . Helper::formatCurrency((float)$Invoice['payable']) . "\n";
+}
+$Text .= "\n";
+}
+$Text .= "ℹ️کد تخفیف، امتیاز، خرید هدیه، خانواده و پرداخت کارت به کارت در برنامه آمبرلا هنگام خرید قابل استفاده است."
+. Helper::userFooter();
+$Rows = Menu::rows([
+[['💎خرید یا تمدید اشتراک', 'user_subscriptions_menu']],
+[['💰شارژ کیف پول', 'شارژ اعتبار حساب کاربری']],
+]);
+$Rows[] = Menu::back('منوی قبلی', 'user_wallet_menu');
+$Rows[] = Menu::userHome();
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
 private static function hasUserProfile(array $User): bool {

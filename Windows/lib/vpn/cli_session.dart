@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../core/app_config.dart';
 import '../core/storage.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
@@ -64,49 +63,6 @@ class CliSession {
     }
   }
 
-  static String executable() {
-    final String exe = Platform.resolvedExecutable;
-    final String dir =
-        exe.substring(0, exe.lastIndexOf(Platform.pathSeparator));
-    final String coreDir = UmbrellaCore.directoryOf(dir);
-    final List<String> candidates = <String>[
-      '$dir${Platform.pathSeparator}${UmbrellaCore.cliBinary}',
-      '$coreDir${Platform.pathSeparator}${UmbrellaCore.cliBinary}',
-    ];
-    for (final String candidate in candidates) {
-      if (File(candidate).existsSync()) {
-        return candidate;
-      }
-    }
-    return candidates.first;
-  }
-
-  static Future<bool> open(List<String> args) async {
-    final String exe = executable();
-    try {
-      if (Platform.isWindows) {
-        final Process process = await Process.start(
-          'cmd.exe',
-          <String>['/c', 'start', 'Umbrella CLI', exe, ...args],
-          environment: UmbrellaCore.ownerEnvironment(),
-          mode: ProcessStartMode.detached,
-        );
-        instance.adopt(process, detachedWindow: true);
-        return true;
-      }
-      final Process process = await Process.start(
-        exe,
-        args,
-        environment: UmbrellaCore.ownerEnvironment(),
-        mode: ProcessStartMode.detached,
-      );
-      instance.adopt(process, detachedWindow: true);
-      return true;
-    } on ProcessException {
-      return false;
-    }
-  }
-
   static Future<String> writeSession(
     CliSessionFile file,
     String runDir,
@@ -127,6 +83,9 @@ class CliSession {
       await File(session).readAsString(),
     );
     if (file == null || file.exe.isEmpty || !File(file.exe).existsSync()) {
+      return false;
+    }
+    if (!isSafeForCmdStart(<String>[title, file.exe, file.workDir, ...file.args])) {
       return false;
     }
     final List<String> command = <String>[
@@ -151,12 +110,16 @@ class CliSession {
     }
   }
 
+  static bool isSafeForCmdStart(List<String> values) {
+    for (final String value in values) {
+      if (value.contains(RegExp(r'[&|<>^%"\r\n]'))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static String get connectionTitle => 'Umbrella CLI — تونل کامل';
-
-  static int get listenPort => AppConfig.coreGrpcPort;
-
-  static String baseDirOf(String dataDir) =>
-      '$dataDir${Platform.pathSeparator}core';
 
   static bool wanted(AppSettings settings) => settings.showCli;
 

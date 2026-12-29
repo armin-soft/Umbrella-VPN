@@ -601,10 +601,11 @@ class SubscriptionController extends ChangeNotifier {
             !fetchedIds.contains(node.id))
         .toList();
     final Set<String> seenIds = <String>{};
-    final List<VpnNode> nextNodes = <VpnNode>[
+    final List<VpnNode> merged = <VpnNode>[
       for (final VpnNode node in <VpnNode>[...fetched, ...keep])
         if (seenIds.add(node.id)) node,
     ];
+    final List<VpnNode> nextNodes = deduplicateNodes(merged);
     if (nextNodes.isEmpty) {
       _log.add('هیچ مسیر فعالی از اشتراک دریافت نشد.', level: 'warning');
       return 0;
@@ -702,8 +703,12 @@ class SubscriptionController extends ChangeNotifier {
       norm(p['spx']),
       normLower(p['flow']),
       normLower(p['alpn']),
-      norm(p['encryption']),
+      normLower(p['encryption']) == 'none' ? '' : norm(p['encryption']),
       norm(p['fragment']),
+      norm(p['psk']),
+      normLower(p['version']),
+      norm(p['obfs-password']),
+      normLower(p['congestion-controller']),
       extra,
     ].join('\x1f');
   }

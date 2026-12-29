@@ -81,7 +81,11 @@ $Response = ['StatusCode' => 0, 'Body' => '', 'Json' => null, 'Error' => 'no att
 for ($Try = 1; $Try <= max(1, $Attempts); $Try++) {
 $Response = HttpClient::get((string)$Url, self::headers(), 30);
 
-if ((int)($Response['StatusCode'] ?? 0) === 200) {
+$Status = (int)($Response['StatusCode'] ?? 0);
+if ($Status === 200) {
+return $Response;
+}
+if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
 return $Response;
 }
 

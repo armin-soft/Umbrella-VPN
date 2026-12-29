@@ -146,6 +146,17 @@ class LocalCaManager {
       try {
         await Process.run('chmod', <String>['600', keyPath]);
       } catch (_) {}
+    } else {
+      final String user = Platform.environment['USERNAME'] ?? '';
+      if (RegExp(r'^[A-Za-z0-9._ -]+$').hasMatch(user)) {
+        try {
+          await Process.run(
+            'icacls',
+            <String>[keyPath, '/inheritance:r', '/grant:r', '$user:F'],
+            runInShell: false,
+          );
+        } catch (_) {}
+      }
     }
     _applyCaMaterial(keyPair, certDer, certPem);
   }

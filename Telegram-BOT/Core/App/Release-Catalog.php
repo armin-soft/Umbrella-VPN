@@ -94,17 +94,19 @@ return $Catalog;
 $Catalog = self::emptyCatalog();
 self::mergeSourceReleases($Catalog, $Primary, true);
 
-$Missing_Stable = false;
+$Missing_Channel = false;
 foreach (self::PLATFORMS as $Platform) {
-if ($Catalog[$Platform]['stable'] === null) {
-$Missing_Stable = true;
-break;
+foreach (['stable', 'beta'] as $Channel) {
+if ($Catalog[$Platform][$Channel] === null) {
+$Missing_Channel = true;
+break 2;
 }
 }
-if ($Missing_Stable) {
+}
+if ($Missing_Channel) {
 $Fallback = self::fetchSourceReleases(self::FALLBACK_SOURCE, $Headers);
 if ($Fallback !== null) {
-self::mergeSourceReleases($Catalog, $Fallback, false);
+self::mergeSourceReleases($Catalog, $Fallback, true);
 }
 }
 
@@ -148,7 +150,7 @@ $Entry = [
 'url' => self::safeGitHubUrl((string)($Release['html_url'] ?? '')),
 'published_at' => $Published,
 'timestamp' => $Timestamp,
-'notes' => trim((string)($Release['body'] ?? '')),
+'notes' => mb_substr(trim((string)($Release['body'] ?? '')), 0, 4000),
 'assets' => $Platform_Assets,
 ];
 $Current = $Catalog[$Platform][$Channel];
@@ -157,11 +159,42 @@ if ($Current === null) {
 $Catalog[$Platform][$Channel] = $Entry;
 } elseif ($Current_Assets === [] && $Platform_Assets !== []) {
 $Catalog[$Platform][$Channel] = $Entry;
-} elseif ($Replace_Newer && $Timestamp > (int)($Current['timestamp'] ?? 0) && ($Platform_Assets !== [] || $Current_Assets === [])) {
+} elseif ($Replace_Newer && self::isNewerRelease($Tag, $Timestamp, $Current) && ($Platform_Assets !== [] || $Current_Assets === [])) {
 $Catalog[$Platform][$Channel] = $Entry;
 }
 }
 }
+}
+
+private static function isNewerRelease(string $Tag, int $Timestamp, array $Current): bool {
+$Compare = self::compareVersionTags($Tag, (string)($Current['tag'] ?? ''));
+if ($Compare !== 0) return $Compare > 0;
+return $Timestamp > (int)($Current['timestamp'] ?? 0);
+}
+
+private static function compareVersionTags(string $A, string $B): int {
+$Parse = static function (string $Tag): ?array {
+$Version = preg_replace('/^v/i', '', trim($Tag)) ?? trim($Tag);
+$Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
+if (preg_match('/^(\d+)\.(\d+)\.(\d+)(?:[-.](alpha|beta|rc|pre|preview|dev|nightly|canary)(?:[.-]?(\d+))?)?$/iD', $Version, $M) !== 1) {
+return null;
+}
+$Ranks = ['dev' => 0, 'nightly' => 1, 'canary' => 2, 'alpha' => 3, 'beta' => 4, 'pre' => 5, 'preview' => 5, 'rc' => 6];
+$Label = strtolower((string)($M[4] ?? ''));
+return [
+'core' => [(int)$M[1], (int)$M[2], (int)$M[3]],
+'rank' => $Label === '' ? 100 : ($Ranks[$Label] ?? 4),
+'num' => (int)($M[5] ?? 0),
+];
+};
+$Left = $Parse($A);
+$Right = $Parse($B);
+if ($Left === null || $Right === null) return 0;
+for ($I = 0; $I < 3; $I++) {
+if ($Left['core'][$I] !== $Right['core'][$I]) return $Left['core'][$I] <=> $Right['core'][$I];
+}
+if ($Left['rank'] !== $Right['rank']) return $Left['rank'] <=> $Right['rank'];
+return $Left['num'] <=> $Right['num'];
 }
 
 private static function isSupportedVersionTag(string $Tag): bool {
@@ -196,6 +229,24 @@ if (str_ends_with($Name, $Extension)) return true;
 return false;
 }));
 
+if ($Platform === 'windows' && count($Matched) > 1) {
+$Installers = array_values(array_filter($Matched, static function (array $Asset): bool {
+$Name = strtolower((string)($Asset['name'] ?? ''));
+return !str_contains($Name, 'uninstall') && !str_contains($Name, 'unins');
+}));
+if ($Installers !== []) $Matched = $Installers;
+usort($Matched, static function (array $A, array $B): int {
+$Rank = static function (string $Name): int {
+$Lower = strtolower($Name);
+if (str_contains($Lower, 'setup') || str_contains($Lower, 'installer') || str_contains($Lower, 'install')) return 0;
+if (str_contains($Lower, 'helper') || str_contains($Lower, 'update')) return 2;
+return 1;
+};
+$Diff = $Rank((string)($A['name'] ?? '')) <=> $Rank((string)($B['name'] ?? ''));
+return $Diff !== 0 ? $Diff : strcmp((string)($A['name'] ?? ''), (string)($B['name'] ?? ''));
+});
+}
+
 if ($Platform === 'android' && count($Matched) > 1) {
 usort($Matched, static function (array $A, array $B): int {
 $Rank = static function (string $Name): int {
@@ -226,16 +277,18 @@ foreach (self::PLATFORMS as $Platform) {
 foreach (['stable', 'beta'] as $Channel) {
 $Entry = $Catalog[$Platform][$Channel] ?? null;
 if (!is_array($Entry)) continue;
+$Tag = trim((string)($Entry['tag'] ?? ''));
+if (!self::isSupportedVersionTag($Tag)) continue;
 $Normalized[$Platform][$Channel] = [
 'platform' => $Platform,
 'channel' => $Channel,
-'tag' => trim((string)($Entry['tag'] ?? '')),
-'name' => trim((string)($Entry['name'] ?? '')),
+'tag' => $Tag,
+'name' => mb_substr(trim((string)($Entry['name'] ?? '')), 0, 255),
 'url' => self::safeGitHubUrl((string)($Entry['url'] ?? '')),
 'published_at' => trim((string)($Entry['published_at'] ?? '')),
 'timestamp' => (int)($Entry['timestamp'] ?? 0),
-'notes' => (string)($Entry['notes'] ?? ''),
-'assets' => self::normalizeAssets($Entry['assets'] ?? []),
+'notes' => mb_substr((string)($Entry['notes'] ?? ''), 0, 4000),
+'assets' => self::assetsForPlatform(self::normalizeAssets($Entry['assets'] ?? []), $Platform),
 ];
 }
 }
@@ -247,9 +300,10 @@ if (!is_array($Assets)) return [];
 $Normalized = [];
 foreach ($Assets as $Asset) {
 if (!is_array($Asset)) continue;
-$Name = trim((string)($Asset['name'] ?? ''));
+$Name = mb_substr(trim((string)($Asset['name'] ?? '')), 0, 255);
 $Url = self::safeGitHubUrl((string)($Asset['browser_download_url'] ?? $Asset['url'] ?? ''));
 if ($Name === '' || $Url === '') continue;
+if (count($Normalized) >= 50) break;
 $Normalized[] = [
 'name' => $Name,
 'url' => $Url,
@@ -260,12 +314,17 @@ return $Normalized;
 }
 
 private static function safeGitHubUrl(string $Url): string {
-$Parts = parse_url(trim($Url));
+$Url = trim($Url);
+$Parts = parse_url($Url);
 if (!is_array($Parts) || strtolower((string)($Parts['scheme'] ?? '')) !== 'https'
 || strtolower((string)($Parts['host'] ?? '')) !== 'github.com'
 || isset($Parts['user']) || isset($Parts['pass'])
 || (isset($Parts['port']) && (int)$Parts['port'] !== 443)) return '';
-return $Url;
+$Path = (string)($Parts['path'] ?? '');
+foreach ([self::PRIMARY_SOURCE, self::FALLBACK_SOURCE] as $Source) {
+if (str_starts_with($Path, '/' . $Source . '/')) return $Url;
+}
+return '';
 }
 }
 ?>

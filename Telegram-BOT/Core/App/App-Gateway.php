@@ -22,6 +22,7 @@ require_once __DIR__ . '/../Payment/ZarinPal.php';
 require_once __DIR__ . '/App-Filter.php';
 require_once __DIR__ . '/App-Bypass.php';
 require_once __DIR__ . '/System-Notifications.php';
+require_once __DIR__ . '/../Commerce/Commerce.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
 final class AppGateway {
@@ -48,7 +49,7 @@ error_log('[Umbrella-Bot][Gateway-Schema] ' . $Error->getMessage());
 
 $Route = trim($Path, '/');
 
-if ($Route !== 'app/diag') {
+if ($Route !== 'app/diag' && $Route !== 'transparency') {
 try {
 Database::getInstance()->fetch('SELECT 1 AS ok');
 }
@@ -57,6 +58,24 @@ catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Gateway] database: ' . $Error->getMessage());
 self::fail(503, 'db_unavailable', 'مشکل پایگاه دادهٔ سرور؛ کمی بعد دوباره تلاش کنید.');
 }
+}
+
+$Method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$Post_Only = [
+'auth/start', 'auth/verify', 'auth/cancel', 'auth/resend', 'auth/signout', 'auth/device',
+'account/refresh', 'account/nightly-report', 'account/bot-link',
+'filter/save', 'filter/get', 'bypass/save',
+'subscription/claim', 'subscription/fetch', 'subscription/purchase', 'subscription/quote',
+'wallet/topup', 'wallet/verify', 'wallet/cancel',
+'commerce/discount/validate', 'commerce/referral/apply', 'commerce/gift/purchase',
+'commerce/gift/redeem', 'commerce/family/add', 'commerce/family/remove',
+'commerce/card/submit', 'commerce/port/request',
+'account/2fa/enroll', 'account/2fa/confirm', 'account/2fa/disable',
+'admin/discounts/create', 'admin/card/review', 'admin/port/review',
+'app/activity', 'app/support-report', 'app/connect-diagnostic', 'app/security-alert',
+];
+if (in_array($Route, $Post_Only, true) && $Method !== 'POST') {
+self::fail(405, 'method_not_allowed', 'این درخواست فقط با POST انجام می شود.');
 }
 
 try {
@@ -93,6 +112,38 @@ if ($Route === 'app/promo-image') { self::promoImage(); return; }
 if ($Route === 'app/security-alert') { self::securityAlert(self::body()); return; }
 if ($Route === 'app/ping') { self::ping(); return; }
 if ($Route === 'app/diag') { self::diag(); return; }
+if ($Route === 'transparency' || $Route === 'commerce/transparency') { self::transparency(); return; }
+if ($Route === 'server/load') { self::serverLoad(); return; }
+if ($Route === 'subscription/quote') { self::subscriptionQuote(self::body()); return; }
+if ($Route === 'subscription/renewal-offer') { self::renewalOffer(); return; }
+if ($Route === 'commerce/campaigns') { self::commerceCampaigns(); return; }
+if ($Route === 'commerce/discount/validate') { self::commerceDiscountValidate(self::body()); return; }
+if ($Route === 'commerce/referral') { self::commerceReferral(); return; }
+if ($Route === 'commerce/referral/apply') { self::commerceReferralApply(self::body()); return; }
+if ($Route === 'commerce/loyalty') { self::commerceLoyalty(); return; }
+if ($Route === 'commerce/invoices') { self::commerceInvoices(); return; }
+if ($Route === 'commerce/gifts') { self::commerceGifts(); return; }
+if ($Route === 'commerce/gift/purchase') { self::commerceGiftPurchase(self::body()); return; }
+if ($Route === 'commerce/gift/redeem') { self::commerceGiftRedeem(self::body()); return; }
+if ($Route === 'commerce/family') { self::commerceFamily(); return; }
+if ($Route === 'commerce/family/add') { self::commerceFamilyAdd(self::body()); return; }
+if ($Route === 'commerce/family/remove') { self::commerceFamilyRemove(self::body()); return; }
+if ($Route === 'commerce/card/info') { self::commerceCardInfo(); return; }
+if ($Route === 'commerce/card/submit') { self::commerceCardSubmit(self::body()); return; }
+if ($Route === 'commerce/card-payments') { self::commerceCardList(); return; }
+if ($Route === 'commerce/port/request') { self::commercePortRequest(self::body()); return; }
+if ($Route === 'commerce/port-requests') { self::commercePortList(); return; }
+if ($Route === 'account/2fa/status') { self::twoFactorStatus(); return; }
+if ($Route === 'account/2fa/enroll') { self::twoFactorEnroll(self::body()); return; }
+if ($Route === 'account/2fa/confirm') { self::twoFactorConfirm(self::body()); return; }
+if ($Route === 'account/2fa/disable') { self::twoFactorDisable(self::body()); return; }
+if ($Route === 'admin/sales-stats') { self::adminSalesStats(); return; }
+if ($Route === 'admin/discounts') { self::adminDiscounts(); return; }
+if ($Route === 'admin/discounts/create') { self::adminDiscountCreate(self::body()); return; }
+if ($Route === 'admin/card-payments') { self::adminCardPayments(); return; }
+if ($Route === 'admin/card/review') { self::adminCardReview(self::body()); return; }
+if ($Route === 'admin/port-requests') { self::adminPortRequests(); return; }
+if ($Route === 'admin/port/review') { self::adminPortReview(self::body()); return; }
 
 self::fail(404, 'not_found', 'unknown route: ' . $Route);
 }
@@ -162,16 +213,18 @@ self::fail(422, 'invalid_name', 'نام یا نام خانوادگی بیش از
 }
 
 $Cooldown_Key = 'app_otp_cooldown_' . md5($Phone);
-$Last_Sent = (int)Repository::getSetting($Cooldown_Key, 0);
 $Cooldown = Environment::getOtpCooldown();
 
-if ($Last_Sent > 0 && time() - $Last_Sent < $Cooldown) {
+if (method_exists(Repository::class, 'claimCooldown')
+&& !Repository::claimCooldown($Cooldown_Key, $Cooldown)) {
+$Last_Sent = (int)Repository::getSetting($Cooldown_Key, 0);
 self::fail(429, 'rate_limited', 'کمی بعد دوباره تلاش کنید.', [
-'retry_after' => $Cooldown - (time() - $Last_Sent),
+'retry_after' => max(1, $Cooldown - (time() - $Last_Sent)),
 ]);
 }
 
-if (self::otpGlobalCapReached()) {
+if (!self::otpGlobalCapClaim()) {
+Repository::setSetting($Cooldown_Key, '0');
 error_log('[Umbrella-Bot][Gateway] global hourly OTP cap (' . Environment::getAppOtpMaxHourly() . ') reached');
 self::fail(429, 'service_busy', 'سرویس ورود موقتاً شلوغ است؛ کمی بعد دوباره تلاش کنید.');
 }
@@ -246,11 +299,9 @@ Database::getInstance()->execute(
 'UPDATE `App_SignIn_Requests` SET `Stage` = ? WHERE `Challenge` = ?',
 ['sms_failed', $Challenge]
 );
+Repository::setSetting($Cooldown_Key, '0');
 self::fail(503, 'sms_failed', 'ارسال پیامک ناموفق بود؛ دوباره تلاش کنید.');
 }
-
-self::otpGlobalCapIncrement();
-Repository::setSetting($Cooldown_Key, (string)$Now);
 self::trackDevice($Device_Id, $Body, $Phone, self::isMeaningfulName($Full_Name) ? $Full_Name : '');
 
 self::ok([
@@ -297,16 +348,33 @@ self::notifyFailedLogin((string)$Row['Phone'], 'device_limit', $Row, (int)$Row['
 self::fail(403, 'device_limit', 'این حساب قبلاً روی دستگاه دیگری فعال است. برای استفاده از دستگاه دوم، از بخش مدیریت ربات مجوز بگیرید.');
 }
 
+$Totp_Telegram_Id = (int)$Row['Telegram_ID'];
+if ($Totp_Telegram_Id > 0 && Commerce::totpEnabled($Totp_Telegram_Id)
+&& trim((string)($Body['totp_code'] ?? '')) === '') {
+self::fail(401, 'totp_required', 'تأیید دومرحله ای فعال است؛ کد برنامه احراز هویت را هم وارد کنید.');
+}
+
+$Claimed_Attempt = Database::getInstance()->execute(
+'UPDATE `App_SignIn_Requests` SET `Otp_Attempts` = `Otp_Attempts` + 1
+WHERE `Challenge` = ? AND `Stage` = ? AND `Otp_Attempts` < 5 AND `Expires_At` >= ?',
+[$Challenge, 'code_sent', time()]
+)->rowCount();
+if ($Claimed_Attempt === 0) {
+self::notifyFailedLogin((string)$Row['Phone'], 'too_many_attempts', $Row, (int)$Row['Telegram_ID']);
+self::fail(429, 'too_many_attempts', 'تعداد تلاش ها زیاد شد؛ کد جدید بگیرید.');
+}
+
 if (!hash_equals((string)$Row['Otp_Hash'], hash_hmac('sha256', $Code, self::secret()))) {
 $Attempts = (int)$Row['Otp_Attempts'] + 1;
-Database::getInstance()->execute(
-'UPDATE `App_SignIn_Requests` SET `Otp_Attempts` = `Otp_Attempts` + 1 WHERE `Challenge` = ?',
-[$Challenge]
-);
 if ($Attempts >= 3) {
 self::notifyFailedLogin((string)$Row['Phone'], 'code_invalid', $Row, (int)$Row['Telegram_ID']);
 }
 self::fail(409, 'code_invalid', 'کد وارد شده درست نیست.');
+}
+
+if ($Totp_Telegram_Id > 0 && Commerce::totpEnabled($Totp_Telegram_Id)
+&& !Commerce::totpVerifyAndConsume($Totp_Telegram_Id, (string)($Body['totp_code'] ?? ''))) {
+self::fail(401, 'totp_invalid', 'کد تأیید دومرحله ای درست نیست.');
 }
 
 $Phone = (string)$Row['Phone'];
@@ -443,8 +511,8 @@ private static function cancelSignIn(array $Body): void {
 $Challenge = (string)($Body['challenge'] ?? '');
 if (preg_match('/^[a-f0-9]{32}$/D', $Challenge) !== 1) self::fail(422, 'invalid_challenge', 'درخواست ورود معتبر نیست.');
 $Changed = Database::getInstance()->execute(
-'UPDATE `App_SignIn_Requests` SET `Stage` = ?, `Decided_At` = ? WHERE `Challenge` = ? AND `Stage` IN (?, ?)',
-['cancelled', time(), $Challenge, 'needs_telegram', 'awaiting_telegram']
+'UPDATE `App_SignIn_Requests` SET `Stage` = ?, `Decided_At` = ? WHERE `Challenge` = ? AND `Stage` IN (?, ?, ?)',
+['cancelled', time(), $Challenge, 'code_sent', 'needs_telegram', 'awaiting_telegram']
 )->rowCount();
 if ($Changed === 0) {
 $Row = self::request($Challenge);
@@ -511,6 +579,11 @@ self::fail(404, 'unknown_challenge', 'این درخواست ورود پیدا ن
 
 if ((string)$Row['Stage'] !== 'approved') {
 self::fail(409, 'not_approved', 'این ورود هنوز تأیید نشده است.');
+}
+
+$Decided_At = (int)($Row['Decided_At'] ?? 0);
+if ($Decided_At > 0 && time() - $Decided_At > 900) {
+self::fail(410, 'session_retrieval_expired', 'مهلت دریافت نشست به پایان رسید؛ دوباره وارد شوید.');
 }
 
 $UUID = trim((string)($Row['User_UUID'] ?? ''));
@@ -586,37 +659,44 @@ if (!in_array($Stage, ['code_sent', 'sms_failed'], true)) {
 self::fail(409, 'wrong_stage', 'این درخواست قبلاً تأیید شده است.');
 }
 
-if (self::otpGlobalCapReached()) {
+$Cooldown_Key = 'app_otp_cooldown_' . md5((string)$Row['Phone']);
+$Cooldown = Environment::getOtpCooldown();
+
+if (method_exists(Repository::class, 'claimCooldown')
+&& !Repository::claimCooldown($Cooldown_Key, $Cooldown)) {
+$Last_Sent = (int)Repository::getSetting($Cooldown_Key, 0);
+self::fail(429, 'rate_limited', 'کمی بعد دوباره تلاش کنید.', [
+'retry_after' => max(1, $Cooldown - (time() - $Last_Sent)),
+]);
+}
+
+if (!self::otpGlobalCapClaim()) {
+Repository::setSetting($Cooldown_Key, '0');
 error_log('[Umbrella-Bot][Gateway] global hourly OTP cap (' . Environment::getAppOtpMaxHourly() . ') reached');
 self::fail(429, 'service_busy', 'سرویس ورود موقتاً شلوغ است؛ کمی بعد دوباره تلاش کنید.');
 }
 
-$Cooldown_Key = 'app_otp_cooldown_' . md5((string)$Row['Phone']);
-$Last_Sent = (int)Repository::getSetting($Cooldown_Key, 0);
-$Cooldown = Environment::getOtpCooldown();
-
-if ($Last_Sent > 0 && time() - $Last_Sent < $Cooldown) {
-self::fail(429, 'rate_limited', 'کمی بعد دوباره تلاش کنید.', [
-'retry_after' => $Cooldown - (time() - $Last_Sent),
-]);
-}
-
 $Code = (string)random_int(100000, 999999);
 $Now = time();
+$New_Hash = hash_hmac('sha256', $Code, self::secret());
 
 Database::getInstance()->execute(
 'UPDATE `App_SignIn_Requests`
 SET `Otp_Hash` = ?, `Otp_Sent_At` = ?, `Otp_Attempts` = 0, `Stage` = ?, `Expires_At` = ?
 WHERE `Challenge` = ?',
-[hash_hmac('sha256', $Code, self::secret()), $Now, 'code_sent', $Now + Environment::getSignInTtl(), $Challenge]
+[$New_Hash, $Now, 'code_sent', $Now + Environment::getSignInTtl(), $Challenge]
 );
 
 if (!IppanelClient::sendPattern((string)$Row['Phone'], $Code)) {
+Database::getInstance()->execute(
+'UPDATE `App_SignIn_Requests`
+SET `Otp_Hash` = ?, `Otp_Sent_At` = ?, `Otp_Attempts` = ?, `Stage` = ?, `Expires_At` = ?
+WHERE `Challenge` = ? AND `Otp_Hash` = ?',
+[(string)$Row['Otp_Hash'], (int)$Row['Otp_Sent_At'], (int)$Row['Otp_Attempts'], $Stage, (int)$Row['Expires_At'], $Challenge, $New_Hash]
+);
+Repository::setSetting($Cooldown_Key, '0');
 self::fail(503, 'sms_failed', 'ارسال پیامک ناموفق بود.');
 }
-
-self::otpGlobalCapIncrement();
-Repository::setSetting($Cooldown_Key, (string)$Now);
 self::ok(['challenge' => $Challenge, 'stage' => 'code_sent']);
 }
 
@@ -643,21 +723,16 @@ $Database->execute(
 );
 }
 
-if ($Challenge !== '') {
+if ($Challenge !== '' && $Token === '') {
 $Request_Row = $Database->fetch(
-'SELECT `Device_ID` FROM `App_SignIn_Requests` WHERE `Challenge` = ? LIMIT 1',
+'SELECT `Device_ID`, `Stage` FROM `App_SignIn_Requests` WHERE `Challenge` = ? LIMIT 1',
 [$Challenge]
 );
-$Request_Device = is_array($Request_Row) ? trim((string)($Request_Row['Device_ID'] ?? '')) : '';
+if (is_array($Request_Row) && (string)($Request_Row['Stage'] ?? '') === 'approved') {
+$Request_Device = trim((string)($Request_Row['Device_ID'] ?? ''));
 if ($Request_Device !== '') {
 $Device_Ids[] = $Request_Device;
 }
-if ($Device_Ids === []) {
-$Database->execute(
-'UPDATE `App_Devices` SET `Is_Trusted` = 0
-WHERE `Device_ID` = (SELECT `Device_ID` FROM `App_SignIn_Requests` WHERE `Challenge` = ? LIMIT 1)',
-[$Challenge]
-);
 }
 }
 
@@ -1306,6 +1381,7 @@ $Profile['nightly_report_enabled'] = self::isNightlyReportEnabled($UUID, $Linked
 $Base = PanelClient::accountBase($Account);
 $Profile['account_base'] = $Base;
 $Profile['subscription_url'] = self::subscriptionUrl($Account, $Base, $UUID);
+$Profile['subscription_urls'] = self::subscriptionUrls($Account, $Base, $UUID);
 $Profile['emergency_enabled'] = BotConfig::showEmergency();
 return $Profile;
 }
@@ -2126,6 +2202,10 @@ self::ok([
 'plans' => \SubscriptionFlow::appPlanCatalog(),
 'custom' => \SubscriptionFlow::appCustomPlanTerms(),
 'balance' => (int)round(\Repository::getBalance((int)$User['Telegram_ID'])),
+'campaigns' => Commerce::activeCampaigns(),
+'loyalty' => Commerce::loyaltyBalance((int)$User['Telegram_ID']),
+'payment_methods' => ['auto', 'wallet', 'gateway', 'card'],
+'card_available' => Commerce::cardDestination() !== null,
 ]);
 }
 
@@ -2191,12 +2271,76 @@ if ($Quote !== null && $Quote !== $Price) self::fail(409, 'price_changed', 'تع
 $Balance = \Repository::getBalance($UserId);
 $Platform = self::devicePlatformLabel((string)($Session['Device_ID'] ?? ''));
 $PlanName = (string)($Plan['name'] ?? 'اشتراک');
-if ($Balance >= $Price) {
+$Payment_Method = strtolower(trim((string)($Body['payment_method'] ?? 'auto')));
+if (!in_array($Payment_Method, ['auto', 'wallet', 'gateway', 'card'], true)) {
+self::fail(422, 'invalid_payment_method', 'روش پرداخت انتخابی معتبر نیست.');
+}
+$Discount_Code = trim((string)($Body['discount_code'] ?? ''));
+$Loyalty_Points = max(0, (int)($Body['loyalty_points'] ?? 0));
+if ($Payment_Method === 'card' && ($Discount_Code !== '' || $Loyalty_Points > 0)) {
+self::fail(422, 'discount_not_supported_card', 'کد تخفیف و امتیاز وفاداری در پرداخت کارت به کارت قابل اعمال نیست؛ روش کیف پول یا درگاه را انتخاب کنید.');
+}
 try {
-$Result = $Type === 'custom'
-? \SubscriptionFlow::purchaseCustomFromAppWallet($UserId, $Days, $GB, $Quote)
-: \SubscriptionFlow::purchaseFromAppWallet($UserId, $Month, $Quote);
-$PriceLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Price) : Helper::toPersian((string)$Price) . ' تومان';
+$Commerce_Quote = Commerce::quote($UserId, $Price, $Discount_Code, $Loyalty_Points);
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+$Payable = (int)$Commerce_Quote['payable'];
+
+if ($Payment_Method === 'card') {
+$Destination = Commerce::cardDestination();
+if ($Destination === null) {
+self::fail(503, 'card_not_configured', 'پرداخت کارت به کارت هنوز توسط مدیریت تنظیم نشده است.');
+}
+self::ok([
+'status' => 'card_payment_required',
+'payment_method' => 'card',
+'amount' => $Payable,
+'price' => $Price,
+'quote' => $Commerce_Quote,
+'plan' => $Plan,
+'destination' => $Destination,
+'submit_route' => 'commerce/card/submit',
+'message' => 'مبلغ را کارت به کارت کنید و سپس کد پیگیری و چهار رقم آخر کارت را ثبت کنید؛ پس از تأیید مدیریت اشتراک فعال می شود.',
+]);
+}
+
+$Use_Wallet = $Payment_Method === 'wallet' || ($Payment_Method === 'auto' && $Balance >= $Payable);
+if ($Payment_Method === 'wallet' && $Balance < $Payable) {
+self::fail(409, 'insufficient_wallet', 'موجودی کیف پول کافی نیست؛ کیف پول را شارژ کنید یا پرداخت مستقیم از درگاه را انتخاب کنید.', ['quote' => $Commerce_Quote, 'balance' => (int)round($Balance)]);
+}
+
+try {
+$Reserved = Commerce::reserveQuote($UserId, $Commerce_Quote, 'purchase');
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+
+if ($Payable === 0 || $Use_Wallet) {
+try {
+$Result = $Payable === 0
+? \SubscriptionFlow::activatePaidPlan($UserId, $Month, $Days, $GB)
+: ($Type === 'custom'
+? \SubscriptionFlow::purchaseCustomFromAppWallet($UserId, $Days, $GB, $Quote, $Payable)
+: \SubscriptionFlow::purchaseFromAppWallet($UserId, $Month, $Quote, $Payable));
+} catch (Throwable $Error) {
+try { Commerce::releasePendingQuote($UserId); } catch (Throwable) {}
+$Code = $Error->getMessage();
+if ($Code === 'price_changed') self::fail(409, 'price_changed', 'تعرفه تغییر کرده است؛ پلن ها را تازه سازی و دوباره تأیید کنید.');
+if ($Code === 'invalid_custom_plan' || $Code === 'custom_plan_unavailable') self::fail(422, $Code, 'تعرفه یا محدوده پلن دلخواه تغییر کرده است؛ پلن ها را تازه سازی کنید.');
+if ($Code === 'payment_pending') self::fail(409, 'payment_pending', 'یک پرداخت دیگر در حال بررسی است؛ ابتدا همان پرداخت را تکمیل یا از ربات پیگیری کنید.');
+if ($Code === 'wallet_changed') self::fail(409, 'wallet_changed', 'موجودی کیف پول هم زمان تغییر کرده است؛ کیف پول را تازه سازی کنید.');
+if ($Code === 'purchase_busy') self::fail(409, 'busy', 'درخواست خرید دیگری در حال پردازش است؛ چند ثانیه صبر کنید.');
+error_log('[Umbrella-Bot][App-Purchase] wallet activation failed for user ' . $UserId . ': ' . $Code);
+self::fail(502, 'activation_failed', 'فعال سازی از کیف پول تأیید نشد؛ موجودی و اشتراک را تازه سازی کنید.');
+}
+$Final = null;
+try {
+$Final = Commerce::finalizePendingQuote($UserId, 'wallet:' . $Reserved['quote_id'], 'خرید ' . $PlanName, $Payable === 0 ? 'discount' : 'wallet');
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Commerce] wallet finalize failed: ' . $Error->getMessage());
+}
+$PriceLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Payable) : Helper::toPersian((string)$Payable) . ' تومان';
 $NewBalanceLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency((float)$Result['balance']) : Helper::toPersian((string)round((float)$Result['balance'])) . ' تومان';
 $ExpDisplay = self::formatDateTimeLabelForTg((int)($Result['expires_at'] ?? 0));
 self::appPaymentNotice(
@@ -2217,24 +2361,27 @@ $PlanName . ' · پرداخت از کیف پول: ' . $PriceLabel . ' · اعت�
 'success'
 );
 }
-self::ok(['status' => 'activated', 'balance' => (int)round($Result['balance']), 'expires_at' => $Result['expires_at'], 'message' => 'اشتراک با موجودی کیف پول مشترک فعال شد.']);
-} catch (Throwable $Error) {
-$Code = $Error->getMessage();
-if ($Code === 'price_changed') self::fail(409, 'price_changed', 'تعرفه تغییر کرده است؛ پلن ها را تازه سازی و دوباره تأیید کنید.');
-if ($Code === 'invalid_custom_plan' || $Code === 'custom_plan_unavailable') self::fail(422, $Code, 'تعرفه یا محدوده پلن دلخواه تغییر کرده است؛ پلن ها را تازه سازی کنید.');
-if ($Code === 'payment_pending') self::fail(409, 'payment_pending', 'یک پرداخت دیگر در حال بررسی است؛ ابتدا همان پرداخت را تکمیل یا از ربات پیگیری کنید.');
-if ($Code === 'wallet_changed') self::fail(409, 'wallet_changed', 'موجودی کیف پول هم زمان تغییر کرده است؛ کیف پول را تازه سازی کنید.');
-if ($Code === 'purchase_busy') self::fail(409, 'busy', 'درخواست خرید دیگری در حال پردازش است؛ چند ثانیه صبر کنید.');
-error_log('[Umbrella-Bot][App-Purchase] wallet activation failed for user ' . $UserId . ': ' . $Code);
-self::fail(502, 'activation_failed', 'فعال سازی از کیف پول تأیید نشد؛ موجودی و اشتراک را تازه سازی کنید.');
-}
+self::ok([
+'status' => 'activated',
+'payment_method' => $Payable === 0 ? 'discount' : 'wallet',
+'balance' => (int)round($Result['balance']),
+'expires_at' => $Result['expires_at'],
+'price' => $Price,
+'payable' => $Payable,
+'quote' => $Commerce_Quote,
+'invoice' => $Final['invoice'] ?? null,
+'loyalty_earned' => $Final['loyalty_earned'] ?? 0,
+'message' => 'اشتراک با موجودی کیف پول مشترک فعال شد.',
+]);
 }
 
 try {
+$Gateway_Amount = $Payment_Method === 'gateway' ? $Payable : null;
 $Payment = $Type === 'custom'
-? \SubscriptionFlow::startAppCustomCheckout($UserId, $Days, $GB, $Quote)
-: \SubscriptionFlow::startAppCheckout($UserId, $Month, $Quote);
+? \SubscriptionFlow::startAppCustomCheckout($UserId, $Days, $GB, $Quote, $Payable, $Gateway_Amount)
+: \SubscriptionFlow::startAppCheckout($UserId, $Month, $Quote, $Payable, $Gateway_Amount);
 } catch (Throwable $Error) {
+try { Commerce::releasePendingQuote($UserId); } catch (Throwable) {}
 $Code = $Error->getMessage();
 if ($Code === 'price_changed') self::fail(409, 'price_changed', 'تعرفه تغییر کرده است؛ پلن ها را تازه سازی و دوباره تأیید کنید.');
 if ($Code === 'invalid_custom_plan' || $Code === 'custom_plan_unavailable') self::fail(422, $Code, 'تعرفه یا محدوده پلن دلخواه تغییر کرده است؛ پلن ها را تازه سازی کنید.');
@@ -2243,22 +2390,431 @@ if ($Code === 'purchase_busy') self::fail(409, 'busy', 'درخواست خرید 
 if ($Code === 'wallet_changed') self::fail(409, 'wallet_changed', 'موجودی یا قیمت پلن هم زمان تغییر کرده است؛ تعرفه و کیف پول را تازه سازی کنید.');
 if ($Code === 'below_gateway_minimum') self::fail(422, 'below_gateway_minimum', 'مبلغ کسری از حداقل پرداخت درگاه کمتر است؛ کیف پول را از ربات شارژ کنید یا پلن دیگری برگزینید.');
 if ($Code === 'gateway_unavailable') self::fail(503, 'gateway_unavailable', 'درگاه پرداخت یا نشانی بازگشت تنظیم نشده است.');
-if ($Code === 'invalid_custom_plan') self::fail(422, 'invalid_custom_plan', 'مدت یا حجم پلن دلخواه خارج از محدوده مجاز است.');
 error_log('[Umbrella-Bot][App-Purchase] gateway order creation failed for user ' . $UserId . ': ' . $Code);
 self::fail(502, 'gateway_request_failed', 'ساخت درخواست پرداخت انجام نشد؛ دوباره تلاش کنید.');
 }
-$FinalAmount = (float)($Payment['Amount'] ?? ($Price - $Balance));
+$FinalAmount = (float)($Payment['Amount'] ?? ($Payable - $Balance));
 $PayLabel = method_exists('Helper', 'formatCurrency') ? Helper::formatCurrency($FinalAmount) : Helper::toPersian((string)round($FinalAmount)) . ' تومان';
 self::appPaymentNotice($UserId, "درخواست پرداخت *{$PlanName}* از *{$Platform}* (مبلغ درگاه: *{$PayLabel}*) ساخته شد. پس از تأیید درگاه، نتیجه در همین ربات اعلام می شود.");
 self::ok([
 'status' => 'payment_required',
+'payment_method' => $Payment_Method === 'gateway' ? 'gateway' : 'auto',
 'checkout_url' => \Zarinpal::payLink($Payment),
-'price' => (int)($Payment['Plan_Price'] ?? $Price),
+'price' => $Price,
+'payable' => $Payable,
+'quote' => $Commerce_Quote,
 'balance' => (int)($Payment['Wallet_Balance'] ?? $Balance),
 'gateway_amount' => (int)round($FinalAmount),
 'fee' => (int)round((float)($Payment['Fee'] ?? 0)),
 'plan' => $Plan,
 ]);
+}
+
+private static function commerceUser(array $Body = []): array {
+return self::walletUser((string)($Body['token'] ?? self::bearer()));
+}
+
+private static function commerceAdmin(array $Body = []): int {
+$Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
+if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
+if (!self::isAdministratorSession($Session)) self::fail(403, 'admin_only', 'این بخش فقط برای مدیریت است.');
+$Admin_ID = (int)($Session['Telegram_ID'] ?? 0);
+return $Admin_ID > 0 ? $Admin_ID : Environment::getAdminUserId();
+}
+
+private static function commerceFail(Throwable $Error): void {
+$Code = $Error->getMessage();
+$Map = [
+'discount_not_found' => [404, 'کد تخفیف پیدا نشد.'],
+'discount_not_applicable' => [422, 'کد تخفیف برای این خرید قابل استفاده نیست یا منقضی شده است.'],
+'discount_exhausted' => [409, 'ظرفیت کد تخفیف تمام شده است.'],
+'loyalty_changed' => [409, 'امتیاز وفاداری هم زمان تغییر کرده است؛ دوباره تلاش کنید.'],
+'quote_pending' => [409, 'یک سفارش پرداخت دیگر در حال بررسی است؛ ابتدا همان سفارش را تکمیل یا لغو کنید.'],
+'referral_not_found' => [404, 'کد معرف پیدا نشد.'],
+'referral_self' => [422, 'استفاده از کد معرف خودتان ممکن نیست.'],
+'referral_already_applied' => [409, 'قبلا یک کد معرف برای این حساب ثبت شده است.'],
+'gift_not_found' => [404, 'کد هدیه پیدا نشد.'],
+'gift_used' => [409, 'کد هدیه قبلا استفاده شده است.'],
+'gift_expired' => [410, 'کد هدیه منقضی شده است.'],
+'invalid_family_member' => [422, 'نام یا شماره موبایل عضو خانواده معتبر نیست.'],
+'family_limit' => [409, 'سقف اعضای خانواده تکمیل شده است.'],
+'family_duplicate' => [409, 'این شماره قبلا در خانواده ثبت شده است.'],
+'family_self' => [422, 'خودتان را نمی توانید به عنوان عضو خانواده اضافه کنید.'],
+'card_not_configured' => [503, 'پرداخت کارت به کارت هنوز توسط مدیریت تنظیم نشده است.'],
+'invalid_card_receipt' => [422, 'کد پیگیری یا چهار رقم آخر کارت معتبر نیست.'],
+'invalid_amount' => [422, 'مبلغ معتبر نیست.'],
+'card_payment_not_found' => [404, 'پرداخت کارت به کارت پیدا نشد.'],
+'invalid_port_request' => [422, 'پروتکل یا پورت درخواستی معتبر نیست؛ پورت باید بین ۱۰۲۴ تا ۶۵۵۳۵ باشد.'],
+'port_request_not_found' => [404, 'درخواست پورت پیدا نشد.'],
+'invalid_discount_code' => [422, 'کد تخفیف معتبر نیست.'],
+'invalid_discount_value' => [422, 'مقدار تخفیف معتبر نیست.'],
+'invalid_discount_window' => [422, 'بازه زمانی کمپین معتبر نیست.'],
+];
+if (isset($Map[$Code])) self::fail($Map[$Code][0], $Code, $Map[$Code][1]);
+error_log('[Umbrella-Bot][Commerce-Gateway] ' . $Code);
+self::fail(500, 'commerce_error', 'انجام درخواست ممکن نشد؛ کمی بعد دوباره تلاش کنید.');
+}
+
+private static function commerceCampaigns(): void {
+$User = self::commerceUser();
+self::ok([
+'campaigns' => Commerce::activeCampaigns(),
+'discounts' => Commerce::listDiscounts(true),
+'loyalty' => Commerce::loyaltyBalance((int)$User['Telegram_ID']),
+]);
+}
+
+private static function commerceDiscountValidate(array $Body): void {
+$User = self::commerceUser($Body);
+$Price = (int)($Body['price'] ?? 0);
+if ($Price <= 0) self::fail(422, 'invalid_price', 'مبلغ خرید معتبر نیست.');
+try {
+$Quote = Commerce::quote((int)$User['Telegram_ID'], $Price, (string)($Body['discount_code'] ?? ''), (int)($Body['loyalty_points'] ?? 0));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['quote' => $Quote]);
+}
+
+private static function subscriptionQuote(array $Body): void {
+$User = self::commerceUser($Body);
+$Type = strtolower(trim((string)($Body['type'] ?? 'ready')));
+if ($Type === 'custom') {
+$Days = (int)($Body['days'] ?? 0);
+$Terms = SubscriptionFlow::appCustomPlanTerms();
+if ($Days < (int)$Terms['min_days'] || $Days > (int)$Terms['max_days']) self::fail(422, 'invalid_custom_plan', 'مدت پلن دلخواه خارج از محدوده مجاز است.');
+$Price = (int)round($Days * (float)$Terms['day_rate']);
+$Plan = ['type' => 'custom', 'days' => $Days, 'gb' => (float)($Body['gb'] ?? 0), 'price' => $Price];
+} else {
+$Month = trim((string)($Body['month'] ?? ''));
+$Plans = array_column(SubscriptionFlow::appPlanCatalog(), null, 'month');
+if (!isset($Plans[$Month])) self::fail(422, 'invalid_plan', 'پلن انتخابی معتبر یا قابل فروش نیست.');
+$Plan = $Plans[$Month];
+$Price = (int)$Plan['price'];
+}
+try {
+$Quote = Commerce::quote((int)$User['Telegram_ID'], $Price, (string)($Body['discount_code'] ?? ''), (int)($Body['loyalty_points'] ?? 0));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok([
+'plan' => $Plan,
+'quote' => $Quote,
+'balance' => (int)round(Repository::getBalance((int)$User['Telegram_ID'])),
+'payment_methods' => ['auto', 'wallet', 'gateway', 'card'],
+'card_available' => Commerce::cardDestination() !== null,
+'campaigns' => Commerce::activeCampaigns(),
+]);
+}
+
+private static function renewalOffer(): void {
+$User = self::commerceUser();
+$User_ID = (int)$User['Telegram_ID'];
+$Expires = (int)($User['Expiration_Time_Stamp'] ?? 0);
+$Offer = Commerce::expiryOffer($Expires);
+$Code = $Offer['eligible'] ? Commerce::ensureExpiryOfferCode($User_ID, $Expires) : null;
+self::ok([
+'expires_at' => $Expires,
+'offer' => $Offer,
+'discount' => $Code,
+'campaigns' => Commerce::activeCampaigns(),
+'plans' => SubscriptionFlow::appPlanCatalog(),
+]);
+}
+
+private static function commerceReferral(): void {
+$User = self::commerceUser();
+self::ok(['referral' => Commerce::referralStatus((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceReferralApply(array $Body): void {
+$User = self::commerceUser($Body);
+try {
+$Applied = Commerce::applyReferral((int)$User['Telegram_ID'], (string)($Body['code'] ?? ''));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['applied' => $Applied, 'referral' => Commerce::referralStatus((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceLoyalty(): void {
+$User = self::commerceUser();
+self::ok(['loyalty' => Commerce::loyaltyBalance((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceInvoices(): void {
+$User = self::commerceUser();
+self::ok(['invoices' => Commerce::listInvoices((int)$User['Telegram_ID'], 50)]);
+}
+
+private static function commerceGiftPurchase(array $Body): void {
+$User = self::commerceUser($Body);
+$User_ID = (int)$User['Telegram_ID'];
+$Month = trim((string)($Body['month'] ?? ''));
+$Days = (int)($Body['days'] ?? 0);
+$GB = (float)($Body['gb'] ?? 0);
+if ($Month !== '') {
+$Plans = array_column(SubscriptionFlow::appPlanCatalog(), null, 'month');
+if (!isset($Plans[$Month])) self::fail(422, 'invalid_plan', 'پلن هدیه معتبر یا قابل فروش نیست.');
+$Price = (int)$Plans[$Month]['price'];
+$Days = (int)$Plans[$Month]['days'];
+$GB = (float)$Plans[$Month]['gb'];
+$Plan_Name = (string)$Plans[$Month]['name'];
+} else {
+$Terms = SubscriptionFlow::appCustomPlanTerms();
+if ($Days < (int)$Terms['min_days'] || $Days > (int)$Terms['max_days']
+|| $GB < (float)$Terms['min_gb'] || $GB > (float)$Terms['max_gb']) {
+self::fail(422, 'invalid_custom_plan', 'پلن دلخواه هدیه خارج از محدوده مجاز است.');
+}
+$Price = (int)round($Days * (float)$Terms['day_rate']);
+$Plan_Name = 'اشتراک دلخواه هدیه';
+}
+try {
+$Quote = Commerce::quote($User_ID, $Price, (string)($Body['discount_code'] ?? ''), (int)($Body['loyalty_points'] ?? 0));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+$Payable = (int)$Quote['payable'];
+if (Repository::getBalance($User_ID) < $Payable) {
+self::fail(409, 'insufficient_wallet', 'موجودی کیف پول برای خرید هدیه کافی نیست؛ ابتدا کیف پول را شارژ کنید.', ['quote' => $Quote]);
+}
+try {
+$Reserved = Commerce::reserveQuote($User_ID, $Quote, 'gift');
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+$Charged = false;
+try {
+if ($Payable > 0) {
+if (!Repository::removeMoney($User_ID, $Payable, 'خرید اشتراک هدیه - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+$Charged = true;
+}
+$Gift = Commerce::createGift($User_ID, $Month, $Days, $GB, $Price);
+$Final = Commerce::finalizePendingQuote($User_ID, 'gift:' . $Reserved['quote_id'], 'خرید هدیه ' . $Plan_Name, 'wallet');
+} catch (Throwable $Error) {
+if ($Charged) Repository::addMoney($User_ID, $Payable, 'بازگشت وجه خرید هدیه (خطا)', 'app');
+try { Commerce::releasePendingQuote($User_ID); } catch (Throwable) {}
+self::commerceFail($Error);
+}
+self::ok([
+'status' => 'gift_created',
+'gift' => $Gift,
+'quote' => $Quote,
+'invoice' => $Final['invoice'] ?? null,
+'balance' => (int)round(Repository::getBalance($User_ID)),
+]);
+}
+
+private static function commerceGiftRedeem(array $Body): void {
+$User = self::commerceUser($Body);
+$User_ID = (int)$User['Telegram_ID'];
+$Code = (string)($Body['gift_code'] ?? $Body['code'] ?? '');
+try {
+$Gift = Commerce::claimGift($Code, $User_ID);
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+try {
+$Result = SubscriptionFlow::activatePaidPlan($User_ID, (string)$Gift['Plan_Month'], (int)$Gift['Days'], (float)$Gift['GB']);
+Commerce::completeGift($Code, $User_ID);
+$Invoice = Commerce::issueInvoice($User_ID, 'gift_redeem', 'فعال سازی اشتراک هدیه', (int)$Gift['Price'], (int)$Gift['Price'], 0, 'gift', 'gift-redeem:' . substr(hash('sha256', strtoupper(trim($Code))), 0, 24));
+} catch (Throwable $Error) {
+try { Commerce::releaseGift($Code, $User_ID); } catch (Throwable) {}
+error_log('[Umbrella-Bot][Commerce] gift redeem failed: ' . $Error->getMessage());
+self::fail(502, 'activation_failed', 'فعال سازی هدیه تأیید نشد؛ کد هدیه مصرف نشده است و می توانید دوباره تلاش کنید.');
+}
+self::ok(['status' => 'activated', 'expires_at' => $Result['expires_at'], 'invoice' => $Invoice]);
+}
+
+private static function commerceGifts(): void {
+$User = self::commerceUser();
+self::ok(['gifts' => Commerce::listGifts((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceFamily(): void {
+$User = self::commerceUser();
+self::ok(['family' => Commerce::familyList((int)$User['Telegram_ID']), 'limit' => Commerce::familyLimit()]);
+}
+
+private static function commerceFamilyAdd(array $Body): void {
+$User = self::commerceUser($Body);
+try {
+$Member = Commerce::familyAdd((int)$User['Telegram_ID'], (string)($Body['name'] ?? ''), (string)($Body['phone'] ?? ''));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['member' => $Member, 'family' => Commerce::familyList((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceFamilyRemove(array $Body): void {
+$User = self::commerceUser($Body);
+$Removed = Commerce::familyRemove((int)$User['Telegram_ID'], (int)($Body['id'] ?? 0));
+if (!$Removed) self::fail(404, 'family_not_found', 'عضو خانواده پیدا نشد.');
+self::ok(['family' => Commerce::familyList((int)$User['Telegram_ID'])]);
+}
+
+private static function commerceCardInfo(): void {
+self::commerceUser();
+$Destination = Commerce::cardDestination();
+self::ok(['available' => $Destination !== null, 'destination' => $Destination]);
+}
+
+private static function commerceCardSubmit(array $Body): void {
+$User = self::commerceUser($Body);
+try {
+$Payment = Commerce::submitCardPayment(
+(int)$User['Telegram_ID'],
+(int)($Body['amount'] ?? 0),
+(string)($Body['purpose'] ?? 'wallet'),
+(string)($Body['month'] ?? ''),
+(int)($Body['days'] ?? 0),
+(float)($Body['gb'] ?? 0),
+(string)($Body['tracking_code'] ?? ''),
+(string)($Body['last4'] ?? '')
+);
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::appPaymentNotice((int)$User['Telegram_ID'], 'رسید پرداخت کارت به کارت شما ثبت شد و پس از بررسی مدیریت نتیجه اعلام می شود.', false, 'پرداخت کارت به کارت');
+self::ok(['payment' => $Payment]);
+}
+
+private static function commerceCardList(): void {
+$User = self::commerceUser();
+self::ok(['payments' => Commerce::listCardPayments((int)$User['Telegram_ID'])]);
+}
+
+private static function commercePortRequest(array $Body): void {
+$User = self::commerceUser($Body);
+try {
+$Request = Commerce::createPortRequest(
+(int)$User['Telegram_ID'],
+(string)($Body['protocol'] ?? 'tcp'),
+(int)($Body['port'] ?? 0),
+(string)($Body['purpose'] ?? '')
+);
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['request' => $Request, 'panel_supported' => false]);
+}
+
+private static function commercePortList(): void {
+$User = self::commerceUser();
+self::ok(['requests' => Commerce::listPortRequests((int)$User['Telegram_ID']), 'panel_supported' => false]);
+}
+
+private static function transparency(): void {
+self::ok(['transparency' => Commerce::transparencyReport()]);
+}
+
+private static function serverLoad(): void {
+$Session = self::sessionRow(self::bearer());
+if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
+$Load = Commerce::fetchServerLoad();
+if (empty($Load['available'])) {
+self::fail(502, 'server_load_unavailable', 'بار سرور از پنل واتاشی دریافت نشد؛ عدد ساختگی نمایش داده نمی شود.', ['server' => $Load]);
+}
+self::ok(['server' => $Load]);
+}
+
+private static function twoFactorStatus(): void {
+$User = self::commerceUser();
+self::ok(['two_factor' => Commerce::totpStatus((int)$User['Telegram_ID'])]);
+}
+
+private static function twoFactorEnroll(array $Body): void {
+$User = self::commerceUser($Body);
+if (Commerce::totpEnabled((int)$User['Telegram_ID'])
+&& !Commerce::totpVerifyAndConsume((int)$User['Telegram_ID'], (string)($Body['code'] ?? ''))) {
+self::fail(401, 'totp_required', 'تأیید دومرحله ای فعال است؛ برای ثبت کلید جدید کد فعلی را وارد کنید.');
+}
+try {
+$Enroll = Commerce::totpEnroll((int)$User['Telegram_ID'], (string)($User['Phone'] ?? $User['Telegram_ID']));
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][2FA] enroll failed: ' . $Error->getMessage());
+self::fail(503, 'totp_unavailable', 'فعال سازی تأیید دومرحله ای در حال حاضر ممکن نیست.');
+}
+self::ok(['enroll' => $Enroll, 'message' => 'کد را در برنامه احراز هویت ثبت و سپس با کد شش رقمی تأیید کنید.']);
+}
+
+private static function twoFactorConfirm(array $Body): void {
+$User = self::commerceUser($Body);
+if (!Commerce::totpConfirm((int)$User['Telegram_ID'], (string)($Body['code'] ?? ''))) {
+self::fail(422, 'totp_invalid', 'کد تأیید دومرحله ای درست نیست.');
+}
+self::ok(['two_factor' => Commerce::totpStatus((int)$User['Telegram_ID'])]);
+}
+
+private static function twoFactorDisable(array $Body): void {
+$User = self::commerceUser($Body);
+if (!Commerce::totpDisable((int)$User['Telegram_ID'], (string)($Body['code'] ?? ''))) {
+self::fail(422, 'totp_invalid', 'برای خاموش کردن تأیید دومرحله ای کد درست لازم است.');
+}
+self::ok(['two_factor' => Commerce::totpStatus((int)$User['Telegram_ID'])]);
+}
+
+private static function adminSalesStats(): void {
+self::commerceAdmin();
+self::ok(['stats' => Commerce::salesStats()]);
+}
+
+private static function adminDiscounts(): void {
+self::commerceAdmin();
+self::ok(['discounts' => Commerce::listDiscounts(false), 'campaigns' => Commerce::activeCampaigns()]);
+}
+
+private static function adminDiscountCreate(array $Body): void {
+$Admin_ID = self::commerceAdmin($Body);
+try {
+$Discount = Commerce::createDiscount($Admin_ID, $Body);
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['discount' => $Discount]);
+}
+
+private static function adminCardPayments(): void {
+self::commerceAdmin();
+self::ok(['payments' => Commerce::listCardPayments(null, (string)($_GET['status'] ?? 'pending'))]);
+}
+
+private static function adminCardReview(array $Body): void {
+$Admin_ID = self::commerceAdmin($Body);
+try {
+$Payment = Commerce::reviewCardPayment((int)($Body['id'] ?? 0), $Admin_ID, !empty($Body['approve']));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+$Activation = null;
+if (($Payment['status'] ?? '') === 'approved' && ($Payment['purpose'] ?? '') === 'plan') {
+try {
+if ((string)$Payment['plan_month'] !== '') {
+$Activation = SubscriptionFlow::purchaseFromAppWallet((int)$Payment['user_id'], (string)$Payment['plan_month'], null, (int)$Payment['amount']);
+} elseif ((int)$Payment['days'] > 0) {
+$Activation = SubscriptionFlow::purchaseCustomFromAppWallet((int)$Payment['user_id'], (int)$Payment['days'], (float)$Payment['gb'], null, (int)$Payment['amount']);
+}
+} catch (Throwable $Error) {
+$Activation = ['status' => 'approved_wallet_only', 'error' => $Error->getMessage(),
+'message' => 'مبلغ به کیف پول اضافه شد اما فعال سازی خودکار پلن انجام نشد؛ کاربر می تواند از کیف پول خرید کند.'];
+}
+}
+self::ok(['payment' => $Payment, 'activation' => $Activation]);
+}
+
+private static function adminPortRequests(): void {
+self::commerceAdmin();
+self::ok(['requests' => Commerce::listPortRequests(null), 'panel_supported' => false]);
+}
+
+private static function adminPortReview(array $Body): void {
+$Admin_ID = self::commerceAdmin($Body);
+try {
+$Request = Commerce::reviewPortRequest((int)($Body['id'] ?? 0), $Admin_ID, !empty($Body['approve']));
+} catch (Throwable $Error) {
+self::commerceFail($Error);
+}
+self::ok(['request' => $Request, 'panel_supported' => false]);
 }
 
 private static function subscriptionOffers(): void {
@@ -2461,18 +3017,28 @@ self::fail(409, 'no_account', 'حسابی به این نشست وصل نیست.'
 
 $Account = PanelClient::get($UUID) ?? [];
 $Base = PanelClient::accountBase($Account);
-$Sub_Url = self::subscriptionUrl($Account, $Base, $UUID);
+$Format = strtolower(trim((string)($Body['format'] ?? 'sub')));
+if (!in_array($Format, ['auto', 'sub', 'sub64', 'xray', 'singbox', 'clashmeta'], true)) {
+self::fail(422, 'invalid_format', 'قالب اشتراک معتبر نیست.');
+}
+$Urls = self::subscriptionUrls($Account, $Base, $UUID);
+$Sub_Url = (string)($Urls[$Format] ?? '');
 
 $Parsed = $Sub_Url !== '' ? parse_url($Sub_Url) : false;
 $Segments = is_array($Parsed) && isset($Parsed['path'])
 ? array_values(array_filter(explode('/', (string)$Parsed['path']), static fn(string $S): bool => $S !== ''))
 : [];
 
-if ($Sub_Url === '' || count($Segments) < 3) {
+if ($Sub_Url === '' || count($Segments) < 2) {
 self::fail(409, 'no_subscription_url', 'نشانی اشتراک اختصاصی در سرور تنظیم نشده است.');
 }
 
-$User_Agents = ['Umbrella-Windows/1.0.1', 'SingBox/1.10.0'];
+$User_Agents = match ($Format) {
+'singbox', 'auto' => ['SingBox/1.10.0', 'Umbrella-Windows/1.0.1'],
+'clashmeta' => ['clash-meta/1.0', 'Umbrella-Windows/1.0.1'],
+'xray' => ['v2rayNG/1.8.17', 'Umbrella-Windows/1.0.1'],
+default => ['Umbrella-Windows/1.0.1', 'SingBox/1.10.0'],
+};
 $Last_Status = 0;
 $Last_Error = '';
 
@@ -2496,6 +3062,8 @@ self::ok([
 'uuid' => $UUID,
 'account_base' => $Base,
 'subscription_url' => $Sub_Url,
+'subscription_urls' => $Urls,
+'format' => $Format,
 'content' => $Content,
 'checked_at' => gmdate('c'),
 ]);
@@ -3176,16 +3744,16 @@ self::fail(422, 'empty_report', 'اطلاعات گزارش پشتیبانی خا
 
 $Sender = self::resolveSupportSender($Token, $DeviceId, $Phone);
 $EffectiveDeviceId = $DeviceId !== '' ? $DeviceId : (string)($Sender['device_id'] ?? '');
-$RateKey = 'app_support_cd_' . md5(($EffectiveDeviceId !== '' ? $EffectiveDeviceId : 'ip') . '|' . self::clientIp());
-$LastSent = (int)Repository::getSetting($RateKey, '0');
+$RateKey = 'app_support_cd_' . md5(self::clientIp());
 $Now = time();
-if ($LastSent > 0 && ($Now - $LastSent) < 20) {
-$Wait = 20 - ($Now - $LastSent);
-self::fail(429, 'rate_limited', 'گزارش پشتیبانی شما لحظاتی پیش ارسال شد؛ ' . Helper::toPersian((string)$Wait) . ' ثانیه دیگر می توانید دوباره ارسال کنید.');
+if (method_exists(Repository::class, 'claimCooldown')
+&& !Repository::claimCooldown($RateKey, 20)) {
+self::fail(429, 'rate_limited', 'گزارش پشتیبانی شما لحظاتی پیش ارسال شد؛ کمی بعد دوباره تلاش کنید.');
 }
 
 $Admins = self::administratorTelegramIds();
 if ($Admins === []) {
+Repository::setSetting($RateKey, '0');
 self::fail(503, 'admin_unavailable', 'حساب مدیریت در ربات تلگرام تنظیم نشده است.');
 }
 
@@ -3336,10 +3904,9 @@ error_log('[Umbrella-Bot][SupportReport] send failed: ' . $Error->getMessage());
 }
 
 if (!$Delivered) {
+Repository::setSetting($RateKey, '0');
 self::fail(502, 'telegram_failed', 'ارسال گزارش به ربات تلگرام ناموفق بود؛ کمی بعد دوباره تلاش کنید.');
 }
-
-Repository::setSetting($RateKey, (string)$Now);
 self::ok([
 'sent' => true,
 'message' => 'مشخصات دستگاه و گزارش خطاها بلافاصله برای پشتیبانی ارسال شد.',
@@ -3358,10 +3925,10 @@ self::fail(422, 'empty_diagnostic', 'گزارش تشخیص اتصال معتبر
 
 $Sender = self::resolveSupportSender($Token, $DeviceId, '');
 $EffectiveDeviceId = $DeviceId !== '' ? $DeviceId : (string)($Sender['device_id'] ?? '');
-$RateKey = 'app_conn_diag_' . md5(($EffectiveDeviceId !== '' ? $EffectiveDeviceId : 'ip') . '|' . self::clientIp());
-$LastSent = (int)Repository::getSetting($RateKey, '0');
+$RateKey = 'app_conn_diag_' . md5(self::clientIp());
 $Now = time();
-if ($LastSent > 0 && ($Now - $LastSent) < 60) {
+if (method_exists(Repository::class, 'claimCooldown')
+&& !Repository::claimCooldown($RateKey, 60)) {
 self::fail(429, 'rate_limited', 'گزارش تشخیص اتصال به تازگی ارسال شده است.');
 }
 
@@ -4101,20 +4668,18 @@ $Out['signin_table'] = 'error';
 self::ok($Out);
 }
 
-private static function otpGlobalCapReached(): bool {
+private static function otpGlobalCapClaim(): bool {
 $Max = Environment::getAppOtpMaxHourly();
 
-if ($Max <= 0) return false;
+if ($Max <= 0) return true;
 $Bucket = 'app_otp_hour_' . date('YmdH');
-return (int)Repository::getSetting($Bucket, 0) >= $Max;
+if (method_exists(Repository::class, 'incrementCounterBelowCap')) {
+return Repository::incrementCounterBelowCap($Bucket, $Max);
 }
-
-private static function otpGlobalCapIncrement(): void {
-$Max = Environment::getAppOtpMaxHourly();
-
-if ($Max <= 0) return;
-$Bucket = 'app_otp_hour_' . date('YmdH');
-Repository::setSetting($Bucket, (string)((int)Repository::getSetting($Bucket, 0) + 1));
+$Current = (int)Repository::getSetting($Bucket, 0);
+if ($Current >= $Max) return false;
+Repository::setSetting($Bucket, (string)($Current + 1));
+return true;
 }
 
 private static function sendConfirmation(array $Row, int $Telegram_Id, string $Rollback_Stage): bool {
@@ -4750,7 +5315,7 @@ Database::getInstance()->execute('UPDATE `App_Sessions` SET `Last_Used_At` = ? W
 }
 
 private static function safeDeviceId(string $Raw): string {
-return preg_replace('/[^A-Za-z0-9_-]/', '', $Raw) ?? '';
+return substr(preg_replace('/[^A-Za-z0-9_-]/', '', $Raw) ?? '', 0, 64);
 }
 
 private static function secret(): string {
@@ -4801,11 +5366,11 @@ return ['enabled' => $Enabled, 'key' => $Key, 'test' => false];
 private static function bearer(): string {
 $Header = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '');
 
-if (str_starts_with($Header, 'Bearer ')) {
-return trim(substr($Header, 7));
+if (preg_match('/^Bearer\s+(\S+)$/iD', trim($Header), $Match) === 1) {
+return trim($Match[1]);
 }
 
-return trim((string)($_GET['token'] ?? ''));
+return is_string($_GET['token'] ?? null) ? trim($_GET['token']) : '';
 }
 
 private static function subscriptionUrl(array $Account, string $Base, string $UUID): string {
@@ -4817,13 +5382,13 @@ if (preg_match('#^(https?://[^/]+)(/.*?)?/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-f
 $Prefix = trim((string)($Match[2] ?? ''), '/');
 $Target_Uuid = $UUID !== '' ? $UUID : $Match[3];
 if ($Prefix !== '' && strtolower($Prefix) !== strtolower($Target_Uuid)) {
-return $Match[1] . '/' . $Prefix . '/' . $Target_Uuid . '/sub/';
+return $Match[1] . '/' . $Prefix . '/' . $Target_Uuid . '/auto/';
 }
 $Base_Path = $Base !== '' ? trim((string)(parse_url($Base, PHP_URL_PATH) ?? ''), '/') : '';
 if ($Base_Path !== '' && strtolower($Base_Path) !== strtolower($Target_Uuid)) {
-return rtrim($Base, '/') . '/' . $Target_Uuid . '/sub/';
+return rtrim($Base, '/') . '/' . $Target_Uuid . '/auto/';
 }
-return $Match[1] . '/' . $Target_Uuid . '/sub/';
+return $Match[1] . '/' . $Target_Uuid . '/auto/';
 }
 return $Direct;
 }
@@ -4832,14 +5397,30 @@ if ($Base === '' || $UUID === '') return '';
 
 $Clean_Base = rtrim($Base, '/');
 if (str_ends_with(strtolower($Clean_Base), '/' . strtolower($UUID))) {
-return $Clean_Base . '/sub/';
+return $Clean_Base . '/auto/';
 }
 
-return $Clean_Base . '/' . $UUID . '/sub/';
+return $Clean_Base . '/' . $UUID . '/auto/';
+}
+
+private static function subscriptionUrls(array $Account, string $Base, string $UUID): array {
+$Auto = self::subscriptionUrl($Account, $Base, $UUID);
+if ($Auto === '') return [];
+$Urls = ['auto' => $Auto];
+if (str_ends_with($Auto, '/auto/')) {
+$Root = substr($Auto, 0, -strlen('auto/'));
+foreach (['sub', 'sub64', 'xray', 'singbox', 'clashmeta'] as $Format) {
+$Urls[$Format] = $Root . $Format . '/';
+}
+}
+return $Urls;
 }
 
 private static function body(): array {
 $Raw = file_get_contents('php://input') ?: '';
+if (strlen($Raw) > 1048576) {
+self::fail(413, 'payload_too_large', 'حجم درخواست بیش از حد مجاز است.');
+}
 if (str_starts_with($Raw, "\xEF\xBB\xBF")) {
 $Raw = substr($Raw, 3);
 }

@@ -27,8 +27,6 @@ struct WinHttpResponseData {
 
 WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec);
 
-bool ResetWinHttpProxyFast();
-
 }  // namespace umbrella
 
 #endif  // UMBRELLA_WINHTTP_CLIENT_H_

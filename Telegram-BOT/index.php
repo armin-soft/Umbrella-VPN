@@ -120,16 +120,6 @@ exit;
 $Provided_Secret = (string)($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '');
 
 if (!\Webhook::verify($Provided_Secret)) {
-try {
-\Webhook::ensureRegistered();
-}
-
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Webhook] re-registration failed: ' . $Error->getMessage());
-}
-}
-
-if (!\Webhook::verify($Provided_Secret)) {
 http_response_code(403);
 header('Content-Type: text/plain; charset=UTF-8');
 error_log('[Umbrella-Bot][Webhook] rejected: invalid X-Telegram-Bot-Api-Secret-Token from ' . ($_SERVER['REMOTE_ADDR'] ?? '-'));

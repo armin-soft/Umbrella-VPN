@@ -235,8 +235,13 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         override fun next(): LibboxNetworkInterface = iterator.next()
     }
 
-    class StringArray(private val iterator: Iterator<String>) : StringIterator {
-        override fun len(): Int = 0
+    class StringArray(items: List<String>) : StringIterator {
+        private val iterator: Iterator<String> = items.iterator()
+        private val size: Int = items.size
+
+        constructor(iterator: Iterator<String>) : this(iterator.asSequence().toList())
+
+        override fun len(): Int = size
 
         override fun hasNext(): Boolean = iterator.hasNext()
 

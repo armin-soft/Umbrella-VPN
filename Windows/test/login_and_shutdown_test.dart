@@ -263,7 +263,8 @@ void main() {
       expect(vpn, contains('_shutdownInFlight ??= _performShutdownForExit()'));
       expect(ops, contains('KillOwnedCoreTreeSinglePass'));
       expect(ops, contains('SendNotifyMessageW'));
-      expect(ops, contains('ResetWinHttpProxyFast'));
+      expect(ops, isNot(contains('ResetWinHttpProxyFast')));
+      expect(ops, contains('NotifyProxySettingsChangedFast'));
       expect(ops, isNot(contains('netsh winhttp reset proxy')));
       expect(plugin, contains('ShutdownOwnedCores(/*skip_if_clean=*/true)'));
     });

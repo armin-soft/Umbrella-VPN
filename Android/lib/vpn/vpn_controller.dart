@@ -34,6 +34,9 @@ import 'core_ping.dart';
 import 'link_preparation.dart';
 import 'ping.dart';
 import 'tunnel_probe.dart';
+import '../features/benchmark.dart';
+import '../features/core_patch.dart';
+import '../features/feature_controller.dart';
 import 'speed_test.dart';
 import 'verified_probe.dart';
 
@@ -292,6 +295,8 @@ class VpnController extends ChangeNotifier {
   Future<bool> Function(Uri uri, {required String title, required String body})?
       onLaunchBlockedPage;
 
+  FeatureController? features;
+
   final String Function()? accessGuard;
 
   final Future<String> Function()? securityGuard;
@@ -540,6 +545,10 @@ class VpnController extends ChangeNotifier {
   String get speedPhase => _speedPhase;
   String _speedError = '';
   String get speedError => _speedError;
+
+  final List<double> _speedSamplesMbps = <double>[];
+  List<double> get speedSamplesMbps =>
+      List<double>.unmodifiable(_speedSamplesMbps);
   final Set<String> _networkSecrets = <String>{};
   ChainSettings _activeChain = const ChainSettings();
   ChainSettings get activeChain => _activeChain;
@@ -2309,6 +2318,10 @@ class VpnController extends ChangeNotifier {
       case NodeProtocol.mieru:
       case NodeProtocol.hysteria2:
       case NodeProtocol.tuic:
+      case NodeProtocol.http:
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+      case NodeProtocol.snell:
       case NodeProtocol.wireguard:
       case NodeProtocol.amnezia:
         return true;
@@ -2354,6 +2367,12 @@ class VpnController extends ChangeNotifier {
       case NodeProtocol.mieru:
         return JsonX.text(params['username']).isNotEmpty &&
             JsonX.text(params['password']).isNotEmpty;
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+        return JsonX.text(params['password']).isNotEmpty;
+      case NodeProtocol.snell:
+        return JsonX.text(params['psk'] ?? params['password']).isNotEmpty;
+      case NodeProtocol.http:
       case NodeProtocol.socks:
         return true;
       case NodeProtocol.wireguard:
@@ -2842,10 +2861,24 @@ class VpnController extends ChangeNotifier {
               'sni': JsonX.text(params['sni'], host),
             })))}';
       case NodeProtocol.trojan:
+        final List<String> trojanQuery = <String>[
+          'sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}',
+          'security=${JsonX.text(params['security'], 'tls')}',
+          'type=${_transportOf(params)}',
+        ];
+        for (final String key in <String>[
+          'path', 'host', 'serviceName', 'flow', 'fp', 'alpn',
+        ]) {
+          final String value = JsonX.text(params[key]);
+          if (value.isNotEmpty) {
+            trojanQuery.add('$key=${Uri.encodeComponent(value)}');
+          }
+        }
+        if (JsonX.boolean(params['allowInsecure'])) {
+          trojanQuery.add('allowInsecure=1');
+        }
         return 'trojan://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}'
-            '&type=${_transportOf(params)}'
-            '#$name';
+            '@$host:$port?${trojanQuery.join('&')}#$name';
       case NodeProtocol.shadowsocks:
         final String user = base64Encode(
           utf8.encode(
@@ -2858,12 +2891,109 @@ class VpnController extends ChangeNotifier {
         }
         return 'ss://$user@$host:$port#$name';
       case NodeProtocol.hysteria2:
+        final List<String> hy2Query = <String>[
+          'sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}',
+        ];
+        for (final String key in <String>[
+          'obfs', 'obfs-password', 'up', 'down', 'alpn', 'mport', 'pinSHA256',
+        ]) {
+          final String value = JsonX.text(params[key]);
+          if (value.isNotEmpty) {
+            hy2Query.add('$key=${Uri.encodeComponent(value)}');
+          }
+        }
+        if (JsonX.boolean(params['allowInsecure'])) {
+          hy2Query.add('insecure=1');
+        }
         return 'hysteria2://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${JsonX.text(params['sni'], host)}#$name';
+            '@$host:$port?${hy2Query.join('&')}#$name';
+      case NodeProtocol.hysteria:
+        final List<String> hyQuery = <String>[
+          'auth=${Uri.encodeComponent(JsonX.text(params['password']))}',
+          'peer=${Uri.encodeComponent(JsonX.text(params['sni'], host))}',
+        ];
+        for (final String key in <String>['up', 'down', 'alpn', 'obfs', 'mport']) {
+          final String value = JsonX.text(params[key]);
+          if (value.isNotEmpty) {
+            hyQuery.add('$key=${Uri.encodeComponent(value)}');
+          }
+        }
+        if (JsonX.boolean(params['allowInsecure'])) {
+          hyQuery.add('insecure=1');
+        }
+        return 'hysteria://$host:$port?${hyQuery.join('&')}#$name';
       case NodeProtocol.tuic:
+        final List<String> tuicQuery = <String>[
+          'sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}',
+        ];
+        for (final String key in <String>[
+          'alpn', 'congestion-controller', 'udp-relay-mode',
+        ]) {
+          final String value = JsonX.text(params[key]);
+          if (value.isNotEmpty) {
+            tuicQuery.add('$key=${Uri.encodeComponent(value)}');
+          }
+        }
+        if (JsonX.boolean(params['allowInsecure'])) {
+          tuicQuery.add('allow_insecure=1');
+        }
+        if (JsonX.boolean(params['disable-sni'])) {
+          tuicQuery.add('disable_sni=1');
+        }
         return 'tuic://${JsonX.text(params['id'] ?? params['uuid'])}:'
             '${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${JsonX.text(params['sni'], host)}#$name';
+            '@$host:$port?${tuicQuery.join('&')}#$name';
+      case NodeProtocol.http:
+        final String httpUser = Uri.encodeComponent(JsonX.text(params['username']));
+        final String httpPass = JsonX.text(params['password']);
+        final String httpAuth = httpUser.isEmpty
+            ? ''
+            : (httpPass.isEmpty
+                ? '$httpUser@'
+                : '$httpUser:${Uri.encodeComponent(httpPass)}@');
+        final String httpScheme =
+            JsonX.text(params['security']) == 'tls' ? 'https' : 'http';
+        final String httpSni = JsonX.text(params['sni']);
+        final String httpQuery = httpSni.isEmpty
+            ? ''
+            : '?sni=${Uri.encodeComponent(httpSni)}';
+        return '$httpScheme://$httpAuth$host:$port$httpQuery#$name';
+      case NodeProtocol.shadowtls:
+        final List<String> stQuery = <String>[
+          'sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}',
+          'version=${Uri.encodeComponent(JsonX.text(params['version'], '3'))}',
+        ];
+        if (JsonX.boolean(params['allowInsecure'])) {
+          stQuery.add('insecure=1');
+        }
+        return 'shadowtls://${Uri.encodeComponent(JsonX.text(params['password']))}'
+            '@$host:$port?${stQuery.join('&')}#$name';
+      case NodeProtocol.snell:
+        final List<String> snellQuery = <String>[
+          'version=${Uri.encodeComponent(JsonX.text(params['version'], '4'))}',
+        ];
+        for (final String key in <String>['obfs', 'obfs-host']) {
+          final String value = JsonX.text(params[key]);
+          if (value.isNotEmpty) {
+            snellQuery.add('$key=${Uri.encodeComponent(value)}');
+          }
+        }
+        return 'snell://${Uri.encodeComponent(JsonX.text(params['psk'] ?? params['password']))}'
+            '@$host:$port?${snellQuery.join('&')}#$name';
+      case NodeProtocol.socks:
+        final String socksUser =
+            Uri.encodeComponent(JsonX.text(params['username']));
+        final String socksPass = JsonX.text(params['password']);
+        final String socksAuth = socksUser.isEmpty
+            ? ''
+            : (socksPass.isEmpty
+                ? '$socksUser@'
+                : '$socksUser:${Uri.encodeComponent(socksPass)}@');
+        final String socksVersion = JsonX.text(params['version'], '5');
+        final String socksScheme = socksVersion == '4'
+            ? 'socks4'
+            : (socksVersion == '4a' ? 'socks4a' : 'socks5');
+        return '$socksScheme://$socksAuth$host:$port#$name';
       case NodeProtocol.ssh:
         final String user = Uri.encodeComponent(JsonX.text(params['username']));
         final String pass = JsonX.text(params['password']);
@@ -2894,8 +3024,18 @@ class VpnController extends ChangeNotifier {
         return '$scheme://$auth@$host:$port?sni=${Uri.encodeQueryComponent(sni)}#$name';
       case NodeProtocol.anytls:
         final String sni = JsonX.text(params['sni'], host);
+        final List<String> anyQuery = <String>[
+          'sni=${Uri.encodeComponent(sni)}',
+        ];
+        if (JsonX.boolean(params['allowInsecure'])) {
+          anyQuery.add('insecure=1');
+        }
+        final String anyAlpn = JsonX.text(params['alpn']);
+        if (anyAlpn.isNotEmpty) {
+          anyQuery.add('alpn=${Uri.encodeComponent(anyAlpn)}');
+        }
         return 'anytls://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${Uri.encodeQueryComponent(sni)}#$name';
+            '@$host:$port?${anyQuery.join('&')}#$name';
       case NodeProtocol.mieru:
         return 'mieru://${JsonX.text(params['username'])}:'
             '${Uri.encodeComponent(JsonX.text(params['password']))}'
@@ -2904,7 +3044,6 @@ class VpnController extends ChangeNotifier {
       case NodeProtocol.wireguard:
       case NodeProtocol.amnezia:
       case NodeProtocol.clash:
-      case NodeProtocol.socks:
         return '';
     }
   }
@@ -3158,6 +3297,42 @@ class VpnController extends ChangeNotifier {
     return true;
   }
 
+  Future<void> _applyFeaturePatch(
+    Map<String, dynamic> config,
+    Set<String> profileTags,
+  ) async {
+    final FeatureController? featureLayer = features;
+    if (featureLayer == null || !featureLayer.loaded) return;
+    final DualPathPlan? dualPlan = featureLayer.settings.dualConnection
+        ? DualPathPlan.plan(_nodes, preferredNodeId: _activeNode?.id ?? '')
+        : null;
+    List<String> dualTags = const <String>[];
+    if (dualPlan != null) {
+      String? tagFor(VpnNode node) {
+        for (final String tag in profileTags) {
+          if (tag.contains(node.name) || node.name.contains(tag)) return tag;
+        }
+        return null;
+      }
+
+      final String? a = tagFor(dualPlan.primary);
+      final String? b = tagFor(dualPlan.secondary);
+      if (a != null && b != null && a != b) {
+        dualTags = <String>[a, b];
+      } else if (profileTags.length >= 2) {
+        dualTags = profileTags.take(2).toList();
+      }
+    }
+    CoreFeaturePatch.apply(
+      config,
+      settings: featureLayer.settings,
+      profile: featureLayer.activeProfile,
+      exhaustedApps: await featureLayer.exhaustedAppsNow(),
+      dualPlan: dualPlan,
+      dualMemberTags: dualTags,
+    );
+  }
+
   Future<bool> _applyAndroidRuntimePatch(LaunchPlan plan) async {
     if (_lastLaunchUsedRawConfig || !_native.available || _cancelRequested || _disposed) {
       return true;
@@ -3240,6 +3415,7 @@ class VpnController extends ChangeNotifier {
         localRuleSetPaths: _provisioner.localRuleSetPaths,
         localDataDir: workDataDir,
       );
+      await _applyFeaturePatch(fullCopy, profileTags);
       final String coreLog = _coreLogPath(plan);
       if (coreLog.isNotEmpty && fullCopy['log'] is Map) {
         (fullCopy['log'] as Map<dynamic, dynamic>)['output'] = coreLog;
@@ -3290,6 +3466,7 @@ class VpnController extends ChangeNotifier {
         localRuleSetPaths: _provisioner.localRuleSetPaths,
         localDataDir: workDataDir,
       );
+      await _applyFeaturePatch(decoded, profileTags);
       final String compatEncoded = jsonEncode(decoded);
       if (compatEncoded == rawNormalized) {
         return true;
@@ -3967,6 +4144,7 @@ class VpnController extends ChangeNotifier {
     _speedError = '';
     _liveSpeed = 0;
     _speedMeasuredAt = null;
+    _speedSamplesMbps.clear();
     _notify();
     try {
       final int speedPort = _probeProxyPort;
@@ -3976,12 +4154,31 @@ class VpnController extends ChangeNotifier {
         proxyPassword: _probeProxyPassword,
         allowDirectTunnel: speedPort == 0 && _activePlanTun,
         onPhase: (String phase) { _speedPhase = phase; _notify(); },
+        onSample: (String phase, double mbps) {
+          _speedSamplesMbps.add(mbps);
+          if (_speedSamplesMbps.length > 240) {
+            _speedSamplesMbps.removeAt(0);
+          }
+          _notify();
+        },
       );
       if (identical(_speedRunner, runner) && _status == VpnStatus.connected &&
           (accessGuard?.call() ?? '').isEmpty) {
         _speedResult = result;
         _liveSpeed = result.download.bytesPerSecond;
         _speedMeasuredAt = result.measuredAt;
+        final VpnNode? active = _activeNode;
+        if (active != null) {
+          BenchmarkRegistry.instance.record(NodeBenchmark(
+            nodeId: active.id,
+            downloadMbps: result.download.megabitsPerSecond,
+            uploadMbps: result.upload.megabitsPerSecond,
+            pingMs: active.pingMs,
+            jitterMs: active.jitterMs,
+            lossPercent: 0,
+            measuredAt: result.measuredAt,
+          ));
+        }
       }
     } on SpeedTestCancelled {
     } catch (_) {

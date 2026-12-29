@@ -345,10 +345,13 @@ $Categories = array_values(array_unique(array_merge(
 $Global['categories'],
 $Personal_Active ? $Personal['categories'] : []
 )));
-$Domains = array_values(array_unique(array_merge(
-$Global['custom_domains'],
-$Personal_Active ? $Personal['custom_domains'] : []
-)));
+$Personal_Domains = $Personal_Active ? $Personal['custom_domains'] : [];
+$Global_Domains = array_values(array_diff($Global['custom_domains'], $Personal_Domains));
+$Global_Budget = max(0, self::MAX_CUSTOM_DOMAINS - count($Personal_Domains));
+$Domains = array_merge(
+array_slice($Global_Domains, 0, $Global_Budget),
+$Personal_Domains
+);
 $Effective = [
 'enabled' => true,
 'categories' => $Categories,

@@ -425,12 +425,4 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   return result;
 }
 
-bool ResetWinHttpProxyFast() {
-  WINHTTP_PROXY_INFO info = {};
-  info.dwAccessType = WINHTTP_ACCESS_TYPE_NO_PROXY;
-  info.lpszProxy = WINHTTP_NO_PROXY_NAME;
-  info.lpszProxyBypass = WINHTTP_NO_PROXY_BYPASS;
-  return WinHttpSetDefaultProxyConfiguration(&info) != FALSE;
-}
-
 }  // namespace umbrella

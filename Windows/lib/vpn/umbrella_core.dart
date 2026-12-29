@@ -91,26 +91,6 @@ class UmbrellaCore {
         'UMBRELLA_OWNER_PID': '$pid',
       };
 
-  static Future<void> releasePorts() async {
-    if (!Platform.isWindows) {
-      return;
-    }
-    for (final String name in <String>[
-      cliBinary,
-      engineBinary,
-      adminBinary,
-    ]) {
-      try {
-        await Process.run(
-          'taskkill',
-          <String>['/F', '/T', '/IM', name],
-          runInShell: false,
-        );
-      } on Exception {
-      }
-    }
-  }
-
   static String describeWindowsExitCode(int code) {
     final int unsigned = code & 0xFFFFFFFF;
     if (unsigned == 0x40010004) {
@@ -1048,40 +1028,6 @@ class UmbrellaCore {
     ];
   }
 
-  static Future<String> portHolders(List<int> ports) async {
-    if (!Platform.isWindows || ports.isEmpty) {
-      return '';
-    }
-    final String filter =
-        ports.map((int port) => '\$_.LocalPort -eq $port').join(' -or ');
-    final String script =
-        'Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | '
-        'Where-Object { $filter } | '
-        'ForEach-Object { '
-        '\$p = Get-Process -Id \$_.OwningProcess -ErrorAction SilentlyContinue; '
-        'if (\$p) { "\$(\$_.LocalPort)=\$(\$p.ProcessName)" } }';
-    try {
-      final ProcessResult result = await Process.run(
-        'powershell',
-        <String>['-NoProfile', '-NonInteractive', '-Command', script],
-        runInShell: false,
-      );
-      final String out = '${result.stdout}'.trim();
-      if (out.isEmpty) {
-        return '';
-      }
-      final List<String> names = out
-          .split(RegExp(r'\r?\n'))
-          .map((String line) => line.trim())
-          .where((String line) => line.isNotEmpty)
-          .toSet()
-          .toList();
-      return names.join('، ');
-    } on Exception {
-      return '';
-    }
-  }
-
   static Future<List<PortHolder>> holders(
     List<int> ports, {
     required NativeBridge native,
@@ -1201,12 +1147,14 @@ class UmbrellaCore {
           'name': 'umbrella-bypass-iran', 'outbound': 'direct',
           'domain_suffix': <String>['.ir'],
         });
-        for (final String url in regionalRuleSetUrls('ir')) {
-          bypassRules.add(<String, dynamic>{
-            'list_order': 0, 'enabled': true,
-            'name': 'umbrella-bypass-iran-set', 'outbound': 'direct',
-            'rule_set': <String>[url],
-          });
+        if (includeFilterRuleSets) {
+          for (final String url in regionalRuleSetUrls('ir')) {
+            bypassRules.add(<String, dynamic>{
+              'list_order': 0, 'enabled': true,
+              'name': 'umbrella-bypass-iran-set', 'outbound': 'direct',
+              'rule_set': <String>[url],
+            });
+          }
         }
       }
 
@@ -1248,6 +1196,58 @@ class UmbrellaCore {
         }
       }
 
+    }
+    if (!isolatedProbe && networkSettings != null) {
+      final AppSettings net = networkSettings;
+      void addRule(String name, String outbound,
+          {List<String>? domains, List<String>? cidrs}) {
+        if ((domains == null || domains.isEmpty) &&
+            (cidrs == null || cidrs.isEmpty)) {
+          return;
+        }
+        combinedRules.add(<String, dynamic>{
+          'list_order': combinedRules.length,
+          'enabled': true,
+          'name': name,
+          'outbound': outbound,
+          if (domains != null && domains.isNotEmpty)
+            'domain_suffix': domains,
+          if (cidrs != null && cidrs.isNotEmpty) 'ip_cidr': cidrs,
+        });
+      }
+
+      addRule('umbrella-split-block-sites', 'block',
+          domains: net.splitBlockedSites);
+      addRule('umbrella-split-block-ip', 'block',
+          cidrs: net.splitBlockedCidrs);
+      addRule('umbrella-split-direct-sites', 'direct',
+          domains: net.splitDirectSites);
+      addRule('umbrella-split-direct-ip', 'direct',
+          cidrs: net.splitDirectCidrs);
+      if (net.webrtcBlock) {
+        addRule('umbrella-block-webrtc-stun', 'block', domains: const <String>[
+          'stun.l.google.com',
+          'stun1.l.google.com',
+          'stun2.l.google.com',
+          'stun3.l.google.com',
+          'stun4.l.google.com',
+          'stun.cloudflare.com',
+          'stun.nextcloud.com',
+          'stun.sipgate.net',
+        ]);
+      }
+      if (net.dnsBlockTrackers && includeFilterRuleSets) {
+        combinedRules.add(<String, dynamic>{
+          'list_order': combinedRules.length,
+          'enabled': true,
+          'name': 'umbrella-dns-block-trackers',
+          'outbound': 'block',
+          'rule_set': <String>[
+            ...adBlockRuleSetUrls,
+            ...securityBlockRuleSetUrls,
+          ],
+        });
+      }
     }
     for (int i = 0; i < combinedRules.length; i++) {
       combinedRules[i]['list_order'] = i;
@@ -1302,7 +1302,8 @@ class UmbrellaCore {
           ? 'sing15'
           : networkSettings.tunStack.name,
       'mtu': (networkSettings?.mtu ?? AppConfig.defaultMtu).clamp(1280, 9000),
-      'strict-route': networkSettings?.strictRoute ?? true,
+      'strict-route': (networkSettings?.strictRoute ?? true) ||
+          (networkSettings?.leakProtection ?? false),
       'auto-redirect': true,
       'router-mode': false,
       'remote-dns-address': networkSettings == null
@@ -1328,12 +1329,19 @@ class UmbrellaCore {
         },
       'ipv6-mode': networkSettings == null
           ? 'ipv4_only'
-          : networkSettings.ipv6RouteMode.coreValue,
+          : (networkSettings.leakProtection &&
+                  networkSettings.blockIpv6
+              ? Ipv6RouteMode.ipv4Only.coreValue
+              : networkSettings.ipv6RouteMode.coreValue),
       'resolve-destination': networkSettings?.resolveDestination ?? false,
       'bypass-lan': networkSettings?.bypassLan ?? false,
       'allow-connection-from-lan': lanShared,
-      'block-quic': networkSettings?.blockQuic ?? false,
-      'block-ads': adFilterEnabled && includeFilterRuleSets,
+      'block-quic': (networkSettings?.blockQuic ?? false) &&
+          networkSettings?.connectionProfile != ConnectionProfile.gaming &&
+          networkSettings?.connectionProfile != ConnectionProfile.p2p,
+      'block-ads': (adFilterEnabled ||
+              (networkSettings?.dnsBlockTrackers ?? false)) &&
+          includeFilterRuleSets,
       'enable-full-config': false,
       'use-xray-core-when-possible': false,
       'enable-clash-api': true,
@@ -1341,7 +1349,13 @@ class UmbrellaCore {
       'web-secret': AppConfig.coreClashSecret,
       'connection-test-url': AppConfig.connectionTestUrls.first,
       'connection-test-urls': AppConfig.connectionTestUrls,
-      'url-test-interval': batterySaving ? 1800 : 600,
+      'url-test-interval': batterySaving
+          ? 1800
+          : (networkSettings?.connectionProfile ==
+                      ConnectionProfile.gaming ||
+                  (networkSettings?.dualConnection ?? false)
+              ? 60
+              : 600),
       'ipinfo-url': '',
       'keep-top': -1,
       'keep-top-quick': true,
@@ -1377,6 +1391,7 @@ class UmbrellaCore {
           'balancer-strategy': 'sticky-sessions',
         };
       case SelectionMode.auto:
+      case SelectionMode.fastest:
       case SelectionMode.manual:
       case null:
         return const <String, dynamic>{

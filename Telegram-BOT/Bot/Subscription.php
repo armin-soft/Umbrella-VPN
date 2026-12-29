@@ -13,6 +13,7 @@ require_once __DIR__ . '/User.php';
 require_once __DIR__ . '/../Core/Payment/ZarinPal.php';
 require_once __DIR__ . '/../Core/Storage/Repository.php';
 require_once __DIR__ . '/../Config/Environment.php';
+require_once __DIR__ . '/../Core/Commerce/Commerce.php';
 
 final class SubscriptionFlow {
 private const PLANS = [
@@ -394,7 +395,9 @@ Menu::userHome(),
 return;
 }
 
-self::activateCustom($Context, $Name, $Days, $GB, (float)$Amount);
+$Activated = false;
+self::activateCustom($Context, $Name, $Days, $GB, (float)$Amount, $Activated);
+if ($Activated) self::finalizeCommercePurchase($Context->UserId, 'bot-wallet:' . $Context->UserId . ':' . time() . ':' . $Days, $Name, $Amount);
 return;
 }
 
@@ -634,44 +637,45 @@ if ($Price <= 0) throw new RuntimeException('custom_plan_unavailable');
 return [$Price, $Terms];
 }
 
-public static function purchaseCustomFromAppWallet(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
+public static function purchaseCustomFromAppWallet(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null, ?int $Charge_Amount = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
 try {
 [$Price] = self::validateAppCustomPlan($Days, $GB);
 if ($Quoted_Price !== null && $Quoted_Price !== $Price) throw new RuntimeException('price_changed');
+$Charge = $Charge_Amount !== null ? max(0, min($Price, $Charge_Amount)) : $Price;
 if (trim((string)(Repository::getUserSession($User_ID)['Pending_Payment'] ?? '')) !== '') throw new RuntimeException('payment_pending');
 $Balance = Repository::getBalance($User_ID);
-if ($Balance < $Price) throw new RuntimeException('wallet_changed');
+if ($Balance < $Charge) throw new RuntimeException('wallet_changed');
 $User = Repository::getUser($User_ID);
 if ($User === []) throw new RuntimeException('Linked bot account not found');
 $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
-if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک دلخواه - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+if ($Charge > 0 && !Repository::removeMoney($User_ID, $Charge, 'خرید اشتراک دلخواه - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
 $Activated = false;
 try {
 $Name = 'اشتراک ' . Helper::toPersian((string)$Days) . ' روزه - ' . Helper::formatGB($GB);
 self::activateCustom($Context, $Name, $Days, $GB, 0.0, $Activated);
 } catch (Throwable $Error) {
-if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'app');
+if ($Charge > 0 && Repository::getBalance($User_ID) <= $Balance - $Charge) Repository::addMoney($User_ID, $Charge, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'app');
 throw $Error;
 }
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
 if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
-if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (فعال سازی تأیید نشد)', 'app');
+if ($Charge > 0 && $After_Balance <= $Balance - $Charge) Repository::addMoney($User_ID, $Charge, 'بازگشت وجه اشتراک دلخواه (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('activation_failed');
 }
-if ($After_Balance > $Balance - $Price) throw new RuntimeException('wallet_debit_not_confirmed');
-return ['expires_at' => $After_Expiry, 'balance' => $After_Balance, 'price' => $Price];
+if ($After_Balance > $Balance - $Charge) throw new RuntimeException('wallet_debit_not_confirmed');
+return ['expires_at' => $After_Expiry, 'balance' => $After_Balance, 'price' => $Price, 'charged' => $Charge];
 } finally {
 Repository::releaseCronLock($Lock);
 }
 }
 
-public static function startAppCustomCheckout(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
+public static function startAppCustomCheckout(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null, ?int $Payable = null, ?int $Gateway_Amount = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
 try {
@@ -680,8 +684,9 @@ if ($Quoted_Price !== null && $Quoted_Price !== $Price) throw new RuntimeExcepti
 $Current = Repository::getUserSession($User_ID);
 if (trim((string)($Current['Pending_Payment'] ?? '')) !== '') throw new RuntimeException('payment_pending');
 $Balance = Repository::getBalance($User_ID);
-if ($Balance >= $Price) throw new RuntimeException('wallet_changed');
-$Shortage = $Price - $Balance;
+$Payable_Amount = $Payable !== null ? max(0, min($Price, $Payable)) : $Price;
+$Shortage = $Gateway_Amount !== null ? max(0, min($Payable_Amount, $Gateway_Amount)) : $Payable_Amount - $Balance;
+if ($Shortage <= 0) throw new RuntimeException('wallet_changed');
 if ($Shortage < Environment::getMinimumPaymentAmount()) throw new RuntimeException('below_gateway_minimum');
 if (!Zarinpal::isConfigured()) throw new RuntimeException('gateway_unavailable');
 $Base = Environment::getPaymentCallbackUrl();
@@ -694,11 +699,12 @@ if (!is_array($Payment) || !isset($Payment['Authority'], $Payment['RedirectUrl']
 $Final = (float)($Payment['Amount'] ?? $Shortage);
 Repository::updateUserSession($User_ID, [
 'Pending_Plan' => null,
-'Pending_Custom_Plan' => $Days . '|' . $Price . '|' . $GB,
+'Pending_Custom_Plan' => $Days . '|' . $Payable_Amount . '|' . $GB,
 'Pending_Topup' => (string)$Shortage,
 'Pending_Payment' => 'topup|' . $Final . '|' . (string)$Payment['Authority'],
 ]);
-$Payment['Plan_Price'] = $Price;
+$Payment['Plan_Price'] = $Payable_Amount;
+$Payment['List_Price'] = $Price;
 $Payment['Wallet_Balance'] = (int)round($Balance);
 $Payment['Custom_Days'] = $Days;
 $Payment['Custom_GB'] = $GB;
@@ -708,7 +714,7 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-public static function startAppCheckout(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
+public static function startAppCheckout(int $User_ID, string $Month_Key, ?int $Quoted_Price = null, ?int $Payable = null, ?int $Gateway_Amount = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid checkout');
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -718,8 +724,9 @@ if (trim((string)($Current['Pending_Payment'] ?? '')) !== '') throw new RuntimeE
 $Price = BotConfig::getPlanPrice($Month_Key);
 if ($Quoted_Price !== null && $Quoted_Price !== (int)round($Price)) throw new RuntimeException('price_changed');
 $Balance = Repository::getBalance($User_ID);
-if ($Price <= 0 || $Balance >= $Price) throw new RuntimeException('wallet_changed');
-$Shortage = $Price - $Balance;
+$Payable_Amount = $Payable !== null ? max(0, min((int)round($Price), $Payable)) : (int)round($Price);
+$Shortage = $Gateway_Amount !== null ? max(0, min($Payable_Amount, $Gateway_Amount)) : $Payable_Amount - $Balance;
+if ($Price <= 0 || $Shortage <= 0) throw new RuntimeException('wallet_changed');
 if ($Shortage < Environment::getMinimumPaymentAmount()) throw new RuntimeException('below_gateway_minimum');
 if (!Zarinpal::isConfigured()) throw new RuntimeException('gateway_unavailable');
 $Base = Environment::getPaymentCallbackUrl();
@@ -731,12 +738,13 @@ $Payment = Zarinpal::request($Shortage, $Callback, 'خرید اشتراک ' . $N
 if (!is_array($Payment) || !isset($Payment['Authority'], $Payment['RedirectUrl'])) throw new RuntimeException('gateway_request_failed');
 $Final = (float)($Payment['Amount'] ?? $Shortage);
 Repository::updateUserSession($User_ID, [
-'Pending_Plan' => 'paid|' . $Month_Key . '|' . (int)round($Price),
+'Pending_Plan' => 'paid|' . $Month_Key . '|' . $Payable_Amount,
 'Pending_Topup' => (string)$Shortage,
 'Pending_Custom_Plan' => null,
 'Pending_Payment' => $Month_Key . '|' . $Final . '|' . (string)$Payment['Authority'],
 ]);
-$Payment['Plan_Price'] = (int)round($Price);
+$Payment['Plan_Price'] = $Payable_Amount;
+$Payment['List_Price'] = (int)round($Price);
 $Payment['Wallet_Balance'] = (int)round($Balance);
 return $Payment;
 } finally {
@@ -744,7 +752,7 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-public static function purchaseFromAppWallet(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
+public static function purchaseFromAppWallet(int $User_ID, string $Month_Key, ?int $Quoted_Price = null, ?int $Charge_Amount = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid subscription plan');
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -752,7 +760,8 @@ try {
 $Price = BotConfig::getPlanPrice($Month_Key);
 if ($Quoted_Price !== null && $Quoted_Price !== (int)round($Price)) throw new RuntimeException('price_changed');
 $Balance = Repository::getBalance($User_ID);
-if ($Price <= 0 || $Balance < $Price) throw new RuntimeException('wallet_changed');
+$Charge = $Charge_Amount !== null ? max(0, min((int)round($Price), $Charge_Amount)) : (int)round($Price);
+if ($Price <= 0 || $Balance < $Charge) throw new RuntimeException('wallet_changed');
 $Pending = trim((string)(Repository::getUserSession($User_ID)['Pending_Payment'] ?? ''));
 if ($Pending !== '') throw new RuntimeException('payment_pending');
 $User = Repository::getUser($User_ID);
@@ -760,23 +769,52 @@ if ($User === []) throw new RuntimeException('Linked bot account not found');
 $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
-if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+if ($Charge > 0 && !Repository::removeMoney($User_ID, $Charge, 'خرید اشتراک - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
 $Activated = false;
 try {
 self::purchaseUnlocked($Context, 'paid', $Month_Key, true, 0.0, $Activated);
 } catch (Throwable $Error) {
-if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'app');
+if ($Charge > 0 && Repository::getBalance($User_ID) <= $Balance - $Charge) Repository::addMoney($User_ID, $Charge, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'app');
 throw $Error;
 }
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
 if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
-if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (فعال سازی تأیید نشد)', 'app');
+if ($Charge > 0 && $After_Balance <= $Balance - $Charge) Repository::addMoney($User_ID, $Charge, 'بازگشت وجه اشتراک (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('Subscription activation was not confirmed');
 }
-if ($After_Balance > $Balance - $Price) throw new RuntimeException('Wallet debit was not confirmed');
-return ['expires_at' => $After_Expiry, 'balance' => $After_Balance];
+if ($After_Balance > $Balance - $Charge) throw new RuntimeException('Wallet debit was not confirmed');
+return ['expires_at' => $After_Expiry, 'balance' => $After_Balance, 'price' => (int)round($Price), 'charged' => $Charge];
+} finally {
+Repository::releaseCronLock($Lock);
+}
+}
+
+public static function activatePaidPlan(int $User_ID, string $Month_Key = '', int $Days = 0, float $GB = 0.0): array {
+$Lock = 'subscription_purchase_' . $User_ID;
+if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
+try {
+$User = Repository::getUser($User_ID);
+if ($User === []) throw new RuntimeException('account_not_linked');
+$Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
+$Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
+$Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
+$Activated = false;
+if ($Month_Key !== '' && isset(self::PLANS[$Month_Key])) {
+self::purchaseUnlocked($Context, 'paid', $Month_Key, true, 0.0, $Activated);
+} elseif ($Days > 0) {
+$Name = 'اشتراک ' . Helper::toPersian((string)$Days) . ' روزه' . ($GB > 0 ? ' - ' . Helper::formatGB($GB) : '');
+self::activateCustom($Context, $Name, $Days, $GB, 0.0, $Activated);
+} else {
+throw new RuntimeException('invalid_plan');
+}
+$After = Repository::getUser($User_ID);
+$After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
+if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
+throw new RuntimeException('activation_failed');
+}
+return ['expires_at' => $After_Expiry, 'balance' => Repository::getBalance($User_ID)];
 } finally {
 Repository::releaseCronLock($Lock);
 }
@@ -907,6 +945,7 @@ return;
 }
 
 $Direct_Charge = true;
+$Bot_Wallet_Charge = (float)$Amount;
 $Need_Gateway_Amount = 0.0;
 }
 
@@ -1024,6 +1063,7 @@ $Refund_Amount = $Charged_Amount !== null ? max(0.0, $Charged_Amount) : ($Type =
 
 if ($Client_ID !== '' && $Client_ID !== '_') {
 self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type, $Refund_Amount, $Succeeded);
+if ($Succeeded && ($Bot_Wallet_Charge ?? 0) > 0) self::finalizeCommercePurchase($Context->UserId, 'bot-wallet:' . $Context->UserId . ':' . time() . ':' . $Month_Key, $Name, (int)round($Bot_Wallet_Charge));
 return;
 }
 
@@ -1042,6 +1082,7 @@ BotConfig::markNowruzClaimed($Context->UserId, (string)$Data['uuid']);
 }
 self::activateSubscription($Context, $Data, $Name, $Gb, $Days);
 $Succeeded = true;
+if (($Bot_Wallet_Charge ?? 0) > 0) self::finalizeCommercePurchase($Context->UserId, 'bot-wallet:' . $Context->UserId . ':' . time() . ':' . $Month_Key, $Name, (int)round($Bot_Wallet_Charge));
 return;
 }
 
@@ -1158,7 +1199,13 @@ Menu::userHome(),
 public static function cancelAppPayment(int $User_ID, string $ExpectedHash): bool {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
-try { return Repository::archivePendingPayment($User_ID, $ExpectedHash); }
+try {
+$Archived = Repository::archivePendingPayment($User_ID, $ExpectedHash);
+if ($Archived && class_exists('Commerce')) {
+try { Commerce::releasePendingQuote($User_ID); } catch (Throwable $Error) { error_log('[Umbrella-Bot][Commerce] quote release on cancel failed: ' . $Error->getMessage()); }
+}
+return $Archived;
+}
 finally { Repository::releaseCronLock($Lock); }
 }
 
@@ -1476,14 +1523,24 @@ $Paid_Refund = $Wallet_Charged > 0
 ? $Wallet_Charged
 : (($Topup_Amount <= 0 && !$Is_Pure_Topup) ? (float)$Amount : 0.0);
 
+$Commerce_Ref = 'zarinpal:' . $Authority;
+if ($Is_Pure_Topup && class_exists('Commerce')) {
+try { Commerce::issueInvoice($Context->UserId, 'wallet_topup', 'شارژ کیف پول از درگاه زرین پال', (int)round($Topup_Amount), 0, (int)round($Topup_Amount), 'zarinpal', $Commerce_Ref); }
+catch (Throwable $Error) { error_log('[Umbrella-Bot][Commerce] topup invoice failed: ' . $Error->getMessage()); }
+}
+
 if ($Is_Custom) {
-self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0), $Paid_Refund);
+$Activated = false;
+self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0), $Paid_Refund, $Activated);
+if ($Activated) self::finalizeCommercePurchase($Context->UserId, $Commerce_Ref, $Plan_Name, (int)round($Wallet_Charged > 0 ? $Wallet_Charged : $Amount));
 return true;
 }
 
 if ($Pending_Plan !== '' && str_starts_with($Pending_Plan, 'paid|')) {
 [, $Plan_Month] = explode('|', $Pending_Plan, 3);
-self::purchase($Context, 'paid', $Plan_Month, true, $Paid_Refund);
+$Activated = false;
+self::purchase($Context, 'paid', $Plan_Month, true, $Paid_Refund, $Activated);
+if ($Activated) self::finalizeCommercePurchase($Context->UserId, $Commerce_Ref, $Plan_Name, (int)round($Wallet_Charged > 0 ? $Wallet_Charged : $Amount));
 return true;
 }
 
@@ -1499,12 +1556,26 @@ if ($Custom_GB_FB > 0) {
 $Name_FB .= " - " . Helper::formatGB($Custom_GB_FB);
 }
 
-self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB, $Paid_Refund);
+$Activated = false;
+self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB, $Paid_Refund, $Activated);
+if ($Activated) self::finalizeCommercePurchase($Context->UserId, $Commerce_Ref, $Name_FB, (int)round($Wallet_Charged > 0 ? $Wallet_Charged : $Amount));
 return true;
 }
 }
 
 return true;
+}
+
+private static function finalizeCommercePurchase(int $User_ID, string $Ref, string $Plan_Name, int $Paid_Toman): void {
+if (!class_exists('Commerce')) return;
+try {
+$Result = Commerce::finalizePendingQuote($User_ID, $Ref, 'خرید ' . $Plan_Name, 'zarinpal');
+if ($Result === null) {
+Commerce::onPaidPurchase($User_ID, max(0, $Paid_Toman), $Ref, 'خرید ' . $Plan_Name, 'zarinpal');
+}
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Commerce] finalize purchase failed: ' . $Error->getMessage());
+}
 }
 
 private static function zarinpalErrorMessage(int $Code): string {
@@ -1721,6 +1792,10 @@ $Phone_Label = $Phone !== ''
 $User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . (int)$User_ID . "`" . ($Uname_Clean !== '' ? "\n🏷نام کاربری: @{$Uname_Clean}" : '') . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
 
 if (strtoupper($Status) !== 'OK') {
+if (method_exists(Repository::class, 'claimOnceNotice')
+&& !Repository::claimOnceNotice('gateway_nok_' . hash('sha256', $Authority), (string)time())) {
+return;
+}
 TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Display_Name, 'پرداخت زرین پال', $User_ID) . "⚠️بازگشت از درگاه با وضعیت ناموفق یا لغوشده دریافت شد.\n➖➖➖➖➖➖➖➖➖\n⚠️اگر وجه کسر شده، دوباره پرداخت نکنید؛ وضعیت را از درگاه یا پشتیبانی پیگیری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin) . "❌پرداخت ناموفق / لغو شده توسط کاربر\n\n"
 . "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n"

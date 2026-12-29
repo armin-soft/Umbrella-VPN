@@ -292,8 +292,8 @@ void main() {
       final String src = File('lib/vpn/vpn_controller.dart').readAsStringSync();
       expect(src, isNot(contains('emergencyOnlyNow')));
       expect(src, contains('String get hostCheckSummary => _hostCheckSummary;'));
-      final int emergencyAt = src.indexOf('final List<VpnNode> emPool = emergencyNodes');
-      final int directAt = src.indexOf('..addAll(pinnedDirect)');
+      final int emergencyAt = src.lastIndexOf('final List<VpnNode> emPool = emUsable');
+      final int directAt = src.indexOf('final List<VpnNode> directNodes = usablePersonal');
       expect(emergencyAt, greaterThan(0));
       expect(directAt, greaterThan(0));
       expect(directAt, lessThan(emergencyAt));

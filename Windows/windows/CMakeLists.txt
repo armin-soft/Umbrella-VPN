@@ -154,7 +154,7 @@ if(UMBRELLA_MT)
     COMMENT "Embedding the Umbrella administrator manifest"
     VERBATIM)
 else()
-  message(WARNING "mt.exe not found: UmbrellaAdmin.exe will not request administrator rights")
+  message(FATAL_ERROR "mt.exe not found: UmbrellaAdmin.exe would not request administrator rights, so the TUN core could never start. Install the Windows SDK.")
 endif()
 
 # Generated plugin build rules, which manage building the plugins and adding

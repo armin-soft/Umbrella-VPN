@@ -39,6 +39,7 @@ class SpeedTestRunner {
   Future<SpeedTestResult> run({
     required int proxyPort,
     void Function(String phase)? onPhase,
+    void Function(String phase, double megabitsPerSecond)? onSample,
     Uri? downloadEndpoint, Uri? uploadEndpoint,
     int downloadLimit = downloadBytes, int uploadLimit = uploadBytes,
     Duration timeout = const Duration(seconds: 20),
@@ -60,10 +61,10 @@ class SpeedTestRunner {
     _proxyPassword = proxyPassword;
     try {
       onPhase?.call('download');
-      final SpeedSample down = await _download(downloadEndpoint ?? downloadUrl, proxyPort, downloadLimit, timeout);
+      final SpeedSample down = await _download(downloadEndpoint ?? downloadUrl, proxyPort, downloadLimit, timeout, onSample);
       _checkCancelled();
       onPhase?.call('upload');
-      final SpeedSample up = await _upload(uploadEndpoint ?? uploadUrl, proxyPort, uploadLimit, timeout);
+      final SpeedSample up = await _upload(uploadEndpoint ?? uploadUrl, proxyPort, uploadLimit, timeout, onSample);
       _checkCancelled();
       return SpeedTestResult(download: down, upload: up, measuredAt: DateTime.now());
     } finally {
@@ -112,7 +113,7 @@ class SpeedTestRunner {
     final String? encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
     if (encoding != null && encoding != 'identity') throw const HttpException('Compressed speed sample rejected');
   }
-  Future<SpeedSample> _download(Uri url, int proxyPort, int limit, Duration timeout) async {
+  Future<SpeedSample> _download(Uri url, int proxyPort, int limit, Duration timeout, [void Function(String, double)? onSample]) async {
     final HttpClient client = _client(proxyPort, timeout);
     try {
       return await (() async {
@@ -122,10 +123,19 @@ class SpeedTestRunner {
         final HttpClientResponse response = await request.close();
         _checkStatus(response);
         int bytes = 0;
+        int lastSampleMs = 0;
         await for (final List<int> chunk in response) {
           _checkCancelled();
           bytes += chunk.length;
           if (bytes > limit) throw const HttpException('Download exceeds byte budget');
+          final int elapsedMs = watch.elapsedMilliseconds;
+          if (onSample != null && elapsedMs - lastSampleMs >= 150 && elapsedMs > 0) {
+            lastSampleMs = elapsedMs;
+            onSample('download', bytes * 8 / elapsedMs / 1000);
+          }
+        }
+        if (onSample != null && watch.elapsedMilliseconds > 0) {
+          onSample('download', bytes * 8 / watch.elapsedMilliseconds / 1000);
         }
         watch.stop();
         if (bytes != limit) throw const HttpException('Incomplete download sample');
@@ -134,7 +144,7 @@ class SpeedTestRunner {
     } catch (_) { _checkCancelled(); rethrow; }
     finally { _close(client); }
   }
-  Future<SpeedSample> _upload(Uri url, int proxyPort, int limit, Duration timeout) async {
+  Future<SpeedSample> _upload(Uri url, int proxyPort, int limit, Duration timeout, [void Function(String, double)? onSample]) async {
     final HttpClient client = _client(proxyPort, timeout);
     try {
       return await (() async {
@@ -147,11 +157,17 @@ class SpeedTestRunner {
         final Uint8List block = Uint8List.fromList(List<int>.generate(16384, (_) => random.nextInt(256)));
         Stream<List<int>> data() async* {
           int sent = 0;
+          int lastSampleMs = 0;
           while (sent < limit) {
             _checkCancelled();
             final int count = min(block.length, limit - sent);
             yield Uint8List.sublistView(block, 0, count);
             sent += count;
+            final int elapsedMs = watch.elapsedMilliseconds;
+            if (onSample != null && elapsedMs - lastSampleMs >= 150 && elapsedMs > 0) {
+              lastSampleMs = elapsedMs;
+              onSample('upload', sent * 8 / elapsedMs / 1000);
+            }
           }
         }
         await request.addStream(data());

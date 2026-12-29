@@ -755,19 +755,21 @@ class _TelegramHeader extends StatelessWidget {
                                             .withValues(alpha: 0.36),
                                       ),
                                     ),
-                                    child: Text(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
                                       channelHandle,
                                       textDirection: ltrHandle
                                           ? TextDirection.ltr
                                           : TextDirection.rtl,
                                       maxLines: 1,
                                       softWrap: false,
-                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.labelLarge
                                           ?.copyWith(
                                         color: colors.onPrimary,
                                         fontWeight: FontWeight.w600,
                                         letterSpacing: ltrHandle ? 0.3 : 0.0,
+                                      ),
                                       ),
                                     ),
                                   ),

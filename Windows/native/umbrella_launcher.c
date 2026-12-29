@@ -137,6 +137,20 @@ static char **utf8_arguments(int *argc) {
   return argv;
 }
 
+static int contains_wide_insensitive(const wchar_t *haystack,
+                                     const wchar_t *needle) {
+  const size_t needle_length = wcslen(needle);
+  if (needle_length == 0) {
+    return 0;
+  }
+  for (const wchar_t *p = haystack; *p != L'\0'; p++) {
+    if (_wcsnicmp(p, needle, needle_length) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static void clear_loopback_proxy(void) {
   HKEY key = NULL;
   if (RegOpenKeyExW(
@@ -157,8 +171,9 @@ static void clear_loopback_proxy(void) {
     if (RegQueryValueExW(key, L"ProxyServer", NULL, &server_type,
                          (LPBYTE)server, &server_size) == ERROR_SUCCESS &&
         server_type == REG_SZ &&
-        (wcsstr(server, L"127.0.0.1:") != NULL ||
-         wcsstr(server, L"localhost:") != NULL)) {
+        (contains_wide_insensitive(server, L"127.0.0.1:") ||
+         contains_wide_insensitive(server, L"localhost:") ||
+         contains_wide_insensitive(server, L"[::1]:") != 0)) {
       DWORD zero = 0;
       RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD, (const BYTE *)&zero,
                      sizeof(zero));

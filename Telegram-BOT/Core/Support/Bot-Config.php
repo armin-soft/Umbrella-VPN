@@ -72,13 +72,16 @@ public const LATEST_STABLE_FALLBACK = '1.0.10';
 public const LATEST_BETA_FALLBACK = '1.1.1-beta.1';
 
 public static function latestStableVersion(): string {
+$Versions = [];
 foreach (['android', 'windows'] as $Platform) {
 $Tag = (string)(ReleaseCatalog::forPlatform($Platform)['stable']['tag'] ?? '');
 $Version = preg_replace('/^v/i', '', trim($Tag)) ?? '';
 $Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
-if (preg_match('/^\d+\.\d+\.\d+$/D', $Version) === 1) return $Version;
+if (preg_match('/^\d+\.\d+\.\d+$/D', $Version) === 1) $Versions[] = $Version;
 }
-return self::LATEST_STABLE_FALLBACK;
+if ($Versions === []) return self::LATEST_STABLE_FALLBACK;
+usort($Versions, static fn(string $A, string $B): int => version_compare($A, $B));
+return $Versions[0];
 }
 
 public static function latestBetaVersion(): string {

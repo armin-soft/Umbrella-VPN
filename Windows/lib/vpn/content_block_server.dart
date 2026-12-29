@@ -325,10 +325,6 @@ class ContentBlockServer {
 
   Future<void> _handleUiRequest(HttpRequest request) async {
     final HttpResponse res = request.response;
-    res.headers.set('Access-Control-Allow-Origin', '*');
-    res.headers.set('Access-Control-Allow-Private-Network', 'true');
-    res.headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-    res.headers.set('Access-Control-Allow-Headers', '*');
     res.headers.set('X-Content-Type-Options', 'nosniff');
 
     if (request.method.toUpperCase() == 'OPTIONS') {

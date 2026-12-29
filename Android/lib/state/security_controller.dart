@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -22,7 +23,22 @@ class SecurityScannerController extends ChangeNotifier {
     SecurityAllowlist? allowlist,
   })  : _native = native,
         _auth = auth,
-        _allowlist = allowlist ?? SecurityAllowlist();
+        _allowlist = allowlist ?? SecurityAllowlist() {
+    _allowlist.addListener(_syncAllowlistToNative);
+    unawaited(_allowlist.ready.then((_) => _syncAllowlistToNative()));
+  }
+
+  void _syncAllowlistToNative() {
+    final String entriesJson = jsonEncode(
+      _allowlist.entries
+          .map((SecurityAllowlistEntry e) => <String, String>{
+                'path': e.path,
+                'sha256': e.sha256,
+              })
+          .toList(),
+    );
+    unawaited(NativeBridge.syncSecurityAllowlist(_native, entriesJson));
+  }
 
   final NativeBridge _native;
   final AuthController? _auth;
@@ -715,6 +731,7 @@ class SecurityScannerController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _allowlist.removeListener(_syncAllowlistToNative);
     stopMonitoring();
     super.dispose();
   }

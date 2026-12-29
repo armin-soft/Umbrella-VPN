@@ -57,7 +57,8 @@ return self::get('DB_HOST', self::get('MYSQL_HOST'));
 }
 
 public static function getDatabasePort(): int {
-return self::getInt('DB_PORT', 3306);
+$Port = self::getInt('DB_PORT', 3306);
+return $Port >= 1 && $Port <= 65535 ? $Port : 3306;
 }
 
 public static function getDatabaseName(): string {
@@ -85,11 +86,11 @@ return max(0, self::getInt('APP_OTP_MAX_HOURLY', 500));
 }
 
 public static function getSignInTtl(): int {
-return max(60, self::getInt('APP_SIGNIN_TTL', 300));
+return max(60, min(3600, self::getInt('APP_SIGNIN_TTL', 300)));
 }
 
 public static function getOtpCooldown(): int {
-return max(30, self::getInt('APP_OTP_COOLDOWN', 120));
+return max(30, min(3600, self::getInt('APP_OTP_COOLDOWN', 120)));
 }
 
 public static function getBotToken(): string {
@@ -177,19 +178,19 @@ return $Month_Price > 0 ? $Month_Price / 30.0 : 13333.0;
 }
 
 public static function getCustomMinDays(): int {
-return self::getInt('CUSTOM_MIN_DAYS', 1);
+return max(1, min(3650, self::getInt('CUSTOM_MIN_DAYS', 1)));
 }
 
 public static function getCustomMaxDays(): int {
-return self::getInt('CUSTOM_MAX_DAYS', 365);
+return max(self::getCustomMinDays(), min(3650, self::getInt('CUSTOM_MAX_DAYS', 365)));
 }
 
 public static function getCustomMinGB(): float {
-return (float)self::get('CUSTOM_MIN_GB', '1');
+return max(0.1, min(100000.0, (float)self::get('CUSTOM_MIN_GB', '1')));
 }
 
 public static function getCustomMaxGB(): float {
-return (float)self::get('CUSTOM_MAX_GB', '1000');
+return max(self::getCustomMinGB(), min(100000.0, (float)self::get('CUSTOM_MAX_GB', '1000')));
 }
 
 public static function getAdminFullName(): string {

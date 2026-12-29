@@ -27,12 +27,32 @@ class GatewayClient {
     String? baseUrl,
     http.Client? client,
     bool? enableNativeTransport,
-  })  : _baseUrl = baseUrl ?? AppConfig.gatewayBase,
+  })  : _baseUrl = sanitizeBaseUrl(baseUrl),
         _injectedClient = client != null,
         _enableNativeTransport =
             enableNativeTransport ?? (client == null && Platform.isAndroid),
         _client = client ?? _createIoClient(direct: true),
         _proxyClient = client == null ? _createIoClient(direct: false) : null;
+
+  static bool isLoopbackHost(String host) {
+    final String h = host.trim().toLowerCase();
+    if (h == 'localhost' || h.endsWith('.localhost')) return true;
+    final InternetAddress? ip = InternetAddress.tryParse(h);
+    return ip != null && ip.isLoopback;
+  }
+
+  static bool isSecureBaseUrl(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return false;
+    final Uri? uri = Uri.tryParse(raw.trim());
+    if (uri == null || uri.host.isEmpty) return false;
+    if (uri.scheme == 'https') return true;
+    return uri.scheme == 'http' && isLoopbackHost(uri.host);
+  }
+
+  static String sanitizeBaseUrl(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return AppConfig.gatewayBase;
+    return isSecureBaseUrl(raw) ? raw.trim() : AppConfig.gatewayBase;
+  }
 
   static http.Client _createIoClient({required bool direct}) {
     final HttpClient inner = HttpClient()
@@ -636,6 +656,9 @@ class GatewayClient {
     if (clean.startsWith('http://') || clean.startsWith('https://')) {
       final Uri? parsed = Uri.tryParse(clean);
       if (parsed == null || parsed.host.isEmpty) return null;
+      if (parsed.scheme == 'http' && !isLoopbackHost(parsed.host)) {
+        return null;
+      }
       return parsed;
     }
     final int qIdx = clean.indexOf('?');

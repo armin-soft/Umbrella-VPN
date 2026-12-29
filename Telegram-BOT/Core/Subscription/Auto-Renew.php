@@ -7,6 +7,7 @@ require_once __DIR__ . '/../Support/Helper.php';
 require_once __DIR__ . '/../Support/Bot-Config.php';
 require_once __DIR__ . '/../Telegram/Telegram.php';
 require_once dirname(__DIR__, 2) . '/Bot/Common.php';
+require_once __DIR__ . '/../Commerce/Commerce.php';
 require_once __DIR__ . '/../../Config/Environment.php';
 
 final class AutoRenew {
@@ -154,6 +155,11 @@ $Renew_Fields[$Db_Key] = trim((string)$Json[$Api_Key]);
 Repository::updateUser($User_ID, $Renew_Fields);
 if (method_exists('Repository', 'addSubscriptionLog')) {
 Repository::addSubscriptionLog($User_ID, 'renew', $Plan_Name, $Days, (float)self::PLAN_GB, $Resolved_Uuid, 'auto_renew');
+}
+try {
+Commerce::onPaidPurchase($User_ID, (int)round($Final_Price), 'auto-renew:' . $User_ID . ':' . $New_Expire->getTimestamp(), 'تمدید خودکار ' . $Plan_Name, 'wallet');
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Commerce] auto-renew invoice failed: ' . $Error->getMessage());
 }
 
 $User_Now = Repository::getUser($User_ID);

@@ -180,9 +180,13 @@ class SecurityScannerController extends ChangeNotifier {
             .listen(
           (FileSystemEvent event) {
             final String lower = event.path.toLowerCase();
-            if (lower.endsWith('.tmp') ||
-                lower.endsWith('.crdownload') ||
-                lower.endsWith('.part')) {
+            const List<String> watchedExtensions = <String>[
+              '.exe', '.dll', '.scr', '.msi', '.bat', '.cmd', '.ps1',
+              '.vbs', '.js', '.jse', '.wsf', '.hta', '.jar', '.lnk',
+              '.com', '.pif', '.apk', '.zip', '.rar', '.7z', '.iso',
+              '.img',
+            ];
+            if (!watchedExtensions.any(lower.endsWith)) {
               return;
             }
             _watchDebounce?.cancel();

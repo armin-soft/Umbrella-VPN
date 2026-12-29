@@ -82,6 +82,10 @@ enum NodeProtocol {
   hysteria2,
   tuic,
   socks,
+  http,
+  shadowtls,
+  hysteria,
+  snell,
   clash,
 }
 
@@ -114,6 +118,14 @@ extension NodeProtocolX on NodeProtocol {
         return 'توئیک';
       case NodeProtocol.socks:
         return 'سوکس';
+      case NodeProtocol.http:
+        return 'پروکسی اچ تی تی پی';
+      case NodeProtocol.shadowtls:
+        return 'شدو تی ال اس';
+      case NodeProtocol.hysteria:
+        return 'هیستریا یک';
+      case NodeProtocol.snell:
+        return 'اسنل';
       case NodeProtocol.clash:
         return 'کلش';
     }
@@ -138,6 +150,10 @@ extension NodeProtocolX on NodeProtocol {
       case NodeProtocol.hysteria2:
       case NodeProtocol.tuic:
       case NodeProtocol.socks:
+      case NodeProtocol.http:
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+      case NodeProtocol.snell:
       case NodeProtocol.clash:
         return 'singbox';
     }

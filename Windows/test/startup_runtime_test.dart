@@ -190,7 +190,7 @@ void main() {
     expect(source, contains('generation != _cancelGeneration'));
     expect(
       source,
-      contains('if (_connectInFlight || _waitingForNetwork) { await cancel(); return; }'),
+      contains('if (_connectInFlight || _waitingForNetwork) {\n      await cancel();\n      return;\n    }'),
     );
   });
 }

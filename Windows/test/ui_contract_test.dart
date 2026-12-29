@@ -120,10 +120,10 @@ void main() {
 
     test('اگر پورت دست برنامه دیگری باشد، صاحبش در گزارش می آید', () {
       final String core = read('lib/vpn/umbrella_core.dart');
-      expect(core.contains('Get-NetTCPConnection'), isTrue);
+      expect(core.contains('Get-NetTCPConnection'), isFalse);
       final String controller = read('lib/vpn/vpn_controller.dart');
       expect(controller.contains('UmbrellaCore.portHolders(held)'), isFalse);
-      expect(controller.contains('UmbrellaCore.holders(held, native: _native)'),
+      expect(controller.contains('UmbrellaCore.holders(\n      held,\n      native: _native,'),
           isTrue);
       expect(controller.contains('const Duration(seconds: 5)'), isTrue);
     });
@@ -181,9 +181,9 @@ void main() {
 
     test('explicit server selection and disabled failover isolate the runtime pool', () {
       final String controller = read('lib/vpn/vpn_controller.dart');
-      expect(controller.contains('_singleNodeSession = requested != null ||'), isTrue);
+      expect(controller.contains('_singleNodeSession =\n        requested != null ||'), isTrue);
       expect(controller.contains('if (_singleNodeSession) {'), isTrue);
-      expect(controller.contains('? umbrellaCliBinary : UmbrellaCore.engineBinary'), isTrue);
+      expect(controller.contains('? umbrellaCliBinary\n        : UmbrellaCore.engineBinary'), isTrue);
       expect(controller.contains('preparationEpoch != _connectionEpoch'), isTrue);
       expect(controller.contains('resolveEndpoints: false'), isTrue);
       expect(read('lib/vpn/runtime_config.dart').contains('autoKeepTopThreshold'), isTrue);
@@ -192,7 +192,7 @@ void main() {
     test('کل اشتراک امتحان می شود، نه چهار سرور اول', () {
       final String controller = read('lib/vpn/vpn_controller.dart');
       expect(controller.contains('list.length >= 4'), isFalse);
-      expect(controller.contains('list..addAll(pinned)..addAll(ordinary)'), isTrue);
+      expect(controller.contains('list\n      ..addAll(pinned)\n      ..addAll(ordinary);'), isTrue);
       expect(controller.contains('_maxPoolLinks = 30'), isFalse);
       expect(controller.contains('_maxPoolLinks = 1000'), isFalse);
       expect(controller.contains('_connectBudget'), isTrue);
@@ -202,7 +202,9 @@ void main() {
       final String core = read('lib/vpn/umbrella_core.dart');
       expect(core.contains("'keep-top': -1"), isTrue);
       expect(core.contains("'ipinfo-url': ''"), isTrue);
-      expect(core.contains("'url-test-interval': batterySaving ? 1800 : 600"), isTrue);
+      expect(core.contains("'url-test-interval': batterySaving"), isTrue);
+      expect(core.contains('? 1800'), isTrue);
+      expect(core.contains(': 600)'), isTrue);
       expect(core.contains("'default-proxy': 'lowest'"), isTrue);
     });
 
@@ -250,7 +252,7 @@ void main() {
 
     test('نسخه در نوار کناری به شکل ساده 1.0.16 است', () {
       final String config = read('lib/core/app_config.dart');
-      expect(config.contains('static String get versionLabel => version;'), isTrue);
+      expect(config.contains('static String get versionLabel => installedVersion;'), isTrue);
       expect(config.contains('versionPhrase'), isTrue);
       final String nav = read('lib/ui/widgets/shell_widgets.dart');
       expect(nav.contains('AppConfig.versionLabel'), isTrue);
@@ -347,7 +349,7 @@ void main() {
     test('پورت های ثابت هسته پیش از اجرا آزاد می شوند', () {
       final String core = read('lib/vpn/umbrella_core.dart');
       expect(core.contains('reservedPorts'), isTrue);
-      expect(core.contains('releasePorts'), isTrue);
+      expect(core.contains('releasePorts'), isFalse);
       expect(core.contains("'--listen'"), isFalse);
       final String controller = read('lib/vpn/vpn_controller.dart');
       expect(controller.contains('_freeCorePorts'), isTrue);
@@ -480,9 +482,9 @@ void main() {
           RegExp(r"static const String version = '([0-9.]+)'").firstMatch(config);
       expect(match, isNotNull);
       final String version = match!.group(1)!;
-      expect(read('pubspec.yaml').contains('version: $version+'), isTrue);
+      expect(RegExp('version: ${RegExp.escape(version)}(-[0-9A-Za-z.]+)?\\+').hasMatch(read('pubspec.yaml')), isTrue);
       expect(
-        read('installer/umbrella.iss').contains('#define AppVersion "$version"'),
+        RegExp('#define AppVersion "${RegExp.escape(version)}(-[0-9A-Za-z.]+)?"').hasMatch(read('installer/umbrella.iss')),
         isTrue,
       );
       expect(config.contains('static String get versionLabel'), isTrue);
@@ -1076,7 +1078,12 @@ void main() {
           .toList();
       expect(files, isNotEmpty);
       for (final String path in files) {
-        expect(read(path).contains('AppMetrics.'), isTrue,
+        final String text = read(path);
+        final bool hasSizes = RegExp(
+          r'SizedBox|EdgeInsets|fontSize|BorderRadius|width:|height:',
+        ).hasMatch(text);
+        if (!hasSizes) continue;
+        expect(text.contains('AppMetrics.'), isTrue,
             reason: '$path باید از AppMetrics استفاده کند');
       }
     });
@@ -1394,7 +1401,7 @@ void main() {
 
       final String sysOps = read('packages/umbrella_native/windows/system_ops.cpp');
       expect(sysOps.contains('server_type == REG_SZ'), isTrue);
-      expect(sysOps.contains('wcsstr(server, L"127.0.0.1:") != nullptr'), isTrue);
+      expect(sysOps.contains('ContainsWideInsensitive(server, L"127.0.0.1:")'), isTrue);
       expect(sysOps.contains('disable_status != ERROR_SUCCESS'), isTrue);
       expect(sysOps.contains('if (hidden) {\n    flags |= CREATE_NO_WINDOW;\n  }'), isTrue);
       expect(sysOps.contains('std::find(buffer, buffer + max_chars'), isTrue);

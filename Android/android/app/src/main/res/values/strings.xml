@@ -10,4 +10,6 @@
     <string name="mode_vpn">تونل کامل وی پی ان</string>
     <string name="mode_proxy">سرویس پروکسی</string>
     <string name="stop">قطع اتصال</string>
+    <string name="widget_description">اتصال و قطع آمبرلا با یک لمس</string>
+    <string name="widget_name">اتصال سریع آمبرلا</string>
 </resources>

@@ -23,11 +23,11 @@ return self::$Secret;
 }
 self::$Loaded = true;
 $From_Env = trim(Environment::get('WEBHOOK_SECRET'));
-if (strlen($From_Env) >= 32) {
+if (self::isValidSecret($From_Env)) {
 return self::$Secret = $From_Env;
 }
 if ($From_Env !== '') {
-error_log('[Umbrella-Bot][Webhook] WEBHOOK_SECRET is too short (minimum 32 characters); ignoring it');
+error_log('[Umbrella-Bot][Webhook] WEBHOOK_SECRET is invalid (32-256 chars, A-Z a-z 0-9 _ - only); ignoring it');
 }
 
 try {
@@ -38,19 +38,37 @@ $Stored = '';
 error_log('[Umbrella-Bot][Webhook] cannot read the stored secret: ' . $Error->getMessage());
 }
 
-if (strlen($Stored) < 32) {
+if (!self::isValidSecret($Stored)) {
+$Locked = false;
 try {
+if (method_exists(Repository::class, 'tryCronLock')) {
+$Locked = Repository::tryCronLock('webhook_secret_init', 60);
+if ($Locked) {
+$Stored = trim((string)Repository::getSetting(self::SECRET_KEY, ''));
+}
+}
+if (!self::isValidSecret($Stored)) {
 $Stored = bin2hex(random_bytes(32));
 Repository::setSetting(self::SECRET_KEY, $Stored);
+}
 }
 catch (Throwable $Error) {
 $Stored = '';
 error_log('[Umbrella-Bot][Webhook] cannot store the webhook secret: ' . $Error->getMessage());
 }
+finally {
+if ($Locked && method_exists(Repository::class, 'releaseCronLock')) {
+Repository::releaseCronLock('webhook_secret_init');
+}
+}
 }
 
 self::$Secret = $Stored;
 return self::$Secret;
+}
+
+private static function isValidSecret(string $Secret): bool {
+return preg_match('/^[A-Za-z0-9_-]{32,256}$/D', $Secret) === 1;
 }
 
 public static function verify(string $Provided): bool {

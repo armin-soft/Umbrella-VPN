@@ -1,9 +1,12 @@
 # Apache only. On nginx, add equivalent location deny rules in the server block.
-# Only index.php, Pay.php and static assets such as Logo.png are public entry points.
+# Only index.php, Pay.php, Logo.png and the Vazirmatn fonts used by Pay.php are public.
 
-<FilesMatch "(^\.env(\..*)?$|^composer\.(json|lock)$)">
+<FilesMatch "(^\.env(\..*)?$|^composer\.(json|lock)$|\.(sql|md|log|bak|old|orig|save|swp|zip|tar|gz)$)">
     Require all denied
 </FilesMatch>
 
 RewriteEngine On
+# Pay.php loads these fonts; allow only the three shipped TTF files.
+RewriteRule ^Resources/Fonts/Vazirmatn-(Regular|Bold|ExtraBold)\.ttf$ - [L]
 RewriteRule ^(Bot|Core|Config|Database|Tests|Resources)(/|$) - [F,L]
+RewriteRule (^|/)\. - [F,L]

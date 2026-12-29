@@ -167,7 +167,7 @@ void main() {
     final int start = controller.indexOf('Future<ConnectOutcome> _connectInner');
     final String connect = controller.substring(start, controller.indexOf('final List<VpnNode> autoStages', start));
     expect(connect.indexOf('accessGuard?.call()'), lessThan(connect.indexOf('_settings.chain')));
-    expect(connect, contains('final bool hasAnyPool = _sessionNodes.isNotEmpty'));
+    expect(connect, contains('final bool hasAnyPool =\n        _sessionNodes.isNotEmpty'));
     expect(connect, contains('if (!hasAnyPool)'));
     expect(controller, contains('networkSettings: _settings'));
     expect(controller, contains('if (!_device.elevated)'));
@@ -182,7 +182,7 @@ void main() {
     expect(connectionPlan, contains('readinessPort: 0'));
     expect(
       controller,
-      contains('if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0)'),
+      contains('if (!plan.tun ||\n        plan.systemProxy ||\n        plan.proxyPort != 0 ||\n        plan.readinessPort != 0) {'),
     );
     expect(controller, isNot(contains('setSystemProxy(')));
     final String nativeBridge = File('lib/platform/native.dart').readAsStringSync();

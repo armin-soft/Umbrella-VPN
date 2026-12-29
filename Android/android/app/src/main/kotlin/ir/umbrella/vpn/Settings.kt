@@ -5,7 +5,10 @@ import android.content.Intent
 import ir.umbrella.vpn.bg.VPNService
 import ir.umbrella.vpn.constant.PerAppProxyMode
 import ir.umbrella.vpn.constant.ServiceMode
+import org.json.JSONArray
 import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 object Settings {
     private const val PREFS_NAME = "umbrella_native_prefs"
@@ -126,6 +129,64 @@ object Settings {
     var pendingBgSecurityEventsJson: String
         get() = prefs.getString("pending_bg_security_events_json", "") ?: ""
         set(value) = prefs.edit().putString("pending_bg_security_events_json", value).apply()
+
+    var securityAllowlistJson: String
+        get() = prefs.getString("security_allowlist_json", "[]") ?: "[]"
+        set(value) = prefs.edit().putString("security_allowlist_json", value).apply()
+
+    private fun normalizeAllowlistPath(raw: String): String {
+        var p = raw.trim().replace('\\', '/')
+        while (p.length > 1 && p.endsWith("/")) {
+            p = p.dropLast(1)
+        }
+        return p
+    }
+
+    fun hasSecurityAllowlistPath(path: String): Boolean {
+        val target = normalizeAllowlistPath(path)
+        if (target.isEmpty()) return false
+        return runCatching {
+            val arr = JSONArray(securityAllowlistJson)
+            (0 until arr.length()).any { i ->
+                val obj = arr.optJSONObject(i) ?: return@any false
+                normalizeAllowlistPath(obj.optString("path")) == target
+            }
+        }.getOrDefault(false)
+    }
+
+    fun isSecurityAllowlisted(path: String, sha256: String): Boolean {
+        val target = normalizeAllowlistPath(path)
+        val hash = sha256.trim().lowercase()
+        if (target.isEmpty() || hash.length != 64) return false
+        return runCatching {
+            val arr = JSONArray(securityAllowlistJson)
+            (0 until arr.length()).any { i ->
+                val obj = arr.optJSONObject(i) ?: return@any false
+                normalizeAllowlistPath(obj.optString("path")) == target &&
+                    obj.optString("sha256").trim().lowercase() == hash
+            }
+        }.getOrDefault(false)
+    }
+
+    fun shortcutToggleToken(): String {
+        val existing = prefs.getString("shortcut_toggle_token", "") ?: ""
+        if (existing.length >= 32) return existing
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val token = bytes.joinToString("") { "%02x".format(it) }
+        prefs.edit().putString("shortcut_toggle_token", token).apply()
+        return token
+    }
+
+    fun isValidShortcutToggleToken(candidate: String?): Boolean {
+        if (candidate.isNullOrEmpty()) return false
+        val expected = prefs.getString("shortcut_toggle_token", "") ?: ""
+        if (expected.length < 32) return false
+        return MessageDigest.isEqual(
+            expected.toByteArray(Charsets.UTF_8),
+            candidate.toByteArray(Charsets.UTF_8),
+        )
+    }
 
     val perAppProxyList: List<String>
         get() = if (perAppProxyMode == PerAppProxyMode.INCLUDE) {

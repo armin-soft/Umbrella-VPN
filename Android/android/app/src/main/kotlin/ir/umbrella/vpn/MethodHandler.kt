@@ -240,6 +240,11 @@ class MethodHandler(
                 ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.initialize(activity.applicationContext)
                 true
             }
+            "syncSecurityAllowlist" -> result.answerNow(call.method) {
+                Settings.securityAllowlistJson =
+                    call.argument<String>("entriesJson") ?: "[]"
+                true
+            }
             "consumePendingBackgroundSecurityEvents" -> result.answerNow(call.method) {
                 ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.consumePendingEvents()
             }
@@ -258,6 +263,57 @@ class MethodHandler(
             }
             "openCertificateSettings" -> result.answerNow(call.method) {
                 handleOpenCertificateSettings()
+            }
+            "vaultAvailable" -> result.answerNow(call.method) {
+                FeatureNative.vaultAvailable()
+            }
+            "vaultEncrypt" -> result.answerNow(call.method) {
+                FeatureNative.vaultEncrypt(call.argument<String>("value") ?: "")
+            }
+            "vaultDecrypt" -> result.answerNow(call.method) {
+                FeatureNative.vaultDecrypt(call.argument<String>("value") ?: "")
+            }
+            "biometricStatus" -> result.answerNow(call.method) {
+                FeatureNative.biometricStatus(activity)
+            }
+            "authenticateBiometric" -> {
+                FeatureNative.authenticate(
+                    activity,
+                    call.argument<String>("title") ?: "قفل آمبرلا",
+                    call.argument<String>("subtitle") ?: "",
+                ) { ok -> result.success(ok) }
+            }
+            "wifiSnapshot" -> result.answerNow(call.method) {
+                FeatureNative.wifiSnapshot(activity)
+            }
+            "usageMinutesToday" -> result.answerNow(call.method) {
+                FeatureNative.usageMinutesToday(activity)
+            }
+            "hasUsageAccess" -> result.answerNow(call.method) {
+                FeatureNative.hasUsageAccess(activity)
+            }
+            "isAlwaysOnVpn" -> result.answerNow(call.method) {
+                FeatureNative.isAlwaysOnVpn(activity)
+            }
+            "setKillSwitchIntent" -> result.answerNow(call.method) {
+                FeatureNative.setKillSwitchIntent(
+                    activity,
+                    call.argument<Boolean>("enabled") ?: false,
+                )
+            }
+            "updateConnectWidget" -> result.answerNow(call.method) {
+                FeatureNative.updateConnectWidget(
+                    activity,
+                    call.argument<Boolean>("connected") ?: false,
+                )
+            }
+            "publishQuickShortcuts" -> result.answerNow(call.method) {
+                FeatureNative.publishQuickShortcuts(activity)
+            }
+            "recognizeSpeech" -> {
+                FeatureNative.recognizeSpeech(activity) { transcript ->
+                    result.success(transcript)
+                }
             }
             else -> result.notImplemented()
         }
@@ -742,8 +798,8 @@ class MethodHandler(
 
         val archiveDigests = extractSigningDigests(archiveInfo)
         val installedDigests = readInstalledSigningDigests()
-        if (archiveDigests.isNotEmpty() &&
-            installedDigests.isNotEmpty() &&
+        if (archiveDigests.isEmpty() ||
+            installedDigests.isEmpty() ||
             archiveDigests.intersect(installedDigests).isEmpty()
         ) {
             return mapOf("ok" to false, "reason" to "signature_mismatch")
@@ -809,10 +865,21 @@ class MethodHandler(
         runCatching {
             val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
             for (iface in ifaces) {
-                if (!iface.isUp || iface.isLoopback) continue
+                if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+                val ifaceName = (iface.name ?: "").lowercase()
+                if (ifaceName.startsWith("tun") ||
+                    ifaceName.startsWith("tap") ||
+                    ifaceName.startsWith("wg") ||
+                    ifaceName.startsWith("ppp") ||
+                    ifaceName.contains("vpn")
+                ) {
+                    continue
+                }
                 for (addr in iface.inetAddresses) {
                     if (!addr.isLoopbackAddress && addr is Inet4Address) {
-                        addr.hostAddress?.let { out.add(it) }
+                        val host = addr.hostAddress ?: continue
+                        if (host == "172.19.0.1" || host == "172.19.0.2") continue
+                        out.add(host)
                     }
                 }
             }
@@ -825,7 +892,8 @@ class MethodHandler(
         val url = call.argument<String>("url") ?: error("missing url")
         val headers = call.argument<Map<String, String>>("headers").orEmpty()
         val bodyBytes = call.argument<ByteArray>("bodyBytes")
-        val timeoutMs = (call.argument<Int>("timeoutMs") ?: 15000).toLong()
+        val timeoutMs = (call.argument<Int>("timeoutMs") ?: 15000)
+            .toLong().coerceIn(1000L, 120000L)
         val proxyHost = call.argument<String>("proxyHost")
         val proxyPort = call.argument<Int>("proxyPort") ?: 0
         val proxyUser = call.argument<String>("proxyUser")
@@ -837,7 +905,7 @@ class MethodHandler(
             .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .followRedirects(followRedirects)
-            .followSslRedirects(followRedirects)
+            .followSslRedirects(false)
 
         if (!proxyHost.isNullOrBlank() && proxyPort in 1..65535) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
@@ -875,7 +943,21 @@ class MethodHandler(
                 val value = resp.headers.value(i)
                 respHeaders[name] = respHeaders[name]?.let { "$it, $value" } ?: value
             }
-            val respBytes = resp.body?.bytes() ?: ByteArray(0)
+            val maxBodyBytes = 16 * 1024 * 1024
+            val respBytes = resp.body?.let { body ->
+                val source = body.source()
+                val buffer = okio.Buffer()
+                var total = 0L
+                while (true) {
+                    val read = source.read(buffer, 64L * 1024L)
+                    if (read == -1L) break
+                    total += read
+                    if (total > maxBodyBytes) {
+                        error("response_too_large")
+                    }
+                }
+                buffer.readByteArray()
+            } ?: ByteArray(0)
 
             mapOf(
                 "statusCode" to resp.code,

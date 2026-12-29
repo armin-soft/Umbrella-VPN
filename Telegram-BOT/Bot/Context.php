@@ -18,58 +18,74 @@ public ?string $Text,
 public ?string $Photo = null,
 public ?string $Caption = null,
 public ?string $Username = null,
+public bool $IsPrivateChat = true,
 ) {
 }
 
 public static function fromUpdate(array $Update): self {
-$Callback = $Update['callback_query'] ?? null;
-$Message = $Update['message'] ?? ($Update['edited_message'] ?? null);
+$Callback = is_array($Update['callback_query'] ?? null) ? $Update['callback_query'] : null;
+$Message = is_array($Update['message'] ?? null) ? $Update['message']
+: (is_array($Update['edited_message'] ?? null) ? $Update['edited_message'] : null);
 
 if ($Callback !== null) {
-$From = $Callback['from'] ?? [];
-$Chat = $Callback['message']['chat'] ?? [];
+$From = is_array($Callback['from'] ?? null) ? $Callback['from'] : [];
+$Callback_Message = is_array($Callback['message'] ?? null) ? $Callback['message'] : [];
+$Chat = is_array($Callback_Message['chat'] ?? null) ? $Callback_Message['chat'] : [];
+$User_Id = (int)($From['id'] ?? 0);
+$Chat_Id = (int)($Chat['id'] ?? $User_Id);
 
 return new self(
 $Update,
-(int)($From['id'] ?? 0),
-(int)($Chat['id'] ?? $From['id'] ?? 0),
-(string)($From['first_name'] ?? ''),
+$User_Id,
+$Chat_Id,
+is_string($From['first_name'] ?? null) ? $From['first_name'] : '',
 true,
 isset($Callback['data']) && is_string($Callback['data']) ? $Callback['data'] : null,
-isset($Callback['id']) ? (string)$Callback['id'] : null,
-isset($Callback['message']['message_id']) ? (int)$Callback['message']['message_id'] : null,
+isset($Callback['id']) && is_scalar($Callback['id']) ? (string)$Callback['id'] : null,
+isset($Callback_Message['message_id']) ? (int)$Callback_Message['message_id'] : null,
 null,
-Username: (string)($From['username'] ?? ''),
+Username: is_string($From['username'] ?? null) ? $From['username'] : '',
+IsPrivateChat: self::isPrivateChat($Chat, $User_Id, $Chat_Id),
 );
 }
 
-$Chat = $Message['chat'] ?? [];
-$From = $Message['from'] ?? $Chat;
+$Message = is_array($Message) ? $Message : [];
+$Chat = is_array($Message['chat'] ?? null) ? $Message['chat'] : [];
+$From = is_array($Message['from'] ?? null) ? $Message['from'] : $Chat;
+$User_Id = (int)($From['id'] ?? 0);
+$Chat_Id = (int)($Chat['id'] ?? 0);
 $Photo = null;
 
 if (isset($Message['photo']) && is_array($Message['photo']) && $Message['photo'] !== []) {
 $PhotoArray = $Message['photo'];
 $Last = $PhotoArray[count($PhotoArray) - 1];
 
-if (isset($Last['file_id']) && is_string($Last['file_id'])) {
+if (is_array($Last) && isset($Last['file_id']) && is_string($Last['file_id'])) {
 $Photo = $Last['file_id'];
 }
 }
 
 return new self(
 $Update,
-(int)($From['id'] ?? 0),
-(int)($Chat['id'] ?? 0),
-(string)($From['first_name'] ?? 'کاربر'),
+$User_Id,
+$Chat_Id,
+is_string($From['first_name'] ?? null) && $From['first_name'] !== '' ? $From['first_name'] : 'کاربر',
 false,
 null,
 null,
 isset($Message['message_id']) ? (int)$Message['message_id'] : null,
 isset($Message['text']) && is_string($Message['text']) ? $Message['text'] : null,
 $Photo,
-isset($Message['caption']) ? (string)$Message['caption'] : null,
-Username: (string)($From['username'] ?? ''),
+isset($Message['caption']) && is_string($Message['caption']) ? $Message['caption'] : null,
+Username: is_string($From['username'] ?? null) ? $From['username'] : '',
+IsPrivateChat: self::isPrivateChat($Chat, $User_Id, $Chat_Id),
 );
+}
+
+private static function isPrivateChat(array $Chat, int $User_Id, int $Chat_Id): bool {
+$Type = is_string($Chat['type'] ?? null) ? strtolower($Chat['type']) : '';
+if ($Type !== '') return $Type === 'private';
+return $User_Id > 0 && $Chat_Id === $User_Id;
 }
 
 public function isAdmin(): bool {
@@ -84,8 +100,10 @@ public function saveUser(): void {
 Repository::createUserIfMissing($this->UserId);
 $Fields = [
 'First_Name' => $this->FirstName,
-'Chat_ID' => $this->ChatId,
 ];
+if ($this->IsPrivateChat && $this->ChatId > 0) {
+$Fields['Chat_ID'] = $this->ChatId;
+}
 
 if ($this->Username !== null) {
 $Username = ltrim(trim((string)$this->Username), '@');

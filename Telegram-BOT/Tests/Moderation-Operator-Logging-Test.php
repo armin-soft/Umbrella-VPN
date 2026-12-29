@@ -54,8 +54,9 @@ if (str_contains($Q, 'GROUP BY `Phone`')) return self::$Groups;
 if (self::$Fail) throw new RuntimeException('database unavailable');
 return [['Telegram_ID' => 1]];
 }
-public function execute(string $Q, array $P): void {
+public function execute(string $Q, array $P): object {
 if (str_contains($Q, '`Settings`')) self::$Settings[$P[0]] = $P[1];
+return new class { public function rowCount(): int { return 1; } };
 }
 }
 final class ServerClient {

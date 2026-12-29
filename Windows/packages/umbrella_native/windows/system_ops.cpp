@@ -1,5 +1,4 @@
 #include "system_ops.h"
-#include "winhttp_client.h"
 
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
@@ -14,6 +13,8 @@
 #include <winsvc.h>
 #include <winver.h>
 #include <icmpapi.h>
+#include <netfw.h>
+#include <oleauto.h>
 
 #include <algorithm>
 #include <cctype>
@@ -318,6 +319,12 @@ std::vector<std::string> CollectUmbrellaExcludeDirsLower(
       GetEnvironmentVariableW(L"LOCALAPPDATA", lad_buf, MAX_PATH * 2);
   if (lad_len > 0 && lad_len < MAX_PATH * 2) {
     dirs.push_back(NormalizeDirLower(ToUtf8(std::wstring(lad_buf, lad_len)) +
+                                     "\\Umbrella"));
+  }
+  wchar_t ad_buf[MAX_PATH * 2] = {0};
+  DWORD ad_len = GetEnvironmentVariableW(L"APPDATA", ad_buf, MAX_PATH * 2);
+  if (ad_len > 0 && ad_len < MAX_PATH * 2) {
+    dirs.push_back(NormalizeDirLower(ToUtf8(std::wstring(ad_buf, ad_len)) +
                                      "\\Umbrella"));
   }
   for (const std::string& extra : extra_exclude_dirs) {
@@ -815,7 +822,9 @@ int SystemOps::PingHost(const std::string& host, int timeout_ms) {
                                  static_cast<DWORD>(timeout_ms));
       if (count > 0) {
         auto* echo = reinterpret_cast<ICMP_ECHO_REPLY*>(reply.data());
-        latency = static_cast<int>(echo->RoundTripTime);
+        if (echo->Status == IP_SUCCESS) {
+          latency = static_cast<int>(echo->RoundTripTime);
+        }
       }
       IcmpCloseHandle(icmp);
     }
@@ -858,9 +867,9 @@ int SystemOps::TcpPing(const std::string& host, int port, int timeout_ms) {
         if (selected > 0) {
           int error = 0;
           int length = sizeof(error);
-          getsockopt(sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error),
-                     &length);
-          ok = error == 0;
+          ok = getsockopt(sock, SOL_SOCKET, SO_ERROR,
+                          reinterpret_cast<char*>(&error), &length) == 0 &&
+               error == 0;
         }
       }
       if (ok) {
@@ -1030,6 +1039,21 @@ int SystemOps::KillOwnedCoreTreeSinglePass() {
       const std::string name = ToLowerAscii(ToUtf8(entry.szExeFile));
       for (const char* owned : kOwnedCores) {
         if (name == owned) {
+          if (name.rfind("umbrella", 0) != 0) {
+            const std::string full_lower =
+                NormalizeDirLower(ProcessPathOf(static_cast<int>(pid)));
+            if (!full_lower.empty()) {
+              bool inside = false;
+              for (const std::string& dir :
+                   CollectUmbrellaExcludeDirsLower({})) {
+                if (StartsWithDirLower(full_lower, dir)) {
+                  inside = true;
+                  break;
+                }
+              }
+              if (!inside) break;
+            }
+          }
           if (targets.insert(pid).second) {
             queue.push_back(pid);
           }
@@ -1077,8 +1101,18 @@ void SystemOps::NotifyProxySettingsChangedFast() {
       HWND_BROADCAST, WM_SETTINGCHANGE, 0,
       reinterpret_cast<LPARAM>(
           L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"));
-  ResetWinHttpProxyFast();
 }
+
+namespace {
+bool ContainsWideInsensitive(const wchar_t* haystack, const wchar_t* needle) {
+  const size_t needle_len = wcslen(needle);
+  if (needle_len == 0) return false;
+  for (const wchar_t* p = haystack; *p != L'\0'; ++p) {
+    if (_wcsnicmp(p, needle, needle_len) == 0) return true;
+  }
+  return false;
+}
+}  // namespace
 
 void SystemOps::ClearLoopbackProxyFast() {
   HKEY key = nullptr;
@@ -1103,8 +1137,9 @@ void SystemOps::ClearLoopbackProxyFast() {
                          reinterpret_cast<LPBYTE>(server),
                          &server_size) == ERROR_SUCCESS &&
         server_type == REG_SZ &&
-        (wcsstr(server, L"127.0.0.1:") != nullptr ||
-         wcsstr(server, L"localhost:") != nullptr)) {
+        (ContainsWideInsensitive(server, L"127.0.0.1:") ||
+         ContainsWideInsensitive(server, L"localhost:") ||
+         ContainsWideInsensitive(server, L"[::1]:"))) {
       DWORD zero = 0;
       RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
                      reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
@@ -1529,20 +1564,37 @@ bool SystemOps::DisableSystemProxy() {
                        reinterpret_cast<LPBYTE>(&enabled),
                        &enabled_size) == ERROR_SUCCESS &&
       enabled_type == REG_DWORD && enabled != 0;
+  if (!was_enabled) {
+    RegCloseKey(key);
+    return true;
+  }
+  wchar_t server[512] = {0};
+  DWORD server_size = sizeof(server) - sizeof(wchar_t);
+  DWORD server_type = 0;
+  const bool loopback =
+      RegQueryValueExW(key, L"ProxyServer", nullptr, &server_type,
+                       reinterpret_cast<LPBYTE>(server),
+                       &server_size) == ERROR_SUCCESS &&
+      (server_type == REG_SZ || server_type == REG_EXPAND_SZ) &&
+      (ContainsWideInsensitive(server, L"127.0.0.1:") ||
+       ContainsWideInsensitive(server, L"localhost:") ||
+       ContainsWideInsensitive(server, L"[::1]:"));
+  if (!loopback) {
+    RegCloseKey(key);
+    return true;
+  }
   DWORD zero = 0;
   const LSTATUS disable_status = RegSetValueExW(
       key, L"ProxyEnable", 0, REG_DWORD,
       reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
-  const bool had_override =
-      RegDeleteValueW(key, L"ProxyOverride") == ERROR_SUCCESS;
+  if (disable_status == ERROR_SUCCESS) {
+    RegDeleteValueW(key, L"ProxyOverride");
+  }
   RegCloseKey(key);
-
   if (disable_status != ERROR_SUCCESS) {
     return false;
   }
-  if (was_enabled || had_override) {
-    NotifyProxySettingsChangedFast();
-  }
+  NotifyProxySettingsChangedFast();
   return true;
 }
 
@@ -2001,6 +2053,270 @@ bool SystemOps::RemoveHttpsCa(const std::string& sha1_hex) {
     }
   }
   return any;
+}
+
+namespace {
+
+std::string Base64EncodeBytes(const BYTE* data, size_t size) {
+  DWORD encoded_size = 0;
+  if (!CryptBinaryToStringA(data, static_cast<DWORD>(size),
+                            CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
+                            nullptr, &encoded_size)) {
+    return std::string();
+  }
+  std::string out(encoded_size, '\0');
+  if (!CryptBinaryToStringA(data, static_cast<DWORD>(size),
+                            CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF,
+                            out.data(), &encoded_size)) {
+    return std::string();
+  }
+  while (!out.empty() && out.back() == '\0') out.pop_back();
+  return out;
+}
+
+bool Base64DecodeBytes(const std::string& text, std::vector<BYTE>* out) {
+  DWORD decoded_size = 0;
+  if (!CryptStringToBinaryA(text.c_str(), static_cast<DWORD>(text.size()),
+                            CRYPT_STRING_BASE64, nullptr, &decoded_size,
+                            nullptr, nullptr)) {
+    return false;
+  }
+  out->assign(decoded_size, 0);
+  return CryptStringToBinaryA(text.c_str(),
+                               static_cast<DWORD>(text.size()),
+                               CRYPT_STRING_BASE64, out->data(),
+                               &decoded_size, nullptr, nullptr) != FALSE;
+}
+
+constexpr wchar_t kKillSwitchGroup[] = L"UmbrellaVPN KillSwitch";
+constexpr wchar_t kKillSwitchRulePrefix[] = L"UmbrellaVPN-KillSwitch-";
+
+struct ComInit {
+  bool initialized = false;
+  ComInit() {
+    const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    initialized = SUCCEEDED(hr);
+  }
+  ~ComInit() {
+    if (initialized) CoUninitialize();
+  }
+};
+
+INetFwPolicy2* FirewallPolicy() {
+  INetFwPolicy2* policy = nullptr;
+  const HRESULT hr = CoCreateInstance(
+      __uuidof(NetFwPolicy2), nullptr, CLSCTX_INPROC_SERVER,
+      __uuidof(INetFwPolicy2), reinterpret_cast<void**>(&policy));
+  return SUCCEEDED(hr) ? policy : nullptr;
+}
+
+bool AddAllowRule(INetFwRules* rules, const std::wstring& name,
+                  const std::wstring& program,
+                  const std::wstring& remote_addresses,
+                  const std::wstring& remote_ports, long protocol) {
+  INetFwRule* rule = nullptr;
+  HRESULT hr = CoCreateInstance(__uuidof(NetFwRule), nullptr,
+                                CLSCTX_INPROC_SERVER, __uuidof(INetFwRule),
+                                reinterpret_cast<void**>(&rule));
+  if (FAILED(hr) || rule == nullptr) return false;
+  auto set_bstr = [](HRESULT (STDMETHODCALLTYPE INetFwRule::*setter)(BSTR),
+                     INetFwRule* target, const std::wstring& value) {
+    BSTR bstr = SysAllocString(value.c_str());
+    const HRESULT result = (target->*setter)(bstr);
+    SysFreeString(bstr);
+    return SUCCEEDED(result);
+  };
+  bool ok = set_bstr(&INetFwRule::put_Name, rule, name);
+  ok = set_bstr(&INetFwRule::put_Grouping, rule, kKillSwitchGroup) && ok;
+  if (!program.empty()) {
+    ok = set_bstr(&INetFwRule::put_ApplicationName, rule, program) && ok;
+  }
+  if (!remote_addresses.empty()) {
+    ok = set_bstr(&INetFwRule::put_RemoteAddresses, rule,
+                  remote_addresses) && ok;
+  }
+  if (!remote_ports.empty()) {
+    ok = set_bstr(&INetFwRule::put_RemotePorts, rule, remote_ports) && ok;
+  }
+  ok = SUCCEEDED(rule->put_Protocol(protocol)) && ok;
+  ok = SUCCEEDED(rule->put_Direction(NET_FW_RULE_DIR_OUT)) && ok;
+  ok = SUCCEEDED(rule->put_Action(NET_FW_ACTION_ALLOW)) && ok;
+  ok = SUCCEEDED(rule->put_Profiles(NET_FW_PROFILE2_ALL)) && ok;
+  ok = SUCCEEDED(rule->put_Enabled(VARIANT_TRUE)) && ok;
+  if (ok) {
+    BSTR name_bstr = SysAllocString(name.c_str());
+    rules->Remove(name_bstr);  // replace any stale rule of ours
+    SysFreeString(name_bstr);
+    ok = SUCCEEDED(rules->Add(rule));
+  }
+  rule->Release();
+  return ok;
+}
+
+void RemoveKillSwitchRules(INetFwRules* rules) {
+  IUnknown* unknown = nullptr;
+  if (FAILED(rules->get__NewEnum(&unknown)) || unknown == nullptr) return;
+  IEnumVARIANT* enumerator = nullptr;
+  if (FAILED(unknown->QueryInterface(__uuidof(IEnumVARIANT),
+                                     reinterpret_cast<void**>(&enumerator))) ||
+      enumerator == nullptr) {
+    unknown->Release();
+    return;
+  }
+  unknown->Release();
+  std::vector<std::wstring> doomed;
+  VARIANT item;
+  VariantInit(&item);
+  while (enumerator->Next(1, &item, nullptr) == S_OK) {
+    if (item.vt == VT_DISPATCH && item.pdispVal != nullptr) {
+      INetFwRule* rule = nullptr;
+      if (SUCCEEDED(item.pdispVal->QueryInterface(
+              __uuidof(INetFwRule), reinterpret_cast<void**>(&rule))) &&
+          rule != nullptr) {
+        BSTR name = nullptr;
+        if (SUCCEEDED(rule->get_Name(&name)) && name != nullptr) {
+          const std::wstring wide(name);
+          if (wide.rfind(kKillSwitchRulePrefix, 0) == 0) {
+            doomed.push_back(wide);
+          }
+          SysFreeString(name);
+        }
+        rule->Release();
+      }
+    }
+    VariantClear(&item);
+  }
+  enumerator->Release();
+  for (const std::wstring& name : doomed) {
+    BSTR bstr = SysAllocString(name.c_str());
+    rules->Remove(bstr);
+    SysFreeString(bstr);
+  }
+}
+
+bool SetDefaultOutbound(INetFwPolicy2* policy, NET_FW_ACTION action) {
+  const NET_FW_PROFILE_TYPE2 profiles[] = {NET_FW_PROFILE2_DOMAIN,
+                                           NET_FW_PROFILE2_PRIVATE,
+                                           NET_FW_PROFILE2_PUBLIC};
+  bool ok = true;
+  for (const NET_FW_PROFILE_TYPE2 profile : profiles) {
+    ok = SUCCEEDED(policy->put_DefaultOutboundAction(profile, action)) && ok;
+  }
+  return ok;
+}
+
+}  // namespace
+
+std::string SystemOps::DpapiProtectBase64(
+    const std::string& plaintext_utf8) {
+  DATA_BLOB input;
+  input.cbData = static_cast<DWORD>(plaintext_utf8.size());
+  input.pbData = reinterpret_cast<BYTE*>(
+      const_cast<char*>(plaintext_utf8.data()));
+  DATA_BLOB output = {};
+  if (!CryptProtectData(&input, L"UmbrellaVPN", nullptr, nullptr, nullptr,
+                        CRYPTPROTECT_UI_FORBIDDEN, &output)) {
+    return std::string();
+  }
+  std::string encoded = Base64EncodeBytes(output.pbData, output.cbData);
+  LocalFree(output.pbData);
+  return encoded;
+}
+
+std::string SystemOps::DpapiUnprotectBase64(
+    const std::string& protected_base64) {
+  std::vector<BYTE> cipher;
+  if (!Base64DecodeBytes(protected_base64, &cipher) || cipher.empty()) {
+    return std::string();
+  }
+  DATA_BLOB input;
+  input.cbData = static_cast<DWORD>(cipher.size());
+  input.pbData = cipher.data();
+  DATA_BLOB output = {};
+  if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+                          CRYPTPROTECT_UI_FORBIDDEN, &output)) {
+    return std::string();
+  }
+  std::string plain(reinterpret_cast<char*>(output.pbData), output.cbData);
+  LocalFree(output.pbData);
+  return plain;
+}
+
+bool SystemOps::KillSwitchEnable(
+    const std::vector<std::string>& allowed_programs) {
+  if (!IsElevated() || allowed_programs.empty()) return false;
+  ComInit com;
+  INetFwPolicy2* policy = FirewallPolicy();
+  if (policy == nullptr) return false;
+  INetFwRules* rules = nullptr;
+  bool ok = SUCCEEDED(policy->get_Rules(&rules)) && rules != nullptr;
+  if (ok) {
+    int index = 0;
+    for (const std::string& program : allowed_programs) {
+      if (program.empty()) continue;
+      const std::wstring name = std::wstring(kKillSwitchRulePrefix) +
+                                L"app-" + std::to_wstring(index++);
+      std::wstring wide_program;
+      const int size = MultiByteToWideChar(
+          CP_UTF8, 0, program.c_str(), static_cast<int>(program.size()),
+          nullptr, 0);
+      if (size > 0) {
+        wide_program.assign(static_cast<size_t>(size), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, program.c_str(),
+                            static_cast<int>(program.size()),
+                            wide_program.data(), size);
+      }
+      ok = AddAllowRule(rules, name, wide_program, L"", L"",
+                        NET_FW_IP_PROTOCOL_ANY) && ok;
+    }
+    ok = AddAllowRule(rules,
+                      std::wstring(kKillSwitchRulePrefix) + L"lan", L"",
+                      L"127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,"
+                      L"192.168.0.0/16,169.254.0.0/16,fe80::/10",
+                      L"", NET_FW_IP_PROTOCOL_ANY) && ok;
+    ok = AddAllowRule(rules,
+                      std::wstring(kKillSwitchRulePrefix) + L"dhcp", L"",
+                      L"", L"67", NET_FW_IP_PROTOCOL_UDP) && ok;
+    ok = AddAllowRule(rules,
+                      std::wstring(kKillSwitchRulePrefix) + L"dhcp6", L"",
+                      L"", L"547", NET_FW_IP_PROTOCOL_UDP) && ok;
+  }
+  if (ok) {
+    ok = SetDefaultOutbound(policy, NET_FW_ACTION_BLOCK);
+  }
+  if (!ok && rules != nullptr) {
+    RemoveKillSwitchRules(rules);
+    SetDefaultOutbound(policy, NET_FW_ACTION_ALLOW);
+  }
+  if (rules != nullptr) rules->Release();
+  policy->Release();
+  return ok;
+}
+
+bool SystemOps::KillSwitchDisable() {
+  if (!IsElevated()) return false;
+  ComInit com;
+  INetFwPolicy2* policy = FirewallPolicy();
+  if (policy == nullptr) return false;
+  bool ok = SetDefaultOutbound(policy, NET_FW_ACTION_ALLOW);
+  INetFwRules* rules = nullptr;
+  if (SUCCEEDED(policy->get_Rules(&rules)) && rules != nullptr) {
+    RemoveKillSwitchRules(rules);
+    rules->Release();
+  }
+  policy->Release();
+  return ok;
+}
+
+bool SystemOps::KillSwitchActive() {
+  ComInit com;
+  INetFwPolicy2* policy = FirewallPolicy();
+  if (policy == nullptr) return false;
+  NET_FW_ACTION action = NET_FW_ACTION_ALLOW;
+  const bool ok = SUCCEEDED(policy->get_DefaultOutboundAction(
+      NET_FW_PROFILE2_PUBLIC, &action));
+  policy->Release();
+  return ok && action == NET_FW_ACTION_BLOCK;
 }
 
 }  // namespace umbrella

@@ -7,7 +7,7 @@ import '../core/utils.dart';
 import 'advanced_network.dart';
 export 'advanced_network.dart';
 
-enum SubscriptionFormat { xray, clash, wireguard, amnezia, mieru }
+enum SubscriptionFormat { xray, clash, singbox, wireguard, amnezia, mieru }
 
 extension SubscriptionFormatX on SubscriptionFormat {
   String get label {
@@ -16,6 +16,8 @@ extension SubscriptionFormatX on SubscriptionFormat {
         return 'ایکس ری';
       case SubscriptionFormat.clash:
         return 'کلش متا';
+      case SubscriptionFormat.singbox:
+        return 'سینگ باکس';
       case SubscriptionFormat.wireguard:
         return 'وایرگارد';
       case SubscriptionFormat.amnezia:
@@ -82,6 +84,8 @@ enum NodeProtocol {
   hysteria2,
   tuic,
   socks,
+  http,
+  snell,
   clash,
 }
 
@@ -114,6 +118,10 @@ extension NodeProtocolX on NodeProtocol {
         return 'توئیک';
       case NodeProtocol.socks:
         return 'سوکس';
+      case NodeProtocol.http:
+        return 'اچ تی تی پی';
+      case NodeProtocol.snell:
+        return 'اسنل';
       case NodeProtocol.clash:
         return 'کلش';
     }
@@ -138,6 +146,8 @@ extension NodeProtocolX on NodeProtocol {
       case NodeProtocol.hysteria2:
       case NodeProtocol.tuic:
       case NodeProtocol.socks:
+      case NodeProtocol.http:
+      case NodeProtocol.snell:
       case NodeProtocol.clash:
         return 'singbox';
     }
@@ -2651,11 +2661,36 @@ class GeoInfo {
   static const GeoInfo empty = GeoInfo();
 }
 
-enum SelectionMode { auto, roundRobin, consistentHash, stickySession, manual }
+enum SelectionMode {
+  auto,
+  fastest,
+  roundRobin,
+  consistentHash,
+  stickySession,
+  manual
+}
+
+enum ConnectionProfile { balanced, gaming, streaming, p2p }
+
+extension ConnectionProfileX on ConnectionProfile {
+  String get labelFa {
+    switch (this) {
+      case ConnectionProfile.balanced:
+        return 'متعادل';
+      case ConnectionProfile.gaming:
+        return 'بازی';
+      case ConnectionProfile.streaming:
+        return 'استریم';
+      case ConnectionProfile.p2p:
+        return 'اشتراک فایل';
+    }
+  }
+}
 
 extension SelectionModeList on SelectionMode {
   static const List<SelectionMode> visible = <SelectionMode>[
     SelectionMode.auto,
+    SelectionMode.fastest,
     SelectionMode.roundRobin,
     SelectionMode.consistentHash,
     SelectionMode.stickySession,
@@ -2667,6 +2702,8 @@ extension SelectionModeX on SelectionMode {
     switch (this) {
       case SelectionMode.auto:
         return 'خودکار (کمترین پینگ)';
+      case SelectionMode.fastest:
+        return 'سریع ترین (سرعت واقعی)';
       case SelectionMode.roundRobin:
         return 'گردشی';
       case SelectionMode.consistentHash:
@@ -2682,6 +2719,8 @@ extension SelectionModeX on SelectionMode {
     switch (this) {
       case SelectionMode.auto:
         return 'در هر اتصال پایدارترین سرور با کمترین پینگ انتخاب می شود.';
+      case SelectionMode.fastest:
+        return 'بر اساس سنجش واقعی سرعت دانلود و آپلود هر مسیر انتخاب می شود.';
       case SelectionMode.roundRobin:
         return 'سرورها به نوبت استفاده می شوند تا بار پخش شود.';
       case SelectionMode.consistentHash:
@@ -2697,6 +2736,8 @@ extension SelectionModeX on SelectionMode {
     switch (this) {
       case SelectionMode.auto:
         return Icons.auto_mode_rounded;
+      case SelectionMode.fastest:
+        return Icons.speed_rounded;
       case SelectionMode.roundRobin:
         return Icons.sync_alt_rounded;
       case SelectionMode.consistentHash:
@@ -2712,6 +2753,8 @@ extension SelectionModeX on SelectionMode {
     switch (this) {
       case SelectionMode.auto:
         return 'خودکار';
+      case SelectionMode.fastest:
+        return 'سریع ترین';
       case SelectionMode.roundRobin:
         return 'گردشی';
       case SelectionMode.consistentHash:
@@ -2791,6 +2834,9 @@ class NetworkDns {
     'https://8.8.8.8/dns-query': 'گوگل — رمزنگاری شده',
     'https://9.9.9.9/dns-query': 'کوآد ۹ — رمزنگاری شده',
     'https://sky.rethinkdns.com/dns-query': 'ریتینک — رمزنگاری شده',
+    'tls://1.1.1.1': 'کلادفلر — دی او تی',
+    'tls://8.8.8.8': 'گوگل — دی او تی',
+    'tls://9.9.9.9': 'کوآد ۹ — دی او تی',
   };
 
   static String subtitleFa(String key) {
@@ -2896,6 +2942,20 @@ class AppSettings {
     this.turboMode = false,
     this.logLevel = CoreLogLevel.defaultLevel,
     this.showCli = false,
+    this.connectionProfile = ConnectionProfile.balanced,
+    this.dualConnection = false,
+    this.killSwitch = false,
+    this.dnsBlockTrackers = false,
+    this.leakProtection = true,
+    this.webrtcBlock = false,
+    this.appLockEnabled = false,
+    this.appLockSalt = '',
+    this.appLockHash = '',
+    this.appLockTimeoutMinutes = 5,
+    this.splitDirectSites = const <String>[],
+    this.splitBlockedSites = const <String>[],
+    this.splitDirectCidrs = const <String>[],
+    this.splitBlockedCidrs = const <String>[],
   });
 
   final ThemePreference theme;
@@ -2953,6 +3013,20 @@ class AppSettings {
   final String logLevel;
 
   final bool showCli;
+  final ConnectionProfile connectionProfile;
+  final bool dualConnection;
+  final bool killSwitch;
+  final bool dnsBlockTrackers;
+  final bool leakProtection;
+  final bool webrtcBlock;
+  final bool appLockEnabled;
+  final String appLockSalt;
+  final String appLockHash;
+  final int appLockTimeoutMinutes;
+  final List<String> splitDirectSites;
+  final List<String> splitBlockedSites;
+  final List<String> splitDirectCidrs;
+  final List<String> splitBlockedCidrs;
 
   AppSettings copyWith({
     ThemePreference? theme,
@@ -3006,6 +3080,20 @@ class AppSettings {
     bool? turboMode,
     String? logLevel,
     bool? showCli,
+    ConnectionProfile? connectionProfile,
+    bool? dualConnection,
+    bool? killSwitch,
+    bool? dnsBlockTrackers,
+    bool? leakProtection,
+    bool? webrtcBlock,
+    bool? appLockEnabled,
+    String? appLockSalt,
+    String? appLockHash,
+    int? appLockTimeoutMinutes,
+    List<String>? splitDirectSites,
+    List<String>? splitBlockedSites,
+    List<String>? splitDirectCidrs,
+    List<String>? splitBlockedCidrs,
   }) {
     final Ipv6RouteMode nextIpv6Mode = ipv6RouteMode ??
         (blockIpv6 != null
@@ -3068,6 +3156,21 @@ class AppSettings {
       turboMode: turboMode ?? this.turboMode,
       logLevel: logLevel ?? this.logLevel,
       showCli: showCli ?? this.showCli,
+      connectionProfile: connectionProfile ?? this.connectionProfile,
+      dualConnection: dualConnection ?? this.dualConnection,
+      killSwitch: killSwitch ?? this.killSwitch,
+      dnsBlockTrackers: dnsBlockTrackers ?? this.dnsBlockTrackers,
+      leakProtection: leakProtection ?? this.leakProtection,
+      webrtcBlock: webrtcBlock ?? this.webrtcBlock,
+      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+      appLockSalt: appLockSalt ?? this.appLockSalt,
+      appLockHash: appLockHash ?? this.appLockHash,
+      appLockTimeoutMinutes:
+          appLockTimeoutMinutes ?? this.appLockTimeoutMinutes,
+      splitDirectSites: splitDirectSites ?? this.splitDirectSites,
+      splitBlockedSites: splitBlockedSites ?? this.splitBlockedSites,
+      splitDirectCidrs: splitDirectCidrs ?? this.splitDirectCidrs,
+      splitBlockedCidrs: splitBlockedCidrs ?? this.splitBlockedCidrs,
     );
   }
 
@@ -3146,6 +3249,20 @@ class AppSettings {
         'turboMode': turboMode,
         'logLevel': logLevel,
         'showCli': showCli,
+        'connectionProfile': connectionProfile.name,
+        'dualConnection': dualConnection,
+        'killSwitch': killSwitch,
+        'dnsBlockTrackers': dnsBlockTrackers,
+        'leakProtection': leakProtection,
+        'webrtcBlock': webrtcBlock,
+        'appLockEnabled': appLockEnabled,
+        'appLockSalt': appLockSalt,
+        'appLockHash': appLockHash,
+        'appLockTimeoutMinutes': appLockTimeoutMinutes,
+        'splitDirectSites': splitDirectSites,
+        'splitBlockedSites': splitBlockedSites,
+        'splitDirectCidrs': splitDirectCidrs,
+        'splitBlockedCidrs': splitBlockedCidrs,
         'cliPreferenceVersion': 1,
         'autoConnectPreferenceVersion': currentAutoConnectPreferenceVersion,
         'coreDefaultsVersion': currentCoreDefaultsVersion,
@@ -3153,6 +3270,15 @@ class AppSettings {
 
   static SelectionMode _withoutManual(SelectionMode mode) =>
       SelectionModeList.visible.contains(mode) ? mode : SelectionMode.auto;
+
+  static List<String> _stringList(Object? raw) => List<String>.unmodifiable(
+        raw is List
+            ? raw
+                .map((dynamic value) => JsonX.text(value).trim())
+                .where((String value) => value.isNotEmpty)
+                .take(500)
+            : const <String>[],
+      );
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     T pick<T extends Enum>(List<T> values, Object? raw, T fallback) {
@@ -3274,6 +3400,26 @@ class AppSettings {
               JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel),
             ),
       showCli: json['cliPreferenceVersion'] == 1 && JsonX.boolean(json['showCli']),
+      connectionProfile: pick(
+        ConnectionProfile.values,
+        json['connectionProfile'],
+        ConnectionProfile.balanced,
+      ),
+      dualConnection: JsonX.boolean(json['dualConnection']),
+      killSwitch: JsonX.boolean(json['killSwitch']),
+      dnsBlockTrackers: JsonX.boolean(json['dnsBlockTrackers']),
+      leakProtection:
+          JsonX.boolean(json['leakProtection'], fallback: true),
+      webrtcBlock: JsonX.boolean(json['webrtcBlock']),
+      appLockEnabled: JsonX.boolean(json['appLockEnabled']),
+      appLockSalt: JsonX.text(json['appLockSalt']),
+      appLockHash: JsonX.text(json['appLockHash']),
+      appLockTimeoutMinutes:
+          JsonX.integer(json['appLockTimeoutMinutes'], 5).clamp(0, 1440),
+      splitDirectSites: _stringList(json['splitDirectSites']),
+      splitBlockedSites: _stringList(json['splitBlockedSites']),
+      splitDirectCidrs: _stringList(json['splitDirectCidrs']),
+      splitBlockedCidrs: _stringList(json['splitBlockedCidrs']),
     );
   }
 

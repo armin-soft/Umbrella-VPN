@@ -394,6 +394,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           });
         }
         _triggerAutoSync(force: true);
+        if (!mounted) break;
         final TrayService? tray = context.maybeRead<TrayService>();
         final AuthController? auth = context.maybeRead<AuthController>();
         final String? promoUrl = tray?.consumeRecentPromoActionUrl();

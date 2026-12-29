@@ -107,8 +107,8 @@ foreach (['Android', 'Windows'] as $Client) {
 }
 
 $Check(
-    substr_count($GatewaySrc, 'self::appPaymentNotice(') === 4,
-    'AppGateway retains exact 4 appPaymentNotice calls required by contract tests'
+    substr_count($GatewaySrc, 'self::appPaymentNotice(') === 5,
+    'AppGateway retains exact 5 appPaymentNotice calls required by contract tests'
 );
 $Check(
     str_contains($GatewaySrc, 'function notifyTelegramAppFreeSignup(')

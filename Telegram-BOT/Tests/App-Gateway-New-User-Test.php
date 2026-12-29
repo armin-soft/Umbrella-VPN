@@ -133,30 +133,30 @@ $Sample_Uuid = '11111111-2222-4333-8444-555555555555';
 $Secret_Base = 'https://user.umbrella-server.ir/D6qnVQXRwa/';
 
 $Assert(
-$Sub_Method->invoke(null, [], $Secret_Base, $Sample_Uuid) === "{$Secret_Base}{$Sample_Uuid}/sub/",
-'subscriptionUrl() must build <secret_base><uuid>/sub/'
+$Sub_Method->invoke(null, [], $Secret_Base, $Sample_Uuid) === "{$Secret_Base}{$Sample_Uuid}/auto/",
+'subscriptionUrl() must build automatic <secret_base><uuid>/auto/'
 );
 $Assert(
 $Sub_Method->invoke(
 null,
-['subscription_url' => "https://user.umbrella-server.ir/{$Sample_Uuid}/sub/"],
+['subscription_url' => "https://user.umbrella-server.ir/{$Sample_Uuid}/auto/"],
 $Secret_Base,
 $Sample_Uuid
-) === "{$Secret_Base}{$Sample_Uuid}/sub/",
+) === "{$Secret_Base}{$Sample_Uuid}/auto/",
 'subscriptionUrl() must inject secret base when direct link omits it'
 );
 $Assert(
 $Sub_Method->invoke(
 null,
-['subscription_url' => "https://user.umbrella-server.ir/{$Sample_Uuid}/{$Sample_Uuid}/sub/"],
+['subscription_url' => "https://user.umbrella-server.ir/{$Sample_Uuid}/{$Sample_Uuid}/auto/"],
 $Secret_Base,
 $Sample_Uuid
-) === "{$Secret_Base}{$Sample_Uuid}/sub/",
-'subscriptionUrl() must collapse duplicated UUID into <secret_base><uuid>/sub/'
+) === "{$Secret_Base}{$Sample_Uuid}/auto/",
+'subscriptionUrl() must collapse duplicated UUID into <secret_base><uuid>/auto/'
 );
 $Assert(
 $Sub_Method->invoke(null, [], "https://user.umbrella-server.ir/{$Sample_Uuid}/", $Sample_Uuid)
-=== "https://user.umbrella-server.ir/{$Sample_Uuid}/sub/",
+=== "https://user.umbrella-server.ir/{$Sample_Uuid}/auto/",
 'subscriptionUrl() must never double <uuid> when base already ends with <uuid>'
 );
 $Assert(

@@ -128,7 +128,7 @@ $Result = HttpClient::post($Url, $Payload, [
 ]);
 
 $Status = (int)($Result['StatusCode'] ?? 0);
-$Meta_Status = (bool)($Result['Json']['meta']['status'] ?? false);
+$Meta_Status = self::metaStatus($Result['Json']['meta']['status'] ?? false);
 $Meta_Message = (string)($Result['Json']['meta']['message'] ?? '');
 $Meta_Code = (string)($Result['Json']['meta']['message_code'] ?? '');
 $Body = (string)($Result['Body'] ?? '');
@@ -204,7 +204,7 @@ $Result = HttpClient::post($Url, $Payload, [
 ]);
 
 $Last_Status = (int)($Result['StatusCode'] ?? 0);
-$Meta_Status = (bool)($Result['Json']['meta']['status'] ?? false);
+$Meta_Status = self::metaStatus($Result['Json']['meta']['status'] ?? false);
 $Meta_Message = (string)($Result['Json']['meta']['message'] ?? '');
 $Meta_Code = (string)($Result['Json']['meta']['message_code'] ?? '');
 $Ok = $Last_Status >= 200 && $Last_Status < 300 && $Meta_Status;
@@ -243,7 +243,7 @@ $Fallback_Result = HttpClient::post($Url, $Fallback_Payload, [
 ]);
 
 $Fb_Status = (int)($Fallback_Result['StatusCode'] ?? 0);
-$Fb_Meta_Status = (bool)($Fallback_Result['Json']['meta']['status'] ?? false);
+$Fb_Meta_Status = self::metaStatus($Fallback_Result['Json']['meta']['status'] ?? false);
 $Fb_Meta_Msg = (string)($Fallback_Result['Json']['meta']['message'] ?? '');
 $Fb_Meta_Code = (string)($Fallback_Result['Json']['meta']['message_code'] ?? '');
 $Fb_Ok = $Fb_Status >= 200 && $Fb_Status < 300 && $Fb_Meta_Status;
@@ -261,6 +261,12 @@ self::maskPhone($Phone), self::formatSender($Web_Sender_Raw), $Fb_Status, $Fb_Me
 
 \Repository::logSms(0, $Phone, 'ارسال پیامک کد تایید رد شد', false);
 return false;
+}
+
+private static function metaStatus(mixed $Value): bool {
+if (is_bool($Value)) return $Value;
+if (is_int($Value) || is_float($Value)) return (int)$Value === 1;
+return in_array(strtolower(trim((string)$Value)), ['1', 'true', 'yes', 'on', 'success'], true);
 }
 
 private static function maskPhone(string $Phone): string {

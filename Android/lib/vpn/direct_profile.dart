@@ -59,6 +59,13 @@ class DirectProfile {
     final List<String> addresses = JsonX.asList(p['address'])
         .map((dynamic value) => value.toString()).where((String v) => v.isNotEmpty).toList();
     if (addresses.isEmpty) throw const FormatException('Missing tunnel address');
+    if (JsonX.text(p['privateKey']).isEmpty ||
+        JsonX.text(p['publicKey']).isEmpty) {
+      throw const FormatException('Missing WireGuard key');
+    }
+    if (node.host.trim().isEmpty || node.port <= 0 || node.port > 65535) {
+      throw const FormatException('Invalid WireGuard endpoint');
+    }
     final bool awg = node.protocol == NodeProtocol.amnezia;
     final Map<String, dynamic> peer = <String, dynamic>{
       'address': node.host, 'port': node.port,
@@ -69,7 +76,7 @@ class DirectProfile {
           .split(',').map((String s) => s.trim()).where((String s) => s.isNotEmpty).toList(),
       'persistent_keepalive_interval': batterySaving
           ? JsonX.integer(p['keepalive'], 25).clamp(45, 90)
-          : JsonX.integer(p['keepalive'], 25),
+          : JsonX.integer(p['keepalive'], 25).clamp(0, 3600),
     };
     final Map<String, dynamic> awgOptions = <String, dynamic>{};
     for (final String key in <String>['jc', 'jmin', 'jmax', 's1', 's2', 's3', 's4']) {
@@ -89,7 +96,7 @@ class DirectProfile {
         <String, dynamic>{
           'type': awg ? 'awg' : 'wireguard', 'tag': tag,
           'address': addresses, 'private_key': JsonX.text(p['privateKey']),
-          'mtu': JsonX.integer(p['mtu'], 1420), 'peers': <Object>[peer],
+          'mtu': JsonX.integer(p['mtu'], 1420).clamp(576, 9000), 'peers': <Object>[peer],
           if (awg) 'awg': awgOptions,
         },
       ],

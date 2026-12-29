@@ -168,6 +168,21 @@ object UmbrellaBackgroundMonitor {
         }
     }
 
+    private fun sha256OfFile(path: String): String {
+        return runCatching {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            java.io.File(path).inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }.getOrDefault("")
+    }
+
     fun runBackgroundPass(context: Context, quick: Boolean = true) {
         if (!scanningNow.compareAndSet(false, true)) {
             if (!quick) {
@@ -196,6 +211,19 @@ object UmbrellaBackgroundMonitor {
                 val kind = threat["remediationKind"]?.toString() ?: ""
                 val path = threat["path"]?.toString() ?: ""
 
+                val threatSha = threat["sha256"]?.toString()?.trim()?.lowercase() ?: ""
+                val allowlisted = path.isNotBlank() && (
+                    Settings.isSecurityAllowlisted(path, threatSha) ||
+                        (threatSha.isEmpty() &&
+                            Settings.hasSecurityAllowlistPath(path) &&
+                            Settings.isSecurityAllowlisted(
+                                path,
+                                sha256OfFile(path),
+                            ))
+                    )
+                if (allowlisted) {
+                    continue
+                }
                 val autoRemediable = kind == "file" &&
                     path.isNotBlank() &&
                     (category == "malicious_download" || category == "malware")

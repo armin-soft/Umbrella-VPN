@@ -15,6 +15,10 @@ import ir.umbrella.vpn.bg.ServiceConnection
 import ir.umbrella.vpn.constant.Status
 
 class ShortcutActivity : Activity(), ServiceConnection.Callback {
+    companion object {
+        const val EXTRA_TOGGLE_TOKEN = "ir.umbrella.vpn.TOGGLE_TOKEN"
+    }
+
     private val connection by lazy { ServiceConnection(this, this, register = false) }
     private var handled = false
 
@@ -25,9 +29,18 @@ class ShortcutActivity : Activity(), ServiceConnection.Callback {
             val shortcut = ShortcutInfoCompat.Builder(this, "umbrella_toggle")
                 .setShortLabel(getString(R.string.quick_toggle))
                 .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher_round))
-                .setIntent(Intent(this, ShortcutActivity::class.java).setAction(Intent.ACTION_MAIN))
+                .setIntent(
+                    Intent(this, ShortcutActivity::class.java)
+                        .setAction(Intent.ACTION_MAIN)
+                        .putExtra(EXTRA_TOGGLE_TOKEN, Settings.shortcutToggleToken()),
+                )
                 .build()
             setResult(RESULT_OK, ShortcutManagerCompat.createShortcutResultIntent(this, shortcut))
+            finish()
+        } else if (!Settings.isValidShortcutToggleToken(
+                intent.getStringExtra(EXTRA_TOGGLE_TOKEN),
+            )
+        ) {
             finish()
         } else {
             connection.connect()

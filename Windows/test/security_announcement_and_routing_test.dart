@@ -3066,7 +3066,7 @@ void main() {
       expect(parsersSrc.contains(r'Fa.num(host)'), isFalse);
       expect(
         vpnSrc.contains(
-          'if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0)',
+          'if (!plan.tun ||\n        plan.systemProxy ||\n        plan.proxyPort != 0 ||\n        plan.readinessPort != 0) {',
         ),
         isTrue,
       );

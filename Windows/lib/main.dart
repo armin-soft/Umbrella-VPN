@@ -101,7 +101,6 @@ Future<void> main(List<String> arguments) async {
     );
 
     final MotionController motion = MotionController(native: native);
-    window.onVisibilityChanged = () => motion.setAppVisible(window.isVisible);
     motion.setAppVisible(window.isVisible);
     motion.pulseAmbient();
 
@@ -174,6 +173,9 @@ Future<void> main(List<String> arguments) async {
           'برنامه با دسترسی مدیر دوباره باز می شود.',
         );
       },
+      onElevationRelaunched: () {
+        unawaited(window.quit());
+      },
       onRequireCores: () {
         toasts.warning(
           'هسته اتصال در دسترس نیست',
@@ -208,6 +210,7 @@ Future<void> main(List<String> arguments) async {
           auth.account.canConnect &&
           !security.hasBlockingThreats,
     );
+    vpn.loadBenchmarksAndEvents();
     security.onThreatBlockedWhileConnected = (List<SecurityThreat> threats) {
       final String names =
           threats.take(2).map((SecurityThreat t) => t.name).join('، ');
@@ -264,12 +267,6 @@ Future<void> main(List<String> arguments) async {
       auth.setBatterySaving(power.lowOrSaving);
     });
     power.start();
-    window.onVisibilityChanged = () {
-      final bool visible = !window.isHiddenToTray;
-      motion.setAppVisible(visible);
-      vpn.setAppVisible(visible);
-      auth.setAppVisible(visible);
-    };
     settings.onDebugLogExpired = vpn.scheduleLiveReload;
     settings.addListener(() {
       vpn.updateSettings(settings.settings);

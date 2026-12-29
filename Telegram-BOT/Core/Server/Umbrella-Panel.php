@@ -71,7 +71,11 @@ $Json = $Response['Json'] ?? null;
 if ($Status >= 200 && $Status < 300 && is_array($Json)) {
 $Record = self::extractRecord($Json);
 
-if ($Record !== null) return $Record;
+if ($Record !== null && self::recordMatchesUuid($Record, $UUID)) return $Record;
+if ($Record !== null) {
+error_log('[Umbrella-Bot][Panel-API] get returned a different uuid than requested');
+return null;
+}
 }
 
 if ($Status === 404 || ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429)) {
@@ -135,7 +139,7 @@ $Record = self::extractRecord($Json);
 if ($Record !== null) return $Record;
 }
 
-if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
+if ($Status !== 429) {
 break;
 }
 
@@ -150,6 +154,10 @@ error_log(
 . ' | body=' . mb_substr((string)($Response['Body'] ?? ''), 0, 300)
 );
 return null;
+}
+
+private static function recordMatchesUuid(array $Record, string $UUID): bool {
+return strcasecmp(trim((string)($Record['uuid'] ?? '')), trim($UUID)) === 0;
 }
 
 private static function extractRecord(array $Json): ?array {
@@ -183,8 +191,9 @@ $Status = (int)($Response['StatusCode'] ?? 0);
 $Json = $Response['Json'] ?? null;
 
 if ($Status >= 200 && $Status < 300) {
-if (is_array($Json) && self::extractRecord($Json) !== null) {
-return self::extractRecord($Json);
+$Record = is_array($Json) ? self::extractRecord($Json) : null;
+if ($Record !== null && self::recordMatchesUuid($Record, $UUID)) {
+return $Record;
 }
 $Verified = self::get($UUID);
 if ($Verified !== null) {
@@ -193,8 +202,9 @@ return $Verified;
 return array_merge(['uuid' => $UUID], $Payload);
 }
 
-if (is_array($Json) && $Status === 0 && self::extractRecord($Json) !== null) {
-return self::extractRecord($Json);
+$Record = is_array($Json) ? self::extractRecord($Json) : null;
+if ($Status === 0 && $Record !== null && self::recordMatchesUuid($Record, $UUID)) {
+return $Record;
 }
 
 if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
@@ -362,7 +372,8 @@ return rtrim($Clean, '/') . '/';
 $Base = rtrim(Environment::getUmbrellaBaseUrl(), '/');
 $Parts = parse_url($Base);
 $Host = is_array($Parts) && !empty($Parts['host'])
-? (($Parts['scheme'] ?? 'https') . '://' . $Parts['host'])
+? (($Parts['scheme'] ?? 'https') . '://' . $Parts['host']
+. (isset($Parts['port']) ? ':' . (int)$Parts['port'] : ''))
 : '';
 
 return $Host === '' ? '' : $Host . '/';

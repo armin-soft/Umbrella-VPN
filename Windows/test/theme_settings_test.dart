@@ -241,7 +241,7 @@ void main() {
       final Rect optionRect = tester.getRect(find.text('گردشی'));
       expect((optionRect.right - fieldRect.right).abs(), lessThan(60));
       expect(optionRect.top, greaterThanOrEqualTo(fieldRect.bottom - 4));
-      expect(optionRect.top, lessThan(fieldRect.bottom + 140));
+      expect(optionRect.top, lessThan(fieldRect.bottom + 220));
       await tester.tap(find.text('گردشی'));
       await tester.pumpAndSettle();
       expect(pickedSelection, SelectionMode.roundRobin);

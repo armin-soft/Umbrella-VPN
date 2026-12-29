@@ -723,6 +723,54 @@ class _SettingsPageState extends State<SettingsPage>
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBlockQuic(v)),
             ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.call_split_rounded,
+              title: 'اتصال دوگانه',
+              subtitle:
+                  'مسیر پشتیبان با پروتکل دیگر روی همان سرور آماده می ماند تا تعویض سریع باشد',
+              value: cfg.dualConnection,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setDualConnection(v)),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.shield_rounded,
+              title: 'کلید قطع اضطراری',
+              subtitle:
+                  'با دیواره آتش ویندوز، اگر تونل قطع شود اینترنت بیرون از تونل بسته می ماند؛ دسترسی مدیر لازم است',
+              value: cfg.killSwitch,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setKillSwitch(v)),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.track_changes_rounded,
+              title: 'مسدودسازی ردیاب و بدافزار در DNS',
+              subtitle: 'دامنه های ردیاب، فیشینگ و بدافزار در سطح DNS بسته می شوند',
+              value: cfg.dnsBlockTrackers,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setDnsBlockTrackers(v)),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.water_drop_outlined,
+              title: 'جلوگیری از نشت DNS و IPv6',
+              subtitle: 'مسیریابی سخت گیرانه و بستن IPv6 بیرون از تونل',
+              value: cfg.leakProtection,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setLeakProtection(v)),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.videocam_off_outlined,
+              title: 'بستن WebRTC',
+              subtitle:
+                  'سرورهای STUN شناخته شده بسته می شوند تا مرورگر نشانی واقعی را آشکار نکند؛ ممکن است تماس تصویری مختل شود',
+              value: cfg.webrtcBlock,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setWebrtcBlock(v)),
+            ),
           ],
         ),
         const SizedBox(height: AppMetrics.space5),

@@ -12,6 +12,7 @@ import '../../state/security_controller.dart';
 import '../../state/subscription_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
+import '../../vpn/proxy_security.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/flag_view.dart';
@@ -558,6 +559,19 @@ class _ConnectPageState extends State<ConnectPage> {
                           : Theme.of(context).textTheme.bodyMedium)
                       ?.copyWith(color: colors.textSecondary),
                 ),
+              if (connected &&
+                  vpn.activeNode != null &&
+                  ProxySecurity.warning(vpn.activeNode!) != null) ...<Widget>[
+                SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
+                Text(
+                  Fa.num(ProxySecurity.warning(vpn.activeNode!)!),
+                  textAlign: TextAlign.center,
+                  style: (dense
+                          ? Theme.of(context).textTheme.bodySmall
+                          : Theme.of(context).textTheme.bodyMedium)
+                      ?.copyWith(color: colors.warning),
+                ),
+              ],
               if (!connected && vpn.hostCheckSummary.isNotEmpty) ...<Widget>[
                 SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
                 Text(
@@ -697,11 +711,10 @@ class _ConnectPageState extends State<ConnectPage> {
                           children: <Widget>[
                             Expanded(
                               flex: 4,
-                              child: SingleChildScrollView(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(minHeight: cH),
-                                  child: Center(
-                                    child: Column(
+                              child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: <Widget>[
                                       buildOrbWidget(sideOrb),
@@ -712,18 +725,16 @@ class _ConnectPageState extends State<ConnectPage> {
                                       ),
                                     ],
                                     ),
+                                    ),
                                   ),
-                                ),
-                              ),
                             ),
                             const SizedBox(width: AppMetrics.space4),
                             Expanded(
                               flex: 5,
-                              child: SingleChildScrollView(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(minHeight: cH),
-                                  child: Center(
-                                    child: SizedBox(
+                              child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: SizedBox(
                                     width: (cW * 0.54)
                                         .clamp(220.0, AppMetrics.controlMaxWidth),
                                     child: buildControls(
@@ -732,9 +743,8 @@ class _ConnectPageState extends State<ConnectPage> {
                                       gapAfterPrimary: AppMetrics.space2,
                                     ),
                                     ),
+                                    ),
                                   ),
-                                ),
-                              ),
                             ),
                           ],
                         );
@@ -802,11 +812,10 @@ class _ConnectPageState extends State<ConnectPage> {
                           .clamp(126.0, maxOrb)
                           .clamp(126.0, (cW - 12).clamp(126.0, 330.0));
 
-                      return SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: cH),
-                          child: Center(
-                            child: SizedBox(
+                      return Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SizedBox(
                             width: cW,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -823,9 +832,8 @@ class _ConnectPageState extends State<ConnectPage> {
                               ],
                             ),
                             ),
-                          ),
-                        ),
-                      );
+                            ),
+                          );
                     },
                   ),
                 ),

@@ -6,16 +6,45 @@ class SubscriptionEndpoints {
 
   static const String subPath = 'sub/';
 
-  static const List<String> paths = <String>[subPath, 'wireguard/', 'amnezia/', 'mieru/'];
-
-  static const List<SubscriptionFormat> formats = <SubscriptionFormat>[
-    SubscriptionFormat.xray, SubscriptionFormat.wireguard,
-    SubscriptionFormat.amnezia, SubscriptionFormat.mieru,
+  static const List<String> paths = <String>[
+    subPath,
+    'clashmeta/',
+    'singbox/',
+    'xray/',
+    'wireguard/',
+    'amnezia/',
+    'mieru/',
   ];
 
-  static const List<String> titles = <String>['اشتراک خودکار', 'وایرگارد', 'آمنزیا', 'میرو'];
+  static const List<SubscriptionFormat> formats = <SubscriptionFormat>[
+    SubscriptionFormat.xray,
+    SubscriptionFormat.clash,
+    SubscriptionFormat.singbox,
+    SubscriptionFormat.xray,
+    SubscriptionFormat.wireguard,
+    SubscriptionFormat.amnezia,
+    SubscriptionFormat.mieru,
+  ];
 
-  static const List<String> icons = <String>['auto', 'wireguard', 'amnezia', 'mieru'];
+  static const List<String> titles = <String>[
+    'اشتراک خودکار',
+    'کلش متا',
+    'سینگ باکس',
+    'ایکس ری',
+    'وایرگارد',
+    'آمنزیا',
+    'میرو',
+  ];
+
+  static const List<String> icons = <String>[
+    'auto',
+    'clashmeta',
+    'singbox',
+    'xray',
+    'wireguard',
+    'amnezia',
+    'mieru',
+  ];
 
   static final RegExp _uuidPattern = RegExp(
     r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
@@ -42,7 +71,8 @@ class SubscriptionEndpoints {
       final List<String> segments = (parsed?.pathSegments ?? const <String>[])
           .where((String s) => s.isNotEmpty)
           .toList();
-      final bool onlyUuidPath = segments.isNotEmpty &&
+      final bool onlyUuidPath =
+          segments.isNotEmpty &&
           segments.every((String s) => _uuidPattern.hasMatch(s));
       if (path.isEmpty || path == '/' || onlyUuidPath) {
         if (fallback.isEmpty && !onlyUuidPath) {
@@ -153,5 +183,7 @@ class SubscriptionEndpoints {
 
   static bool isComplete(List<SubscriptionSource> sources) =>
       sources.length == paths.length &&
-      sources.asMap().entries.every((entry) => entry.value.url.endsWith('/${paths[entry.key]}'));
+      sources.asMap().entries.every(
+        (entry) => entry.value.url.endsWith('/${paths[entry.key]}'),
+      );
 }

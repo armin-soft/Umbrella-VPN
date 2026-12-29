@@ -145,6 +145,9 @@ return [
 
 public function transaction(callable $Callback): mixed {
 $Connection = $this->connection();
+if ($Connection->inTransaction()) {
+return $Callback($this);
+}
 $Connection->beginTransaction();
 
 try {

@@ -612,7 +612,7 @@ class SectionHeader extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
     final bool stackTrailing =
-        trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
+        trailing != null && MediaQuery.sizeOf(context).width / scale < 480;
     final Widget titleRow = Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[

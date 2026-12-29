@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/native.dart';
+
 class LocalStore {
   LocalStore._();
 
@@ -11,6 +13,16 @@ class LocalStore {
   late SharedPreferences _prefs;
   Directory? _directory;
   bool _ready = false;
+
+  static const Set<String> secureKeys = <String>{
+    StoreKeys.session,
+    StoreKeys.settings,
+  };
+  static const String securePrefix = 'dpapi1:';
+  final Map<String, String> _secureCache = <String, String>{};
+  final NativeBridge _native = NativeBridge();
+  bool _dpapiAvailable = false;
+  bool get dpapiAvailable => _dpapiAvailable;
 
   bool get isReady => _ready;
 
@@ -24,14 +36,47 @@ class LocalStore {
     } on Exception {
       _directory = Directory.systemTemp;
     }
+    for (final String key in secureKeys) {
+      final String? raw = _prefs.getString(key);
+      if (raw != null && raw.startsWith(securePrefix)) {
+        final String? plain =
+            await _native.dpapiUnprotect(raw.substring(securePrefix.length));
+        if (plain != null) {
+          _dpapiAvailable = true;
+          _secureCache[key] = plain;
+        }
+      } else if (raw != null && raw.isNotEmpty) {
+        _secureCache[key] = raw;
+        final String? cipher = await _native.dpapiProtect(raw);
+        if (cipher != null) {
+          _dpapiAvailable = true;
+          await _prefs.setString(key, '$securePrefix$cipher');
+        }
+      }
+    }
     _ready = true;
   }
 
-  String? read(String key) => _prefs.getString(key);
+  String? read(String key) {
+    if (secureKeys.contains(key)) {
+      return _secureCache[key];
+    }
+    return _prefs.getString(key);
+  }
 
   Future<void> write(String key, String? value) async {
     if (value == null) {
+      _secureCache.remove(key);
       await _prefs.remove(key);
+      return;
+    }
+    if (secureKeys.contains(key)) {
+      _secureCache[key] = value;
+      final String? cipher = await _native.dpapiProtect(value);
+      if (cipher != null) {
+        _dpapiAvailable = true;
+        await _prefs.setString(key, '$securePrefix$cipher');
+      }
       return;
     }
     await _prefs.setString(key, value);
@@ -47,7 +92,7 @@ class LocalStore {
   Future<void> writeInt(String key, int value) => _prefs.setInt(key, value);
 
   Map<String, dynamic> readJson(String key) {
-    final String? raw = _prefs.getString(key);
+    final String? raw = read(key);
     if (raw == null || raw.isEmpty) {
       return <String, dynamic>{};
     }

@@ -110,6 +110,13 @@ class SystemOps {
   bool InstallHttpsCa(const std::string& cert_pem);
   bool RemoveHttpsCa(const std::string& sha1_hex);
 
+  std::string DpapiProtectBase64(const std::string& plaintext_utf8);
+  std::string DpapiUnprotectBase64(const std::string& protected_base64);
+
+  bool KillSwitchEnable(const std::vector<std::string>& allowed_programs);
+  bool KillSwitchDisable();
+  bool KillSwitchActive();
+
   std::string ExecutablePath();
 
  private:

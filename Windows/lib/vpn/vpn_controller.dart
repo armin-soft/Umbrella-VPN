@@ -1,4 +1,5 @@
 import 'direct_profile.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -20,6 +21,7 @@ import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 import 'balancer.dart';
+import 'connection_profiles.dart';
 import 'clash_api.dart';
 import 'content_block_server.dart';
 import 'core_runtime.dart';
@@ -76,8 +78,10 @@ extension VpnStatusX on VpnStatus {
     }
   }
 
-  String get image =>
-      BrandAssets.forOccasion(_baseImage, OccasionService.instance.today.value?.id);
+  String get image => BrandAssets.forOccasion(
+    _baseImage,
+    OccasionService.instance.today.value?.id,
+  );
 
   String get _baseImage {
     switch (this) {
@@ -221,14 +225,13 @@ enum HttpsFilterState {
   startFailed;
 
   String get labelFa => switch (this) {
-        HttpsFilterState.off => 'فیلتر عمیق خاموش است',
-        HttpsFilterState.adsCategoryOff =>
-          'دسته «تبلیغات و ردیاب ها» در کنترل محتوا خاموش است؛ فیلتر عمیق بدون آن اجرا نمی شود',
-        HttpsFilterState.caUntrusted =>
-          'گواهی محلی نصب/تایید نشده است؛ فیلتر عمیق در حالت ایمن متوقف است',
-        HttpsFilterState.running => 'فیلتر عمیق در حال اجرا است',
-        HttpsFilterState.startFailed => 'راه اندازی فیلتر عمیق ناموفق بود',
-      };
+    HttpsFilterState.off => 'فیلتر عمیق خاموش است',
+    HttpsFilterState.adsCategoryOff => 'دسته «تبلیغات و ردیاب ها» در کنترل محتوا خاموش است؛ فیلتر عمیق بدون آن اجرا نمی شود',
+    HttpsFilterState.caUntrusted =>
+      'گواهی محلی نصب/تایید نشده است؛ فیلتر عمیق در حالت ایمن متوقف است',
+    HttpsFilterState.running => 'فیلتر عمیق در حال اجرا است',
+    HttpsFilterState.startFailed => 'راه اندازی فیلتر عمیق ناموفق بود',
+  };
 }
 
 class VpnController extends ChangeNotifier {
@@ -241,18 +244,19 @@ class VpnController extends ChangeNotifier {
     required AppSettings settings,
     this.onSettingsChanged,
     this.onRequireElevation,
+    this.onElevationRelaunched,
     this.onRequireCores,
     this.accessGuard,
     this.securityGuard,
     this.canAutoConnect,
-  })  : _native = native,
-        _ip = ipService,
-        _sound = sound,
-        _tray = tray,
-        _provisioner = provisioner,
-        _settings = settings,
-        _ping = PingService(native),
-        _corePing = CorePinger(provisioner);
+  }) : _native = native,
+       _ip = ipService,
+       _sound = sound,
+       _tray = tray,
+       _provisioner = provisioner,
+       _settings = settings,
+       _ping = PingService(native),
+       _corePing = CorePinger(provisioner);
 
   final NativeBridge _native;
   final IpService _ip;
@@ -279,19 +283,20 @@ class VpnController extends ChangeNotifier {
       LocalStore.instance.readInt(StoreKeys.roundRobinCursor),
     );
   }
+
   final AppLogger _log = AppLogger.instance;
 
   final ValueChanged<AppSettings>? onSettingsChanged;
   Future<void> Function(Map<String, dynamic> report)?
-      onConnectFailureDiagnostic;
+  onConnectFailureDiagnostic;
   final VoidCallback? onRequireElevation;
+  final VoidCallback? onElevationRelaunched;
   VoidCallback? onTunnelConnected;
   Future<void> Function(List<CoreActivitySample> samples)?
-      onNetworkConnectionsObserved;
-  Future<void> Function(String host, String category)?
-      onBlockedMaliciousHost;
+  onNetworkConnectionsObserved;
+  Future<void> Function(String host, String category)? onBlockedMaliciousHost;
   Future<bool> Function(Uri uri, {required String title, required String body})?
-      onLaunchBlockedPage;
+  onLaunchBlockedPage;
 
   final String Function()? accessGuard;
 
@@ -312,12 +317,16 @@ class VpnController extends ChangeNotifier {
   List<VpnNode> _emergencyNodes = <VpnNode>[];
   bool _emergencySession = false;
   bool get emergencySession => _emergencySession;
-  List<VpnNode> get emergencyNodes => List<VpnNode>.unmodifiable(_emergencyNodes);
-  List<VpnNode> get _sessionNodes => _emergencySession ? _emergencyNodes : _nodes;
+  List<VpnNode> get emergencyNodes =>
+      List<VpnNode>.unmodifiable(_emergencyNodes);
+  List<VpnNode> get _sessionNodes =>
+      _emergencySession ? _emergencyNodes : _nodes;
 
   void setEmergencyNodes(List<VpnNode> nodes, {required bool enabled}) {
     _emergencyNodes = enabled ? List<VpnNode>.of(nodes) : <VpnNode>[];
-    if (!enabled && _emergencySession && (_connectInFlight || _status.active || _status.busy)) {
+    if (!enabled &&
+        _emergencySession &&
+        (_connectInFlight || _status.active || _status.busy)) {
       unawaited(cancel());
     }
     if (!_disposed) notifyListeners();
@@ -445,6 +454,116 @@ class VpnController extends ChangeNotifier {
   double get liveSpeed => _liveSpeed;
   DateTime? _speedMeasuredAt;
   DateTime? get speedMeasuredAt => _speedMeasuredAt;
+  final Map<String, EntryBenchmark> _benchmarks =
+      <String, EntryBenchmark>{};
+  Map<String, EntryBenchmark> get benchmarks =>
+      Map<String, EntryBenchmark>.unmodifiable(_benchmarks);
+  bool _benchmarking = false;
+  bool get benchmarking => _benchmarking;
+  String _benchmarkPhase = '';
+  String get benchmarkPhase => _benchmarkPhase;
+  DualPathPlan? _dualPlan;
+  DualPathPlan? get dualPlan => _dualPlan;
+  final List<SecurityEvent> _securityEvents = <SecurityEvent>[];
+  List<SecurityEvent> get securityEvents =>
+      List<SecurityEvent>.unmodifiable(_securityEvents);
+
+  double _benchmarkScore(VpnNode node) {
+    final EntryBenchmark? bench = _benchmarks[node.id];
+    if (bench == null || !bench.usable || !bench.isFresh(DateTime.now())) {
+      return -1e9;
+    }
+    return BenchmarkScoring.score(bench, _settings.connectionProfile);
+  }
+
+  SpeedChartData get speedChartData {
+    final SpeedTestResult? result = _speedResult;
+    if (result == null) {
+      return SpeedChartData.fromSamples(const <double>[]);
+    }
+    return SpeedChartData.fromSamples(<double>[
+      for (final SpeedSample sample in result.downloadSamples)
+        sample.bytesPerSecond * 8 / 1000000,
+    ]);
+  }
+
+  void recordSecurityEvent(String kind, String detail) {
+    _securityEvents.add(
+      SecurityEvent(at: DateTime.now(), kind: kind, detail: detail),
+    );
+    if (_securityEvents.length > 1000) {
+      _securityEvents.removeRange(0, _securityEvents.length - 1000);
+    }
+    _saveSecurityEvents();
+  }
+
+  void _saveSecurityEvents() {
+    unawaited(
+      LocalStore.instance.write(
+        'security.events.v1',
+        jsonEncode(<Map<String, dynamic>>[
+          for (final SecurityEvent event in _securityEvents) event.toJson(),
+        ]),
+      ),
+    );
+  }
+
+  void loadBenchmarksAndEvents() {
+    try {
+      final String? raw = LocalStore.instance.read('vpn.benchmarks.v1');
+      if (raw != null && raw.isNotEmpty) {
+        final Object? decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final Object? item in decoded) {
+            if (item is Map) {
+              final EntryBenchmark bench = EntryBenchmark.fromJson(
+                item.map<String, dynamic>(
+                  (Object? k, Object? v) =>
+                      MapEntry<String, dynamic>('$k', v),
+                ),
+              );
+              if (bench.nodeId.isNotEmpty) {
+                _benchmarks[bench.nodeId] = bench;
+              }
+            }
+          }
+        }
+      }
+      final String? rawEvents =
+          LocalStore.instance.read('security.events.v1');
+      if (rawEvents != null && rawEvents.isNotEmpty) {
+        final Object? decoded = jsonDecode(rawEvents);
+        if (decoded is List) {
+          for (final Object? item in decoded) {
+            if (item is Map) {
+              _securityEvents.add(
+                SecurityEvent.fromJson(
+                  item.map<String, dynamic>(
+                    (Object? k, Object? v) =>
+                        MapEntry<String, dynamic>('$k', v),
+                  ),
+                ),
+              );
+            }
+          }
+        }
+      }
+    } on FormatException {
+    }
+  }
+
+  void _saveBenchmarks() {
+    unawaited(
+      LocalStore.instance.write(
+        'vpn.benchmarks.v1',
+        jsonEncode(<Map<String, dynamic>>[
+          for (final EntryBenchmark bench in _benchmarks.values)
+            bench.toJson(),
+        ]),
+      ),
+    );
+  }
+
   SpeedTestRunner? _speedRunner;
   SpeedTestResult? _speedResult;
   SpeedTestResult? get speedResult => _speedResult;
@@ -470,10 +589,9 @@ class VpnController extends ChangeNotifier {
   ProxyLink? _link;
   Timer? _liveTimer;
 
-  int get _configuredMixedPort =>
-      LanSharing.isValidPort(_settings.mixedPort)
-          ? _settings.mixedPort
-          : _umbrellaPort;
+  int get _configuredMixedPort => LanSharing.isValidPort(_settings.mixedPort)
+      ? _settings.mixedPort
+      : _umbrellaPort;
 
   int get _probeProxyPort {
     if (_activePlanTun && !_activeLocalProxyOpen) {
@@ -487,8 +605,8 @@ class VpnController extends ChangeNotifier {
 
   String get _probeProxyUser =>
       _probeProxyPort > 0 && _activeLocalProxySecret.isNotEmpty
-          ? LanSharing.coreAuthUser
-          : '';
+      ? LanSharing.coreAuthUser
+      : '';
 
   String get _probeProxyPassword =>
       _probeProxyPort > 0 ? _activeLocalProxySecret : '';
@@ -500,20 +618,21 @@ class VpnController extends ChangeNotifier {
   String get localProxyPassword => _status.active ? _probeProxyPassword : '';
 
   String get _desiredSelectGroup => switch (_settings.selectionMode) {
-        SelectionMode.roundRobin ||
-        SelectionMode.consistentHash ||
-        SelectionMode.stickySession =>
-          'balance',
-        SelectionMode.auto || SelectionMode.manual => 'lowest',
-      };
+    SelectionMode.roundRobin ||
+    SelectionMode.consistentHash ||
+    SelectionMode.stickySession => 'balance',
+    SelectionMode.auto || SelectionMode.fastest || SelectionMode.manual => 'lowest',
+  };
 
   Future<bool> _selectAndVerifyOutbound() async {
     if (_singleNodeSession) return true;
     final String desired = _desiredSelectGroup;
     final bool selected = await ClashApi.selectOutbound('select', desired);
     if (!selected) {
-      _log.add('انتخاب گروه خروجی «$desired» توسط هسته تایید نشد.',
-          level: 'error');
+      _log.add(
+        'انتخاب گروه خروجی «$desired» توسط هسته تایید نشد.',
+        level: 'error',
+      );
       return false;
     }
     for (int attempt = 0; attempt < 3; attempt++) {
@@ -533,14 +652,15 @@ class VpnController extends ChangeNotifier {
             return true;
           }
         }
-        _log.add('گروه خروجی انتخاب شد ولی مسیر فعال پاسخ نداد.',
-            level: 'error');
+        _log.add(
+          'گروه خروجی انتخاب شد ولی مسیر فعال پاسخ نداد.',
+          level: 'error',
+        );
         return false;
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    _log.add('انتخاب گروه خروجی «$desired» در هسته اعمال نشد.',
-        level: 'error');
+    _log.add('انتخاب گروه خروجی «$desired» در هسته اعمال نشد.', level: 'error');
     return false;
   }
 
@@ -579,8 +699,9 @@ class VpnController extends ChangeNotifier {
             : 'غیرفعال سازی قوانین کنترل محتوا روی اتصال فعال...',
       );
       unawaited(() async {
-        final VpnNode? requested =
-            _autoSession ? null : (_singleNodeSession ? _activeNode : null);
+        final VpnNode? requested = _autoSession
+            ? null
+            : (_singleNodeSession ? _activeNode : null);
         final bool emergency = _emergencySession;
         unawaited(ClashApi.closeAllConnections());
         await disconnect(silent: true);
@@ -655,6 +776,7 @@ class VpnController extends ChangeNotifier {
     }
     return _status.image;
   }
+
   bool _lastNetworkOnline = true;
   String _lastNetworkFingerprint = '';
   Timer? _networkWatchTimer;
@@ -755,7 +877,9 @@ class VpnController extends ChangeNotifier {
   Future<void> _loadCachedNodes() async {
     await LocalStore.instance.deleteFile(StoreKeys.legacyPanelProfile);
     try {
-      final String? raw = await LocalStore.instance.readFile(StoreKeys.nodesCache);
+      final String? raw = await LocalStore.instance.readFile(
+        StoreKeys.nodesCache,
+      );
       if (raw == null || raw.isEmpty) {
         return;
       }
@@ -836,8 +960,9 @@ class VpnController extends ChangeNotifier {
     final String activeId = _activeNode?.id ?? '';
     final VpnNode? active =
         _activeNode ?? (_nodes.isEmpty ? null : _nodes.first);
-    final List<VpnNode> pool =
-        _nodes.where((VpnNode node) => node.id != activeId).toList();
+    final List<VpnNode> pool = _nodes
+        .where((VpnNode node) => node.id != activeId)
+        .toList();
     if (pool.isEmpty) {
       _measuring = false;
       if (active != null) {
@@ -886,18 +1011,14 @@ class VpnController extends ChangeNotifier {
       _notify();
       return;
     }
-    final List<VpnNode> fused = measured
-        .map((VpnNode node) {
-          final int? delay = tunnelDelays[node.id];
-          return delay == null ? node : _ping.withTunnelDelay(node, delay);
-        })
-        .toList();
+    final List<VpnNode> fused = measured.map((VpnNode node) {
+      final int? delay = tunnelDelays[node.id];
+      return delay == null ? node : _ping.withTunnelDelay(node, delay);
+    }).toList();
     final Map<String, VpnNode> results = <String, VpnNode>{
       for (final VpnNode node in fused) node.id: node,
     };
-    _nodes = _nodes
-        .map((VpnNode node) => results[node.id] ?? node)
-        .toList()
+    _nodes = _nodes.map((VpnNode node) => results[node.id] ?? node).toList()
       ..sort(_sortNodes);
     if (active != null && !results.containsKey(active.id)) {
       await _measureActiveNetworkPing(active);
@@ -917,7 +1038,8 @@ class VpnController extends ChangeNotifier {
       _notify();
       return;
     }
-    final bool nothing = tunnelDelays.isEmpty &&
+    final bool nothing =
+        tunnelDelays.isEmpty &&
         !liveTunnel &&
         !fused.any((VpnNode node) => node.hasPing);
     _log.add(
@@ -1023,6 +1145,12 @@ class VpnController extends ChangeNotifier {
           return aPinned ? -1 : 1;
         }
         return _byPing(a, b);
+      case SelectionMode.fastest:
+        final int byScore = _benchmarkScore(b).compareTo(_benchmarkScore(a));
+        if (byScore != 0) {
+          return byScore;
+        }
+        break;
       case SelectionMode.auto:
       case SelectionMode.manual:
         break;
@@ -1069,7 +1197,8 @@ class VpnController extends ChangeNotifier {
       _autoConnectRetryTimer = null;
     }
     _sound.enabled = settings.soundEnabled;
-    final bool pingChanged = _pingTimer == null ||
+    final bool pingChanged =
+        _pingTimer == null ||
         previous.pingIntervalSeconds != settings.pingIntervalSeconds;
     if (pingChanged) {
       _pingTimer?.cancel();
@@ -1094,11 +1223,7 @@ class VpnController extends ChangeNotifier {
           ? '${AppConfig.appName} - ${Fa.speed(_stats.downSpeed)} / ${Fa.speed(_stats.upSpeed)}'
           : '${AppConfig.appName} - متصل';
       unawaited(
-        _tray.update(
-          state: 'connected',
-          tooltip: tooltip,
-          connected: true,
-        ),
+        _tray.update(state: 'connected', tooltip: tooltip, connected: true),
       );
     }
     if (runtimeChanged || pingChanged || traySpeedChanged) {
@@ -1205,8 +1330,9 @@ class VpnController extends ChangeNotifier {
         return;
       }
       unawaited(() async {
-        final VpnNode? target =
-            _autoSession ? null : (_singleNodeSession ? _activeNode : null);
+        final VpnNode? target = _autoSession
+            ? null
+            : (_singleNodeSession ? _activeNode : null);
         final bool emergency = _emergencySession;
         await disconnect(silent: true);
         if (!_disposed && !_shuttingDown) {
@@ -1285,7 +1411,8 @@ class VpnController extends ChangeNotifier {
     if (ForceUpdateControl.instance.requiresUpdate) {
       return const ConnectOutcome(
         ok: false,
-        message: 'برای اتصال باید نرم افزار را به آخرین نسخه پایدار بروزرسانی کنید.',
+        message:
+            'برای اتصال باید نرم افزار را به آخرین نسخه پایدار بروزرسانی کنید.',
       );
     }
     if (_connectInFlight) {
@@ -1295,7 +1422,10 @@ class VpnController extends ChangeNotifier {
       );
     }
     if (_status.active) {
-      return const ConnectOutcome(ok: false, message: 'اتصال از قبل برقرار است.');
+      return const ConnectOutcome(
+        ok: false,
+        message: 'اتصال از قبل برقرار است.',
+      );
     }
     if (!isAutoReconnect) {
       _waitingForNetwork = false;
@@ -1312,7 +1442,13 @@ class VpnController extends ChangeNotifier {
     );
     try {
       final ConnectOutcome outcome = await _connectInner(requested: requested);
-      return _cancelRequested ? const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.') : outcome;
+      return _cancelRequested
+          ? const ConnectOutcome(
+              ok: false,
+              cancelled: true,
+              message: 'اتصال لغو شد.',
+            )
+          : outcome;
     } finally {
       final bool wasCancelled = _cancelRequested;
       if (wasCancelled) {
@@ -1325,7 +1461,10 @@ class VpnController extends ChangeNotifier {
       _cancelRequested = false;
       final bool reloadQueued = _pendingLiveReload;
       _pendingLiveReload = false;
-      if (!wasCancelled && !_disposed && !_shuttingDown && _status == VpnStatus.connected) {
+      if (!wasCancelled &&
+          !_disposed &&
+          !_shuttingDown &&
+          _status == VpnStatus.connected) {
         if (reloadQueued) {
           scheduleLiveReload();
         } else if (_launchedFilterSignature != _contentFilter.effectSignature) {
@@ -1348,7 +1487,76 @@ class VpnController extends ChangeNotifier {
     required bool emergencyOnly,
     required bool Function(VpnNode node) accepts,
     bool advanceRoundRobin = true,
+    Map<String, EntryBenchmark> benchmarks =
+        const <String, EntryBenchmark>{},
+    ConnectionProfile profile = ConnectionProfile.balanced,
+    bool dualConnection = false,
   }) {
+    List<VpnNode> orderStages(
+      VpnNode? picked,
+      List<VpnNode> pool,
+      List<VpnNode> direct,
+    ) {
+      final List<VpnNode> stages = <VpnNode>[];
+      final Set<String> queued = <String>{};
+      void add(VpnNode? node) {
+        if (node != null && queued.add(node.id)) {
+          stages.add(node);
+        }
+      }
+
+      add(picked);
+      for (final VpnNode node in direct.where((VpnNode n) => n.favorite)) {
+        add(node);
+      }
+      for (final VpnNode node in direct.where((VpnNode n) => !n.favorite)) {
+        add(node);
+      }
+      final List<VpnNode> restPool =
+          pool.where((VpnNode n) => !queued.contains(n.id)).toList()
+            ..sort((VpnNode a, VpnNode b) {
+              final int failed =
+                  (balancer.recentlyFailed(a) ? 1 : 0) -
+                  (balancer.recentlyFailed(b) ? 1 : 0);
+              if (failed != 0) return failed;
+              final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
+              if (favorite != 0) return favorite;
+              return _byPing(a, b);
+            });
+      for (final VpnNode node in restPool) {
+        add(node);
+      }
+      return stages;
+    }
+
+    VpnNode? pickFrom(
+      List<VpnNode> pool,
+      List<VpnNode> direct, {
+      bool advance = true,
+      String preferred = '',
+    }) {
+      final List<VpnNode> all = <VpnNode>[...pool, ...direct];
+      if (all.isEmpty) {
+        return null;
+      }
+      final bool unmeasuredAuto =
+          (mode == SelectionMode.auto || mode == SelectionMode.stickySession) &&
+          pool.isNotEmpty &&
+          !all.any(balancer.hasFreshPing);
+      final SelectionResult result = balancer.pick(
+        nodes: unmeasuredAuto ? pool : all,
+        mode: mode,
+        deviceSeed: deviceSeed,
+        preferredNodeId: preferred,
+        stickyMinutes: stickyMinutes,
+        allowFailover: allowFailover,
+        advanceRoundRobin: advance,
+        benchmarks: benchmarks,
+        profile: profile,
+      );
+      return result.node ?? all.first;
+    }
+
     if (emergencyOnly) {
       final List<VpnNode> emUsable = emergencyNodes.where(accepts).toList();
       if (emUsable.isEmpty) return const <VpnNode>[];
@@ -1358,27 +1566,14 @@ class VpnController extends ChangeNotifier {
       final List<VpnNode> emDirect = emUsable
           .where((VpnNode n) => DirectProfile.handles(n))
           .toList();
-      final List<VpnNode> emStages = <VpnNode>[];
-      if (emPool.isNotEmpty) {
-        final SelectionResult picked = balancer.pick(
-          nodes: emPool,
-          mode: mode,
-          deviceSeed: deviceSeed,
-          preferredNodeId: preferredNodeId,
-          stickyMinutes: stickyMinutes,
-          allowFailover: allowFailover,
-          advanceRoundRobin: advanceRoundRobin,
-        );
-        emStages.add(picked.node ?? emPool.first);
-      }
-      emStages
-        ..addAll(emDirect.where((VpnNode n) => n.favorite))
-        ..addAll(emDirect.where((VpnNode n) => !n.favorite));
-      return emStages;
+      return orderStages(
+        pickFrom(emPool, emDirect, preferred: preferredNodeId),
+        emPool,
+        emDirect,
+      );
     }
 
-    final List<VpnNode> usablePersonal =
-        personalNodes.where(accepts).toList();
+    final List<VpnNode> usablePersonal = personalNodes.where(accepts).toList();
     final List<VpnNode> poolNodes = usablePersonal
         .where((VpnNode n) => !DirectProfile.handles(n))
         .toList();
@@ -1386,104 +1581,68 @@ class VpnController extends ChangeNotifier {
         .where((VpnNode n) => DirectProfile.handles(n))
         .toList();
 
-    final List<VpnNode> stages = <VpnNode>[];
-    final List<VpnNode> pinnedDirect =
-        directNodes.where((VpnNode n) => n.favorite).toList();
-    final List<VpnNode> normalDirect =
-        directNodes.where((VpnNode n) => !n.favorite).toList();
+    final VpnNode? picked = pickFrom(
+      poolNodes,
+      directNodes,
+      advance: advanceRoundRobin,
+      preferred: preferredNodeId,
+    );
 
-    VpnNode? pickedPool;
-    if (poolNodes.isNotEmpty) {
-      final SelectionResult picked = balancer.pick(
-        nodes: poolNodes,
-        mode: mode,
-        deviceSeed: deviceSeed,
-        preferredNodeId: preferredNodeId,
-        stickyMinutes: stickyMinutes,
-        allowFailover: allowFailover,
-        advanceRoundRobin: advanceRoundRobin,
-      );
-      pickedPool = picked.node ?? poolNodes.first;
+    List<VpnNode> stages = orderStages(picked, poolNodes, directNodes);
+    if (dualConnection && stages.length > 1) {
+      final DualPathPlan? plan = DualPathPlan.plan(stages);
+      final VpnNode? standby = plan?.standby;
+      if (standby != null && standby.id != stages.first.id) {
+        stages = <VpnNode>[
+          stages.first,
+          standby,
+          ...stages.where(
+            (VpnNode n) => n.id != stages.first.id && n.id != standby.id,
+          ),
+        ];
+      }
     }
 
-    final bool preferredIsHealthyDirect = preferredNodeId.isNotEmpty &&
-        directNodes.any(
-          (VpnNode n) =>
-              n.id == preferredNodeId && !balancer.recentlyFailed(n),
-        );
-    final bool allPoolFailed = poolNodes.isNotEmpty &&
-        poolNodes.every(balancer.recentlyFailed) &&
-        directNodes.any((VpnNode n) => !balancer.recentlyFailed(n));
-
-    if ((preferredIsHealthyDirect || allPoolFailed) && directNodes.isNotEmpty) {
-      if (preferredIsHealthyDirect) {
-        final VpnNode pref = directNodes.firstWhere(
-          (VpnNode n) => n.id == preferredNodeId,
-        );
-        stages.add(pref);
-        stages
-          ..addAll(pinnedDirect.where((VpnNode n) => n.id != pref.id))
-          ..addAll(normalDirect.where((VpnNode n) => n.id != pref.id));
-      } else {
-        stages
-          ..addAll(pinnedDirect)
-          ..addAll(normalDirect);
-      }
-      if (pickedPool != null) {
-        stages.add(pickedPool);
-      }
-    } else {
-      if (pickedPool != null) {
-        stages.add(pickedPool);
-      }
-      stages
-        ..addAll(pinnedDirect)
-        ..addAll(normalDirect);
-    }
-
-    final Set<String> queued = stages.map((VpnNode n) => n.id).toSet();
-    final List<VpnNode> restPool = poolNodes
-        .where((VpnNode n) => !queued.contains(n.id))
-        .toList()
-      ..sort((VpnNode a, VpnNode b) {
-        final int failed = (balancer.recentlyFailed(a) ? 1 : 0) -
-            (balancer.recentlyFailed(b) ? 1 : 0);
-        if (failed != 0) return failed;
-        final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
-        if (favorite != 0) return favorite;
-        return _byPing(a, b);
-      });
-    stages.addAll(restPool);
-    final List<VpnNode> emPool = emergencyNodes
-        .where((VpnNode n) => !DirectProfile.handles(n) && accepts(n))
+    final List<VpnNode> emUsable = emergencyNodes.where(accepts).toList();
+    final List<VpnNode> emPool = emUsable
+        .where((VpnNode n) => !DirectProfile.handles(n))
         .toList();
-    final List<VpnNode> emDirect = emergencyNodes
-        .where((VpnNode n) => DirectProfile.handles(n) && accepts(n))
+    final List<VpnNode> emDirect = emUsable
+        .where((VpnNode n) => DirectProfile.handles(n))
         .toList();
-    if (emPool.isNotEmpty) {
-      final SelectionResult emPicked = balancer.pick(
-        nodes: emPool,
-        mode: mode,
-        deviceSeed: deviceSeed,
-        preferredNodeId: '',
-        stickyMinutes: stickyMinutes,
-        allowFailover: allowFailover,
-        advanceRoundRobin: false,
-      );
-      stages.add(emPicked.node ?? emPool.first);
+    final VpnNode? emPicked = pickFrom(emPool, emDirect, advance: false);
+    if (emPicked != null && !stages.any((VpnNode n) => n.id == emPicked.id)) {
+      stages.add(emPicked);
     }
-    stages.addAll(emDirect);
+    for (final VpnNode node in emDirect) {
+      if (!stages.any((VpnNode n) => n.id == node.id)) {
+        stages.add(node);
+      }
+    }
     return stages;
   }
 
   Future<ConnectOutcome> _connectInner({VpnNode? requested}) async {
     _cancelRequested = false;
-    _singleNodeSession = requested != null || (!_emergencySession &&
-        (_settings.selectionMode == SelectionMode.manual || !_settings.autoFailover));
+    _singleNodeSession =
+        requested != null ||
+        (!_emergencySession &&
+            (_settings.selectionMode == SelectionMode.manual ||
+                !_settings.autoFailover));
     await _cancelRuntimePrewarm();
-    if (_cancelRequested) return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+    if (_cancelRequested)
+      return const ConnectOutcome(
+        ok: false,
+        cancelled: true,
+        message: 'اتصال لغو شد.',
+      );
     await _stopProbes();
-    if (_cancelRequested) return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+    if (_cancelRequested)
+      return const ConnectOutcome(
+        ok: false,
+        cancelled: true,
+        message: 'اتصال لغو شد.',
+      );
     final String blocked = accessGuard?.call() ?? '';
     if (blocked.isNotEmpty) {
       _log.add('اتصال رد شد: $blocked', level: 'warning');
@@ -1493,16 +1652,27 @@ class VpnController extends ChangeNotifier {
     if (_native.available) {
       await _terminateForeignCores();
       if (_cancelRequested) {
-        return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+        return const ConnectOutcome(
+          ok: false,
+          cancelled: true,
+          message: 'اتصال لغو شد.',
+        );
       }
     }
     if (securityGuard != null) {
       final String secBlocked = await securityGuard!();
       if (_cancelRequested) {
-        return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+        return const ConnectOutcome(
+          ok: false,
+          cancelled: true,
+          message: 'اتصال لغو شد.',
+        );
       }
       if (secBlocked.isNotEmpty) {
-        _log.add('اتصال به دلیل سپر امنیتی رد شد: $secBlocked', level: 'warning');
+        _log.add(
+          'اتصال به دلیل سپر امنیتی رد شد: $secBlocked',
+          level: 'warning',
+        );
         _setStatus(VpnStatus.failed, secBlocked);
         return ConnectOutcome(
           ok: false,
@@ -1511,11 +1681,18 @@ class VpnController extends ChangeNotifier {
         );
       }
     }
-    final String? chainError = _settings.chain.enabled ? _settings.chain.validationError : null;
+    final String? chainError = _settings.chain.enabled
+        ? _settings.chain.validationError
+        : null;
     final String? routeError = _settings.appRoutes
-        .map((AppRouteRule rule) => rule.validationError).whereType<String>().firstOrNull;
-    if (chainError != null || routeError != null || _settings.appRoutes.length > 64) {
-      final String msg = chainError ?? routeError ?? 'حداکثر ۶۴ قانون برنامه مجاز است';
+        .map((AppRouteRule rule) => rule.validationError)
+        .whereType<String>()
+        .firstOrNull;
+    if (chainError != null ||
+        routeError != null ||
+        _settings.appRoutes.length > 64) {
+      final String msg =
+          chainError ?? routeError ?? 'حداکثر ۶۴ قانون برنامه مجاز است';
       _setStatus(VpnStatus.failed, msg);
       return ConnectOutcome(ok: false, message: msg);
     }
@@ -1531,12 +1708,16 @@ class VpnController extends ChangeNotifier {
       );
     }
     final bool canLoadEmergency =
-        requested == null && !_emergencySession && EmergencyFeeds.loadForFailover != null;
-    final bool hasAnyPool = _sessionNodes.isNotEmpty ||
+        requested == null &&
+        !_emergencySession &&
+        EmergencyFeeds.loadForFailover != null;
+    final bool hasAnyPool =
+        _sessionNodes.isNotEmpty ||
         canLoadEmergency ||
         (requested == null && !_emergencySession && _emergencyNodes.isNotEmpty);
     if (!hasAnyPool) {
-      const String msg = 'هیچ سروری موجود نیست؛ اشتراک در حال دریافت از سرور است.';
+      const String msg =
+          'هیچ سروری موجود نیست؛ اشتراک در حال دریافت از سرور است.';
       _setStatus(VpnStatus.failed, msg);
       return const ConnectOutcome(ok: false, message: msg);
     }
@@ -1545,11 +1726,13 @@ class VpnController extends ChangeNotifier {
         .toList();
     final List<VpnNode> usableEmergencyFallback =
         (requested == null && !_emergencySession)
-            ? _emergencyNodes
-                .where((VpnNode node) => usable(node) && !node.disabled)
-                .toList()
-            : const <VpnNode>[];
-    if (usableSessionNodes.isEmpty && usableEmergencyFallback.isEmpty && !canLoadEmergency) {
+        ? _emergencyNodes
+              .where((VpnNode node) => usable(node) && !node.disabled)
+              .toList()
+        : const <VpnNode>[];
+    if (usableSessionNodes.isEmpty &&
+        usableEmergencyFallback.isEmpty &&
+        !canLoadEmergency) {
       _log.add(
         'هیچ سروری از ${Fa.num(_nodes.length)} سرور اشتراک برای هسته آمبرلا '
         'ورودی معتبر نداشت.',
@@ -1559,10 +1742,7 @@ class VpnController extends ChangeNotifier {
             title: 'چرا هیچ سروری قبول نشد',
             text: _whyNoUsableServer(),
           ),
-          LogDetail(
-            title: 'پروتکل سرورهای اشتراک',
-            text: _protocolBreakdown(),
-          ),
+          LogDetail(title: 'پروتکل سرورهای اشتراک', text: _protocolBreakdown()),
         ],
       );
       const String msg = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
@@ -1592,8 +1772,10 @@ class VpnController extends ChangeNotifier {
             stickyMinutes: _settings.stickyMinutes,
             allowFailover: _settings.autoFailover,
             emergencyOnly: _emergencySession,
-            accepts: (VpnNode node) =>
-                usable(node) && !node.disabled,
+            accepts: (VpnNode node) => usable(node) && !node.disabled,
+            benchmarks: _benchmarks,
+            profile: _settings.connectionProfile,
+            dualConnection: _settings.dualConnection,
           )
         : const <VpnNode>[];
 
@@ -1604,13 +1786,16 @@ class VpnController extends ChangeNotifier {
           : <VpnNode>[requested];
     } else {
       if (autoStages.isEmpty && !canLoadEmergency) {
-        const String message = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
+        const String message =
+            'سروری که با این نسخه کار کند در اشتراک شما نیست.';
         _setStatus(VpnStatus.failed, message);
         return const ConnectOutcome(ok: false, message: message);
       }
       candidates = autoStages.isEmpty
           ? <VpnNode>[]
-          : _singleNodeSession ? <VpnNode>[autoStages.first] : autoStages;
+          : _singleNodeSession
+          ? <VpnNode>[autoStages.first]
+          : autoStages;
     }
 
     final String profileLabel = _emergencySession
@@ -1627,6 +1812,9 @@ class VpnController extends ChangeNotifier {
             _native.available && await _native.relaunchElevated();
         _setStatus(VpnStatus.disconnected, 'نیاز به دسترسی مدیر');
         onRequireElevation?.call();
+        if (relaunched) {
+          onElevationRelaunched?.call();
+        }
         return ConnectOutcome(
           ok: false,
           needsElevation: true,
@@ -1636,7 +1824,12 @@ class VpnController extends ChangeNotifier {
         );
       }
 
-      if (_cancelRequested) return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+      if (_cancelRequested)
+        return const ConnectOutcome(
+          ok: false,
+          cancelled: true,
+          message: 'اتصال لغو شد.',
+        );
 
       _unusableInThisRun.clear();
       _hostCheckSummary = '';
@@ -1651,18 +1844,24 @@ class VpnController extends ChangeNotifier {
       DateTime emergencyDeadline = connectDeadline;
       for (int index = 0; ; index++) {
         if (index >= candidates.length) {
-          if (!canLoadEmergency || emergencyLoaded || firstEmergency >= 0) break;
+          if (!canLoadEmergency || emergencyLoaded || firstEmergency >= 0)
+            break;
           emergencyLoaded = true;
           final List<VpnNode> stage = await _loadEmergencyStage(
             deviceSeed: deviceSeed,
             accepts: (VpnNode node) => usable(node) && !node.disabled,
           );
           if (_cancelRequested) {
-            return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+            return const ConnectOutcome(
+              ok: false,
+              cancelled: true,
+              message: 'اتصال لغو شد.',
+            );
           }
           if (stage.isEmpty) {
             if (attempted == 0) {
-              const String message = 'سروری که با این نسخه کار کند در اشتراک شما نیست.';
+              const String message =
+                  'سروری که با این نسخه کار کند در اشتراک شما نیست.';
               _setStatus(VpnStatus.failed, message);
               return const ConnectOutcome(ok: false, message: message);
             }
@@ -1672,11 +1871,18 @@ class VpnController extends ChangeNotifier {
           candidates.addAll(stage);
         }
         if (_cancelRequested) {
-          return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+          return const ConnectOutcome(
+            ok: false,
+            cancelled: true,
+            message: 'اتصال لغو شد.',
+          );
         }
-        final bool emergencyStage =
-            candidates[index].sourceId.startsWith('emergency-');
-        if (index > 0 && !emergencyStage && DateTime.now().isAfter(connectDeadline)) {
+        final bool emergencyStage = candidates[index].sourceId.startsWith(
+          'emergency-',
+        );
+        if (index > 0 &&
+            !emergencyStage &&
+            DateTime.now().isAfter(connectDeadline)) {
           final bool canFallBack =
               firstEmergency >= 0 || (canLoadEmergency && !emergencyLoaded);
           if (!canFallBack) {
@@ -1693,17 +1899,18 @@ class VpnController extends ChangeNotifier {
             'امتحان شد؛ به سرورهای اضطراری می رویم.',
             level: 'warning',
           );
-          index = firstEmergency >= 0 ? firstEmergency - 1 : candidates.length - 1;
+          index = firstEmergency >= 0
+              ? firstEmergency - 1
+              : candidates.length - 1;
           continue;
         }
         if (index == firstEmergency) {
           emergencyDeadline = DateTime.now().add(_connectBudget);
         }
-        if (index > 0 && emergencyStage && DateTime.now().isAfter(emergencyDeadline)) {
-          _log.add(
-            'بودجه زمانی سرورهای اضطراری تمام شد.',
-            level: 'warning',
-          );
+        if (index > 0 &&
+            emergencyStage &&
+            DateTime.now().isAfter(emergencyDeadline)) {
+          _log.add('بودجه زمانی سرورهای اضطراری تمام شد.', level: 'warning');
           break;
         }
         final VpnNode candidate = candidates[index];
@@ -1711,8 +1918,8 @@ class VpnController extends ChangeNotifier {
           final String stageLabel = candidate.sourceId.startsWith('emergency-')
               ? 'اضطراری'
               : (DirectProfile.handles(candidate)
-                  ? candidate.protocol.label
-                  : 'اشتراک');
+                    ? candidate.protocol.label
+                    : 'اشتراک');
           _setStatus(
             VpnStatus.connecting,
             'تلاش ${Fa.num(index + 1)} از ${Fa.num(candidates.length)}: $stageLabel',
@@ -1727,7 +1934,11 @@ class VpnController extends ChangeNotifier {
         attempted++;
         final _AttemptResult attempt = await _attempt(candidate);
         if (attempt.cancelled) {
-          return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+          return const ConnectOutcome(
+            ok: false,
+            cancelled: true,
+            message: 'اتصال لغو شد.',
+          );
         }
         if (attempt.ok) {
           return const ConnectOutcome(ok: true, message: 'اتصال برقرار شد.');
@@ -1771,13 +1982,17 @@ class VpnController extends ChangeNotifier {
     required String deviceSeed,
     required bool Function(VpnNode node) accepts,
   }) async {
-    final Future<List<VpnNode>> Function()? loader = EmergencyFeeds.loadForFailover;
+    final Future<List<VpnNode>> Function()? loader =
+        EmergencyFeeds.loadForFailover;
     if (loader == null) return <VpnNode>[];
     _setStatus(
       VpnStatus.connecting,
       'همه سرورهای اصلی ناموفق بودند؛ دریافت منبع اضطراری...',
     );
-    _log.add('همه سرورهای اصلی آزمایش شدند؛ منبع اضطراری دریافت می شود.', level: 'info');
+    _log.add(
+      'همه سرورهای اصلی آزمایش شدند؛ منبع اضطراری دریافت می شود.',
+      level: 'info',
+    );
     final List<VpnNode> loaded = (await loader()).where(accepts).toList();
     if (loaded.isEmpty) {
       _log.add('منبع اضطراری مسیر سازگاری نداشت.', level: 'warning');
@@ -1795,13 +2010,19 @@ class VpnController extends ChangeNotifier {
       emergencyOnly: true,
       advanceRoundRobin: false,
       accepts: accepts,
+      benchmarks: _benchmarks,
+      profile: _settings.connectionProfile,
+      dualConnection: _settings.dualConnection,
     );
     const int maxAttempts = 10;
     final Set<String> seen = stage.map((VpnNode n) => n.id).toSet();
-    final List<VpnNode> more = loaded
-        .where((VpnNode n) => !seen.contains(n.id) && !DirectProfile.handles(n))
-        .toList()
-      ..sort(_byPing);
+    final List<VpnNode> more =
+        loaded
+            .where(
+              (VpnNode n) => !seen.contains(n.id) && !DirectProfile.handles(n),
+            )
+            .toList()
+          ..sort(_byPing);
     final int room = maxAttempts - stage.length;
     if (room > 0) stage.addAll(more.take(room));
     return stage;
@@ -1813,16 +2034,19 @@ class VpnController extends ChangeNotifier {
       return list;
     }
     final List<VpnNode> rest = _nodes
-        .where((VpnNode node) =>
-            node.id != first.id &&
-            !node.disabled &&
-            usable(node) &&
-            !_unusableInThisRun.contains(node.id))
+        .where(
+          (VpnNode node) =>
+              node.id != first.id &&
+              !node.disabled &&
+              usable(node) &&
+              !_unusableInThisRun.contains(node.id),
+        )
         .toList();
     switch (_settings.selectionMode) {
       case SelectionMode.roundRobin:
-        final int start =
-            _nodes.indexWhere((VpnNode node) => node.id == first.id);
+        final int start = _nodes.indexWhere(
+          (VpnNode node) => node.id == first.id,
+        );
         if (start >= 0 && _nodes.length > 1) {
           final List<VpnNode> rotation = <VpnNode>[];
           for (int step = 1; step < _nodes.length; step++) {
@@ -1851,14 +2075,26 @@ class VpnController extends ChangeNotifier {
               _stableHash(a.id).compareTo(_stableHash(b.id)),
         );
         break;
+      case SelectionMode.fastest:
+        rest.sort(
+          (VpnNode a, VpnNode b) =>
+              _benchmarkScore(b).compareTo(_benchmarkScore(a)),
+        );
+        break;
       case SelectionMode.stickySession:
       case SelectionMode.auto:
       case SelectionMode.manual:
         rest.sort(_byPing);
     }
-    final List<VpnNode> pinned = rest.where((VpnNode node) => node.favorite).toList();
-    final List<VpnNode> ordinary = rest.where((VpnNode node) => !node.favorite).toList();
-    list..addAll(pinned)..addAll(ordinary);
+    final List<VpnNode> pinned = rest
+        .where((VpnNode node) => node.favorite)
+        .toList();
+    final List<VpnNode> ordinary = rest
+        .where((VpnNode node) => !node.favorite)
+        .toList();
+    list
+      ..addAll(pinned)
+      ..addAll(ordinary);
     return list;
   }
 
@@ -1902,7 +2138,8 @@ class VpnController extends ChangeNotifier {
         _log.add(plan.warning, level: 'warning');
       }
       await _stopCores();
-      if (_cancelRequested) return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
+      if (_cancelRequested)
+        return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
       final bool portFree = await _freeCorePortsWithRetry();
       if (!portFree) {
         _log.add(
@@ -1911,7 +2148,8 @@ class VpnController extends ChangeNotifier {
         );
         continue;
       }
-      if (_cancelRequested) return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
+      if (_cancelRequested)
+        return const _AttemptResult(cancelled: true, message: 'اتصال لغو شد.');
       _setStatus(VpnStatus.connecting, 'اجرای هسته و ساخت تونل...');
       final DateTime sessionStart = DateTime.now().toUtc();
       final bool started = await _launch(plan);
@@ -1921,7 +2159,8 @@ class VpnController extends ChangeNotifier {
         await _disableProxy();
         if (unusable) {
           return _AttemptResult(
-            message: '${_nodeLabel(node)} با موتور هسته خوانده نشد؛ سرور بعدی '
+            message:
+                '${_nodeLabel(node)} با موتور هسته خوانده نشد؛ سرور بعدی '
                 'امتحان می شود.',
             unusable: true,
           );
@@ -1941,11 +2180,11 @@ class VpnController extends ChangeNotifier {
         _log.add(
           plan.tun
               ? 'کارت شبکه تونل در ${Fa.num(_tunnelTimeout.inSeconds)} ثانیه '
-                  'آماده نشد.'
-                  '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
+                    'آماده نشد.'
+                    '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
               : 'پورت محلی هسته (${Fa.num(plan.readinessPort)}) در '
-                  '${Fa.num(_tunnelTimeout.inSeconds)} ثانیه باز نشد.'
-                  '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
+                    '${Fa.num(_tunnelTimeout.inSeconds)} ثانیه باز نشد.'
+                    '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
           level: 'error',
           details: await _coreDiagnostics(
             plan.cores.first,
@@ -1963,7 +2202,8 @@ class VpnController extends ChangeNotifier {
         await _disableProxy();
         if (unusable) {
           return _AttemptResult(
-            message: '${_nodeLabel(node)} با موتور هسته خوانده نشد؛ سرور بعدی '
+            message:
+                '${_nodeLabel(node)} با موتور هسته خوانده نشد؛ سرور بعدی '
                 'امتحان می شود.',
             unusable: true,
           );
@@ -1979,9 +2219,11 @@ class VpnController extends ChangeNotifier {
       final Stopwatch waitClock = Stopwatch()..start();
       final bool flows = await StartupVerification.wait(
         cancelled: () => _cancelRequested || _disposed || poolExhausted,
-        alive: () async => _coreProcesses.isNotEmpty ||
+        alive: () async =>
+            _coreProcesses.isNotEmpty ||
             await _native.isRunning(plan.primaryBinary),
-        budget: (_singleNodeSession || DirectProfile.handles(node)) &&
+        budget:
+            (_singleNodeSession || DirectProfile.handles(node)) &&
                 !_activeChain.enabled
             ? const Duration(seconds: 20)
             : const Duration(seconds: 60),
@@ -1999,9 +2241,13 @@ class VpnController extends ChangeNotifier {
             if (snapshot.connectivity ==
                 CoreConnectivityState.noAvailableProxies) {
               if (DirectProfile.handles(node) &&
-                  !_activeChain.enabled && !directRetested) {
+                  !_activeChain.enabled &&
+                  !directRetested) {
                 directRetested = true;
-                _log.add('مسیر «${node.protocol.label}» پاسخ نداد؛ همان مسیر با نشانی سنجش دیگری دوباره بررسی می شود.', level: 'warning');
+                _log.add(
+                  'مسیر «${node.protocol.label}» پاسخ نداد؛ همان مسیر با نشانی سنجش دیگری دوباره بررسی می شود.',
+                  level: 'warning',
+                );
                 final int delay = await ClashApi.testDelay(
                   'umbrella-direct-profile',
                   testUrl: AppConfig.connectionTestUrls[2],
@@ -2063,13 +2309,13 @@ class VpnController extends ChangeNotifier {
         _log.add(
           _singleNodeSession
               ? 'مسیر انتخاب شده «${node.protocol.label}» در مهلت سنجش پاسخ نداد. '
-                  'این خطا به تنهایی علت مشکل یا وضعیت سایر مسیرها را مشخص نمی کند.'
-                  '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
+                    'این خطا به تنهایی علت مشکل یا وضعیت سایر مسیرها را مشخص نمی کند.'
+                    '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
               : poolExhausted
-                  ? 'هسته برای مسیرهای حالت خودکار پاسخی دریافت نکرد.'
-                      '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
-                  : 'هسته بالا آمد ولی در مهلت تعیین شده پاسخی دریافت نشد.'
-                      '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
+              ? 'هسته برای مسیرهای حالت خودکار پاسخی دریافت نکرد.'
+                    '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
+              : 'هسته بالا آمد ولی در مهلت تعیین شده پاسخی دریافت نشد.'
+                    '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
           level: 'error',
           details: await _coreDiagnostics(
             plan.cores.first,
@@ -2080,9 +2326,7 @@ class VpnController extends ChangeNotifier {
         await _stopCores();
         await _disableProxy();
         if (poolExhausted && !_singleNodeSession) {
-          return const _AttemptResult(
-            message: 'هیچ سرور در دسترسی پاسخ نداد.',
-          );
+          return const _AttemptResult(message: 'هیچ سرور در دسترسی پاسخ نداد.');
         }
         continue;
       }
@@ -2115,6 +2359,27 @@ class VpnController extends ChangeNotifier {
         _exitIp = initialIpInfo!.ip;
       }
       _setStatus(VpnStatus.connected, 'اتصال برقرار شد.');
+      recordSecurityEvent(
+        'connect',
+        'اتصال با ${node.protocol.label} برقرار شد.',
+      );
+      if (_settings.dualConnection) {
+        _dualPlan = DualPathPlan.plan(<VpnNode>[
+          node,
+          ..._nodes.where(
+            (VpnNode n) =>
+                n.id != node.id && usable(n) && !n.disabled,
+          ),
+        ]);
+        final VpnNode? standby = _dualPlan?.standby;
+        if (standby != null) {
+          _log.add(
+            'مسیر دوگانه آماده است: اصلی ${node.protocol.label}، '
+            'پشتیبان ${standby.protocol.label} روی همان سرور.',
+          );
+        }
+      }
+      unawaited(_applyKillSwitch());
       _ensureNetworkWatcherStarted();
       onTunnelConnected?.call();
       _balancer.markConnected(node.id);
@@ -2203,7 +2468,10 @@ class VpnController extends ChangeNotifier {
       for (final String core in targets)
         _native.killByName(core).then((int killed) {
           if (killed > 0) {
-            _log.add('فیلترشکن یا هسته فعال دیگر بسته شد: $core', level: 'warning');
+            _log.add(
+              'فیلترشکن یا هسته فعال دیگر بسته شد: $core',
+              level: 'warning',
+            );
           }
         }),
       if (proxy)
@@ -2231,6 +2499,8 @@ class VpnController extends ChangeNotifier {
       case NodeProtocol.tuic:
       case NodeProtocol.wireguard:
       case NodeProtocol.amnezia:
+      case NodeProtocol.http:
+      case NodeProtocol.snell:
         return true;
       case NodeProtocol.clash:
         return false;
@@ -2275,13 +2545,15 @@ class VpnController extends ChangeNotifier {
         return JsonX.text(params['username']).isNotEmpty &&
             JsonX.text(params['password']).isNotEmpty;
       case NodeProtocol.socks:
+      case NodeProtocol.http:
         return true;
+      case NodeProtocol.snell:
+        return JsonX.text(params['password'] ?? params['psk']).isNotEmpty;
       case NodeProtocol.wireguard:
-        return JsonX.text(params['privateKey']).isNotEmpty &&
-            JsonX.text(params['publicKey']).isNotEmpty;
       case NodeProtocol.amnezia:
         return JsonX.text(params['privateKey']).isNotEmpty &&
-            JsonX.text(params['publicKey']).isNotEmpty;
+            JsonX.text(params['publicKey']).isNotEmpty &&
+            JsonX.asList(params['address']).isNotEmpty;
       case NodeProtocol.clash:
         return false;
     }
@@ -2296,7 +2568,8 @@ class VpnController extends ChangeNotifier {
       return <LaunchPlan>[];
     }
     final String binary = CliSession.wanted(_settings)
-        ? umbrellaCliBinary : UmbrellaCore.engineBinary;
+        ? umbrellaCliBinary
+        : UmbrellaCore.engineBinary;
     final String? exe = await _provisioner.locateBinary(binary);
     if (exe == null || exe.isEmpty) {
       _lastPlanNeedsCore = true;
@@ -2353,10 +2626,7 @@ class VpnController extends ChangeNotifier {
         cores: <CoreLaunch>[
           CoreLaunch(
             exe: exe,
-            args: _umbrellaArgs(
-              links: links.path,
-              runDir: runDir.path,
-            ),
+            args: _umbrellaArgs(links: links.path, runDir: runDir.path),
             workDir: _umbrellaDir(exe),
             name: 'umbrella-tun',
           ),
@@ -2384,10 +2654,7 @@ class VpnController extends ChangeNotifier {
 
   static const int _umbrellaPort = AppConfig.httpPortUmbrella;
 
-  List<String> _umbrellaArgs({
-    required String links,
-    required String runDir,
-  }) {
+  List<String> _umbrellaArgs({required String links, required String runDir}) {
     return UmbrellaCore.args(
       links: links,
       runDir: runDir,
@@ -2400,15 +2667,19 @@ class VpnController extends ChangeNotifier {
 
   static String linkFor(VpnNode node, {bool batterySaving = false}) {
     if (DirectProfile.handles(node)) {
-      return DirectProfile.encode(node, batterySaving: batterySaving);
+      try {
+        return DirectProfile.encode(node, batterySaving: batterySaving);
+      } on FormatException {
+        return '';
+      }
     }
     final String raw = node.raw.trim();
     if (raw.contains('://')) {
       final String normalized =
           node.protocol == NodeProtocol.vless ||
-                  node.protocol == NodeProtocol.trojan
-              ? _normalizeLegacyTransportLink(raw)
-              : raw;
+              node.protocol == NodeProtocol.trojan
+          ? _normalizeLegacyTransportLink(raw)
+          : raw;
       return LinkPreparation.normalizeLink(normalized);
     }
     return _linkFromNode(node);
@@ -2472,14 +2743,13 @@ class VpnController extends ChangeNotifier {
       }
       return (originalOrder[a.id] ?? 0).compareTo(originalOrder[b.id] ?? 0);
     }
-    final List<VpnNode> pinned = candidates
-        .where((VpnNode n) => n.favorite)
-        .toList()
-      ..sort(rankPoolNode);
-    final List<VpnNode> ordinary = candidates
-        .where((VpnNode n) => !n.favorite)
-        .toList()
-      ..sort(rankPoolNode);
+
+    final List<VpnNode> pinned =
+        candidates.where((VpnNode n) => n.favorite).toList()
+          ..sort(rankPoolNode);
+    final List<VpnNode> ordinary =
+        candidates.where((VpnNode n) => !n.favorite).toList()
+          ..sort(rankPoolNode);
     for (final VpnNode n in pinned) {
       add(n);
     }
@@ -2508,6 +2778,9 @@ class VpnController extends ChangeNotifier {
       advanceRoundRobin: false,
       accepts: (VpnNode n) =>
           usable(n) && !n.disabled && !DirectProfile.handles(n),
+      benchmarks: _benchmarks,
+      profile: _settings.connectionProfile,
+      dualConnection: _settings.dualConnection,
     );
     return stages.isEmpty ? null : stages.first;
   }
@@ -2664,8 +2937,7 @@ class VpnController extends ChangeNotifier {
         onStarted: _prewarmProcesses.add,
         onFinished: _prewarmProcesses.remove,
       );
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   static bool _transportKnown(Map<String, dynamic> params) {
@@ -2678,10 +2950,13 @@ class VpnController extends ChangeNotifier {
 
   static String _vlessLink(VpnNode node, String transport) {
     final Map<String, dynamic> params = node.params;
-    final String host = node.host.isEmpty ? '127.0.0.1' : node.host;
-    final String sni = JsonX.text(params['sni'], host);
+    final String host = _hostForLink(
+      node.host.isEmpty ? '127.0.0.1' : node.host,
+    );
+    final String sni = JsonX.text(params['sni'], node.host);
     final String security = JsonX.text(params['security'], 'none');
-    final bool streamed = transport == 'ws' ||
+    final bool streamed =
+        transport == 'ws' ||
         transport == 'http' ||
         transport == 'h2' ||
         transport == 'httpupgrade' ||
@@ -2704,18 +2979,30 @@ class VpnController extends ChangeNotifier {
     if (transport == 'xhttp' || transport == 'splithttp') {
       for (final String key in <String>['mode', 'extra']) {
         final dynamic value = params[key];
-        final String text = value is Map || value is List ? jsonEncode(value) : JsonX.text(value);
+        final String text = value is Map || value is List
+            ? jsonEncode(value)
+            : JsonX.text(value);
         if (text.isNotEmpty) query.add('$key=${Uri.encodeComponent(text)}');
       }
     }
     if (transport == 'grpc') {
-      final String service =
-          JsonX.text(params['serviceName'] ?? params['service_name']);
+      final String service = JsonX.text(
+        params['serviceName'] ?? params['service_name'],
+      );
       if (service.isNotEmpty) {
         query.add('serviceName=${Uri.encodeComponent(service)}');
       }
     }
-    for (final String key in <String>['pbk', 'sid', 'spx']) {
+    for (final String key in <String>[
+      'pbk',
+      'sid',
+      'spx',
+      'headers',
+      'authority',
+      'headerType',
+      'seed',
+      'packetEncoding',
+    ]) {
       final String value = JsonX.text(params[key]);
       if (value.isNotEmpty) {
         query.add('$key=${Uri.encodeComponent(value)}');
@@ -2769,8 +3056,9 @@ class VpnController extends ChangeNotifier {
   }
 
   static String _networkOf(VpnNode node) {
-    final String fromParams =
-        JsonX.text(node.params['network']).trim().toLowerCase();
+    final String fromParams = JsonX.text(node.params['network'])
+        .trim()
+        .toLowerCase();
     if (fromParams.isNotEmpty) {
       return fromParams;
     }
@@ -2780,8 +3068,9 @@ class VpnController extends ChangeNotifier {
     }
     try {
       final Uri? uri = Uri.tryParse(raw);
-      final String type =
-          (uri?.queryParameters['type'] ?? '').trim().toLowerCase();
+      final String type = (uri?.queryParameters['type'] ?? '')
+          .trim()
+          .toLowerCase();
       return type;
     } on FormatException {
       return '';
@@ -2789,108 +3078,291 @@ class VpnController extends ChangeNotifier {
   }
 
   static String _transportOf(Map<String, dynamic> params) {
-    final String raw =
-        JsonX.text(params['network']).trim().toLowerCase();
+    final String raw = JsonX.text(params['network']).trim().toLowerCase();
     if (raw.isNotEmpty && _transportKnown(params)) {
       return raw == 'h2' ? 'http' : raw;
     }
     if (JsonX.boolean(params['grpc'])) {
       return 'grpc';
     }
-    if (JsonX.boolean(params['ws']) || JsonX.text(params['ws-opts']).isNotEmpty) {
+    if (JsonX.boolean(params['ws']) ||
+        JsonX.text(params['ws-opts']).isNotEmpty) {
       return 'ws';
     }
     return 'tcp';
   }
 
+  static String _hostForLink(String host) =>
+      host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+
   static String _linkFromNode(VpnNode node) {
     final Map<String, dynamic> params = node.params;
-    final String host = node.host;
+    final String host = _hostForLink(node.host);
     final int port = node.port;
     final String name = Uri.encodeComponent(node.name);
+
+    String text(List<String> keys, [String fallback = '']) {
+      for (final String key in keys) {
+        final String value = JsonX.text(params[key]);
+        if (value.isNotEmpty) {
+          return value;
+        }
+      }
+      return fallback;
+    }
+
+    List<String> queryOf(List<String> keys) {
+      final List<String> query = <String>[];
+      for (final String key in keys) {
+        final Object? raw = params[key];
+        final String value = raw is Map || raw is List
+            ? jsonEncode(raw)
+            : JsonX.text(raw);
+        if (value.isNotEmpty) {
+          query.add('$key=${Uri.encodeQueryComponent(value)}');
+        }
+      }
+      return query;
+    }
+
+    String withQuery(String base, List<String> query) =>
+        query.isEmpty ? '$base#$name' : '$base?${query.join('&')}#$name';
+
+    List<String> streamQuery({required bool trojanStyle}) {
+      final String transport = _transportOf(params);
+      final String security = text(<String>[
+        'security',
+      ], trojanStyle ? 'tls' : 'none');
+      final List<String> query = <String>[
+        'security=$security',
+        'type=$transport',
+        'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+      ];
+      if (transport == 'ws' ||
+          transport == 'http' ||
+          transport == 'httpupgrade' ||
+          transport == 'xhttp' ||
+          transport == 'splithttp') {
+        query.add(
+          'path=${Uri.encodeQueryComponent(text(<String>['path'], '/'))}',
+        );
+        final String streamHost = text(<String>['host']);
+        if (streamHost.isNotEmpty) {
+          query.add('host=${Uri.encodeQueryComponent(streamHost)}');
+        }
+      }
+      if (transport == 'grpc') {
+        query.addAll(queryOf(<String>['serviceName', 'authority', 'mode']));
+      }
+      if (transport == 'xhttp' || transport == 'splithttp') {
+        query.addAll(queryOf(<String>['mode', 'extra']));
+      }
+      query.addAll(
+        queryOf(<String>[
+          'pbk',
+          'sid',
+          'spx',
+          'flow',
+          'alpn',
+          'fp',
+          'headers',
+          'headerType',
+          'seed',
+          'packetEncoding',
+        ]),
+      );
+      if (JsonX.boolean(params['allowInsecure'])) {
+        query.add('allowInsecure=1');
+      }
+      return query;
+    }
+
     switch (node.protocol) {
       case NodeProtocol.vless:
         return _vlessLink(node, _transportOf(params));
       case NodeProtocol.vmess:
+        final String transport = _transportOf(params);
+        final String headerType = text(<String>['type', 'headerType']);
         return 'vmess://${base64Encode(utf8.encode(jsonEncode(<String, dynamic>{
-              'v': '2',
-              'ps': node.name,
-              'add': host,
-              'port': '$port',
-              'id': JsonX.text(params['id']),
-              'aid': '${JsonX.integer(params['alterId'])}',
-              'scy': JsonX.text(params['method'], 'auto'),
-              'net': _transportOf(params),
-              'type': 'none',
-              'host': JsonX.text(params['host'], host),
-              'path': JsonX.text(params['path'], '/'),
-              'tls': JsonX.text(params['security']) == 'tls' ? 'tls' : '',
-              'sni': JsonX.text(params['sni'], host),
-            })))}';
+          'v': '2',
+          'ps': node.name,
+          'add': node.host,
+          'port': '$port',
+          'id': text(<String>['id', 'uuid']),
+          'aid': '${JsonX.integer(params['alterId'])}',
+          'scy': text(<String>['method', 'cipher'], 'auto'),
+          'net': transport,
+          'type': headerType.isEmpty || headerType == 'vmess' ? (transport == 'xhttp' ? text(<String>['mode'], 'auto') : 'none') : headerType,
+          'host': text(<String>['host'], node.host),
+          'path': transport == 'grpc' ? text(<String>['serviceName', 'path']) : text(<String>['path'], '/'),
+          'tls': text(<String>['security']) == 'tls' || text(<String>['tls']) == 'tls' ? 'tls' : '',
+          'sni': text(<String>['sni'], node.host),
+          'alpn': text(<String>['alpn']),
+          'fp': text(<String>['fp']),
+          if (text(<String>['extra']).isNotEmpty) 'extra': text(<String>['extra']),
+          if (text(<String>['fragment']).isNotEmpty) 'fragment': text(<String>['fragment']),
+          if (JsonX.boolean(params['allowInsecure'])) 'allowInsecure': true,
+        })))}';
       case NodeProtocol.trojan:
-        return 'trojan://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${Uri.encodeComponent(JsonX.text(params['sni'], host))}'
-            '&type=${_transportOf(params)}'
-            '#$name';
+        return withQuery(
+          'trojan://${Uri.encodeComponent(text(<String>['password']))}@$host:$port',
+          streamQuery(trojanStyle: true),
+        );
       case NodeProtocol.shadowsocks:
         final String user = base64Encode(
           utf8.encode(
-            '${JsonX.text(params['method'], 'aes-256-gcm')}:'
-            '${JsonX.text(params['password'])}',
+            '${text(<String>['method', 'cipher'], 'aes-256-gcm')}:'
+            '${text(<String>['password'])}',
           ),
         );
-        if (user.isEmpty) {
-          return 'ss://$host:$port#$name';
+        final List<String> query = queryOf(<String>['plugin']);
+        final String uot = text(<String>['uot']);
+        if (uot == '1' || uot.toLowerCase() == 'true') {
+          query.add('uot=1');
         }
-        return 'ss://$user@$host:$port#$name';
+        return withQuery('ss://$user@$host:$port', query);
       case NodeProtocol.hysteria2:
-        return 'hysteria2://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${JsonX.text(params['sni'], host)}#$name';
-      case NodeProtocol.tuic:
-        return 'tuic://${JsonX.text(params['id'] ?? params['uuid'])}:'
-            '${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${JsonX.text(params['sni'], host)}#$name';
-      case NodeProtocol.ssh:
-        final String user = Uri.encodeComponent(JsonX.text(params['username']));
-        final String pass = JsonX.text(params['password']);
-        final String auth =
-            pass.isEmpty ? user : '$user:${Uri.encodeComponent(pass)}';
-        final List<String> sshQuery = <String>[];
-        final String pk = JsonX.text(
-          params['privateKey'] ?? params['pk'] ?? params['private_key'],
+        final bool v1 = text(<String>['hysteriaVersion']) == '1';
+        final List<String> query = <String>[
+          'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+          ...queryOf(<String>[
+            'obfs',
+            'obfs-password',
+            'mport',
+            'hop-interval',
+            'alpn',
+            'up',
+            'down',
+            'protocol',
+          ]),
+        ];
+        if (JsonX.boolean(params['allowInsecure'])) {
+          query.add('insecure=1');
+        }
+        return withQuery(
+          '${v1 ? 'hysteria' : 'hysteria2'}://'
+          '${Uri.encodeComponent(text(<String>['password']))}@$host:$port',
+          query,
         );
-        final String hk = JsonX.text(params['hostKey'] ?? params['hk']);
+      case NodeProtocol.tuic:
+        final List<String> query = <String>[
+          'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+          ...queryOf(<String>[
+            'congestion_control',
+            'udp_relay_mode',
+            'alpn',
+            'heartbeat',
+          ]),
+        ];
+        if (text(<String>['reduce-rtt']) == 'true' ||
+            JsonX.boolean(params['zero_rtt_handshake'])) {
+          query.add('reduce-rtt=true');
+        }
+        if (JsonX.boolean(params['allowInsecure'])) {
+          query.add('allow-insecure=true');
+        }
+        if (JsonX.boolean(params['disableSni'])) {
+          query.add('disable-sni=true');
+        }
+        return withQuery(
+          'tuic://${text(<String>['id', 'uuid'])}:'
+          '${Uri.encodeComponent(text(<String>['password']))}@$host:$port',
+          query,
+        );
+      case NodeProtocol.ssh:
+        final String user = Uri.encodeComponent(
+          text(<String>['username', 'user']),
+        );
+        final String pass = text(<String>['password']);
+        final String auth = pass.isEmpty
+            ? user
+            : '$user:${Uri.encodeComponent(pass)}';
+        final List<String> query = <String>[];
+        final String pk = text(<String>[
+          'privateKey',
+          'pk',
+          'private_key',
+          'private-key',
+        ]);
         if (pk.isNotEmpty) {
-          sshQuery.add('pk=${Uri.encodeQueryComponent(pk)}');
+          query.add('pk=${Uri.encodeQueryComponent(pk)}');
         }
+        final String hk = text(<String>['hostKey', 'hk', 'host_key']);
         if (hk.isNotEmpty) {
-          sshQuery.add('hk=${Uri.encodeQueryComponent(hk)}');
+          query.add('hk=${Uri.encodeQueryComponent(hk)}');
         }
-        final String sshSuffix =
-            sshQuery.isEmpty ? '' : '?${sshQuery.join('&')}';
-        return 'ssh://$auth@$host:$port$sshSuffix#$name';
+        return withQuery('ssh://$auth@$host:$port', query);
       case NodeProtocol.naive:
-        final String user = Uri.encodeComponent(JsonX.text(params['username']));
-        final String pass = JsonX.text(params['password']);
-        final String auth =
-            pass.isEmpty ? user : '$user:${Uri.encodeComponent(pass)}';
-        final String sni = JsonX.text(params['sni'], host);
-        final String scheme =
-            JsonX.boolean(params['quic']) ? 'naive+quic' : 'naive+https';
-        return '$scheme://$auth@$host:$port?sni=${Uri.encodeQueryComponent(sni)}#$name';
+        final String user = Uri.encodeComponent(text(<String>['username']));
+        final String pass = text(<String>['password']);
+        final String auth = pass.isEmpty
+            ? user
+            : '$user:${Uri.encodeComponent(pass)}';
+        final String scheme = JsonX.boolean(params['quic'])
+            ? 'naive+quic'
+            : 'naive+https';
+        return withQuery('$scheme://$auth@$host:$port', <String>[
+          'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+        ]);
       case NodeProtocol.anytls:
-        final String sni = JsonX.text(params['sni'], host);
-        return 'anytls://${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?sni=${Uri.encodeQueryComponent(sni)}#$name';
+        final List<String> query = <String>[
+          'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+          ...queryOf(<String>['alpn', 'padding']),
+        ];
+        if (JsonX.boolean(params['allowInsecure'])) {
+          query.add('insecure=true');
+        }
+        return withQuery(
+          'anytls://${Uri.encodeComponent(text(<String>['password']))}@$host:$port',
+          query,
+        );
       case NodeProtocol.mieru:
-        return 'mieru://${JsonX.text(params['username'])}:'
-            '${Uri.encodeComponent(JsonX.text(params['password']))}'
-            '@$host:$port?transport=${JsonX.text(params['transport'], 'TCP')}'
-            '#$name';
+        final List<String> query = <String>[
+          'transport=${text(<String>['transport'], 'TCP').toUpperCase()}',
+          ...queryOf(<String>['multiplexing', 'handshakeMode']),
+        ];
+        return withQuery(
+          'mieru://${Uri.encodeComponent(text(<String>['username']))}:'
+          '${Uri.encodeComponent(text(<String>['password']))}@$host:$port',
+          query,
+        );
+      case NodeProtocol.socks:
+        final String user = Uri.encodeComponent(text(<String>['username']));
+        final String pass = text(<String>['password']);
+        final String auth = user.isEmpty
+            ? ''
+            : (pass.isEmpty ? '$user@' : '$user:${Uri.encodeComponent(pass)}@');
+        return 'socks5://$auth$host:$port#$name';
+      case NodeProtocol.http:
+        final String user = Uri.encodeComponent(text(<String>['username']));
+        final String pass = text(<String>['password']);
+        final String auth = user.isEmpty
+            ? ''
+            : (pass.isEmpty ? '$user@' : '$user:${Uri.encodeComponent(pass)}@');
+        final bool tls =
+            text(<String>['security']) == 'tls' || JsonX.boolean(params['tls']);
+        return withQuery(
+          '${tls ? 'https' : 'http'}://$auth$host:$port',
+          tls
+              ? <String>[
+                  'sni=${Uri.encodeQueryComponent(text(<String>['sni'], node.host))}',
+                  if (JsonX.boolean(params['allowInsecure'])) 'insecure=true',
+                ]
+              : const <String>[],
+        );
+      case NodeProtocol.snell:
+        final List<String> query = queryOf(<String>[
+          'version',
+          'obfs',
+          'obfs-host',
+        ]);
+        return withQuery(
+          'snell://${Uri.encodeComponent(text(<String>['password', 'psk']))}@$host:$port',
+          query,
+        );
       case NodeProtocol.wireguard:
       case NodeProtocol.amnezia:
       case NodeProtocol.clash:
-      case NodeProtocol.socks:
         return '';
     }
   }
@@ -2911,7 +3383,10 @@ class VpnController extends ChangeNotifier {
   Future<bool> _launch(LaunchPlan plan) async {
     if (_cancelRequested || _disposed) return false;
     _lastLaunchUnusable = false;
-    if (!plan.tun || plan.systemProxy || plan.proxyPort != 0 || plan.readinessPort != 0) {
+    if (!plan.tun ||
+        plan.systemProxy ||
+        plan.proxyPort != 0 ||
+        plan.readinessPort != 0) {
       const String message =
           'اتصال فقط با تونل کامل مجاز است؛ طرح پروکسی جایگزین رد شد.';
       _log.add(message, level: 'error');
@@ -2936,8 +3411,9 @@ class VpnController extends ChangeNotifier {
       _networkSecrets.add(_settings.lanSharingPassword.trim());
     }
     final int configuredMixedPort = _configuredMixedPort;
-    final int effectivePort =
-        plan.proxyPort > 0 ? plan.proxyPort : configuredMixedPort;
+    final int effectivePort = plan.proxyPort > 0
+        ? plan.proxyPort
+        : configuredMixedPort;
     final String proxySecret = _settings.lanSharingPassword.trim();
     final bool localAuthEnabled =
         _settings.localProxyAuth && proxySecret.isNotEmpty;
@@ -2948,15 +3424,18 @@ class VpnController extends ChangeNotifier {
     _launchedFilterSignature = _contentFilter.effectSignature;
     await File(settingsPath).writeAsString(
       jsonEncode(
-        DirectProfile.sessionSettings(_activeNode, UmbrellaCore.settingsJson(
-          tun: plan.tun,
-          systemProxy: false,
-          port: effectivePort,
-          logFile: coreLog,
-          networkSettings: _settings,
-          contentFilter: _contentFilter,
-          batterySaving: _batterySaving,
-        )),
+        DirectProfile.sessionSettings(
+          _activeNode,
+          UmbrellaCore.settingsJson(
+            tun: plan.tun,
+            systemProxy: false,
+            port: effectivePort,
+            logFile: coreLog,
+            networkSettings: _settings,
+            contentFilter: _contentFilter,
+            batterySaving: _batterySaving,
+          ),
+        ),
       ),
       flush: true,
     );
@@ -2966,21 +3445,30 @@ class VpnController extends ChangeNotifier {
       originalLinks.where((String line) => line.trim().isNotEmpty).toList(),
       resolveEndpoints: false,
     );
-    if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch) return false;
-    final File sessionLinks = File('${plan.runDir}${Platform.pathSeparator}prepared-links.txt');
-    await sessionLinks.writeAsString('${prepared.links.join('\n')}\n', flush: true);
+    if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch)
+      return false;
+    final File sessionLinks = File(
+      '${plan.runDir}${Platform.pathSeparator}prepared-links.txt',
+    );
+    await sessionLinks.writeAsString(
+      '${prepared.links.join('\n')}\n',
+      flush: true,
+    );
 
     final ContentBlockServer? blockServer = await ensureBlockServerStarted();
     final ({int? filterPort, int? egressPort, String secret, bool broadMode})
-        httpsCfg = await _prepareHttpsFilterForSession();
+    httpsCfg = await _prepareHttpsFilterForSession();
     await _provisioner.ensureDataRuleSets(
       extraDataDir: '${plan.runDir}${Platform.pathSeparator}data',
     );
     final File runtime;
     try {
       runtime = await CoreRuntime.compile(
-        executable: core.exe, workDir: core.workDir, runDir: plan.runDir,
-        linksPath: sessionLinks.path, settingsPath: settingsPath,
+        executable: core.exe,
+        workDir: core.workDir,
+        runDir: plan.runDir,
+        linksPath: sessionLinks.path,
+        settingsPath: settingsPath,
         stickyMinutes: _settings.stickyMinutes,
         blockPagePort: (blockServer != null && blockServer.proxyPort > 0)
             ? blockServer.proxyPort
@@ -2990,16 +3478,30 @@ class VpnController extends ChangeNotifier {
         httpsFilterSecret: httpsCfg.secret,
         httpsFilterBroadMode: httpsCfg.broadMode,
         localRuleSetPaths: _provisioner.localRuleSetPaths,
-        cancelled: () => _cancelRequested || _disposed || preparationEpoch != _connectionEpoch,
+        cancelled: () =>
+            _cancelRequested ||
+            _disposed ||
+            preparationEpoch != _connectionEpoch,
         onStarted: _preparingProcesses.add,
         onFinished: _preparingProcesses.remove,
       );
     } on Exception catch (error) {
-      if (!_cancelRequested) _log.add('ساخت پیکربندی اجرایی هسته ناموفق بود: $error', level: 'error');
+      if (!_cancelRequested)
+        _log.add(
+          'ساخت پیکربندی اجرایی هسته ناموفق بود: $error',
+          level: 'error',
+        );
       return false;
     }
-    final List<String> args = <String>['srun', '-c', runtime.path, '-D', plan.runDir];
-    if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch) return false;
+    final List<String> args = <String>[
+      'srun',
+      '-c',
+      runtime.path,
+      '-D',
+      plan.runDir,
+    ];
+    if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch)
+      return false;
 
     try {
       if (CliSession.wanted(_settings) && Platform.isWindows) {
@@ -3041,9 +3543,14 @@ class VpnController extends ChangeNotifier {
         runInShell: false,
       );
       unawaited(_native.attachCoreJob(process.pid));
-      if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch) {
+      if (_cancelRequested ||
+          _disposed ||
+          preparationEpoch != _connectionEpoch) {
         process.kill();
-        await process.exitCode.timeout(const Duration(seconds: 3), onTimeout: () => -1);
+        await process.exitCode.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => -1,
+        );
         return false;
       }
       final bool started = await _track(process, core, coreLog);
@@ -3098,22 +3605,25 @@ class VpnController extends ChangeNotifier {
   }
 
   List<String> _binaryCandidates(String binary) => <String>[
-        '${_provisioner.appDir}${Platform.pathSeparator}$binary',
-        '${_provisioner.bundledDir}${Platform.pathSeparator}$binary',
-        '${_provisioner.bundledDir}${Platform.pathSeparator}umbrella'
-            '${Platform.pathSeparator}$binary',
-        '${_provisioner.bundledDir}${Platform.pathSeparator}bin'
-            '${Platform.pathSeparator}$binary',
-        '${_provisioner.binDir}${Platform.pathSeparator}$binary',
-      ];
+    '${_provisioner.appDir}${Platform.pathSeparator}$binary',
+    '${_provisioner.bundledDir}${Platform.pathSeparator}$binary',
+    '${_provisioner.bundledDir}${Platform.pathSeparator}umbrella'
+        '${Platform.pathSeparator}$binary',
+    '${_provisioner.bundledDir}${Platform.pathSeparator}bin'
+        '${Platform.pathSeparator}$binary',
+    '${_provisioner.binDir}${Platform.pathSeparator}$binary',
+  ];
 
   String _whyNoUsableServer() {
-    final List<VpnNode> disabled =
-        _nodes.where((VpnNode node) => node.disabled).toList();
-    final List<VpnNode> noHost =
-        _nodes.where((VpnNode node) => node.host.trim().isEmpty).toList();
-    final List<VpnNode> notUsable =
-        _nodes.where((VpnNode node) => !usable(node)).toList();
+    final List<VpnNode> disabled = _nodes
+        .where((VpnNode node) => node.disabled)
+        .toList();
+    final List<VpnNode> noHost = _nodes
+        .where((VpnNode node) => node.host.trim().isEmpty)
+        .toList();
+    final List<VpnNode> notUsable = _nodes
+        .where((VpnNode node) => !usable(node))
+        .toList();
     return <String>[
       'کل مسیرها: ${Fa.num(_nodes.length)}',
       'غیرفعال شده: ${Fa.num(disabled.length)}',
@@ -3126,8 +3636,9 @@ class VpnController extends ChangeNotifier {
     if (_nodes.isEmpty) {
       return 'هیچ مسیری خوانده نشده است.';
     }
-    final int ready =
-        _nodes.where((VpnNode node) => usable(node) && !node.disabled).length;
+    final int ready = _nodes
+        .where((VpnNode node) => usable(node) && !node.disabled)
+        .length;
     return <String>[
       'مسیرهای دریافت شده: ${Fa.num(_nodes.length)}',
       'مسیرهای قابل استفاده: ${Fa.num(ready)}',
@@ -3149,11 +3660,7 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _track(
-    Process process,
-    CoreLaunch core,
-    String coreLog,
-  ) async {
+  Future<bool> _track(Process process, CoreLaunch core, String coreLog) async {
     _coreProcesses[core.name] = process;
     _runningPids.add(process.pid);
     _runningBinaries.add(core.binaryName);
@@ -3184,13 +3691,13 @@ class VpnController extends ChangeNotifier {
         try {
           await Future.wait<void>(<Future<void>>[
             stdoutSub.asFuture<void>().timeout(
-                  const Duration(milliseconds: 150),
-                  onTimeout: () {},
-                ),
+              const Duration(milliseconds: 150),
+              onTimeout: () {},
+            ),
             stderrSub.asFuture<void>().timeout(
-                  const Duration(milliseconds: 150),
-                  onTimeout: () {},
-                ),
+              const Duration(milliseconds: 150),
+              onTimeout: () {},
+            ),
           ]);
         } catch (_) {}
         sinkClosed = true;
@@ -3214,7 +3721,8 @@ class VpnController extends ChangeNotifier {
       Future<int?>.delayed(const Duration(milliseconds: 60), () => null),
     ]);
     if (exited != null) {
-      if (identical(_coreProcesses[core.name], process)) _coreProcesses.remove(core.name);
+      if (identical(_coreProcesses[core.name], process))
+        _coreProcesses.remove(core.name);
       _runningPids.remove(process.pid);
       await closeSinkSafely();
       await _reportCoreExit(core, coreLog, exited, pid: process.pid);
@@ -3243,26 +3751,24 @@ class VpnController extends ChangeNotifier {
         final String crashReason = UmbrellaCore.describeWindowsExitCode(code);
         final String winEvent =
             (code != 0 && (full.trim().isEmpty || crashReason.isNotEmpty))
-                ? await WindowsCrash.lookupApplicationError(process.pid)
-                : '';
+            ? await WindowsCrash.lookupApplicationError(process.pid)
+            : '';
         final List<LogDetail> extraDetails = <LogDetail>[
           if (goHeadline.isNotEmpty)
             LogDetail(title: 'جزئیات خرابی هسته', text: goHeadline),
           if (winEvent.isNotEmpty)
-            LogDetail(
-              title: 'رویداد خطای ویندوز (شناسه ۱۰۰۰)',
-              text: winEvent,
-            ),
+            LogDetail(title: 'رویداد خطای ویندوز (شناسه ۱۰۰۰)', text: winEvent),
         ];
         _log.add(
           crashReason.isNotEmpty
               ? '${core.binaryName}: $crashReason'
               : winEvent.isNotEmpty
-                  ? winEvent
-                  : goHeadline.isNotEmpty
-                      ? 'هسته آمبرلا با خطای داخلی متوقف شد (کد خروج ${Fa.num(code)}).'
-                      : 'هسته آمبرلا بسته شد (کد خروج ${Fa.num(code)}).',
-          level: (crashReason.isNotEmpty ||
+              ? winEvent
+              : goHeadline.isNotEmpty
+              ? 'هسته آمبرلا با خطای داخلی متوقف شد (کد خروج ${Fa.num(code)}).'
+              : 'هسته آمبرلا بسته شد (کد خروج ${Fa.num(code)}).',
+          level:
+              (crashReason.isNotEmpty ||
                   goHeadline.isNotEmpty ||
                   winEvent.isNotEmpty)
               ? 'error'
@@ -3342,16 +3848,21 @@ class VpnController extends ChangeNotifier {
     }
 
     held = await UmbrellaCore.heldReservedPorts();
-    final List<PortHolder> holders =
-        await UmbrellaCore.holders(held, native: _native);
-    final List<PortHolder> cores =
-        holders.where((PortHolder holder) => holder.isForeignCore).toList();
-    final List<PortHolder> strangers =
-        holders.where((PortHolder holder) => !holder.isForeignCore).toList();
+    final List<PortHolder> holders = await UmbrellaCore.holders(
+      held,
+      native: _native,
+    );
+    final List<PortHolder> cores = holders
+        .where((PortHolder holder) => holder.isForeignCore)
+        .toList();
+    final List<PortHolder> strangers = holders
+        .where((PortHolder holder) => !holder.isForeignCore)
+        .toList();
 
     if (cores.isNotEmpty && _settings.freeCorePorts) {
-      final String names =
-          cores.map((PortHolder holder) => holder.label).join('، ');
+      final String names = cores
+          .map((PortHolder holder) => holder.label)
+          .join('، ');
       _log.add(
         'برنامه دیگری پورت هسته را گرفته بود ($names)؛ خودکار بسته شد تا '
         'اتصال ممکن شود.',
@@ -3360,7 +3871,8 @@ class VpnController extends ChangeNotifier {
           LogDetail(title: 'چه چیزی بسته شد', text: _holderText(cores)),
           LogDetail(
             title: 'چرا',
-            text: 'هسته آمبرلا پورت های ثابت ۱۷۰۷۸ و ۱۶۷۵۶ را می خواهد و '
+            text:
+                'هسته آمبرلا پورت های ثابت ۱۷۰۷۸ و ۱۶۷۵۶ را می خواهد و '
                 'راهی برای عوض کردنشان ندارد؛ تا وقتی برنامه دیگری روی آن '
                 'ها گوش می دهد، هسته اصلا بالا نمی آید.\n'
                 'اگر نمی خواهید برنامه دیگری بسته شود، در تنظیمات '
@@ -3411,8 +3923,9 @@ class VpnController extends ChangeNotifier {
       return true;
     }
     final String ports = still.map((int port) => Fa.num(port)).join('، ');
-    final String names =
-        strangers.map((PortHolder holder) => holder.label).join('، ');
+    final String names = strangers
+        .map((PortHolder holder) => holder.label)
+        .join('، ');
     final bool blockedByStranger = strangers.isNotEmpty;
     _log.add(
       'پورت $ports آزاد نشد و هسته برای کار به همان ها نیاز دارد.'
@@ -3433,15 +3946,15 @@ class VpnController extends ChangeNotifier {
           title: 'چرا خودکار بسته نشد',
           text: blockedByStranger
               ? 'این برنامه ها هسته فیلترشکن نیستند (یا ویندوز اجازه بستنشان '
-                  'را نداد)، پس برنامه عمداً آن ها را نبست. اگر می دانید کار '
-                  'همان برنامه را مختل نمی کند، خودتان ببندیدش و دوباره وصل '
-                  'شوید.'
+                    'را نداد)، پس برنامه عمداً آن ها را نبست. اگر می دانید کار '
+                    'همان برنامه را مختل نمی کند، خودتان ببندیدش و دوباره وصل '
+                    'شوید.'
               : _settings.freeCorePorts
-                  ? 'برنامه تلاش کرد صاحب پورت را ببندد ولی پورت آزاد نشد؛ '
-                      'احتمالاً ویندوز اجازه نداد. برنامه را با دسترسی مدیر '
-                      'اجرا کنید.'
-                  : '«آزادسازی خودکار پورت های هسته» در تنظیمات خاموش است. '
-                      'با روشن کردن آن، آمبرلا خودش برنامه مزاحم را می بندد.',
+              ? 'برنامه تلاش کرد صاحب پورت را ببندد ولی پورت آزاد نشد؛ '
+                    'احتمالاً ویندوز اجازه نداد. برنامه را با دسترسی مدیر '
+                    'اجرا کنید.'
+              : '«آزادسازی خودکار پورت های هسته» در تنظیمات خاموش است. '
+                    'با روشن کردن آن، آمبرلا خودش برنامه مزاحم را می بندد.',
         ),
       ],
     );
@@ -3530,28 +4043,32 @@ class VpnController extends ChangeNotifier {
     final String tail = await _readLogTail(coreLog);
     final String ntDesc = UmbrellaCore.describeWindowsExitCode(code);
     final String goHeadline = WindowsCrash.goCrashHeadline(full);
-    final String winEvent = (pid > 0 &&
-            (full.trim().isEmpty || ntDesc.isNotEmpty || code < 0 || code > 255))
+    final String winEvent =
+        (pid > 0 &&
+            (full.trim().isEmpty ||
+                ntDesc.isNotEmpty ||
+                code < 0 ||
+                code > 255))
         ? await WindowsCrash.lookupApplicationError(pid)
         : '';
-    final List<LogDetail> details =
-        await _coreDiagnostics(core, coreLog, code: code);
+    final List<LogDetail> details = await _coreDiagnostics(
+      core,
+      coreLog,
+      code: code,
+    );
     if (goHeadline.isNotEmpty) {
       details.add(LogDetail(title: 'نشانه خطای هسته', text: goHeadline));
     }
     if (winEvent.isNotEmpty) {
       details.add(
-        LogDetail(
-          title: 'رویداد خطای ویندوز (شناسه ۱۰۰۰)',
-          text: winEvent,
-        ),
+        LogDetail(title: 'رویداد خطای ویندوز (شناسه ۱۰۰۰)', text: winEvent),
       );
     }
     _log.add(
       ntDesc.isNotEmpty
           ? '$ntDesc${tail.isEmpty ? '' : ' خروجی هسته: $tail'}'
           : 'هسته آمبرلا بلافاصله بسته شد (کد خروج ${Fa.num(code)}).'
-              '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
+                '${tail.isEmpty ? '' : ' خروجی هسته: $tail'}',
       level: 'error',
       details: details,
     );
@@ -3577,8 +4094,8 @@ class VpnController extends ChangeNotifier {
         title: 'خروجی کامل هسته (${core.name})',
         text: full.isEmpty
             ? 'هسته هیچ خروجی ای نداد. یعنی پیش از نوشتن هر خطی بسته شد؛ '
-                'بیشتر وقت ها دلیلش نبود دسترسی، آنتی ویروس یا فایل اجرایی '
-                'ناقص است.'
+                  'بیشتر وقت ها دلیلش نبود دسترسی، آنتی ویروس یا فایل اجرایی '
+                  'ناقص است.'
             : displayOwnCoreOutput(full, engineId: UmbrellaCore.id),
       ),
     );
@@ -3599,8 +4116,10 @@ class VpnController extends ChangeNotifier {
 
     final List<int> held = await UmbrellaCore.heldReservedPorts();
     if (held.isNotEmpty) {
-      final List<PortHolder> holders =
-          await UmbrellaCore.holders(held, native: _native);
+      final List<PortHolder> holders = await UmbrellaCore.holders(
+        held,
+        native: _native,
+      );
       details.add(
         LogDetail(
           title: 'پورت های هسته در همین لحظه',
@@ -3616,13 +4135,12 @@ class VpnController extends ChangeNotifier {
     }
 
     if (plan != null) {
-      final String settingsPath = '${plan.runDir}'
+      final String settingsPath =
+          '${plan.runDir}'
           '${Platform.pathSeparator}${AppConfig.coreSettingsFile}';
       final String settings = (await _readLogFull(settingsPath)).trim();
       if (settings.isNotEmpty) {
-        details.add(
-          LogDetail(title: 'فایل تنظیمات هسته', text: settings),
-        );
+        details.add(LogDetail(title: 'فایل تنظیمات هسته', text: settings));
       }
     }
     return details;
@@ -3679,7 +4197,10 @@ class VpnController extends ChangeNotifier {
       if (!await file.exists()) {
         return '';
       }
-      return redactNetworkSecrets(await file.readAsString(), knownSecrets: _networkSecrets);
+      return redactNetworkSecrets(
+        await file.readAsString(),
+        knownSecrets: _networkSecrets,
+      );
     } on FileSystemException {
       return '';
     }
@@ -3756,14 +4277,16 @@ class VpnController extends ChangeNotifier {
       if (!await file.exists()) {
         return '';
       }
-      final String text = redactNetworkSecrets(await file.readAsString(), knownSecrets: _networkSecrets);
+      final String text = redactNetworkSecrets(
+        await file.readAsString(),
+        knownSecrets: _networkSecrets,
+      );
       final List<String> rows = text
           .split(RegExp(r'\r?\n'))
           .map((String row) => row.trim())
           .where(
             (String row) =>
-                row.isNotEmpty &&
-                !RegExp(r'^[\-=_*\s]+$').hasMatch(row),
+                row.isNotEmpty && !RegExp(r'^[\-=_*\s]+$').hasMatch(row),
           )
           .toList();
       if (rows.isEmpty) {
@@ -3802,8 +4325,9 @@ class VpnController extends ChangeNotifier {
           ? true
           : await _native.isRunning(plan.primaryBinary);
       if (!alive && plan.readinessPort <= 0) {
-        final TunnelStats probe =
-            await _native.tunnelStats(hint: plan.tunnelHint);
+        final TunnelStats probe = await _native.tunnelStats(
+          hint: plan.tunnelHint,
+        );
         if (probe.available) {
           return true;
         }
@@ -3812,13 +4336,17 @@ class VpnController extends ChangeNotifier {
         return false;
       }
       if (plan.readinessPort > 0) {
-        final int probe = await _native.tcpPing('127.0.0.1', plan.readinessPort);
+        final int probe = await _native.tcpPing(
+          '127.0.0.1',
+          plan.readinessPort,
+        );
         if (probe >= 0) {
           return true;
         }
       } else {
-        final TunnelStats stats =
-            await _native.tunnelStats(hint: plan.tunnelHint);
+        final TunnelStats stats = await _native.tunnelStats(
+          hint: plan.tunnelHint,
+        );
         if (stats.available) {
           return true;
         }
@@ -3850,7 +4378,9 @@ class VpnController extends ChangeNotifier {
 
   bool _verifyInFlight = false;
 
-  Future<bool> _trafficReturns({Duration timeout = const Duration(seconds: 8)}) async {
+  Future<bool> _trafficReturns({
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
     final int port = _probeProxyPort;
     if (port == 0) {
       return VerifiedProbe.check(
@@ -3929,7 +4459,8 @@ class VpnController extends ChangeNotifier {
         _geo = geo;
         _exitIp = geo.ip;
       }
-      final bool coreHealthy = !_activeChain.enabled &&
+      final bool coreHealthy =
+          !_activeChain.enabled &&
           snapshot.connectivity == CoreConnectivityState.started;
       if (geo.ip.isEmpty) {
         if (coreHealthy) {
@@ -3942,9 +4473,11 @@ class VpnController extends ChangeNotifier {
         if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
         if (!alive && !_singleNodeSession) {
           await _nudgeCoreFailover();
-          if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
+          if (epoch != _connectionEpoch || _status != VpnStatus.connected)
+            return;
           alive = await _trafficReturns();
-          if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
+          if (epoch != _connectionEpoch || _status != VpnStatus.connected)
+            return;
         }
         if (alive) {
           _tunnelVerified = true;
@@ -3963,7 +4496,9 @@ class VpnController extends ChangeNotifier {
         return;
       }
       final bool fromCoreMonitor =
-          coreIpInfo != null && coreIpInfo.ip.isNotEmpty && geo.ip == coreIpInfo.ip;
+          coreIpInfo != null &&
+          coreIpInfo.ip.isNotEmpty &&
+          geo.ip == coreIpInfo.ip;
       if (fromCoreMonitor &&
           geo.flagCode.isNotEmpty &&
           geo.flagCode.toLowerCase() != 'ir' &&
@@ -3985,16 +4520,19 @@ class VpnController extends ChangeNotifier {
         if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
         if (!passes && !_singleNodeSession) {
           await _nudgeCoreFailover();
-          if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
+          if (epoch != _connectionEpoch || _status != VpnStatus.connected)
+            return;
           passes = await _trafficReturns();
-          if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
+          if (epoch != _connectionEpoch || _status != VpnStatus.connected)
+            return;
         }
       }
       _tunnelVerified = ipChanged && passes;
       if (!ipChanged) {
         if (!_singleNodeSession && _settings.autoFailover) {
           await _nudgeCoreFailover();
-          if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
+          if (epoch != _connectionEpoch || _status != VpnStatus.connected)
+            return;
         }
         final bool flows = coreHealthy || await _trafficReturns();
         if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
@@ -4071,8 +4609,10 @@ class VpnController extends ChangeNotifier {
     _lastTraySpeedUpdate = null;
     _scheduleStatsTimer();
     _healthTimer?.cancel();
-    _healthTimer =
-        Timer.periodic(const Duration(seconds: 8), (_) => _tickHealth());
+    _healthTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _tickHealth(),
+    );
     _ensureNetworkWatcherStarted();
     _ipTimer?.cancel();
     _ipTimer = Timer.periodic(const Duration(seconds: 120), (_) {
@@ -4095,8 +4635,10 @@ class VpnController extends ChangeNotifier {
     final int seconds = !_appVisible
         ? (_batterySaving ? 20 : 12)
         : (_batterySaving ? 5 : 1);
-    _statsTimer =
-        Timer.periodic(Duration(seconds: seconds), (_) => _tickStats());
+    _statsTimer = Timer.periodic(
+      Duration(seconds: seconds),
+      (_) => _tickStats(),
+    );
   }
 
   void _scheduleLiveTimer() {
@@ -4105,7 +4647,9 @@ class VpnController extends ChangeNotifier {
         ? (_batterySaving ? 90 : 45)
         : (_batterySaving ? 30 : 10);
     _liveTimer = Timer.periodic(
-        Duration(seconds: seconds), (_) => unawaited(_refreshLivePing()));
+      Duration(seconds: seconds),
+      (_) => unawaited(_refreshLivePing()),
+    );
   }
 
   void _startLiveMeasurement({int initialPingMs = 0}) {
@@ -4243,9 +4787,13 @@ class VpnController extends ChangeNotifier {
         proxyUser: _probeProxyUser,
         proxyPassword: _probeProxyPassword,
         allowDirectTunnel: speedPort == 0 && _activePlanTun,
-        onPhase: (String phase) { _speedPhase = phase; _notify(); },
+        onPhase: (String phase) {
+          _speedPhase = phase;
+          _notify();
+        },
       );
-      if (identical(_speedRunner, runner) && _status == VpnStatus.connected &&
+      if (identical(_speedRunner, runner) &&
+          _status == VpnStatus.connected &&
           (accessGuard?.call() ?? '').isEmpty) {
         _speedResult = result;
         _liveSpeed = result.download.bytesPerSecond;
@@ -4258,7 +4806,10 @@ class VpnController extends ChangeNotifier {
       }
     } finally {
       runner.cancel();
-      if (identical(_speedRunner, runner)) { _speedRunner = null; _speedPhase = ''; }
+      if (identical(_speedRunner, runner)) {
+        _speedRunner = null;
+        _speedPhase = '';
+      }
       _notify();
     }
   }
@@ -4268,6 +4819,138 @@ class VpnController extends ChangeNotifier {
     _speedRunner = null;
     _speedPhase = '';
     _notify();
+  }
+
+  Future<Map<String, EntryBenchmark>> benchmarkEntries({
+    int maxNodes = 12,
+  }) async {
+    if (_benchmarking || _status.active || _status.busy) {
+      return benchmarks;
+    }
+    _benchmarking = true;
+    _benchmarkPhase = '';
+    _notify();
+    try {
+      final List<VpnNode> targets = _nodes
+          .where((VpnNode node) => usable(node) && !node.disabled)
+          .toList();
+      final Map<String, EntryBenchmark> results =
+          await _corePing.benchmarkEntries(
+        targets,
+        settings: _settings,
+        maxNodes: maxNodes,
+        onPhase: (String phase) {
+          _benchmarkPhase = phase;
+          _notify();
+        },
+      );
+      _benchmarks.addAll(results);
+      _saveBenchmarks();
+      recordSecurityEvent(
+        'benchmark',
+        'سنجش سرعت ${results.length} مسیر انجام شد.',
+      );
+      return benchmarks;
+    } finally {
+      _benchmarking = false;
+      _benchmarkPhase = '';
+      _notify();
+    }
+  }
+
+  Future<void> cancelBenchmark() => _corePing.stopAll();
+
+  IspFilterReport analyzeIspFiltering() {
+    final Map<String, bool> probeOk = <String, bool>{
+      for (final VpnNode node in _nodes)
+        if (node.checkedAt != null) node.id: node.hasPing,
+    };
+    final IspFilterReport report =
+        IspFilterReport.analyze(_nodes, probeOk);
+    if (report.filteringDetected) {
+      recordSecurityEvent('isp-filter', report.recommendation);
+      _log.add(report.recommendation, level: 'warning');
+    }
+    return report;
+  }
+
+  LeakReport evaluateLeaks({
+    required Set<String> observedDnsServers,
+    String? observedIpv6,
+    Set<String> webrtcPublicIps = const <String>{},
+  }) {
+    final LeakReport report = LeakReport.evaluate(
+      observedDnsServers: observedDnsServers,
+      expectedDnsServers: <String>{
+        NetworkDns.normalizeRemote(_settings.remoteDns),
+      },
+      observedIpv6: observedIpv6,
+      ipv6ShouldBeBlocked: _settings.blockIpv6 || _settings.leakProtection,
+      webrtcLocalIps: const <String>{},
+      webrtcPublicIps: webrtcPublicIps,
+      tunnelExitIp: _exitIp,
+    );
+    recordSecurityEvent(
+      'leak-check',
+      report.clean ? 'بررسی نشت پاک بود.' : report.detailsFa.join(' '),
+    );
+    return report;
+  }
+
+  String weeklySecurityReport() =>
+      SecurityReports.weeklyReportFa(_securityEvents, now: DateTime.now());
+
+  String transparencyReport() =>
+      SecurityReports.transparencyReportFa(_securityEvents);
+
+  bool get weeklyReportDue {
+    DateTime? last;
+    for (final SecurityEvent event in _securityEvents) {
+      if (event.kind == 'weekly-report') {
+        last = event.at;
+      }
+    }
+    return SecurityReports.weeklyDue(last, DateTime.now());
+  }
+
+  Future<bool> _applyKillSwitch() async {
+    if (!_settings.killSwitch || !Platform.isWindows) {
+      return true;
+    }
+    final List<String> programs = <String>[Platform.resolvedExecutable];
+    for (final String binary in <String>[
+      UmbrellaCore.engineBinary,
+      umbrellaCliBinary,
+    ]) {
+      final String? exe = await _provisioner.locateBinary(binary);
+      if (exe != null && exe.isNotEmpty && !programs.contains(exe)) {
+        programs.add(exe);
+      }
+    }
+    final bool ok = await _native.killSwitchEnable(programs);
+    recordSecurityEvent(
+      'kill-switch',
+      ok
+          ? 'کلید قطع اضطراری فعال شد.'
+          : 'فعال سازی کلید قطع اضطراری ناموفق بود؛ دسترسی مدیر لازم است.',
+    );
+    if (!ok) {
+      _log.add(
+        'کلید قطع اضطراری فعال نشد؛ برنامه را با دسترسی مدیر اجرا کنید.',
+        level: 'warning',
+      );
+    }
+    return ok;
+  }
+
+  Future<void> _releaseKillSwitch() async {
+    if (!Platform.isWindows) {
+      return;
+    }
+    if (await _native.killSwitchActive()) {
+      await _native.killSwitchDisable();
+      recordSecurityEvent('kill-switch', 'کلید قطع اضطراری غیر فعال شد.');
+    }
   }
 
   void _stopLiveMeasurement() {
@@ -4302,17 +4985,17 @@ class VpnController extends ChangeNotifier {
       if (samples.isNotEmpty) {
         String foregroundProcess = '';
         if (_native.available) {
-          foregroundProcess = await _native
-              .foregroundProcess()
-              .timeout(
-                const Duration(milliseconds: 450),
-                onTimeout: () => '',
-              );
+          foregroundProcess = await _native.foregroundProcess().timeout(
+            const Duration(milliseconds: 450),
+            onTimeout: () => '',
+          );
         }
         final List<CoreActivitySample> foregroundSamples = samples
-            .where((CoreActivitySample sample) =>
-                foregroundProcess.isNotEmpty &&
-                ClashApi.sameProcess(sample.process, foregroundProcess))
+            .where(
+              (CoreActivitySample sample) =>
+                  foregroundProcess.isNotEmpty &&
+                  ClashApi.sameProcess(sample.process, foregroundProcess),
+            )
             .toList(growable: false);
         if (!force && _native.available && foregroundSamples.isNotEmpty) {
           final DateTime labelResolutionTime = DateTime.now();
@@ -4321,7 +5004,8 @@ class VpnController extends ChangeNotifier {
               .where((String p) {
                 final String lower = p.toLowerCase();
                 final DateTime? retry =
-                    _processLabelRetryAfter[p] ?? _processLabelRetryAfter[lower];
+                    _processLabelRetryAfter[p] ??
+                    _processLabelRetryAfter[lower];
                 return p.isNotEmpty &&
                     !_resolvedProcessLabels.containsKey(p) &&
                     !_resolvedProcessLabels.containsKey(lower) &&
@@ -4354,8 +5038,9 @@ class VpnController extends ChangeNotifier {
                 _processLabelRetryAfter.remove(p);
                 _processLabelRetryAfter.remove(p.toLowerCase());
               } else {
-                final DateTime retryAt =
-                    labelResolutionTime.add(const Duration(minutes: 5));
+                final DateTime retryAt = labelResolutionTime.add(
+                  const Duration(minutes: 5),
+                );
                 _processLabelRetryAfter[p] = retryAt;
                 _processLabelRetryAfter[p.toLowerCase()] = retryAt;
               }
@@ -4404,9 +5089,10 @@ class VpnController extends ChangeNotifier {
       }
       final Duration now = _statsClock.elapsed;
       final Duration elapsed = _lastStatsSample == null
-          ? Duration.zero : now - _lastStatsSample!;
-      final bool hadPrevious = raw.available &&
-          _stats.available && _stats.adapter == raw.adapter;
+          ? Duration.zero
+          : now - _lastStatsSample!;
+      final bool hadPrevious =
+          raw.available && _stats.available && _stats.adapter == raw.adapter;
       _lastStatsSample = raw.available ? now : null;
       final int downDelta = hadPrevious ? raw.rx - _stats.rx : 0;
       final int upDelta = hadPrevious ? raw.tx - _stats.tx : 0;
@@ -4443,7 +5129,11 @@ class VpnController extends ChangeNotifier {
   Future<void> _tickHealth() async {
     if (_healthInFlight || _status != VpnStatus.connected) return;
     _healthInFlight = true;
-    try { await _tickHealthInner(); } finally { _healthInFlight = false; }
+    try {
+      await _tickHealthInner();
+    } finally {
+      _healthInFlight = false;
+    }
   }
 
   Future<void> _tickHealthInner() async {
@@ -4455,20 +5145,24 @@ class VpnController extends ChangeNotifier {
     if (node == null) {
       return;
     }
-    final bool alive = _coreProcesses.isNotEmpty ||
+    final bool alive =
+        _coreProcesses.isNotEmpty ||
         (_runningBinaries.isEmpty
             ? true
             : await _native.isRunning(_runningBinaries.first));
     if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
     if (!alive) {
       final ({bool online, String adapter, String ip, String fingerprint})?
-          netState = await _native.networkState();
+      netState = await _native.networkState();
       if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
       if (netState != null && !netState.online) {
         await _enterWaitingForNetwork();
         return;
       }
-      _log.add('هسته اتصال متوقف شد؛ تلاش برای بازیابی فوری...', level: 'warning');
+      _log.add(
+        'هسته اتصال متوقف شد؛ تلاش برای بازیابی فوری...',
+        level: 'warning',
+      );
       if (!_singleNodeSession) {
         _balancer.markFailed(node.id);
       }
@@ -4489,7 +5183,9 @@ class VpnController extends ChangeNotifier {
       flows = await _tunnelFlowsNow();
       if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
       if (flows) {
-        _log.add('سرور فعال کند شد؛ هسته بدون قطع اتصال به مسیر سالم بعدی جابه جا شد.');
+        _log.add(
+          'سرور فعال کند شد؛ هسته بدون قطع اتصال به مسیر سالم بعدی جابه جا شد.',
+        );
         unawaited(_refreshLivePing());
       }
     }
@@ -4512,7 +5208,7 @@ class VpnController extends ChangeNotifier {
     }
 
     final ({bool online, String adapter, String ip, String fingerprint})?
-        netState = await _native.networkState();
+    netState = await _native.networkState();
     if (epoch != _connectionEpoch || _status != VpnStatus.connected) return;
     if (netState != null && !netState.online) {
       await _enterWaitingForNetwork();
@@ -4564,7 +5260,7 @@ class VpnController extends ChangeNotifier {
     _networkProbeInFlight = true;
     try {
       final ({bool online, String adapter, String ip, String fingerprint})?
-          state = await _native.networkState();
+      state = await _native.networkState();
       if (state == null || _disposed || _shuttingDown) return;
       _onNetworkStateChanged(state.online, state.fingerprint);
     } finally {
@@ -4582,7 +5278,8 @@ class VpnController extends ChangeNotifier {
       return;
     }
     final bool wasOffline = !_lastNetworkOnline;
-    final bool interfaceChanged = _lastNetworkFingerprint.isNotEmpty &&
+    final bool interfaceChanged =
+        _lastNetworkFingerprint.isNotEmpty &&
         fingerprint.isNotEmpty &&
         fingerprint != _lastNetworkFingerprint;
     _lastNetworkOnline = true;
@@ -4685,17 +5382,19 @@ class VpnController extends ChangeNotifier {
     await _stopCores();
     await _disableProxy();
     final ({bool online, String adapter, String ip, String fingerprint})?
-        netState = await _native.networkState();
+    netState = await _native.networkState();
     if (netState != null && !netState.online) {
       await _enterWaitingForNetwork();
       return;
     }
-    final int backoffMs =
-        (1000 * _reconnectAttempts.clamp(1, 5)).clamp(1000, 10000);
+    final int backoffMs = (1000 * _reconnectAttempts.clamp(1, 5)).clamp(
+      1000,
+      10000,
+    );
     await Future<void>.delayed(Duration(milliseconds: backoffMs));
     if (_disposed || _shuttingDown || generation != _cancelGeneration) return;
     final ({bool online, String adapter, String ip, String fingerprint})?
-        postWaitNet = await _native.networkState();
+    postWaitNet = await _native.networkState();
     if (_disposed || _shuttingDown || generation != _cancelGeneration) return;
     if (postWaitNet != null && !postWaitNet.online) {
       await _enterWaitingForNetwork();
@@ -4709,7 +5408,7 @@ class VpnController extends ChangeNotifier {
     );
     if (!outcome.ok && !outcome.cancelled && !_waitingForNetwork) {
       final ({bool online, String adapter, String ip, String fingerprint})?
-          afterNet = await _native.networkState();
+      afterNet = await _native.networkState();
       if (afterNet != null && !afterNet.online) {
         await _enterWaitingForNetwork();
         return;
@@ -4743,7 +5442,11 @@ class VpnController extends ChangeNotifier {
     await _disableProxy();
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (_disposed || generation != _cancelGeneration) {
-      return const ConnectOutcome(ok: false, cancelled: true, message: 'اتصال لغو شد.');
+      return const ConnectOutcome(
+        ok: false,
+        cancelled: true,
+        message: 'اتصال لغو شد.',
+      );
     }
     _status = VpnStatus.disconnected;
     final ConnectOutcome outcome = await connect(requested: node);
@@ -4797,8 +5500,9 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<LocalCaManager> _ensureCaInitialized() async {
-    final LocalCaManager manager =
-        _httpsCaManager ??= LocalCaManager(storageDir: _httpsCaStorageDir);
+    final LocalCaManager manager = _httpsCaManager ??= LocalCaManager(
+      storageDir: _httpsCaStorageDir,
+    );
     await manager.ensureInitialized();
     return manager;
   }
@@ -4825,13 +5529,14 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<({bool ok, bool needsManualConfirm, String message})> installHttpsCa() async {
+  Future<({bool ok, bool needsManualConfirm, String message})>
+  installHttpsCa() async {
     final LocalCaManager ca = await _ensureCaInitialized();
     final ({bool ok, bool needsManualConfirm, String message}) res =
         await _native.installHttpsCa(
-      certPath: ca.certPath,
-      certPem: ca.caCertPem,
-    );
+          certPath: ca.certPath,
+          certPem: ca.caCertPem,
+        );
     await refreshHttpsCaStatus();
     if (_httpsCaTrusted && _settings.httpsAdFilter && _status.active) {
       scheduleLiveReload();
@@ -4841,9 +5546,7 @@ class VpnController extends ChangeNotifier {
 
   Future<({bool ok, String message})> removeHttpsCa() async {
     final LocalCaManager ca = await _ensureCaInitialized();
-    final bool removed = await _native.removeHttpsCa(
-      sha1Hex: ca.caSha1Hex,
-    );
+    final bool removed = await _native.removeHttpsCa(sha1Hex: ca.caSha1Hex);
     await refreshHttpsCaStatus();
     if (!_httpsCaTrusted && _settings.httpsAdFilter && _status.active) {
       scheduleLiveReload();
@@ -4868,8 +5571,10 @@ class VpnController extends ChangeNotifier {
   }
 
   static Future<int> _reserveFreeLoopbackPort() async {
-    final ServerSocket sock =
-        await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final ServerSocket sock = await ServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
     final int port = sock.port;
     await sock.close();
     return port;
@@ -4889,9 +5594,10 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<({int? filterPort, int? egressPort, String secret, bool broadMode})>
-      _prepareHttpsFilterForSession() async {
+  _prepareHttpsFilterForSession() async {
     final bool broad = _settings.httpsAdFilterMode == 'broad';
-    final bool adsFilteringEnabled = _contentFilter.hasActiveRules &&
+    final bool adsFilteringEnabled =
+        _contentFilter.hasActiveRules &&
         _contentFilter.activeBotCategories.contains('ads');
     if (!adsFilteringEnabled ||
         !_settings.httpsAdFilter ||
@@ -5066,7 +5772,8 @@ class VpnController extends ChangeNotifier {
     if (existing != null && existing.isRunning) {
       return existing;
     }
-    final ContentBlockServer server = existing ??
+    final ContentBlockServer server =
+        existing ??
         ContentBlockServer(
           filterProvider: () => _contentFilter,
           onIntercepted: _handleInterceptedBlockEvent,
@@ -5087,8 +5794,10 @@ class VpnController extends ChangeNotifier {
     if (server == null || !server.isRunning) {
       return false;
     }
-    final String firstCategory = _contentFilter.activeBotCategories
-        .firstWhere((String c) => c != 'ads', orElse: () => 'content_control');
+    final String firstCategory = _contentFilter.activeBotCategories.firstWhere(
+      (String c) => c != 'ads',
+      orElse: () => 'content_control',
+    );
     final Uri uri = server.buildBlockedPageUri(
       sampleDomain,
       categoryHint: firstCategory,
@@ -5119,10 +5828,7 @@ class VpnController extends ChangeNotifier {
     }
 
     unawaited(
-      _openBlockedBrowserPage(
-        details.domain,
-        categoryHint: details.category,
-      ),
+      _openBlockedBrowserPage(details.domain, categoryHint: details.category),
     );
   }
 
@@ -5141,7 +5847,8 @@ class VpnController extends ChangeNotifier {
     }
     final DateTime now = DateTime.now();
     final DateTime? lastForHost = _recentBlockLaunches[rootKey];
-    if (lastForHost != null && now.difference(lastForHost) < _blockHostCooldown) {
+    if (lastForHost != null &&
+        now.difference(lastForHost) < _blockHostCooldown) {
       return;
     }
     if (_lastAnyBlockLaunch != null &&
@@ -5200,7 +5907,10 @@ class VpnController extends ChangeNotifier {
       }
     }
     try {
-      return await SafeUrlLauncher.open(uri, mode: LaunchMode.externalApplication);
+      return await SafeUrlLauncher.open(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
     } catch (_) {
       return false;
     }
@@ -5247,8 +5957,7 @@ class VpnController extends ChangeNotifier {
 
   void _processCoreLogEntry(CoreLogEntry entry) {
     if (entry.host.isNotEmpty && entry.connectionTag.isNotEmpty) {
-      _recentLogConnHosts[entry.connectionTag] =
-          '${entry.host}|${entry.port}';
+      _recentLogConnHosts[entry.connectionTag] = '${entry.host}|${entry.port}';
       if (_recentLogConnHosts.length > 128) {
         _recentLogConnHosts.remove(_recentLogConnHosts.keys.first);
       }
@@ -5272,7 +5981,9 @@ class VpnController extends ChangeNotifier {
     if (malicious != null) {
       _notifyBlockedMaliciousHost(host, 'malicious_link');
       if (entry.isBlockedEvent && port != 80 && !_isDirect403Recent(host)) {
-        unawaited(_openBlockedBrowserPage(host, categoryHint: 'malicious_link'));
+        unawaited(
+          _openBlockedBrowserPage(host, categoryHint: 'malicious_link'),
+        );
       }
       return;
     }
@@ -5280,7 +5991,7 @@ class VpnController extends ChangeNotifier {
     if (!entry.isBlockedEvent) return;
     final String? matchedCategory =
         UmbrellaCore.matchesContentFilterCategory(_contentFilter, host) ??
-            (entry.matchedRuleHint.isNotEmpty ? entry.matchedRuleHint : null);
+        (entry.matchedRuleHint.isNotEmpty ? entry.matchedRuleHint : null);
     if (matchedCategory == 'ads') return;
     if (matchedCategory == null && !_contentFilter.hasActiveRules) return;
 
@@ -5320,7 +6031,10 @@ class VpnController extends ChangeNotifier {
     _cancelGeneration++;
     _filterReloadTimer?.cancel();
     _autoConnectRetryTimer?.cancel();
-    if (_connectInFlight || _waitingForNetwork) { await cancel(); return; }
+    if (_connectInFlight || _waitingForNetwork) {
+      await cancel();
+      return;
+    }
     if (_status == VpnStatus.disconnected && !_hasTrackedCoreProcesses) {
       return;
     }
@@ -5345,6 +6059,9 @@ class VpnController extends ChangeNotifier {
     _exitIp = '';
     _sameIpWarnedEpoch = -1;
     _setStatus(VpnStatus.disconnected, 'اتصال قطع شد.');
+    _dualPlan = null;
+    recordSecurityEvent('disconnect', 'اتصال قطع شد.');
+    await _releaseKillSwitch();
     if (!silent) {
       unawaited(refreshIp());
     }
@@ -5389,18 +6106,18 @@ class VpnController extends ChangeNotifier {
 
     try {
       await _tray.destroy().timeout(
-            const Duration(milliseconds: 250),
-            onTimeout: () {},
-          );
+        const Duration(milliseconds: 250),
+        onTimeout: () {},
+      );
     } catch (_) {}
 
     if (_measuring || _corePing.busy) {
       _measuring = false;
       try {
         await _corePing.stopAll().timeout(
-              const Duration(milliseconds: 300),
-              onTimeout: () {},
-            );
+          const Duration(milliseconds: 300),
+          onTimeout: () {},
+        );
       } catch (_) {}
     }
     for (final Process process in List<Process>.of(_prewarmProcesses)) {
@@ -5431,10 +6148,9 @@ class VpnController extends ChangeNotifier {
 
     for (final int pid in extraPids) {
       try {
-        await _native.killPid(pid).timeout(
-              const Duration(milliseconds: 150),
-              onTimeout: () => false,
-            );
+        await _native
+            .killPid(pid)
+            .timeout(const Duration(milliseconds: 150), onTimeout: () => false);
       } catch (_) {}
     }
 
@@ -5452,16 +6168,16 @@ class VpnController extends ChangeNotifier {
     _proxyPort = 0;
     try {
       await _native.shutdownCores().timeout(
-            const Duration(milliseconds: 900),
-            onTimeout: () => 0,
-          );
+        const Duration(milliseconds: 900),
+        onTimeout: () => 0,
+      );
     } catch (_) {}
     if (hadProxy) {
       try {
         await _native.disableSystemProxy().timeout(
-              const Duration(milliseconds: 500),
-              onTimeout: () => false,
-            );
+          const Duration(milliseconds: 500),
+          onTimeout: () => false,
+        );
       } catch (_) {}
     }
   }
@@ -5473,7 +6189,11 @@ class VpnController extends ChangeNotifier {
     if (pending != null) return pending;
     final Future<void> stopping = _stopCoresOwned();
     _stopInFlight = stopping;
-    try { await stopping; } finally { _stopInFlight = null; }
+    try {
+      await stopping;
+    } finally {
+      _stopInFlight = null;
+    }
   }
 
   Future<void> _stopCoresOwned() async {
@@ -5523,8 +6243,7 @@ class VpnController extends ChangeNotifier {
           const Duration(milliseconds: 400),
           onTimeout: () => -1,
         );
-      } on Exception {
-      }
+      } on Exception {}
     }
     _coreProcesses.clear();
     for (final int pid in List<int>.of(_runningPids)) {
@@ -5543,16 +6262,17 @@ class VpnController extends ChangeNotifier {
       if (held.isEmpty) {
         return;
       }
-      final List<PortHolder> holders =
-          await UmbrellaCore.holders(held, native: _native);
+      final List<PortHolder> holders = await UmbrellaCore.holders(
+        held,
+        native: _native,
+      );
       for (final PortHolder holder in holders) {
         if (holder.isOurs && !_runningPids.contains(holder.pid)) {
           await _native.killPid(holder.pid);
           _orphansKilled++;
         }
       }
-    } on Object {
-    }
+    } on Object {}
   }
 
   Future<void> _stopCliCore() async {
@@ -5574,8 +6294,7 @@ class VpnController extends ChangeNotifier {
       if (await pid.exists()) {
         await pid.delete();
       }
-    } on FileSystemException {
-    }
+    } on FileSystemException {}
   }
 
   DateTime? _lastConnectDiagnosticAt;
@@ -5677,7 +6396,11 @@ class VpnController extends ChangeNotifier {
 
   VpnNode? get recommended {
     _restoreBalancerCursor();
-    return _balancer.preview(_nodes, _settings.selectionMode, _device.machineId);
+    return _balancer.preview(
+      _nodes,
+      _settings.selectionMode,
+      _device.machineId,
+    );
   }
 
   void _setStatus(VpnStatus status, String message) {

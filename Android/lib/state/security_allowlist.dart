@@ -78,12 +78,27 @@ class SecurityAllowlist extends ChangeNotifier {
   }
 
   static String? hashFileSync(String path) {
+    RandomAccessFile? raf;
     try {
       final File file = File(path);
       if (!file.existsSync()) return null;
-      return sha256.convert(file.readAsBytesSync()).toString();
+      raf = file.openSync();
+      final _DigestSink sink = _DigestSink();
+      final ByteConversionSink input = sha256.startChunkedConversion(sink);
+      final List<int> buffer = List<int>.filled(64 * 1024, 0);
+      while (true) {
+        final int read = raf.readIntoSync(buffer);
+        if (read <= 0) break;
+        input.add(buffer.sublist(0, read));
+      }
+      input.close();
+      return sink.digest?.toString();
     } catch (_) {
       return null;
+    } finally {
+      try {
+        raf?.closeSync();
+      } catch (_) {}
     }
   }
 
@@ -199,4 +214,14 @@ class SecurityAllowlist extends ChangeNotifier {
       );
     } catch (_) {}
   }
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? digest;
+
+  @override
+  void add(Digest data) => digest = data;
+
+  @override
+  void close() {}
 }

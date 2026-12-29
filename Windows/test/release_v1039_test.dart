@@ -555,7 +555,7 @@ void main() {
             await noDigestCatalog.fetchCatalog();
         expect(catalog.available, isNull);
         expect(catalog.releases, hasLength(1));
-        expect(catalogRequests, hasLength(2)); // metadata and SHA256SUMS only
+        expect(catalogRequests, hasLength(1)); // metadata only; no digest, no SHA256SUMS fetch
 
         final UpdateService okService = UpdateService(
           client: _StreamingMockClient((_) async {
@@ -1127,6 +1127,7 @@ void main() {
         ...ChainSettings.noiseModes.values,
       ];
       for (final String label in allLabels) {
+        if (label.contains('://')) continue; // DNS endpoint values, not UI labels
         expect(
           forbidden.hasMatch(label),
           isFalse,

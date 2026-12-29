@@ -262,18 +262,21 @@ class TitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
-                        child: Text(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
                           Fa.num(compactHeader
                               ? AppConfig.shortName
                               : AppConfig.appName),
                           maxLines: 1,
                           softWrap: false,
-                          overflow: TextOverflow.ellipsis,
                           style:
                               Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     color: colors.textPrimary,
                                   ),
+                          ),
                         ),
                       ),
                     ],
@@ -322,7 +325,10 @@ class TitleBar extends StatelessWidget {
                                 ),
                                 const SizedBox(width: AppMetrics.space2),
                                 Flexible(
-                                  child: Text(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
                                     Fa.num(current == VpnStatus.connected
                                         ? (compactHeader
                                             ? 'متصل'
@@ -332,7 +338,6 @@ class TitleBar extends StatelessWidget {
                                         : current.label),
                                     maxLines: 1,
                                     softWrap: false,
-                                    overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelMedium
@@ -340,6 +345,7 @@ class TitleBar extends StatelessWidget {
                                           fontWeight: FontWeight.w800,
                                           color: tone,
                                         ),
+                                    ),
                                   ),
                                 ),
                               ],

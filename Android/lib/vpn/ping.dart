@@ -37,7 +37,8 @@ class PingService {
     if (!plausible(node.pingMs)) return null;
     final DateTime? at = node.checkedAt;
     if (at == null) return null;
-    if ((now ?? DateTime.now()).difference(at) > ttl) return null;
+    final Duration age = (now ?? DateTime.now()).difference(at);
+    if (age.isNegative || age > ttl) return null;
     return node.pingMs;
   }
 
@@ -48,6 +49,7 @@ class PingService {
       List<int>.unmodifiable(_historyFor(kind)[nodeId] ?? const <int>[]);
 
   Future<VpnNode> measure(VpnNode node, {int attempts = 3}) async {
+    if (attempts < 1) attempts = 1;
     final List<int> samples = <int>[];
 
     for (int attempt = 0; attempt < attempts; attempt++) {
@@ -155,8 +157,10 @@ class PingService {
       }
     }
 
+    final int workerCount =
+        math.min(math.max(concurrency, 1), nodes.length);
     final List<Future<void>> workers = <Future<void>>[
-      for (int i = 0; i < math.min(concurrency, nodes.length); i++) worker(),
+      for (int i = 0; i < workerCount; i++) worker(),
     ];
     await Future.wait(workers);
     return result;

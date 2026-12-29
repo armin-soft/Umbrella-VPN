@@ -2311,14 +2311,10 @@ void main() {
       final String connectDart = File(
         '$root/lib/ui/pages/connect_page.dart',
       ).readAsStringSync();
-      final String emergencyDart = File(
-        '$root/lib/ui/widgets/emergency_list.dart',
-      ).readAsStringSync();
       expect(connectDart, isNot(contains('اشخاص ثالث')));
       expect(connectDart, isNot(contains('سلب مسئولیت')));
       expect(connectDart, isNot(contains('denseChips')));
       expect(connectDart, isNot(contains('MaterialTapTargetSize.shrinkWrap')));
-      expect(emergencyDart, isNot(contains('اشخاص ثالث')));
 
       for (final Directory dir in <Directory>[
         Directory('$root/lib/ui'),

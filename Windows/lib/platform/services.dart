@@ -416,19 +416,17 @@ class TrayService {
     final String cleanTitle = AppNotification.summarizeTitle(title, body);
     final String cleanBody =
         AppNotification.summarizeBody(body, title: title, maxChars: 105);
-    await _native.trayBalloon(
+    return _native.trayBalloon(
       title: cleanTitle,
       body: cleanBody,
       warning: warning,
     );
-    return true;
   }
 
   Future<void> promoBalloon({
     required String title,
     required String body,
     String actionUrl = '',
-    Uint8List? imageBytes,
   }) async {
     if (!_initialized) {
       return;
@@ -879,11 +877,18 @@ class UpdateService {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
       if (url.isEmpty) continue;
+      final bool wrongArch = name.contains('arm64') ||
+          name.contains('-x86') ||
+          name.contains('_x86') ||
+          name.contains('win32');
+      if (wrongArch) continue;
       if (name.endsWith('.exe') &&
-          (name.contains('setup') || name.contains('umbrella'))) {
+          name.contains('umbrella') &&
+          name.contains('setup')) {
         return asset;
       }
       if (fallbackExe == null &&
+          name.contains('umbrella') &&
           (name.endsWith('.exe') || name.endsWith('.msi'))) {
         fallbackExe = asset;
       }
@@ -929,7 +934,7 @@ class UpdateService {
 
   static String _installerUrl(String tag, String version) =>
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
-      '$tag/UmbrellaVPN-Setup-$version-x64.exe';
+      '${Uri.encodeComponent(tag)}/UmbrellaVPN-Setup-$version-x64.exe';
 
   Future<String> _shaForRelease({
     required String tag,
@@ -938,7 +943,7 @@ class UpdateService {
   }) async {
     final List<String> candidates = <String>[
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
-          '$tag/SHA256SUMS.txt',
+          '${Uri.encodeComponent(tag)}/SHA256SUMS.txt',
     ];
     for (final String url in candidates) {
       try {
@@ -962,15 +967,19 @@ class UpdateService {
 
   static String parseSha256Sums(String body, {String assetName = ''}) {
     final String wanted = assetName.trim().toLowerCase();
-    String firstHash = '';
+    String unnamedHash = '';
+    int hashLines = 0;
     for (final String rawLine in body.split(RegExp(r'\r?\n'))) {
       final RegExpMatch? match = RegExp(
         r'^\s*([0-9a-fA-F]{64})(?:\s+[* ]?(.+))?$',
       ).firstMatch(rawLine.trim());
       if (match == null) continue;
+      hashLines++;
       final String hash = match.group(1)!.toLowerCase();
       final String file = (match.group(2) ?? '').trim().toLowerCase();
-      firstHash = firstHash.isEmpty ? hash : firstHash;
+      if (file.isEmpty) {
+        unnamedHash = hash;
+      }
       if (wanted.isNotEmpty && file.endsWith(wanted)) {
         return hash;
       }
@@ -978,7 +987,7 @@ class UpdateService {
         return hash;
       }
     }
-    return firstHash;
+    return hashLines == 1 ? unnamedHash : '';
   }
 
   UpdateInfo? _accept(Map<String, dynamic> json) {
@@ -1124,6 +1133,15 @@ class UpdateService {
         activeSink.add(chunk);
         hashSink.add(chunk);
         received += chunk.length;
+        if (info.sizeBytes > 0 && received > info.sizeBytes) {
+          await activeSink.close();
+          sink = null;
+          hashSink.close();
+          if (await partFile.exists()) {
+            await partFile.delete();
+          }
+          return null;
+        }
         onProgress(
           total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0,
           received,

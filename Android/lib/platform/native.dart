@@ -690,6 +690,19 @@ class NativeBridge {
     );
   }
 
+  static Future<void> syncSecurityAllowlist(
+    NativeBridge bridge,
+    String entriesJson,
+  ) async {
+    if (bridge.runtimeType != NativeBridge || !bridge.available) {
+      return;
+    }
+    await bridge._invoke<bool>(
+      'syncSecurityAllowlist',
+      <String, dynamic>{'entriesJson': entriesJson},
+    );
+  }
+
   static Future<List<Map<String, dynamic>>>
       consumePendingBackgroundSecurityEvents(NativeBridge bridge) async {
     if (bridge.runtimeType != NativeBridge || !bridge.available) {
@@ -889,4 +902,66 @@ class NativeBridge {
     final bool? ok = await _invoke<bool>('openCertificateSettings');
     return ok ?? false;
   }
+
+
+  Future<String?> vaultEncrypt(String plaintext) =>
+      _invoke<String>('vaultEncrypt', <String, dynamic>{'value': plaintext});
+
+  Future<String?> vaultDecrypt(String ciphertext) =>
+      _invoke<String>('vaultDecrypt', <String, dynamic>{'value': ciphertext});
+
+  Future<bool> vaultAvailable() async =>
+      await _invoke<bool>('vaultAvailable') ?? false;
+
+  Future<String> biometricStatus() async =>
+      await _invoke<String>('biometricStatus') ?? 'unavailable';
+
+  Future<bool> authenticateBiometric({
+    String title = 'قفل آمبرلا',
+    String subtitle = 'برای باز کردن برنامه احراز هویت کنید',
+  }) async {
+    final bool? ok = await _invoke<bool>(
+      'authenticateBiometric',
+      <String, dynamic>{'title': title, 'subtitle': subtitle},
+    );
+    return ok ?? false;
+  }
+
+  Future<Map<String, dynamic>?> wifiSnapshot() async {
+    final Map<Object?, Object?>? raw =
+        await _invoke<Map<Object?, Object?>>('wifiSnapshot');
+    return raw == null ? null : JsonX.asMap(raw);
+  }
+
+  Future<Map<String, int>> usageMinutesToday() async {
+    final Map<Object?, Object?>? raw =
+        await _invoke<Map<Object?, Object?>>('usageMinutesToday');
+    if (raw == null) return const <String, int>{};
+    return <String, int>{
+      for (final MapEntry<Object?, Object?> e in raw.entries)
+        '${e.key}': (e.value as num?)?.toInt() ?? 0,
+    };
+  }
+
+  Future<bool> hasUsageAccess() async =>
+      await _invoke<bool>('hasUsageAccess') ?? false;
+
+  Future<bool> isAlwaysOnVpn() async =>
+      await _invoke<bool>('isAlwaysOnVpn') ?? false;
+
+  Future<bool> setKillSwitchIntent(bool enabled) async =>
+      await _invoke<bool>(
+          'setKillSwitchIntent', <String, dynamic>{'enabled': enabled}) ??
+      false;
+
+  Future<bool> updateConnectWidget({required bool connected}) async =>
+      await _invoke<bool>('updateConnectWidget',
+              <String, dynamic>{'connected': connected}) ??
+      false;
+
+  Future<bool> publishQuickShortcuts() async =>
+      await _invoke<bool>('publishQuickShortcuts') ?? false;
+
+  Future<String?> recognizeSpeech() =>
+      _invoke<String>('recognizeSpeech');
 }

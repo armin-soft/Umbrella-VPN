@@ -103,7 +103,20 @@ class CoreProvisioner {
             final Uint8List? bytes = _bundledDataCache[name];
             if (bytes != null) {
               try {
-                if (!await out.exists() || await out.length() != bytes.length) {
+                bool upToDate = false;
+                if (await out.exists() && await out.length() == bytes.length) {
+                  final Uint8List existing = await out.readAsBytes();
+                  upToDate = existing.length == bytes.length;
+                  if (upToDate) {
+                    for (int i = 0; i < bytes.length; i++) {
+                      if (existing[i] != bytes[i]) {
+                        upToDate = false;
+                        break;
+                      }
+                    }
+                  }
+                }
+                if (!upToDate) {
                   await out.writeAsBytes(bytes, flush: true);
                 }
                 if (dirPath == primaryDir || !resolved.containsKey(tag)) {

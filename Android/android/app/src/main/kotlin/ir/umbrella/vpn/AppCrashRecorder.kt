@@ -18,8 +18,9 @@ object AppCrashRecorder {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching {
                 crashDir.mkdirs()
-                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                val file = File(crashDir, "crash-$stamp.txt")
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
+                val unique = System.nanoTime().toString(36)
+                val file = File(crashDir, "crash-$stamp-$unique.txt")
                 file.writeText(
                     buildString {
                         appendLine("Umbrella Android Crash Report")
@@ -39,6 +40,9 @@ object AppCrashRecorder {
         if (!crashDir.isDirectory) return emptyList()
         val files = crashDir.listFiles()?.sortedBy { it.name } ?: return emptyList()
         val results = mutableListOf<String>()
+        for (file in files.dropLast(5)) {
+            runCatching { file.delete() }
+        }
         for (file in files.takeLast(5)) {
             runCatching { results.add(file.readText()) }
             runCatching { file.delete() }

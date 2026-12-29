@@ -269,7 +269,7 @@ check(str_contains($Body, 'Menu::adminHome()'), $Method . ': leaf keeps main men
 $UserMenus = [
 'serviceMenu' => ['منوی خدمات ربات', ['user_subscriptions_menu', 'user_account_menu', 'user_wallet_menu', 'user_stats_menu', 'app_download_menu', 'منوی پشتیبانی', 'تغییرات نسخه']],
 'subscriptionsMenu' => ['user_subscriptions_menu', ['اشتراک آماده', 'اشتراک دلخواه', 'اشتراک رایگان اول']],
-'walletMenu' => ['user_wallet_menu', ['شارژ اعتبار حساب کاربری', 'سابقه تراکنش']],
+'walletMenu' => ['user_wallet_menu', ['شارژ اعتبار حساب کاربری', 'user_commerce_menu', 'سابقه تراکنش']],
 'accountMenu' => ['user_account_menu', ['پروفایل کاربری']],
 'deviceMenu' => ['user_device_menu', ['app_filter', 'app_bypass', 'app_2fa', 'app_devices']],
 'statsMenu' => ['user_stats_menu', ['سابقه اشتراک', 'گزارش مصرف']],
@@ -277,7 +277,7 @@ $UserMenus = [
 ];
 $UserWidths = [
 'serviceMenu' => [1, 1, 1, 1, 1, 1, 1],
-'subscriptionsMenu' => [2, 1, 1], 'walletMenu' => [1, 1, 1],
+'subscriptionsMenu' => [2, 1, 1], 'walletMenu' => [1, 1, 1, 1],
 'accountMenu' => [1, 1], 'deviceMenu' => [1, 1, 1, 1, 1], 'statsMenu' => [2, 1], 'supportMenu' => [1, 1, 1],
 ];
 foreach ($UserMenus as $Method => [$Call, $Actions]) {

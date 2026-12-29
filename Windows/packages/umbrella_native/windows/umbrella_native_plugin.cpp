@@ -176,9 +176,6 @@ void UmbrellaNativePlugin::SetupChannels(flutter::BinaryMessenger* messenger) {
 
 UmbrellaNativePlugin::UmbrellaNativePlugin() {
   data_dir_ = DataDirectory();
-  std::wstring wide = ToWide(data_dir_);
-  CreateDirectoryW(wide.c_str(), nullptr);
-  CreateDirectoryW((wide + L"\\cores").c_str(), nullptr);
 }
 
 UmbrellaNativePlugin::~UmbrellaNativePlugin() {
@@ -223,8 +220,12 @@ std::string UmbrellaNativePlugin::DataDirectory() {
     return result;
   }
   char buffer[MAX_PATH] = {0};
-  GetEnvironmentVariableA("LOCALAPPDATA", buffer, MAX_PATH);
-  return std::string(buffer) + "\\Umbrella";
+  const DWORD length =
+      GetEnvironmentVariableA("LOCALAPPDATA", buffer, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) {
+    return std::string();
+  }
+  return std::string(buffer, length) + "\\Umbrella";
 }
 
 void UmbrellaNativePlugin::HandleMethodCall(
@@ -786,6 +787,59 @@ void UmbrellaNativePlugin::HandleMethodCall(
     RunOffUiThread(reply_guard_, std::move(result), [sha1_hex]() {
       return flutter::EncodableValue(
           SystemOps::Instance().RemoveHttpsCa(sha1_hex));
+    });
+    return;
+  }
+
+  if (method == "dpapiProtect") {
+    const std::string plain = StringOf(args, "plain");
+    RunOffUiThread(reply_guard_, std::move(result), [plain]() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().DpapiProtectBase64(plain));
+    });
+    return;
+  }
+  if (method == "dpapiUnprotect") {
+    const std::string cipher = StringOf(args, "cipher");
+    RunOffUiThread(reply_guard_, std::move(result), [cipher]() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().DpapiUnprotectBase64(cipher));
+    });
+    return;
+  }
+  if (method == "killSwitchEnable") {
+    std::vector<std::string> programs;
+    if (args != nullptr) {
+      auto it = args->find(flutter::EncodableValue("programs"));
+      if (it != args->end()) {
+        if (const auto* list =
+                std::get_if<flutter::EncodableList>(&it->second)) {
+          for (const auto& item : *list) {
+            if (const auto* text = std::get_if<std::string>(&item)) {
+              programs.push_back(*text);
+            }
+          }
+        }
+      }
+    }
+    RunOffUiThread(reply_guard_, std::move(result),
+                   [programs = std::move(programs)]() {
+                     return flutter::EncodableValue(
+                         SystemOps::Instance().KillSwitchEnable(programs));
+                   });
+    return;
+  }
+  if (method == "killSwitchDisable") {
+    RunOffUiThread(reply_guard_, std::move(result), []() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().KillSwitchDisable());
+    });
+    return;
+  }
+  if (method == "killSwitchActive") {
+    RunOffUiThread(reply_guard_, std::move(result), []() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().KillSwitchActive());
     });
     return;
   }

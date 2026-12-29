@@ -786,7 +786,10 @@ class AuthController extends ChangeNotifier {
       return;
     }
     final Uri? parsed = Uri.tryParse(cleaned);
-    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
+    if (parsed == null ||
+        !parsed.hasScheme ||
+        parsed.host.isEmpty ||
+        !GatewayClient.isSecureBaseUrl(cleaned)) {
       _error = 'نشانی درگاه معتبر نیست؛ نشانی کامل درگاه ربات را وارد کنید.';
       notifyListeners();
       return;

@@ -148,11 +148,43 @@ class NativeBridge {
   }
 
   Future<bool> _dartDisableSystemProxy() async {
+    final String? server = await _regQueryString('ProxyServer');
+    if (server == null || !isLoopbackProxyServer(server)) {
+      return true;
+    }
     final bool ok = await _reg(<String>[
       'add', _inetKey, '/v', 'ProxyEnable', '/t', 'REG_DWORD', '/d', '0', '/f',
     ]);
-    await _reg(<String>['delete', _inetKey, '/v', 'ProxyOverride', '/f']);
+    if (ok) {
+      await _reg(<String>['delete', _inetKey, '/v', 'ProxyOverride', '/f']);
+    }
     return ok;
+  }
+
+  static bool isLoopbackProxyServer(String server) {
+    final String lower = server.toLowerCase();
+    return lower.contains('127.0.0.1:') || lower.contains('localhost:') ||
+        lower.contains('[::1]:');
+  }
+
+  Future<String?> _regQueryString(String valueName) async {
+    try {
+      final ProcessResult result = await Process.run(
+        'reg',
+        <String>['query', _inetKey, '/v', valueName],
+        runInShell: false,
+      );
+      if (result.exitCode != 0) return null;
+      for (final String line in '${result.stdout}'.split(RegExp(r'\r?\n'))) {
+        final RegExpMatch? match = RegExp(
+          r'^\s*' + RegExp.escape(valueName) + r'\s+REG_(?:SZ|EXPAND_SZ)\s+(.*)$',
+        ).firstMatch(line);
+        if (match != null) return match.group(1)?.trim();
+      }
+      return null;
+    } on Object {
+      return null;
+    }
   }
 
   Future<List<String>> _taskList() async {
@@ -182,6 +214,9 @@ class NativeBridge {
   }
 
   Future<int> _dartKillByName(String name) async {
+    if (!isSafeImageName(name)) {
+      return 0;
+    }
     final String image = name.toLowerCase().endsWith('.exe')
         ? name.toLowerCase()
         : '${name.toLowerCase()}.exe';
@@ -242,10 +277,12 @@ class NativeBridge {
           ? ''
           : ' -ArgumentList ${psQuote(args.trim())}';
       final String script =
+          "\$ErrorActionPreference='Stop'; try { "
           'Start-Process -FilePath ${psQuote(exe)}'
           ' -WorkingDirectory ${psQuote(dir)}'
-          '$argClause -Verb RunAs';
-      await Process.start(
+          '$argClause -Verb RunAs'
+          ' } catch { exit 1 }';
+      final ProcessResult result = await Process.run(
         'powershell',
         <String>[
           '-NoProfile',
@@ -255,9 +292,9 @@ class NativeBridge {
           '-Command',
           script,
         ],
-        mode: ProcessStartMode.detached,
-      );
-      return true;
+        runInShell: false,
+      ).timeout(const Duration(seconds: 120));
+      return result.exitCode == 0;
     } on Object {
       return false;
     }
@@ -377,8 +414,30 @@ class NativeBridge {
     }
   }
 
+  static bool isSafePingHost(String host) {
+    final String clean = host.trim();
+    if (clean.isEmpty || clean.length > 253 || clean.startsWith('-')) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9._:\[\]-]+$').hasMatch(clean);
+  }
+
+  static bool isSafeImageName(String name) {
+    final String clean = name.trim();
+    if (clean.isEmpty || clean.length > 128) return false;
+    if (clean.contains('\\') || clean.contains('/') ||
+        clean.contains('*') || clean.contains('?') ||
+        clean.contains('"') || clean.startsWith('-')) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9][A-Za-z0-9 ._()-]*$').hasMatch(clean);
+  }
+
+  static bool isValidSha1Hex(String value) =>
+      RegExp(r'^[0-9a-fA-F]{40}$').hasMatch(value.trim());
+
   Future<int> ping(String host, {int timeoutMs = 1500}) =>
-      _dartPing(host, timeoutMs);
+      isSafePingHost(host) ? _dartPing(host.trim(), timeoutMs) : Future<int>.value(-1);
 
   Future<int> tcpPing(String host, int port, {int timeoutMs = 1500}) =>
       _dartTcpPing(host, port, timeoutMs);
@@ -518,12 +577,18 @@ class NativeBridge {
   }
 
   Future<int> killByName(String name) async {
+    if (!isSafeImageName(name)) {
+      return 0;
+    }
+    final String image = name.trim().toLowerCase().endsWith('.exe')
+        ? name.trim()
+        : '${name.trim()}.exe';
     final int? count =
-        await _invoke<int>('killByName', <String, dynamic>{'name': name});
+        await _invoke<int>('killByName', <String, dynamic>{'name': image});
     if (count != null) {
       return count;
     }
-    return _dartKillByName(name);
+    return _dartKillByName(image);
   }
 
   Future<List<int>> pidsHoldingPort(int port) async {
@@ -558,6 +623,9 @@ class NativeBridge {
           continue;
         }
         if (!cols[1].endsWith(':$port')) {
+          continue;
+        }
+        if (cols.length < 5 || cols[3].toUpperCase() != 'LISTENING') {
           continue;
         }
         final int? pid = int.tryParse(cols[4]);
@@ -685,8 +753,8 @@ class NativeBridge {
 
   Future<bool> disableSystemProxy() async {
     final bool? ok = await _invoke<bool>('disableSystemProxy');
-    if (ok == true) {
-      return true;
+    if (ok != null) {
+      return ok;
     }
     return _dartDisableSystemProxy();
   }
@@ -952,7 +1020,7 @@ class NativeBridge {
 
   Future<bool> isHttpsCaTrusted({required String sha1Hex}) async {
     final String clean = sha1Hex.trim().toLowerCase();
-    if (clean.length != 40) return false;
+    if (!isValidSha1Hex(clean)) return false;
     final bool? nativeRes = await _invoke<bool>(
       'isHttpsCaTrusted',
       <String, dynamic>{'sha1Hex': clean},
@@ -1027,7 +1095,7 @@ class NativeBridge {
 
   Future<bool> removeHttpsCa({required String sha1Hex}) async {
     final String clean = sha1Hex.trim().toLowerCase();
-    if (clean.length != 40) return false;
+    if (!isValidSha1Hex(clean)) return false;
     final bool? nativeRes = await _invoke<bool>(
       'removeHttpsCa',
       <String, dynamic>{'sha1Hex': clean},
@@ -1048,4 +1116,32 @@ class NativeBridge {
       return false;
     }
   }
+
+  Future<String?> dpapiProtect(String plain) async {
+    final String? out = await _invoke<String>(
+      'dpapiProtect',
+      <String, dynamic>{'plain': plain},
+    );
+    return out == null || out.isEmpty ? null : out;
+  }
+
+  Future<String?> dpapiUnprotect(String cipher) async {
+    final String? out = await _invoke<String>(
+      'dpapiUnprotect',
+      <String, dynamic>{'cipher': cipher},
+    );
+    return out == null || out.isEmpty ? null : out;
+  }
+
+  Future<bool> killSwitchEnable(List<String> allowedPrograms) async =>
+      await _invoke<bool>('killSwitchEnable', <String, dynamic>{
+        'programs': allowedPrograms,
+      }) ??
+      false;
+
+  Future<bool> killSwitchDisable() async =>
+      await _invoke<bool>('killSwitchDisable') ?? false;
+
+  Future<bool> killSwitchActive() async =>
+      await _invoke<bool>('killSwitchActive') ?? false;
 }

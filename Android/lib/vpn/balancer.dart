@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../features/benchmark.dart';
 import '../models/models.dart';
 
 class SelectionResult {
@@ -37,7 +38,8 @@ class NodeBalancer {
     if (!node.hasPing) return false;
     final DateTime? at = node.checkedAt;
     if (at == null) return false;
-    return _clock().difference(at) <= pingTtl;
+    final Duration age = _clock().difference(at);
+    return !age.isNegative && age <= pingTtl;
   }
   String _stickyNodeId = '';
   DateTime? _stickySince;
@@ -142,6 +144,36 @@ class NodeBalancer {
         );
       case SelectionMode.auto:
         final VpnNode? current = _byId(usable, preferredNodeId);
+        if (BenchmarkRegistry.instance.speedAwareEnabled) {
+          final VpnNode? fastest = pickByDownloadSpeed(
+            usable,
+            registry: BenchmarkRegistry.instance,
+            now: _clock(),
+            mode: BenchmarkRegistry.instance.mode,
+          );
+          if (fastest != null) {
+            final double? currentSpeed = current == null
+                ? null
+                : BenchmarkRegistry.instance
+                    .freshDownloadMbps(current.id, _clock());
+            final double? bestSpeed = BenchmarkRegistry.instance
+                .freshDownloadMbps(fastest.id, _clock());
+            if (current != null &&
+                currentSpeed != null &&
+                bestSpeed != null &&
+                currentSpeed >= bestSpeed * 0.85) {
+              return SelectionResult(
+                node: current,
+                reason: 'سرور فعلی از نظر سرعت دانلود واقعی نزدیک به بهترین است.',
+              );
+            }
+            return SelectionResult(
+              node: fastest,
+              reason:
+                  'سریع ترین سرور بر اساس سرعت دانلود واقعی انتخاب شد (${bestSpeed?.toStringAsFixed(1) ?? ''} مگابیت).',
+            );
+          }
+        }
         final VpnNode? best = _bestAuto(usable);
         if (best == null) {
           final VpnNode? fallbackPinned =
@@ -203,8 +235,26 @@ class NodeBalancer {
     return raw - bonus;
   }
 
-  static String stableIdentity(VpnNode node) =>
-      '${node.protocol.name}|${node.host.trim().toLowerCase()}|${node.port}';
+  static String stableIdentity(VpnNode node) {
+    final Map<String, dynamic> p = node.params;
+    String part(Object? value) =>
+        '${value ?? ''}'.trim().toLowerCase();
+    String transport = part(p['network'] ?? p['type']);
+    if (transport.isEmpty || transport == 'raw') transport = 'tcp';
+    if (transport == 'h2') transport = 'http';
+    if (transport == 'splithttp') transport = 'xhttp';
+    return <String>[
+      node.protocol.name,
+      node.host.trim().toLowerCase(),
+      '${node.port}',
+      transport,
+      part(p['security']),
+      part(p['mode']),
+      part(p['path'] ?? p['serviceName'] ?? p['service_name']),
+      part(p['sni'] ?? p['servername']),
+      part(p['version']),
+    ].join('|');
+  }
 
   VpnNode _consistentHash(List<VpnNode> nodes, String seed) {
     VpnNode? best;

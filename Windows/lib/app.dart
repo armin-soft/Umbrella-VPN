@@ -8,7 +8,9 @@ import 'core/theme.dart';
 import 'platform/services.dart';
 import 'state/auth_controller.dart';
 import 'state/settings_controller.dart';
+import 'models/models.dart';
 import 'state/toast_controller.dart';
+import 'vpn/connection_profiles.dart';
 import 'ui/pages/landing_page.dart';
 import 'ui/pages/login_page.dart';
 import 'ui/shell/app_shell.dart';
@@ -95,7 +97,7 @@ class RootGate extends StatelessWidget {
     if (!signedIn) {
       return const LoginPage();
     }
-    return AppShell(windowService: windowService);
+    return AppLockGate(child: AppShell(windowService: windowService));
   }
 }
 
@@ -109,4 +111,91 @@ class _UmbrellaScrollBehavior extends MaterialScrollBehavior {
         PointerDeviceKind.trackpad,
         PointerDeviceKind.stylus,
       };
+}
+
+class AppLockGate extends StatefulWidget {
+  const AppLockGate({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AppLockGate> createState() => _AppLockGateState();
+}
+
+class _AppLockGateState extends State<AppLockGate> {
+  DateTime? _unlockedAt;
+  final TextEditingController _pin = TextEditingController();
+  String _error = '';
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppSettings settings = context.select<SettingsController, AppSettings>(
+      (SettingsController s) => s.settings,
+    );
+    final bool locked = AppLock.shouldLock(
+      enabled: settings.appLockEnabled && settings.appLockHash.isNotEmpty,
+      lastUnlockedAt: _unlockedAt,
+      now: DateTime.now(),
+      timeout: Duration(minutes: settings.appLockTimeoutMinutes),
+    );
+    if (!locked) {
+      return widget.child;
+    }
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(Icons.lock_rounded, size: 48),
+                const SizedBox(height: 16),
+                const Text('برنامه قفل است؛ رمز را وارد کنید.'),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _pin,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'رمز برنامه',
+                    errorText: _error.isEmpty ? null : _error,
+                  ),
+                  onSubmitted: (_) => _tryUnlock(settings),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => _tryUnlock(settings),
+                  child: const Text('باز کردن قفل'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _tryUnlock(AppSettings settings) {
+    if (AppLock.verify(
+      _pin.text.trim(),
+      settings.appLockSalt,
+      settings.appLockHash,
+    )) {
+      setState(() {
+        _unlockedAt = DateTime.now();
+        _error = '';
+        _pin.clear();
+      });
+    } else {
+      setState(() => _error = 'رمز درست نیست.');
+    }
+  }
 }

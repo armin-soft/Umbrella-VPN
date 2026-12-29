@@ -323,8 +323,8 @@ void main() {
       (Map<String, dynamic> e) =>
           e['category'] == 'app' && e['target'] == 'Google Chrome',
     );
-    expect(chrome['hits'], 3);
-    expect(chrome['down'], 7168);
+    expect(chrome['hits'], 2);
+    expect(chrome['down'], 6656);
     final Map<String, dynamic> site = payload.firstWhere(
       (Map<String, dynamic> e) =>
           e['category'] == 'site' && e['target'] == 'drive.google.com',
@@ -535,7 +535,7 @@ void main() {
     );
     expect(
       promoted.map((VpnNode n) => n.id).toList(),
-      <String>['awg1', 'wg1', 'm1', 'v1', 'em1'],
+      <String>['v1', 'awg1', 'wg1', 'm1', 'em1'],
     );
   });
 

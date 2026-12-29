@@ -168,13 +168,16 @@ begin
   end;
 
   // ابتدا هسته ها و سرویس های جانبی را با درخت فرایند می بندیم.
+  // sing-box.exe عمداً در فهرست نیست: نام عمومی است و ممکن است مال
+  // برنامه دیگری باشد؛ فرایندهای داخل پوشه نصب پایین‌تر با مسیر بسته
+  // می شوند.
   // هرگز /T را برای UmbrellaVPN.exe به کار نبرید؛ چون اگر نصب کننده
   // از داخل خود برنامه به عنوان زیرفرایند اجرا شده باشد، /T خودِ نصب کننده
   // را هم پیش از نصب خواهد بست!
   Exec(
     ExpandConstant('{sys}\taskkill.exe'),
     '/F /T /IM UmbrellaCli.exe ' +
-    '/IM UmbrellaCoreEngine.exe /IM UmbrellaAdmin.exe /IM sing-box.exe',
+    '/IM UmbrellaCoreEngine.exe /IM UmbrellaAdmin.exe',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   if ResultCode = 0 then
     HadActiveApp := True;
@@ -266,12 +269,26 @@ begin
     ChangeFileExt(ExtractFileName(ExpandConstant('{uninstallexe}')), '');
   // پوشه کاری را عوض می کنیم تا اگر حذف کننده پوشه نصب را پوشه کاری
   // خودش کرده بود، برداشتن پوشه به «دسترسی رد شد» نخورد.
+  // حذف بازگشتی کل پوشه فقط وقتی مجاز است که پوشه واقعاً پوشه نصب
+  // آمبرلا باشد؛ اگر کاربر برنامه را در پوشه مشترکی (مثل D:\Apps)
+  // نصب کرده باشد، حذف کل پوشه فایل های دیگر او را هم پاک می کند.
+  // در آن حالت فقط باقی مانده های خودمان برداشته می شوند.
   Command :=
     '$p=' + PsQuote(UninstallerName) + '; ' +
+    '$app=' + PsQuote(ExpandConstant('{app}')) + '; ' +
+    // همین حالا (پیش از حذف فایل ها توسط Inno) معلوم می کنیم پوشه مال
+    // ماست یا نه؛ وقتی فرایند جدا اجرا شود UmbrellaVPN.exe دیگر نیست.
+    '$own=' + IntToStr(Ord(FileExists(ExpandConstant('{app}\UmbrellaVPN.exe')))) + '; ' +
     'Set-Location -LiteralPath ([Environment]::GetFolderPath(''Windows'')); ' +
     '$null=Wait-Process -Name $p -Timeout 900 -ErrorAction SilentlyContinue; ' +
-    'Remove-Item -LiteralPath ' + PsQuote(ExpandConstant('{app}')) +
-      ' -Recurse -Force -ErrorAction SilentlyContinue; ' +
+    'if (($own -eq 1) -or ' +
+      '((Split-Path $app -Leaf) -like ''*Umbrella*'')) { ' +
+      'Remove-Item -LiteralPath $app -Recurse -Force -ErrorAction SilentlyContinue ' +
+    '} else { ' +
+      'Remove-Item -LiteralPath (Join-Path $app ''cores'') -Recurse -Force -ErrorAction SilentlyContinue; ' +
+      'Get-ChildItem -LiteralPath $app -Filter ''unins*'' -ErrorAction SilentlyContinue | ' +
+        'Remove-Item -Force -ErrorAction SilentlyContinue ' +
+    '}; ' +
     'Remove-Item -LiteralPath ([Environment]::GetFolderPath(''ApplicationData'') '
       + '+ ''\Umbrella'') -Recurse -Force -ErrorAction SilentlyContinue';
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),

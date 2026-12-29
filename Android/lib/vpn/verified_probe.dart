@@ -49,6 +49,10 @@ class VerifiedProbe {
         );
         client.authenticateProxy =
             (String host, int port, String scheme, String? realm) async {
+          final bool loopback = host == '127.0.0.1' ||
+              host == 'localhost' ||
+              InternetAddress.tryParse(host)?.isLoopback == true;
+          if (!loopback || port != proxyPort) return false;
           client.addProxyCredentials(
             host,
             port,

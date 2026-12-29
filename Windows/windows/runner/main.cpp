@@ -41,11 +41,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments = GetCommandLineArguments();
   bool has_autostart = false;
   bool has_minimized = false;
+  bool has_elevated = false;
   for (const std::string& arg : command_line_arguments) {
     if (arg == "--autostart") {
       has_autostart = true;
     } else if (arg == "--minimized") {
       has_minimized = true;
+    } else if (arg == "--elevated") {
+      has_elevated = true;
     }
   }
 
@@ -53,11 +56,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const DWORD mutex_error = GetLastError();
   if ((mutex != nullptr && mutex_error == ERROR_ALREADY_EXISTS) ||
       (mutex == nullptr && mutex_error == ERROR_ACCESS_DENIED)) {
-    if (!has_autostart) {
-      FocusExistingWindow();
+    if (has_elevated && mutex != nullptr) {
+      const DWORD wait = WaitForSingleObject(mutex, 15000);
+      if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
+        FocusExistingWindow();
+        CloseHandle(mutex);
+        return EXIT_SUCCESS;
+      }
+    } else {
+      if (!has_autostart) {
+        FocusExistingWindow();
+      }
+      CloseHandle(mutex);
+      return EXIT_SUCCESS;
     }
-    CloseHandle(mutex);
-    return EXIT_SUCCESS;
   }
 
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {

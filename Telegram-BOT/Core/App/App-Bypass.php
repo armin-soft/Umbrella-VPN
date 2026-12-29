@@ -24,15 +24,27 @@ if (str_contains($Value, '/')) {
 $Parts = explode('/', $Value, 2);
 $Ip = trim($Parts[0], '[]');
 $PrefixRaw = preg_split('/[?#\s]/', trim($Parts[1]), 2)[0] ?? '';
+if ($PrefixRaw !== '' && ctype_digit($PrefixRaw)
+&& filter_var($Ip, FILTER_VALIDATE_IP) !== false) {
+$Prefix = (int)$PrefixRaw;
+$IsV4 = filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+$MinPrefix = $IsV4 ? 8 : 32;
+$MaxPrefix = $IsV4 ? 32 : 128;
+if ($Prefix < $MinPrefix || $Prefix > $MaxPrefix
+|| filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+return null;
+}
+return strtolower($Ip) . '/' . $Prefix;
+}
 if ($PrefixRaw !== '' && ctype_digit($PrefixRaw)) {
 $Prefix = (int)$PrefixRaw;
-if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && $Prefix >= 0 && $Prefix <= 32) {
+if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && $Prefix >= 8 && $Prefix <= 32) {
 if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
 return null;
 }
 return $Ip . '/' . $Prefix;
 }
-if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false && $Prefix >= 0 && $Prefix <= 128) {
+if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false && $Prefix >= 32 && $Prefix <= 128) {
 if (filter_var($Ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
 return null;
 }

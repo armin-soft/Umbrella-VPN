@@ -30,7 +30,9 @@ class AuthController extends ChangeNotifier {
     final String stored = _store.read(AppConfig.gatewayStoreKey) ?? '';
     _gateway = gateway ??
         GatewayClient(
-          baseUrl: stored.isNotEmpty ? stored : gatewayBase,
+          baseUrl: isValidGatewayBase(stored)
+              ? stored
+              : (isValidGatewayBase(gatewayBase ?? '') ? gatewayBase : null),
         );
   }
 
@@ -753,6 +755,14 @@ class AuthController extends ChangeNotifier {
 
   String get gatewayHost => Uri.tryParse(_gateway.baseUrl)?.host ?? '';
 
+  static bool isValidGatewayBase(String base) {
+    final Uri? parsed = Uri.tryParse(base.trim());
+    return parsed != null &&
+        parsed.scheme.toLowerCase() == 'https' &&
+        parsed.host.isNotEmpty &&
+        parsed.userInfo.isEmpty;
+  }
+
   Future<void> setGatewayBase(String base) async {
     final String cleaned = Fa.toEn(base.trim());
     if (cleaned.isEmpty) {
@@ -762,9 +772,8 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final Uri? parsed = Uri.tryParse(cleaned);
-    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
-      _error = 'نشانی درگاه معتبر نیست؛ نشانی کامل درگاه ربات را وارد کنید.';
+    if (!isValidGatewayBase(cleaned)) {
+      _error = 'نشانی درگاه معتبر نیست؛ نشانی کامل https درگاه ربات را وارد کنید.';
       notifyListeners();
       return;
     }

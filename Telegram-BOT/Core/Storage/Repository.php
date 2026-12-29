@@ -583,6 +583,42 @@ return false;
 }
 }
 
+public static function claimCooldown(string $Key, int $Cooldown_Seconds): bool {
+$Key = trim($Key);
+if ($Key === '' || $Cooldown_Seconds < 0) return false;
+try {
+$Now = time();
+$Stmt = Database::getInstance()->execute(
+'INSERT INTO `Settings` (`Key`, `Value`) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE `Value` = IF(CAST(`Value` AS SIGNED) <= ?, VALUES(`Value`), `Value`)',
+[$Key, (string)$Now, $Now - $Cooldown_Seconds]
+);
+return $Stmt->rowCount() > 0;
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Cooldown] claim failed for ' . $Key . ' | ' . $Error->getMessage());
+return false;
+}
+}
+
+public static function incrementCounterBelowCap(string $Key, int $Cap): bool {
+$Key = trim($Key);
+if ($Key === '') return false;
+if ($Cap <= 0) return true;
+try {
+$Stmt = Database::getInstance()->execute(
+'INSERT INTO `Settings` (`Key`, `Value`) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE `Value` = IF(CAST(`Value` AS SIGNED) < ?, CAST(`Value` AS SIGNED) + 1, `Value`)',
+[$Key, '1', $Cap]
+);
+return $Stmt->rowCount() > 0;
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Counter] increment failed for ' . $Key . ' | ' . $Error->getMessage());
+return false;
+}
+}
+
 public static function purgeOldDailyNotices(int $Keep_Days = 14): void {
 $Cutoff = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))
 ->modify('-' . max(2, $Keep_Days) . ' days')
@@ -1044,15 +1080,25 @@ Database::getInstance()->execute(
 );
 }
 
+private static array $Cron_Lock_Owners = [];
+
 public static function tryCronLock(string $Job_Name, int $Ttl_Seconds = 3600): bool {
 try {
 $Database = Database::getInstance();
 $Database->execute(
-'DELETE FROM `Cron_Lock` WHERE `Job_Name` = ? AND `Locked_At` < DATE_SUB(NOW(), INTERVAL ' . max(60, $Ttl_Seconds) . ' SECOND)',
+'DELETE FROM `Cron_Lock` WHERE `Job_Name` = ? AND `Locked_At` < DATE_SUB(NOW(), INTERVAL ' . max(1, $Ttl_Seconds) . ' SECOND)',
 [$Job_Name]
 );
-$Affected = $Database->execute('INSERT IGNORE INTO `Cron_Lock` (`Job_Name`) VALUES (?)', [$Job_Name])->rowCount();
-return $Affected > 0;
+$Owner = bin2hex(random_bytes(16));
+$Affected = $Database->execute(
+'INSERT IGNORE INTO `Cron_Lock` (`Job_Name`, `Locked_By`) VALUES (?, ?)',
+[$Job_Name, $Owner]
+)->rowCount();
+if ($Affected > 0) {
+self::$Cron_Lock_Owners[$Job_Name] = $Owner;
+return true;
+}
+return false;
 }
 
 catch (Throwable $Error) {
@@ -1076,7 +1122,14 @@ return false;
 
 public static function releaseCronLock(string $Job_Name): void {
 try {
-Database::getInstance()->execute('DELETE FROM `Cron_Lock` WHERE `Job_Name` = ?', [$Job_Name]);
+$Owner = self::$Cron_Lock_Owners[$Job_Name] ?? '';
+if ($Owner !== '') {
+Database::getInstance()->execute(
+'DELETE FROM `Cron_Lock` WHERE `Job_Name` = ? AND `Locked_By` = ?',
+[$Job_Name, $Owner]
+);
+unset(self::$Cron_Lock_Owners[$Job_Name]);
+}
 }
 
 catch (Throwable) {

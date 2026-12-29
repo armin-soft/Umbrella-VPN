@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
@@ -10,8 +11,8 @@ class ParseReport {
     List<VpnNode>? nodes,
     List<String>? problems,
     this.sourceId = '',
-  })  : nodes = nodes ?? <VpnNode>[],
-        problems = problems ?? <String>[];
+  }) : nodes = nodes ?? <VpnNode>[],
+       problems = problems ?? <String>[];
 
   final String sourceId;
   final List<VpnNode> nodes;
@@ -47,6 +48,8 @@ class SubscriptionParser {
           }
         }
         return _parseClash(trimmed, source.id);
+      case SubscriptionFormat.singbox:
+        return parseSingBox(trimmed, source.id);
       case SubscriptionFormat.wireguard:
         return _parseWireguard(trimmed, source.id);
       case SubscriptionFormat.amnezia:
@@ -71,6 +74,29 @@ class SubscriptionParser {
       _parseWireguard(trimmed, sourceId),
       _parseMieru(trimmed, sourceId),
     ];
+    final String uncommented = const LineSplitter()
+        .convert(trimmed)
+        .map((String line) => line.trim())
+        .where(
+          (String line) =>
+              line.isNotEmpty &&
+              !line.startsWith('#') &&
+              !line.startsWith('//'),
+        )
+        .join('\n');
+    if (!uncommented.contains('://') &&
+        !uncommented.startsWith('{') &&
+        !uncommented.startsWith('[') &&
+        !uncommented.contains('proxies:')) {
+      final String? decoded = B64.tryDecode(uncommented);
+      if (decoded != null &&
+          decoded.trim() != uncommented &&
+          (decoded.contains('proxies:') ||
+              decoded.contains('"outbounds"') ||
+              decoded.contains('[Interface]'))) {
+        attempts.add(parseAuto(decoded, sourceId));
+      }
+    }
     final ParseReport merged = ParseReport(sourceId: sourceId);
     for (final ParseReport attempt in attempts) {
       for (final VpnNode node in attempt.nodes) {
@@ -82,8 +108,9 @@ class SubscriptionParser {
     }
     if (merged.nodes.isEmpty) {
       if (SubscriptionHeaders.looksLikeOpenVpn(trimmed)) {
-        merged.problems
-            .add('پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.');
+        merged.problems.add(
+          'پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.',
+        );
         return merged;
       }
       for (final ParseReport attempt in attempts) {
@@ -108,6 +135,97 @@ class SubscriptionParser {
     return head.startsWith('<!doctype html') || head.startsWith('<html');
   }
 
+  static String? decodeZipText(List<int> bytes) {
+    if (bytes.length < 22 ||
+        bytes[0] != 0x50 ||
+        bytes[1] != 0x4B ||
+        bytes[2] != 0x03 ||
+        bytes[3] != 0x04) {
+      return null;
+    }
+    int u16(int offset) => bytes[offset] | (bytes[offset + 1] << 8);
+    int u32(int offset) =>
+        bytes[offset] |
+        (bytes[offset + 1] << 8) |
+        (bytes[offset + 2] << 16) |
+        (bytes[offset + 3] << 24);
+    String? inflate(int method, List<int> data) {
+      try {
+        final List<int> plain = switch (method) {
+          0 => data,
+          8 => ZLibDecoder(raw: true).convert(data),
+          _ => const <int>[],
+        };
+        return plain.isEmpty ? null : utf8.decode(plain, allowMalformed: true);
+      } on Object {
+        return null;
+      }
+    }
+
+    final List<String> texts = <String>[];
+    int eocd = -1;
+    final int searchFrom = bytes.length > 65557 ? bytes.length - 65557 : 0;
+    for (int i = bytes.length - 22; i >= searchFrom; i--) {
+      if (u32(i) == 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd >= 0) {
+      int offset = u32(eocd + 16);
+      final int count = u16(eocd + 10);
+      for (
+        int entry = 0;
+        entry < count && offset + 46 <= bytes.length;
+        entry++
+      ) {
+        if (u32(offset) != 0x02014b50) {
+          break;
+        }
+        final int method = u16(offset + 10);
+        final int compressedSize = u32(offset + 20);
+        final int nameLength = u16(offset + 28);
+        final int extraLength = u16(offset + 30);
+        final int commentLength = u16(offset + 32);
+        final int localOffset = u32(offset + 42);
+        if (localOffset + 30 <= bytes.length &&
+            u32(localOffset) == 0x04034b50) {
+          final int dataStart =
+              localOffset + 30 + u16(localOffset + 26) + u16(localOffset + 28);
+          final int dataEnd = dataStart + compressedSize;
+          if (dataEnd <= bytes.length) {
+            final String? text = inflate(
+              method,
+              bytes.sublist(dataStart, dataEnd),
+            );
+            if (text != null) {
+              texts.add(text);
+            }
+          }
+        }
+        offset += 46 + nameLength + extraLength + commentLength;
+      }
+    }
+    if (texts.isEmpty) {
+      int offset = 0;
+      while (offset + 30 <= bytes.length && u32(offset) == 0x04034b50) {
+        final int method = u16(offset + 8);
+        final int compressedSize = u32(offset + 18);
+        final int dataStart = offset + 30 + u16(offset + 26) + u16(offset + 28);
+        final int dataEnd = dataStart + compressedSize;
+        if (dataEnd > bytes.length || compressedSize <= 0) {
+          break;
+        }
+        final String? text = inflate(method, bytes.sublist(dataStart, dataEnd));
+        if (text != null) {
+          texts.add(text);
+        }
+        offset = dataEnd;
+      }
+    }
+    return texts.isEmpty ? null : texts.join('\n');
+  }
+
   static ParseReport _parseXray(String body, String sourceId) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     if (looksLikeHtml(body)) {
@@ -116,7 +234,15 @@ class SubscriptionParser {
     }
     String text = body.startsWith('\uFEFF') ? body.substring(1) : body;
     if (!text.contains('://')) {
-      final String? decoded = B64.tryDecode(text);
+      final String uncommented = const LineSplitter()
+          .convert(text)
+          .map((String line) => line.trim())
+          .where((String line) =>
+              line.isNotEmpty &&
+              !line.startsWith('#') &&
+              !line.startsWith('//'))
+          .join();
+      final String? decoded = B64.tryDecode(uncommented);
       if (decoded != null && decoded.contains('://')) {
         text = decoded;
       }
@@ -124,10 +250,12 @@ class SubscriptionParser {
       final List<String> activeLines = const LineSplitter()
           .convert(text)
           .map((String line) => line.trim())
-          .where((String line) =>
-              line.isNotEmpty &&
-              !line.startsWith('#') &&
-              !line.startsWith('//'))
+          .where(
+            (String line) =>
+                line.isNotEmpty &&
+                !line.startsWith('#') &&
+                !line.startsWith('//'),
+          )
           .toList();
       if (activeLines.isNotEmpty &&
           activeLines.every((String line) => !line.contains('://'))) {
@@ -140,6 +268,10 @@ class SubscriptionParser {
 
     if (text.trimLeft().startsWith('{') || text.trimLeft().startsWith('[')) {
       final Object? json = _tryJson(text);
+      final ParseReport xrayJson = _parseXrayJson(json, sourceId);
+      if (xrayJson.nodes.isNotEmpty) {
+        return xrayJson;
+      }
       final List<String> uris = <String>[];
       _collectUris(json, uris);
       if (uris.isNotEmpty) {
@@ -169,7 +301,9 @@ class SubscriptionParser {
     }
     if (report.nodes.isEmpty) {
       if (SubscriptionHeaders.looksLikeOpenVpn(body)) {
-        report.problems.add('پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.');
+        report.problems.add(
+          'پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.',
+        );
         return report;
       }
       if (report.problems.isEmpty) {
@@ -182,9 +316,41 @@ class SubscriptionParser {
   static bool _isInfoPlaceholderUri(String uri) =>
       uri.toLowerCase().contains('fake_ip_for_sub_link');
 
+  static const Set<String> _proxySchemes = <String>{
+    'vless',
+    'xvless',
+    'svless',
+    'vmess',
+    'xvmess',
+    'svmess',
+    'trojan',
+    'xtrojan',
+    'strojan',
+    'ss',
+    'hysteria2',
+    'hy2',
+    'hysteria',
+    'tuic',
+    'socks',
+    'socks5',
+    'ssh',
+    'naive',
+    'naive+https',
+    'naive+quic',
+    'anytls',
+    'wg',
+    'wireguard',
+    'awg',
+    'mieru',
+    'mierus',
+    'snell',
+  };
+
   static void _collectUris(Object? value, List<String> out) {
     if (value is String) {
-      if (value.contains('://')) {
+      final int sep = value.indexOf('://');
+      if (sep > 0 &&
+          _proxySchemes.contains(value.substring(0, sep).toLowerCase())) {
         out.add(value);
       }
       return;
@@ -213,8 +379,9 @@ class SubscriptionParser {
       final String payload = trimmed.substring(sep + 3);
       final int hash = payload.indexOf('#');
       final String fragment = hash < 0 ? '' : payload.substring(hash + 1);
-      final String withoutFragment =
-          hash < 0 ? payload : payload.substring(0, hash);
+      final String withoutFragment = hash < 0
+          ? payload
+          : payload.substring(0, hash);
       final String name = fragment.isEmpty ? '' : _decode(fragment).trim();
       final String rawLink = fragment.isEmpty
           ? '$scheme://$withoutFragment'
@@ -224,8 +391,10 @@ class SubscriptionParser {
         case 'ovpn':
           return null;
         case 'vless':
+        case 'xvless':
         case 'svless':
         case 'trojan':
+        case 'xtrojan':
         case 'strojan':
         case 'hysteria2':
         case 'hy2':
@@ -244,6 +413,11 @@ class SubscriptionParser {
         case 'awg':
         case 'mieru':
         case 'mierus':
+        case 'http':
+        case 'https':
+        case 'phttp':
+        case 'phttps':
+        case 'snell':
           return _parseStandard(
             scheme,
             withoutFragment,
@@ -253,6 +427,7 @@ class SubscriptionParser {
             rawLink: rawLink,
           );
         case 'vmess':
+        case 'xvmess':
         case 'svmess':
           return _parseVmess(
             withoutFragment,
@@ -311,8 +486,9 @@ class SubscriptionParser {
     int index, {
     required String rawLink,
   }) {
-    final String decoded =
-        scheme == 'ss' ? (_decodeSs(payload) ?? payload) : payload;
+    final String decoded = scheme == 'ss'
+        ? (_decodeSs(payload) ?? payload)
+        : payload;
     final Uri? parsed = _tryParseShareUri(scheme, decoded);
     if (parsed == null) {
       return null;
@@ -333,12 +509,14 @@ class SubscriptionParser {
     String titlePrefix;
     switch (scheme) {
       case 'vless':
+      case 'xvless':
       case 'svless':
         protocol = NodeProtocol.vless;
         titlePrefix = 'وی لس';
         params['id'] = _decode(user);
         break;
       case 'trojan':
+      case 'xtrojan':
       case 'strojan':
         protocol = NodeProtocol.trojan;
         titlePrefix = 'تروجان';
@@ -349,18 +527,25 @@ class SubscriptionParser {
       case 'hysteria':
         protocol = NodeProtocol.hysteria2;
         titlePrefix = 'هیستریا';
-        params['password'] = _decode(user.isNotEmpty
-            ? user
-            : (query['auth'] ?? query['auth_str'] ?? ''));
+        params['password'] = _decode(
+          user.isNotEmpty
+              ? user
+              : (query['auth'] ?? query['auth_str'] ?? query['auth-str'] ?? ''),
+        );
+        if (scheme == 'hysteria') {
+          params['hysteriaVersion'] = '1';
+        }
         break;
       case 'tuic':
         protocol = NodeProtocol.tuic;
         titlePrefix = 'توئیک';
         final int split = user.indexOf(':');
-        final String uuid =
-            split < 0 ? _decode(user) : _decode(user.substring(0, split));
-        final String password =
-            split < 0 ? '' : _decode(user.substring(split + 1));
+        final String uuid = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
+        final String password = split < 0
+            ? ''
+            : _decode(user.substring(split + 1));
         params['uuid'] = uuid;
         params['id'] = uuid;
         params['password'] = password;
@@ -369,10 +554,12 @@ class SubscriptionParser {
         protocol = NodeProtocol.ssh;
         titlePrefix = 'اس اس اچ';
         final int split = user.indexOf(':');
-        params['username'] =
-            split < 0 ? _decode(user) : _decode(user.substring(0, split));
-        final String inlinePassword =
-            split < 0 ? '' : _decode(user.substring(split + 1));
+        params['username'] = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
+        final String inlinePassword = split < 0
+            ? ''
+            : _decode(user.substring(split + 1));
         params['password'] = inlinePassword.isNotEmpty
             ? inlinePassword
             : (query['password'] ?? '');
@@ -393,10 +580,12 @@ class SubscriptionParser {
         protocol = NodeProtocol.naive;
         titlePrefix = 'نایو پروکسی';
         final int split = user.indexOf(':');
-        params['username'] =
-            split < 0 ? _decode(user) : _decode(user.substring(0, split));
-        final String inlinePassword =
-            split < 0 ? '' : _decode(user.substring(split + 1));
+        params['username'] = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
+        final String inlinePassword = split < 0
+            ? ''
+            : _decode(user.substring(split + 1));
         params['password'] = inlinePassword.isNotEmpty
             ? inlinePassword
             : (query['password'] ?? '');
@@ -420,36 +609,23 @@ class SubscriptionParser {
         break;
       case 'wg':
       case 'wireguard':
-        protocol = NodeProtocol.wireguard;
-        titlePrefix = 'وایرگارد';
-        final String privateKey = query['privatekey'] ??
-            query['private_key'] ??
-            query['privateKey'] ??
-            query['pk'] ??
-            _decode(user);
-        final String publicKey = query['publickey'] ??
-            query['public_key'] ??
-            query['publicKey'] ??
-            query['pbk'] ??
-            '';
-        if (privateKey.isNotEmpty) {
-          params['privateKey'] = privateKey;
-        }
-        if (publicKey.isNotEmpty) {
-          params['publicKey'] = publicKey;
-        }
-        break;
       case 'awg':
-        protocol = NodeProtocol.amnezia;
-        titlePrefix = 'آمنزیا';
-        final String privateKey = query['privatekey'] ??
+        protocol = scheme == 'awg'
+            ? NodeProtocol.amnezia
+            : NodeProtocol.wireguard;
+        titlePrefix = scheme == 'awg' ? 'آمنزیا' : 'وایرگارد';
+        final String privateKey =
+            query['privatekey'] ??
             query['private_key'] ??
             query['privateKey'] ??
             query['pk'] ??
             _decode(user);
-        final String publicKey = query['publickey'] ??
+        final String publicKey =
+            query['publickey'] ??
             query['public_key'] ??
             query['publicKey'] ??
+            query['peer_pk'] ??
+            query['peerPublicKey'] ??
             query['pbk'] ??
             '';
         if (privateKey.isNotEmpty) {
@@ -457,6 +633,78 @@ class SubscriptionParser {
         }
         if (publicKey.isNotEmpty) {
           params['publicKey'] = publicKey;
+        }
+        final String preshared =
+            query['pre_shared_key'] ??
+            query['presharedkey'] ??
+            query['preshared_key'] ??
+            query['psk'] ??
+            '';
+        if (preshared.isNotEmpty) {
+          params['presharedKey'] = preshared;
+        }
+        final String localAddress =
+            query['local_address'] ??
+            query['localAddress'] ??
+            query['address'] ??
+            query['ip'] ??
+            '';
+        if (localAddress.isNotEmpty) {
+          params['address'] = localAddress
+              .split(',')
+              .map((String item) => item.trim())
+              .where((String item) => item.isNotEmpty)
+              .toList();
+        }
+        final String allowedIps =
+            query['allowed_ips'] ??
+            query['allowedips'] ??
+            query['allowedIPs'] ??
+            '';
+        if (allowedIps.isNotEmpty) {
+          params['allowedIps'] = allowedIps;
+        }
+        if (query['mtu'] != null) {
+          params['mtu'] = int.tryParse(query['mtu']!) ?? 1420;
+        }
+        if (query['dns'] != null) {
+          params['dns'] = query['dns']!
+              .split(',')
+              .map((String item) => item.trim())
+              .where((String item) => item.isNotEmpty)
+              .toList();
+        }
+        if (query['keepalive'] != null ||
+            query['persistent_keepalive'] != null) {
+          params['keepalive'] =
+              int.tryParse(
+                query['keepalive'] ?? query['persistent_keepalive']!,
+              ) ??
+              0;
+        }
+        for (final String key in <String>[
+          'jc',
+          'jmin',
+          'jmax',
+          's1',
+          's2',
+          's3',
+          's4',
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+          'i1',
+          'i2',
+          'i3',
+          'i4',
+          'i5',
+        ]) {
+          final String? value = query[key] ?? query[key.toUpperCase()];
+          if (value != null && value.isNotEmpty) {
+            params[key] = value;
+            protocol = NodeProtocol.amnezia;
+          }
         }
         break;
       case 'mieru':
@@ -464,8 +712,9 @@ class SubscriptionParser {
         protocol = NodeProtocol.mieru;
         titlePrefix = 'میرو';
         final int split = user.indexOf(':');
-        params['username'] =
-            split < 0 ? _decode(user) : _decode(user.substring(0, split));
+        params['username'] = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
         params['password'] = split < 0
             ? (query['password'] ?? '')
             : _decode(user.substring(split + 1));
@@ -475,10 +724,36 @@ class SubscriptionParser {
         protocol = NodeProtocol.socks;
         titlePrefix = 'سوکس';
         final int split = user.indexOf(':');
-        params['username'] =
-            split < 0 ? _decode(user) : _decode(user.substring(0, split));
-        params['password'] =
-            split < 0 ? '' : _decode(user.substring(split + 1));
+        params['username'] = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
+        params['password'] = split < 0
+            ? ''
+            : _decode(user.substring(split + 1));
+        break;
+      case 'http':
+      case 'https':
+      case 'phttp':
+      case 'phttps':
+        protocol = NodeProtocol.http;
+        titlePrefix = 'اچ تی تی پی';
+        final int split = user.indexOf(':');
+        params['username'] = split < 0
+            ? _decode(user)
+            : _decode(user.substring(0, split));
+        params['password'] = split < 0
+            ? ''
+            : _decode(user.substring(split + 1));
+        if (scheme == 'https' || scheme == 'phttps') {
+          params['security'] ??= 'tls';
+        }
+        break;
+      case 'snell':
+        protocol = NodeProtocol.snell;
+        titlePrefix = 'اسنل';
+        params['password'] = _decode(
+          user.isNotEmpty ? user : (query['psk'] ?? query['password'] ?? ''),
+        );
         break;
       case 'ss':
       default:
@@ -549,8 +824,9 @@ class SubscriptionParser {
       return payload;
     }
     final int queryStart = payload.indexOf('?');
-    final String body =
-        queryStart >= 0 ? payload.substring(0, queryStart) : payload;
+    final String body = queryStart >= 0
+        ? payload.substring(0, queryStart)
+        : payload;
     final String query = queryStart >= 0 ? payload.substring(queryStart) : '';
     final String? decoded = B64.tryDecode(_decode(body));
     if (decoded == null || !decoded.contains('@')) {
@@ -607,10 +883,13 @@ class SubscriptionParser {
       if (extraText.isNotEmpty) 'extra': extraText,
       if (JsonX.text(data['fragment']).isNotEmpty)
         'fragment': JsonX.text(data['fragment']),
-      'allowInsecure':
-          JsonX.boolean(data['allowInsecure'] ?? data['verify_cert']),
+      'allowInsecure': JsonX.boolean(
+        data['allowInsecure'] ?? data['verify_cert'],
+      ),
     };
-    final String label = name.isNotEmpty ? name : JsonX.text(data['ps'], 'وی مس $host');
+    final String label = name.isNotEmpty
+        ? name
+        : JsonX.text(data['ps'], 'وی مس $host');
     return VpnNode(
       id: stableId('$sourceId|$scheme|$payload'),
       name: label,
@@ -630,6 +909,11 @@ class SubscriptionParser {
       case 'socks':
       case 'socks5':
         return 1080;
+      case 'http':
+      case 'phttp':
+        return 80;
+      case 'snell':
+        return 8388;
       case 'wg':
       case 'wireguard':
       case 'awg':
@@ -650,14 +934,313 @@ class SubscriptionParser {
   }
 
   static void _normalizeSecurity(Map<String, dynamic> params) {
-    final String security = JsonX.text(params['security'] ?? params['tls']).toLowerCase();
+    final String security = JsonX.text(params['security'] ?? params['tls'])
+        .toLowerCase();
     if (security.isNotEmpty) {
       params['security'] = security;
     }
     if (params['allowInsecure'] == null) {
-      final String insecure = JsonX.text(params['insecure'] ?? params['allow_insecure']);
-      params['allowInsecure'] = insecure == '1' || insecure.toLowerCase() == 'true';
+      final String insecure = JsonX.text(
+        params['insecure'] ?? params['allow_insecure'],
+      );
+      params['allowInsecure'] =
+          insecure == '1' || insecure.toLowerCase() == 'true';
     }
+  }
+
+  static ParseReport _parseXrayJson(Object? root, String sourceId) {
+    final ParseReport report = ParseReport(sourceId: sourceId);
+    if (root is! Map) {
+      return report;
+    }
+    final List<dynamic> outbounds = JsonX.asList(root['outbounds']);
+    int index = 0;
+    for (final Object? item in outbounds) {
+      if (item is! Map) {
+        continue;
+      }
+      final Map<String, dynamic> outbound = JsonX.asMap(item);
+      final String protocolName = JsonX.text(outbound['protocol'])
+          .toLowerCase();
+      final NodeProtocol? protocol = switch (protocolName) {
+        'vless' => NodeProtocol.vless,
+        'vmess' => NodeProtocol.vmess,
+        'trojan' => NodeProtocol.trojan,
+        'shadowsocks' => NodeProtocol.shadowsocks,
+        'wireguard' => NodeProtocol.wireguard,
+        'socks' => NodeProtocol.socks,
+        'http' => NodeProtocol.http,
+        'hysteria' => NodeProtocol.hysteria2,
+        _ => null,
+      };
+      if (protocol == null) {
+        continue;
+      }
+      index++;
+      final Map<String, dynamic> settings = JsonX.asMap(outbound['settings']);
+      final Map<String, dynamic> stream = JsonX.asMap(
+        outbound['streamSettings'],
+      );
+      final Map<String, dynamic> params = <String, dynamic>{};
+      String host = '';
+      int port = 0;
+
+      void streamParams() {
+        final String network = JsonX.text(
+          stream['network'],
+          'tcp',
+        ).toLowerCase();
+        params['network'] = network == 'raw' ? 'tcp' : network;
+        final String security = JsonX.text(
+          stream['security'],
+          'none',
+        ).toLowerCase();
+        if (security.isNotEmpty && security != 'none') {
+          params['security'] = security;
+        }
+        final Map<String, dynamic> tls = JsonX.asMap(stream['tlsSettings']);
+        if (tls.isNotEmpty) {
+          void putTls(String key, Object? value) {
+            final String text = value is List
+                ? value.map((Object? e) => JsonX.text(e)).join(',')
+                : JsonX.text(value);
+            if (text.isNotEmpty) {
+              params[key] = text;
+            }
+          }
+
+          putTls('sni', tls['serverName']);
+          putTls('alpn', tls['alpn']);
+          putTls('fp', tls['fingerprint']);
+          if (JsonX.boolean(tls['allowInsecure'])) {
+            params['allowInsecure'] = true;
+          }
+        }
+        final Map<String, dynamic> reality = JsonX.asMap(
+          stream['realitySettings'],
+        );
+        if (reality.isNotEmpty) {
+          params['security'] = 'reality';
+          for (final MapEntry<String, String> entry in <String, String>{
+            'sni': 'serverName',
+            'pbk': 'publicKey',
+            'sid': 'shortId',
+            'spx': 'spiderX',
+            'fp': 'fingerprint',
+          }.entries) {
+            final String value = JsonX.text(reality[entry.value]);
+            if (value.isNotEmpty) {
+              params[entry.key] = value;
+            }
+          }
+        }
+        final Map<String, dynamic> transportSettings = JsonX.asMap(
+          stream['wsSettings'] ??
+              stream['grpcSettings'] ??
+              stream['xhttpSettings'] ??
+              stream['splithttpSettings'] ??
+              stream['httpupgradeSettings'] ??
+              stream['httpSettings'] ??
+              stream['h2Settings'] ??
+              stream['tcpSettings'] ??
+              stream['kcpSettings'] ??
+              stream['quicSettings'],
+        );
+        if (transportSettings.isNotEmpty) {
+          final String path = JsonX.text(transportSettings['path']);
+          if (path.isNotEmpty) {
+            params['path'] = path;
+          }
+          final Object? hostValue = transportSettings['host'];
+          final String transportHost = hostValue is List
+              ? hostValue.map((Object? e) => JsonX.text(e)).join(',')
+              : JsonX.text(hostValue);
+          if (transportHost.isNotEmpty) {
+            params['host'] = transportHost;
+          }
+          final String service = JsonX.text(
+            transportSettings['serviceName'] ??
+                transportSettings['service_name'],
+          );
+          if (service.isNotEmpty) {
+            params['serviceName'] = service;
+          }
+          final String authority = JsonX.text(transportSettings['authority']);
+          if (authority.isNotEmpty) {
+            params['authority'] = authority;
+          }
+          final String mode = JsonX.text(transportSettings['mode']);
+          if (mode.isNotEmpty) {
+            params['mode'] = mode;
+          }
+          if (transportSettings['extra'] != null) {
+            params['extra'] = transportSettings['extra'] is Map
+                ? jsonEncode(transportSettings['extra'])
+                : JsonX.text(transportSettings['extra']);
+          }
+          if (transportSettings['headers'] is Map) {
+            final Map<String, dynamic> headers = JsonX.asMap(
+              transportSettings['headers'],
+            );
+            params['headers'] = jsonEncode(headers);
+            final String headerHost = JsonX.text(
+              headers['Host'] ?? headers['host'],
+            );
+            if (headerHost.isNotEmpty && params['host'] == null) {
+              params['host'] = headerHost;
+            }
+          }
+          final Map<String, dynamic> header = JsonX.asMap(
+            transportSettings['header'],
+          );
+          final String headerType = JsonX.text(header['type']);
+          if (headerType.isNotEmpty && headerType != 'none') {
+            params['headerType'] = headerType;
+          }
+          final String seed = JsonX.text(transportSettings['seed']);
+          if (seed.isNotEmpty) {
+            params['seed'] = seed;
+          }
+        }
+      }
+
+      switch (protocol) {
+        case NodeProtocol.vless:
+        case NodeProtocol.vmess:
+          final List<dynamic> vnext = JsonX.asList(settings['vnext']);
+          if (vnext.isEmpty || vnext.first is! Map) {
+            continue;
+          }
+          final Map<String, dynamic> server = JsonX.asMap(vnext.first);
+          host = JsonX.text(server['address']);
+          port = JsonX.integer(server['port']);
+          final List<dynamic> users = JsonX.asList(server['users']);
+          if (users.isNotEmpty && users.first is Map) {
+            final Map<String, dynamic> user = JsonX.asMap(users.first);
+            params['id'] = JsonX.text(user['id']);
+            final String flow = JsonX.text(user['flow']);
+            if (flow.isNotEmpty) {
+              params['flow'] = flow;
+            }
+            final String encryption = JsonX.text(user['encryption']);
+            if (encryption.isNotEmpty) {
+              params['encryption'] = encryption;
+            }
+            final String cipher = JsonX.text(user['security']);
+            if (cipher.isNotEmpty && protocol == NodeProtocol.vmess) {
+              params['method'] = cipher;
+            }
+            if (user['alterId'] != null) {
+              params['alterId'] = JsonX.integer(user['alterId']);
+            }
+          }
+          streamParams();
+          break;
+        case NodeProtocol.trojan:
+        case NodeProtocol.shadowsocks:
+        case NodeProtocol.socks:
+        case NodeProtocol.http:
+          final List<dynamic> servers = JsonX.asList(settings['servers']);
+          if (servers.isEmpty || servers.first is! Map) {
+            continue;
+          }
+          final Map<String, dynamic> server = JsonX.asMap(servers.first);
+          host = JsonX.text(server['address']);
+          port = JsonX.integer(server['port']);
+          final String password = JsonX.text(server['password']);
+          if (password.isNotEmpty) {
+            params['password'] = password;
+          }
+          final String method = JsonX.text(server['method']);
+          if (method.isNotEmpty) {
+            params['method'] = method;
+          }
+          final List<dynamic> users = JsonX.asList(server['users']);
+          if (users.isNotEmpty && users.first is Map) {
+            final Map<String, dynamic> user = JsonX.asMap(users.first);
+            params['username'] = JsonX.text(user['user'] ?? user['username']);
+            final String userPassword = JsonX.text(
+              user['pass'] ?? user['password'],
+            );
+            if (userPassword.isNotEmpty) {
+              params['password'] = userPassword;
+            }
+          }
+          if (protocol == NodeProtocol.trojan) {
+            streamParams();
+          }
+          break;
+        case NodeProtocol.wireguard:
+          params['privateKey'] = JsonX.text(settings['secretKey']);
+          params['address'] = JsonX.asList(settings['address'])
+              .map((Object? e) => JsonX.text(e))
+              .where((String e) => e.isNotEmpty)
+              .toList();
+          if (settings['mtu'] != null) {
+            params['mtu'] = JsonX.integer(settings['mtu'], 1420);
+          }
+          final List<dynamic> peers = JsonX.asList(settings['peers']);
+          if (peers.isEmpty || peers.first is! Map) {
+            continue;
+          }
+          final Map<String, dynamic> peer = JsonX.asMap(peers.first);
+          params['publicKey'] = JsonX.text(peer['publicKey']);
+          final String preshared = JsonX.text(peer['preSharedKey']);
+          if (preshared.isNotEmpty) {
+            params['presharedKey'] = preshared;
+          }
+          final String endpoint = JsonX.text(peer['endpoint']);
+          final int colon = endpoint.lastIndexOf(':');
+          if (colon <= 0) {
+            continue;
+          }
+          host = endpoint
+              .substring(0, colon)
+              .replaceAll(RegExp(r'^\[|\]$'), '');
+          port = int.tryParse(endpoint.substring(colon + 1)) ?? 51820;
+          final Object? allowed = peer['allowedIPs'];
+          if (allowed is List) {
+            params['allowedIps'] = allowed
+                .map((Object? e) => JsonX.text(e))
+                .join(',');
+          }
+          if (peer['keepAlive'] != null) {
+            params['keepalive'] = JsonX.integer(peer['keepAlive']);
+          }
+          break;
+        case NodeProtocol.hysteria2:
+          host = JsonX.text(settings['address'] ?? settings['server']);
+          port = JsonX.integer(settings['port'] ?? settings['server_port']);
+          params['password'] = JsonX.text(
+            settings['auth'] ?? settings['password'],
+          );
+          params['hysteriaVersion'] = '1';
+          streamParams();
+          break;
+        default:
+          continue;
+      }
+      if (host.isEmpty || port <= 0) {
+        continue;
+      }
+      final String name = JsonX.text(
+        outbound['tag'],
+        '${protocol.label} ${Fa.num(index)}',
+      );
+      report.nodes.add(
+        VpnNode(
+          id: stableId('$sourceId|xray|$name|$host|$port|${protocol.name}'),
+          name: name,
+          protocol: protocol,
+          host: host,
+          port: port,
+          sourceId: sourceId,
+          params: params,
+          raw: jsonEncode(outbound),
+        ),
+      );
+    }
+    return report;
   }
 
   static ParseReport parseSingBox(String body, String sourceId) {
@@ -679,10 +1262,6 @@ class SubscriptionParser {
       }
       final Map<String, dynamic> raw = JsonX.asMap(item);
       final String type = JsonX.text(raw['type']).toLowerCase();
-      final String server = JsonX.text(raw['server'] ?? raw['address']);
-      if (server.isEmpty) {
-        continue;
-      }
       if (type == 'direct' ||
           type == 'block' ||
           type == 'dns' ||
@@ -690,18 +1269,27 @@ class SubscriptionParser {
           type == 'urltest') {
         continue;
       }
+      String server = JsonX.text(raw['server']);
+      int port = JsonX.integer(raw['server_port'] ?? raw['port']);
+      if (server.isEmpty && (type == 'wireguard' || type == 'awg')) {
+        final List<dynamic> peers = JsonX.asList(raw['peers']);
+        if (peers.isNotEmpty && peers.first is Map) {
+          final Map<String, dynamic> peer = JsonX.asMap(peers.first);
+          server = JsonX.text(peer['address'] ?? peer['server']);
+          port = JsonX.integer(peer['port'] ?? peer['server_port']);
+        }
+      }
+      if (server.isEmpty) {
+        continue;
+      }
       index++;
       final Map<String, dynamic> proxy = <String, dynamic>{
         ...raw,
         'name': JsonX.text(raw['tag'], 'سینگ باکس ${Fa.num(index)}'),
         'server': server,
-        'port': JsonX.integer(raw['server_port'] ?? raw['port']),
-        'uuid': JsonX.text(raw['uuid']),
-        'password': JsonX.text(raw['password']),
+        'port': port,
       };
-      final ParseReport one =
-          _parseProxyMap(proxy, sourceId, index);
-      report.merge(one);
+      report.merge(_parseProxyMap(proxy, sourceId, index, singBox: true));
     }
     if (report.nodes.isEmpty && report.problems.isEmpty) {
       report.problems.add('هیچ سروری در فایل سینگ باکس نبود.');
@@ -712,11 +1300,12 @@ class SubscriptionParser {
   static ParseReport _parseProxyMap(
     Map<String, dynamic> proxy,
     String sourceId,
-    int index,
-  ) {
+    int index, {
+    bool singBox = false,
+  }) {
     final ParseReport report = ParseReport(sourceId: sourceId);
     final String type = JsonX.text(proxy['type']).toLowerCase();
-    final NodeProtocol? protocol = _protocolFromClash(type);
+    NodeProtocol? protocol = _protocolFromClash(type);
     if (protocol == null) {
       report.problems.add('نوع ${Fa.num(type)} پشتیبانی نمی شود.');
       return report;
@@ -732,63 +1321,17 @@ class SubscriptionParser {
             ? jsonEncode(entry.value)
             : entry.value,
     };
-    final String id = JsonX.text(proxy['uuid'] ?? proxy['id']);
-    if (id.isNotEmpty) {
-      params['id'] = id;
-    }
-    final String cipher = JsonX.text(proxy['cipher'] ?? proxy['method']);
-    if (cipher.isNotEmpty) {
-      params['method'] = cipher;
-    }
-    final String sni =
-        JsonX.text(proxy['servername'] ?? proxy['sni'] ?? proxy['server_name']);
-    if (sni.isNotEmpty) {
-      params['sni'] = sni;
-    }
-    final String password = JsonX.text(proxy['password']);
-    if (password.isNotEmpty) {
-      params['password'] = password;
-    }
-    final String security = JsonX.text(proxy['security']);
-    if (security.isNotEmpty) {
-      params['security'] = security;
-    }
-    if (proxy['tls'] is Map) {
-      final Map<String, dynamic> tls = JsonX.asMap(proxy['tls']);
-      if (JsonX.boolean(tls['enabled'])) {
-        params['security'] = params['security'] ?? 'tls';
-        final String name = JsonX.text(tls['server_name']);
-        if (name.isNotEmpty) {
-          params['sni'] = name;
-        }
-        if (JsonX.boolean(tls['insecure'])) {
-          params['allowInsecure'] = true;
-        }
-      }
-    }
-    if (proxy['transport'] is Map) {
-      final Map<String, dynamic> transport = JsonX.asMap(proxy['transport']);
-      params['network'] = JsonX.text(transport['type']);
-      final String path = JsonX.text(transport['path']);
-      if (path.isNotEmpty) {
-        params['path'] = path;
-      }
-      final String service = JsonX.text(transport['service_name']);
-      if (service.isNotEmpty) {
-        params['serviceName'] = service;
-      }
-      if (transport['headers'] is Map) {
-        params['host'] =
-            JsonX.text(JsonX.asMap(transport['headers'])['Host']);
-      }
-    }
+    protocol = _normalizeProxyParams(proxy, protocol, params);
+    final String name = JsonX.text(
+      proxy['name'] ?? proxy['tag'],
+      '${protocol.label} $host',
+    );
     report.nodes.add(
       VpnNode(
-        id: stableId('$sourceId|singbox|${JsonX.text(proxy['tag'])}|$host|$port'),
-        name: JsonX.text(
-          proxy['tag'] ?? proxy['name'],
-          '${protocol.label} ${Fa.num(index)}',
+        id: stableId(
+          '$sourceId|${singBox ? 'singbox' : 'clash'}|$name|$host|$port|${protocol.name}',
         ),
+        name: name,
         protocol: protocol,
         host: host,
         port: port,
@@ -798,6 +1341,511 @@ class SubscriptionParser {
       ),
     );
     return report;
+  }
+
+  static NodeProtocol _normalizeProxyParams(
+    Map<String, dynamic> proxy,
+    NodeProtocol protocol,
+    Map<String, dynamic> params,
+  ) {
+    String text(List<String> keys) {
+      for (final String key in keys) {
+        final String value = JsonX.text(proxy[key]);
+        if (value.isNotEmpty) {
+          return value;
+        }
+      }
+      return '';
+    }
+
+    void put(String key, Object? value) {
+      if (value == null) {
+        return;
+      }
+      if (value is String && value.isEmpty) {
+        return;
+      }
+      params[key] = value;
+    }
+
+    String typeOf(Map<String, dynamic> map) =>
+        JsonX.text(map['type']).toLowerCase();
+
+    String joinList(Object? value) {
+      if (value is List) {
+        return value
+            .map((Object? item) => JsonX.text(item))
+            .where((String item) => item.isNotEmpty)
+            .join(',');
+      }
+      return JsonX.text(value);
+    }
+
+    if (JsonX.text(params['type']).toLowerCase() == typeOf(proxy)) {
+      params.remove('type');
+    }
+    put('id', text(<String>['uuid', 'id']));
+    put('method', text(<String>['cipher', 'method']));
+    put(
+      'sni',
+      text(<String>['servername', 'server-name', 'sni', 'server_name']),
+    );
+    put(
+      'password',
+      text(<String>['password', 'psk', 'auth-str', 'auth_str', 'auth']),
+    );
+    put('username', text(<String>['username', 'user']));
+    put('flow', text(<String>['flow']));
+    put('encryption', text(<String>['encryption']));
+    put(
+      'fp',
+      text(<String>[
+        'client-fingerprint',
+        'client_fingerprint',
+        'fingerprint',
+        'fp',
+      ]),
+    );
+    put('alpn', joinList(proxy['alpn']));
+    if (proxy['alterId'] != null ||
+        proxy['alter-id'] != null ||
+        proxy['alter_id'] != null) {
+      params['alterId'] = JsonX.integer(
+        proxy['alterId'] ?? proxy['alter-id'] ?? proxy['alter_id'],
+      );
+    }
+    if (JsonX.boolean(proxy['tls'])) {
+      params['security'] = params['security'] ?? 'tls';
+    }
+    if (JsonX.boolean(proxy['skip-cert-verify']) ||
+        JsonX.boolean(proxy['insecure'])) {
+      params['allowInsecure'] = true;
+    }
+    final String network = text(<String>['network']);
+    if (network.isNotEmpty) {
+      params['network'] = network.toLowerCase();
+    }
+
+    void transportOpts(Object? raw, String transport) {
+      if (raw is! Map) {
+        return;
+      }
+      final Map<String, dynamic> opts = JsonX.asMap(raw);
+      params['network'] = transport;
+      put('path', JsonX.text(opts['path']));
+      final Object? hostValue = opts['host'];
+      put(
+        'host',
+        hostValue is List ? joinList(hostValue) : JsonX.text(hostValue),
+      );
+      put('mode', JsonX.text(opts['mode']));
+      put(
+        'serviceName',
+        JsonX.text(
+          opts['grpc-service-name'] ??
+              opts['service-name'] ??
+              opts['service_name'],
+        ),
+      );
+      if (opts['headers'] is Map) {
+        final Map<String, dynamic> headers = JsonX.asMap(opts['headers']);
+        final String headerHost = JsonX.text(
+          headers['Host'] ?? headers['host'],
+        );
+        if (headerHost.isNotEmpty) {
+          params['host'] = headerHost;
+        }
+        params['headers'] = jsonEncode(headers);
+      }
+      if (opts['extra'] != null) {
+        params['extra'] = opts['extra'] is Map || opts['extra'] is List
+            ? jsonEncode(opts['extra'])
+            : JsonX.text(opts['extra']);
+      }
+      if (opts['download-settings'] != null ||
+          opts['downloadSettings'] != null) {
+        params['downloadSettings'] = jsonEncode(
+          opts['download-settings'] ?? opts['downloadSettings'],
+        );
+      }
+    }
+
+    transportOpts(proxy['ws-opts'], 'ws');
+    transportOpts(proxy['grpc-opts'], 'grpc');
+    transportOpts(proxy['h2-opts'], 'http');
+    transportOpts(proxy['http-opts'], 'http');
+    transportOpts(proxy['xhttp-opts'] ?? proxy['splithttp-opts'], 'xhttp');
+    transportOpts(proxy['httpupgrade-opts'], 'httpupgrade');
+
+    if (proxy['reality-opts'] is Map) {
+      final Map<String, dynamic> reality = JsonX.asMap(proxy['reality-opts']);
+      put(
+        'pbk',
+        JsonX.text(
+          reality['public-key'] ??
+              reality['public_key'] ??
+              reality['publickey'] ??
+              reality['pbk'],
+        ),
+      );
+      put(
+        'sid',
+        JsonX.text(
+          reality['short-id'] ??
+              reality['short_id'] ??
+              reality['shortid'] ??
+              reality['sid'],
+        ),
+      );
+      put('spx', JsonX.text(reality['spider-x'] ?? reality['spiderX']));
+      params['security'] = 'reality';
+    }
+
+    if (proxy['tls'] is Map) {
+      final Map<String, dynamic> tls = JsonX.asMap(proxy['tls']);
+      if (JsonX.boolean(tls['enabled'])) {
+        params['security'] = params['security'] ?? 'tls';
+        put('sni', JsonX.text(tls['server_name']));
+        put('alpn', joinList(tls['alpn']));
+        if (JsonX.boolean(tls['insecure'])) {
+          params['allowInsecure'] = true;
+        }
+        if (JsonX.boolean(tls['disable_sni'])) {
+          params['disableSni'] = true;
+        }
+        put('pcs', JsonX.text(tls['certificate_public_key_sha256']));
+        if (tls['utls'] is Map) {
+          final Map<String, dynamic> utls = JsonX.asMap(tls['utls']);
+          if (JsonX.boolean(utls['enabled'])) {
+            put('fp', JsonX.text(utls['fingerprint']));
+          }
+        }
+        if (tls['reality'] is Map) {
+          final Map<String, dynamic> reality = JsonX.asMap(tls['reality']);
+          if (JsonX.boolean(reality['enabled'])) {
+            params['security'] = 'reality';
+            put('pbk', JsonX.text(reality['public_key']));
+            put('sid', JsonX.text(reality['short_id']));
+          }
+        }
+      }
+    }
+
+    if (proxy['transport'] is Map) {
+      final Map<String, dynamic> transport = JsonX.asMap(proxy['transport']);
+      final String transportType = JsonX.text(transport['type']).toLowerCase();
+      if (transportType.isNotEmpty) {
+        params['network'] = transportType;
+      }
+      put('path', JsonX.text(transport['path']));
+      put('serviceName', JsonX.text(transport['service_name']));
+      final Object? hostValue = transport['host'];
+      if (hostValue is List) {
+        put('host', joinList(hostValue));
+      } else {
+        put('host', JsonX.text(hostValue));
+      }
+      if (transport['headers'] is Map) {
+        final Map<String, dynamic> headers = JsonX.asMap(transport['headers']);
+        final String headerHost = JsonX.text(
+          headers['Host'] ?? headers['host'],
+        );
+        if (headerHost.isNotEmpty) {
+          params['host'] = headerHost;
+        }
+        params['headers'] = jsonEncode(headers);
+      }
+      if (transport['max_early_data'] != null) {
+        params['maxEarlyData'] = JsonX.integer(transport['max_early_data']);
+      }
+      put(
+        'earlyDataHeaderName',
+        JsonX.text(transport['early_data_header_name']),
+      );
+      put('mode', JsonX.text(transport['mode']));
+      if (transport['extra'] != null) {
+        params['extra'] = transport['extra'] is Map
+            ? jsonEncode(transport['extra'])
+            : JsonX.text(transport['extra']);
+      }
+    }
+
+    switch (protocol) {
+      case NodeProtocol.shadowsocks:
+        final String plugin = text(<String>['plugin']);
+        if (plugin.isNotEmpty) {
+          params['plugin'] = plugin;
+          final Object? pluginOpts =
+              proxy['plugin-opts'] ?? proxy['plugin_opts'];
+          if (pluginOpts is Map) {
+            final Map<String, dynamic> opts = JsonX.asMap(pluginOpts);
+            final List<String> parts = <String>[plugin];
+            for (final MapEntry<String, dynamic> entry in opts.entries) {
+              if (entry.value is bool) {
+                if (entry.value == true) {
+                  parts.add(entry.key);
+                }
+              } else if (JsonX.text(entry.value).isNotEmpty) {
+                parts.add('${entry.key}=${JsonX.text(entry.value)}');
+              }
+            }
+            params['plugin'] = parts.join(';');
+          } else if (JsonX.text(pluginOpts).isNotEmpty) {
+            final String opts = JsonX.text(pluginOpts);
+            params['plugin'] = opts.startsWith(plugin) ? opts : '$plugin;$opts';
+          }
+        }
+        final Object? uot = proxy['udp-over-tcp'] ?? proxy['udp_over_tcp'];
+        if (uot is bool && uot) {
+          params['uot'] = '1';
+        } else if (uot is Map && JsonX.boolean(JsonX.asMap(uot)['enabled'])) {
+          params['uot'] = '1';
+        }
+        break;
+      case NodeProtocol.hysteria2:
+        final Object? obfs = proxy['obfs'];
+        if (obfs is Map) {
+          final Map<String, dynamic> obfsMap = JsonX.asMap(obfs);
+          put('obfs', JsonX.text(obfsMap['type']));
+          put('obfs-password', JsonX.text(obfsMap['password']));
+        } else {
+          put('obfs', JsonX.text(obfs));
+          put(
+            'obfs-password',
+            text(<String>['obfs-password', 'obfs_password']),
+          );
+        }
+        put('mport', text(<String>['ports', 'mport']));
+        put('hop-interval', text(<String>['hop-interval', 'hop_interval']));
+        put('up', text(<String>['up', 'up_mbps', 'up-mbps']));
+        put('down', text(<String>['down', 'down_mbps', 'down-mbps']));
+        if (JsonX.text(proxy['type']).toLowerCase() == 'hysteria') {
+          params['hysteriaVersion'] = '1';
+          put('protocol', text(<String>['protocol']));
+        }
+        break;
+      case NodeProtocol.tuic:
+        put(
+          'congestion_control',
+          text(<String>['congestion-controller', 'congestion_control']),
+        );
+        put(
+          'udp_relay_mode',
+          text(<String>['udp-relay-mode', 'udp_relay_mode']),
+        );
+        if (JsonX.boolean(proxy['reduce-rtt']) ||
+            JsonX.boolean(proxy['zero_rtt_handshake'])) {
+          params['reduce-rtt'] = 'true';
+        }
+        put('heartbeat', text(<String>['heartbeat-interval', 'heartbeat']));
+        if (JsonX.boolean(proxy['disable-sni'])) {
+          params['disableSni'] = true;
+        }
+        break;
+      case NodeProtocol.ssh:
+        put(
+          'privateKey',
+          text(<String>['private-key', 'private_key', 'privateKey']),
+        );
+        put(
+          'privateKeyPassphrase',
+          text(<String>['private-key-passphrase', 'private_key_passphrase']),
+        );
+        final Object? hostKey = proxy['host-key'] ?? proxy['host_key'];
+        put(
+          'hostKey',
+          hostKey is List ? joinList(hostKey) : JsonX.text(hostKey),
+        );
+        break;
+      case NodeProtocol.naive:
+        if (JsonX.boolean(proxy['quic'])) {
+          params['quic'] = 'true';
+        }
+        put(
+          'quic-congestion-control',
+          text(<String>[
+            'quic-congestion-controller',
+            'quic_congestion_control',
+          ]),
+        );
+        params['security'] = params['security'] ?? 'tls';
+        break;
+      case NodeProtocol.anytls:
+        params['security'] = params['security'] ?? 'tls';
+        break;
+      case NodeProtocol.mieru:
+        put('transport', text(<String>['transport']));
+        put('multiplexing', text(<String>['multiplexing']));
+        put(
+          'handshakeMode',
+          text(<String>['handshake-mode', 'handshake_mode', 'handshakeMode']),
+        );
+        final Object? bindings = proxy['portBindings'];
+        if (bindings is List && bindings.isNotEmpty) {
+          params['portBindings'] = bindings;
+        } else {
+          final String portRange = text(<String>['port-range', 'port_range']);
+          params['portBindings'] = <Object>[
+            <String, dynamic>{
+              'port': JsonX.integer(proxy['port'] ?? proxy['server_port']),
+              'protocol': JsonX.text(proxy['transport'], 'TCP').toUpperCase(),
+              if (portRange.isNotEmpty) 'portRange': portRange,
+            },
+          ];
+        }
+        break;
+      case NodeProtocol.wireguard:
+      case NodeProtocol.amnezia:
+        put(
+          'privateKey',
+          text(<String>['private-key', 'private_key', 'privateKey']),
+        );
+        put(
+          'publicKey',
+          text(<String>[
+            'public-key',
+            'public_key',
+            'publicKey',
+            'peer_public_key',
+          ]),
+        );
+        put(
+          'presharedKey',
+          text(<String>[
+            'pre-shared-key',
+            'pre_shared_key',
+            'preshared-key',
+            'presharedKey',
+          ]),
+        );
+        final List<String> addresses = <String>[];
+        void addAddresses(Object? value) {
+          if (value is List) {
+            for (final Object? item in value) {
+              addAddresses(item);
+            }
+          } else {
+            for (final String part in JsonX.text(value).split(',')) {
+              final String trimmed = part.trim();
+              if (trimmed.isNotEmpty && !addresses.contains(trimmed)) {
+                addresses.add(trimmed);
+              }
+            }
+          }
+        }
+
+        addAddresses(proxy['address']);
+        addAddresses(proxy['local_address']);
+        addAddresses(proxy['ip']);
+        addAddresses(proxy['ipv6']);
+        final List<dynamic> peers = JsonX.asList(proxy['peers']);
+        if (peers.isNotEmpty && peers.first is Map) {
+          final Map<String, dynamic> peer = JsonX.asMap(peers.first);
+          put(
+            'publicKey',
+            JsonX.text(peer['public_key'] ?? peer['public-key']),
+          );
+          put(
+            'presharedKey',
+            JsonX.text(peer['pre_shared_key'] ?? peer['pre-shared-key']),
+          );
+          final Object? allowed = peer['allowed_ips'] ?? peer['allowed-ips'];
+          if (allowed != null) {
+            params['allowedIps'] = joinList(allowed);
+          }
+          final Object? keepalive =
+              peer['persistent_keepalive_interval'] ??
+              peer['persistent-keepalive'];
+          if (keepalive != null) {
+            params['keepalive'] = JsonX.integer(keepalive);
+          }
+        }
+        if (addresses.isNotEmpty) {
+          params['address'] = addresses;
+        }
+        final Object? allowedIps = proxy['allowed-ips'] ?? proxy['allowed_ips'];
+        if (allowedIps != null) {
+          params['allowedIps'] = joinList(allowedIps);
+        }
+        if (proxy['mtu'] != null) {
+          params['mtu'] = JsonX.integer(proxy['mtu'], 1420);
+        }
+        if (proxy['dns'] != null) {
+          params['dns'] = joinList(proxy['dns'])
+              .split(',')
+              .where((String item) => item.isNotEmpty)
+              .toList();
+        }
+        final Object? reserved = proxy['reserved'];
+        if (reserved != null) {
+          params['reserved'] = joinList(reserved);
+        }
+        final Object? awgOptions = proxy['amnezia-wg-option'] ?? proxy['awg'];
+        if (awgOptions is Map) {
+          final Map<String, dynamic> awg = JsonX.asMap(awgOptions);
+          for (final String key in <String>[
+            'jc',
+            'jmin',
+            'jmax',
+            's1',
+            's2',
+            's3',
+            's4',
+            'h1',
+            'h2',
+            'h3',
+            'h4',
+            'i1',
+            'i2',
+            'i3',
+            'i4',
+            'i5',
+          ]) {
+            if (awg[key] != null) {
+              params[key] = awg[key].toString();
+            }
+          }
+          if (awg.isNotEmpty) {
+            protocol = NodeProtocol.amnezia;
+          }
+        }
+        break;
+      case NodeProtocol.snell:
+        if (proxy['version'] != null) {
+          params['version'] = JsonX.text(proxy['version']);
+        }
+        if (proxy['obfs-opts'] is Map) {
+          final Map<String, dynamic> obfs = JsonX.asMap(proxy['obfs-opts']);
+          put('obfs', JsonX.text(obfs['mode']));
+          put('obfs-host', JsonX.text(obfs['host']));
+        }
+        break;
+      case NodeProtocol.http:
+        if (JsonX.boolean(proxy['tls'])) {
+          params['security'] = 'tls';
+        }
+        break;
+      default:
+        break;
+    }
+    if (protocol == NodeProtocol.vmess) {
+      final String cipher = JsonX.text(params['method']);
+      final String security = JsonX.text(params['security']);
+      if (cipher.isEmpty &&
+          security.isNotEmpty &&
+          security != 'tls' &&
+          security != 'reality' &&
+          security != 'none') {
+        params['method'] = security;
+        params.remove('security');
+      }
+      if (JsonX.boolean(proxy['tls']) ||
+          (proxy['tls'] is Map &&
+              JsonX.boolean(JsonX.asMap(proxy['tls'])['enabled']))) {
+        params['security'] = 'tls';
+      }
+    }
+    return protocol;
   }
 
   static ParseReport _parseClash(String body, String sourceId) {
@@ -818,118 +1866,13 @@ class SubscriptionParser {
       report.problems.add('فهرست سرورها در فایل کلش نبود.');
       return report;
     }
+    int index = 0;
     for (final Object? raw in proxies) {
       if (raw is! Map) {
         continue;
       }
-      final Map<String, dynamic> proxy = JsonX.asMap(raw);
-      final String type = JsonX.text(proxy['type']).toLowerCase();
-      final NodeProtocol? protocol = _protocolFromClash(type);
-      if (protocol == null) {
-        report.problems.add('نوع ${Fa.num(type)} پشتیبانی نمی شود.');
-        continue;
-      }
-      final String host = JsonX.text(proxy['server']);
-      final int port = JsonX.integer(proxy['port']);
-      if (host.isEmpty || port <= 0) {
-        continue;
-      }
-      final Map<String, dynamic> params = <String, dynamic>{
-        for (final MapEntry<String, dynamic> entry in proxy.entries)
-          entry.key: entry.value is Map || entry.value is List
-              ? jsonEncode(entry.value)
-              : entry.value,
-      };
-      final String clashUuid = JsonX.text(proxy['uuid'] ?? proxy['id']);
-      if (clashUuid.isNotEmpty) {
-        params['id'] = clashUuid;
-      }
-      final String cipher = JsonX.text(proxy['cipher'] ?? proxy['method']);
-      if (cipher.isNotEmpty) {
-        params['method'] = cipher;
-      }
-      final String servername =
-          JsonX.text(proxy['servername'] ?? proxy['sni'] ?? proxy['server-name']);
-      if (servername.isNotEmpty) {
-        params['sni'] = servername;
-      }
-      if (proxy['alterId'] != null || proxy['alter-id'] != null) {
-        params['alterId'] =
-            JsonX.integer(proxy['alterId'] ?? proxy['alter-id']);
-      }
-      if (proxy['ws-opts'] is Map) {
-        final Map<String, dynamic> ws = JsonX.asMap(proxy['ws-opts']);
-        params['path'] = JsonX.text(ws['path'], '/');
-        params['host'] = JsonX.text(JsonX.asMap(ws['headers'])['Host']);
-        params['network'] = 'ws';
-      }
-      final dynamic xhttpOptions = proxy['xhttp-opts'] ?? proxy['splithttp-opts'];
-      if (xhttpOptions is Map) {
-        final Map<String, dynamic> xhttp = JsonX.asMap(xhttpOptions);
-        params['network'] = 'xhttp';
-        for (final String key in <String>['path', 'host', 'mode']) {
-          if (xhttp[key] != null) params[key] = JsonX.text(xhttp[key]);
-        }
-        if (xhttp['extra'] != null) {
-          params['extra'] = xhttp['extra'] is Map
-              ? jsonEncode(xhttp['extra']) : JsonX.text(xhttp['extra']);
-        }
-      }
-      if (proxy['reality-opts'] is Map) {
-        final Map<String, dynamic> reality = JsonX.asMap(proxy['reality-opts']);
-        params['pbk'] = JsonX.text(
-          reality['public-key'] ??
-              reality['public_key'] ??
-              reality['publickey'] ??
-              reality['pbk'],
-        );
-        params['sid'] = JsonX.text(
-          reality['short-id'] ??
-              reality['short_id'] ??
-              reality['shortid'] ??
-              reality['sid'],
-        );
-        params['security'] = 'reality';
-      }
-      final String fingerprint = JsonX.text(
-        proxy['client-fingerprint'] ??
-            proxy['client_fingerprint'] ??
-            proxy['fingerprint'] ??
-            proxy['fp'],
-      );
-      if (fingerprint.isNotEmpty) {
-        params['fp'] = fingerprint;
-      }
-      if (proxy['alpn'] is List) {
-        final String alpn = JsonX.asList(proxy['alpn'])
-            .map((Object? item) => JsonX.text(item))
-            .where((String item) => item.isNotEmpty)
-            .join(',');
-        if (alpn.isNotEmpty) {
-          params['alpn'] = alpn;
-        }
-      } else if (JsonX.text(proxy['alpn']).isNotEmpty) {
-        params['alpn'] = JsonX.text(proxy['alpn']);
-      }
-      if (JsonX.boolean(proxy['tls'])) {
-        params['security'] = params['security'] ?? 'tls';
-      }
-      if (JsonX.boolean(proxy['skip-cert-verify'])) {
-        params['allowInsecure'] = true;
-      }
-      final String name = JsonX.text(proxy['name'], '${protocol.label} $host');
-      report.nodes.add(
-        VpnNode(
-          id: stableId('$sourceId|clash|${JsonX.text(proxy['name'])}|$host|$port'),
-          name: name,
-          protocol: protocol,
-          host: host,
-          port: port,
-          sourceId: sourceId,
-          params: params,
-          raw: jsonEncode(proxy),
-        ),
-      );
+      index++;
+      report.merge(_parseProxyMap(JsonX.asMap(raw), sourceId, index));
     }
     if (report.nodes.isEmpty && report.problems.isEmpty) {
       report.problems.add('هیچ سرور پشتیبانی شده ای در فایل کلش نبود.');
@@ -970,6 +1913,11 @@ class SubscriptionParser {
       case 'socks5':
       case 'socks':
         return NodeProtocol.socks;
+      case 'http':
+      case 'https':
+        return NodeProtocol.http;
+      case 'snell':
+        return NodeProtocol.snell;
       default:
         return null;
     }
@@ -987,7 +1935,9 @@ class SubscriptionParser {
       }
       final VpnNode? node = _nodeFromWireguard(ini, sourceId, index);
       if (node == null) {
-        report.problems.add('پیکربندی وایرگارد شماره ${Fa.num(index)} ناقص بود.');
+        report.problems.add(
+          'پیکربندی وایرگارد شماره ${Fa.num(index)} ناقص بود.',
+        );
         continue;
       }
       report.nodes.add(node);
@@ -1020,7 +1970,9 @@ class SubscriptionParser {
       final String text = (decoded != null && decoded.contains('[Interface]'))
           ? decoded
           : trimmed;
-      final List<String> parts = text.split(RegExp(r'\[Interface\]', caseSensitive: false));
+      final List<String> parts = text.split(
+        RegExp(r'\[Interface\]', caseSensitive: false),
+      );
       for (int i = 1; i < parts.length; i++) {
         configs.add('[Interface]${parts[i]}');
       }
@@ -1068,24 +2020,35 @@ class SubscriptionParser {
   }
 
   static String _jsonWireguardToIni(Map<String, dynamic> json) {
-    final List<dynamic> addresses = JsonX.asList(json['addresses'] ?? json['address']);
+    final List<dynamic> addresses = JsonX.asList(
+      json['addresses'] ?? json['address'],
+    );
     final Object? peer = json['peer'];
     final Map<String, dynamic> peerMap = peer is Map ? JsonX.asMap(peer) : json;
     final String endpoint = JsonX.text(peerMap['endpoint'] ?? json['endpoint']);
     final StringBuffer buffer = StringBuffer('[Interface]\n');
     buffer.writeln('PrivateKey = ${JsonX.text(json['privateKey'])}');
-    buffer.writeln('Address = ${addresses.map((Object? item) => item.toString()).join(', ')}');
+    buffer.writeln(
+      'Address = ${addresses.map((Object? item) => item.toString()).join(', ')}',
+    );
     if (json['mtu'] != null) {
       buffer.writeln('MTU = ${JsonX.integer(json['mtu'])}');
     }
     buffer.writeln('[Peer]');
-    buffer.writeln('PublicKey = ${JsonX.text(peerMap['publicKey'] ?? json['publicKey'])}');
-    if (JsonX.text(peerMap['preSharedKey'] ?? json['preSharedKey']).isNotEmpty) {
-      buffer.writeln('PresharedKey = ${JsonX.text(peerMap['preSharedKey'] ?? json['preSharedKey'])}');
+    buffer.writeln(
+      'PublicKey = ${JsonX.text(peerMap['publicKey'] ?? json['publicKey'])}',
+    );
+    if (JsonX.text(peerMap['preSharedKey'] ?? json['preSharedKey'])
+        .isNotEmpty) {
+      buffer.writeln(
+        'PresharedKey = ${JsonX.text(peerMap['preSharedKey'] ?? json['preSharedKey'])}',
+      );
     }
     buffer.writeln('Endpoint = $endpoint');
     buffer.writeln('AllowedIPs = 0.0.0.0/0, ::/0');
-    buffer.writeln('PersistentKeepalive = ${JsonX.integer(json['persistentKeepalive'], 25)}');
+    buffer.writeln(
+      'PersistentKeepalive = ${JsonX.integer(json['persistentKeepalive'], 25)}',
+    );
     return buffer.toString();
   }
 
@@ -1127,7 +2090,9 @@ class SubscriptionParser {
       return null;
     }
     final int colon = endpoint.lastIndexOf(':');
-    final String host = endpoint.substring(0, colon).replaceAll(RegExp(r'^\[|\]$'), '');
+    final String host = endpoint
+        .substring(0, colon)
+        .replaceAll(RegExp(r'^\[|\]$'), '');
     final int port = int.tryParse(endpoint.substring(colon + 1)) ?? 51820;
     final List<String> addresses = (ini['interface.address'] ?? '')
         .split(',')
@@ -1141,7 +2106,11 @@ class SubscriptionParser {
       'presharedKey': ini['peer.presharedkey'] ?? '',
       'address': addresses,
       'mtu': int.tryParse(ini['interface.mtu'] ?? '') ?? 1420,
-      'dns': (ini['interface.dns'] ?? '').split(',').map((String e) => e.trim()).where((String e) => e.isNotEmpty).toList(),
+      'dns': (ini['interface.dns'] ?? '')
+          .split(',')
+          .map((String e) => e.trim())
+          .where((String e) => e.isNotEmpty)
+          .toList(),
       'keepalive': int.tryParse(ini['peer.persistentkeepalive'] ?? '') ?? 0,
       'allowedIps': ini['peer.allowedips'] ?? '0.0.0.0/0, ::/0',
     };
@@ -1239,7 +2208,9 @@ class SubscriptionParser {
     void visit(Object? value) {
       if (value is Map) {
         final Map<String, dynamic> map = JsonX.asMap(value);
-        if (map.containsKey('portBindings') || map.containsKey('end') || map.containsKey('profiles')) {
+        if (map.containsKey('portBindings') ||
+            map.containsKey('end') ||
+            map.containsKey('profiles')) {
           entries.add(map);
           return;
         }
@@ -1266,22 +2237,31 @@ class SubscriptionParser {
         final String active = JsonX.text(entry['activeProfile']);
         final List<Map<String, dynamic>> matches = profiles
             .map(JsonX.asMap)
-            .where((Map<String, dynamic> item) =>
-                JsonX.text(item['profileName']) == active)
+            .where(
+              (Map<String, dynamic> item) =>
+                  JsonX.text(item['profileName']) == active,
+            )
             .toList();
         if (active.isNotEmpty && matches.isEmpty) {
           report.problems.add('پروفایل فعال میرو در فایل پیدا نشد.');
           continue;
         }
-        profile = matches.isNotEmpty ? matches.first : JsonX.asMap(profiles.first);
+        profile = matches.isNotEmpty
+            ? matches.first
+            : JsonX.asMap(profiles.first);
       }
       final List<dynamic> servers = JsonX.asList(profile['servers']);
       final Map<String, dynamic> endpoint = JsonX.asMap(
-        profile['serverEndpoint'] ?? profile['end'] ?? profile['endpoint'] ??
+        profile['serverEndpoint'] ??
+            profile['end'] ??
+            profile['endpoint'] ??
             (servers.isNotEmpty ? servers.first : null),
       );
       final String host = JsonX.text(
-        endpoint['ipAddress'] ?? endpoint['domainName'] ?? endpoint['host'] ?? entry['host'],
+        endpoint['ipAddress'] ??
+            endpoint['domainName'] ??
+            endpoint['host'] ??
+            entry['host'],
       );
       final List<dynamic> bindings = JsonX.asList(
         endpoint['portBindings'] ?? profile['portBindings'],
@@ -1319,7 +2299,10 @@ class SubscriptionParser {
             'transport': transport.toUpperCase(),
             'mtu': JsonX.integer(profile['mtu'], 1400),
             'multiplexing': profile['multiplexing'] is Map
-                ? JsonX.text(JsonX.asMap(profile['multiplexing'])['level'], 'MULTIPLEXING_OFF')
+                ? JsonX.text(
+                    JsonX.asMap(profile['multiplexing'])['level'],
+                    'MULTIPLEXING_OFF',
+                  )
                 : JsonX.text(profile['multiplexing'], 'MULTIPLEXING_OFF'),
             'handshakeMode': JsonX.text(profile['handshakeMode']),
             'portBindings': bindings,
@@ -1399,8 +2382,10 @@ class SubscriptionMetadata {
 class SubscriptionHeaders {
   const SubscriptionHeaders._();
 
-  static final RegExp _ovpnRemote =
-      RegExp(r'^\s*remote\s+\S+', multiLine: true);
+  static final RegExp _ovpnRemote = RegExp(
+    r'^\s*remote\s+\S+',
+    multiLine: true,
+  );
 
   static bool looksLikeOpenVpn(String raw) {
     final String trimmed = raw.trim();
@@ -1447,8 +2432,8 @@ class SubscriptionHeaders {
       caseSensitive: false,
     ).firstMatch(clean);
     if (basicMatch != null) {
-      final String value =
-          (basicMatch.group(1) ?? basicMatch.group(2) ?? '').trim();
+      final String value = (basicMatch.group(1) ?? basicMatch.group(2) ?? '')
+          .trim();
       if (value.isNotEmpty) return value;
     }
     return '';
@@ -1469,8 +2454,9 @@ class SubscriptionHeaders {
         final String line = rawLine.trim();
         if (line.isEmpty) continue;
         if (!line.startsWith('#') && !line.startsWith('//')) break;
-        final String stripped =
-            line.replaceFirst(RegExp(r'^(?:#+|//)\s*'), '').trim();
+        final String stripped = line
+            .replaceFirst(RegExp(r'^(?:#+|//)\s*'), '')
+            .trim();
         final int colon = stripped.indexOf(':');
         if (colon <= 0) continue;
         final String key = stripped.substring(0, colon).trim().toLowerCase();
@@ -1491,10 +2477,9 @@ class SubscriptionHeaders {
       title = parseContentDispositionTitle(lower['content-disposition']);
     }
 
-    final String userInfoRaw =
-        (lower['subscription-userinfo'] ?? '').isNotEmpty
-            ? lower['subscription-userinfo']!
-            : bodyUserInfo;
+    final String userInfoRaw = (lower['subscription-userinfo'] ?? '').isNotEmpty
+        ? lower['subscription-userinfo']!
+        : bodyUserInfo;
 
     int? upload;
     int? download;

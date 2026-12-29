@@ -61,8 +61,11 @@ $Text = static::normalizeLayout($Text);
 $Link_Map = [];
 $Link_Index = 0;
 $Text = preg_replace_callback('/\[([^\]\n]+?)\]\(([^\)\n]+?)\)/u', static function(array $M) use (&$Link_Map, &$Link_Index): string {
+if (!self::isAllowedLinkUrl(trim($M[2]))) {
+return $M[0];
+}
 $Key = "\x01\x02LNK" . $Link_Index . "\x02\x01";
-$Link_Map[$Key] = '<a href="' . htmlspecialchars($M[2], ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($M[1], ENT_QUOTES, 'UTF-8') . '</a>';
+$Link_Map[$Key] = '<a href="' . htmlspecialchars(trim($M[2]), ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($M[1], ENT_QUOTES, 'UTF-8') . '</a>';
 $Link_Index++;
 return $Key;
 }, $Text) ?? $Text;
@@ -97,6 +100,12 @@ $Result .= $CodeDepth > 0 || trim($Part) === '' ? $Part : '<b>' . $Part . '</b>'
 return $Result;
 }
 
+private static function isAllowedLinkUrl(string $Url): bool {
+if (preg_match('/[\s<>"\']/', $Url) === 1) return false;
+return preg_match('#^tg://user\?id=[1-9][0-9]*$#D', $Url) === 1
+|| preg_match('#^https://t\.me/[A-Za-z][A-Za-z0-9_]{2,63}(?:/[0-9]+)?$#D', $Url) === 1;
+}
+
 private static function sanitizeHtml(string $Text): string {
 $Text = (string)preg_replace_callback('/<[^>]*>/s', static function (array $M): string {
 $Tag = $M[0];
@@ -117,7 +126,7 @@ if (preg_match('/^<\s*a\s+href="([^"]*)"\s*>$/i', $Tag, $M2)) {
 $Url = $M2[1];
 $Decoded = html_entity_decode($Url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-if (preg_match('#^(https?://|tg://)#i', $Decoded) && !preg_match('/[\s<>]/', $Decoded)) {
+if (self::isAllowedLinkUrl($Decoded)) {
 return '<a href="' . $Url . '">';
 }
 }

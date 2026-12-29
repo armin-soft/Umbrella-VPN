@@ -51,14 +51,14 @@ class SubscriptionController extends ChangeNotifier {
     http.Client? client,
     bool? enableNativeTransport,
     CoreProvisioner? provisioner,
-  })  : _vpn = vpn,
-        _auth = auth,
-        _injectedClient = client != null,
-        _provisioner = provisioner,
-        _enableNativeTransport =
-            enableNativeTransport ?? (client == null && Platform.isWindows),
-        _client = client ?? _createClient(direct: true),
-        _proxyClient = client == null ? _createClient(direct: false) : null {
+  }) : _vpn = vpn,
+       _auth = auth,
+       _injectedClient = client != null,
+       _provisioner = provisioner,
+       _enableNativeTransport =
+           enableNativeTransport ?? (client == null && Platform.isWindows),
+       _client = client ?? _createClient(direct: true),
+       _proxyClient = client == null ? _createClient(direct: false) : null {
     _sources = <SourceState>[];
     _rebuildSources();
     _auth.addListener(_onAccountChanged);
@@ -72,8 +72,9 @@ class SubscriptionController extends ChangeNotifier {
     final HttpClient inner = HttpClient()
       ..connectionTimeout = const Duration(seconds: 12)
       ..idleTimeout = const Duration(seconds: 15);
-    inner.findProxy =
-        direct ? (Uri _) => 'DIRECT' : HttpClient.findProxyFromEnvironment;
+    inner.findProxy = direct
+        ? (Uri _) => 'DIRECT'
+        : HttpClient.findProxyFromEnvironment;
     return IOClient(inner);
   }
 
@@ -143,16 +144,21 @@ class SubscriptionController extends ChangeNotifier {
     _emergencyError = '';
     notifyListeners();
     final results = await Future.wait(<Future<EmergencyFeedResult>>[
-      for (int i = 0; i < EmergencyFeeds.urls.length; i++) EmergencyFeeds.fetch(_client, i),
+      for (int i = 0; i < EmergencyFeeds.urls.length; i++)
+        EmergencyFeeds.fetch(_client, i),
     ]);
-    final nodes = <VpnNode>[
-      for (final result in results) ...result.nodes,
-    ].take(400).toList();
+    final nodes = <VpnNode>[for (final result in results) ...result.nodes]
+        .take(400)
+        .toList();
     if (_disposed) return nodes;
     if (generation == _emergencyGeneration && emergencyEnabled) {
       _emergencyLoading = false;
-      _emergencyUnavailableSources = results.where((result) => result.error.isNotEmpty).length;
-      _emergencyError = nodes.isEmpty ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.' : '';
+      _emergencyUnavailableSources = results
+          .where((result) => result.error.isNotEmpty)
+          .length;
+      _emergencyError = nodes.isEmpty
+          ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.'
+          : '';
       _emergencyFetchedAt = DateTime.now();
       _vpn.setEmergencyNodes(nodes, enabled: true);
       _persistEmergency(nodes);
@@ -166,7 +172,8 @@ class SubscriptionController extends ChangeNotifier {
 
   List<VpnNode> _readStoredEmergency() {
     final LocalStore store = LocalStore.instance;
-    if (!store.isReady || store.read(_emergencyVersionKey) != AppConfig.version) {
+    if (!store.isReady ||
+        store.read(_emergencyVersionKey) != AppConfig.version) {
       return const <VpnNode>[];
     }
     final String? text = store.readFileSync(_emergencyFileName);
@@ -210,8 +217,10 @@ class SubscriptionController extends ChangeNotifier {
 
   String get personalUrl => personalState?.source.url ?? '';
 
-  int get personalNodeCount =>
-      personalSources.fold<int>(0, (int sum, SourceState item) => sum + item.count);
+  int get personalNodeCount => personalSources.fold<int>(
+    0,
+    (int sum, SourceState item) => sum + item.count,
+  );
 
   bool get personalLoading =>
       personalSources.any((SourceState item) => item.loading);
@@ -220,9 +229,9 @@ class SubscriptionController extends ChangeNotifier {
       personalSources.any((SourceState item) => item.loaded);
 
   List<String> get personalErrors => <String>[
-        for (final SourceState item in personalSources)
-          if (item.error.isNotEmpty) item.error,
-      ];
+    for (final SourceState item in personalSources)
+      if (item.error.isNotEmpty) item.error,
+  ];
 
   DateTime? get personalCheckedAt {
     DateTime? latest;
@@ -323,12 +332,15 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
     if (_vpn.nodes.isNotEmpty) {
-      final Set<String> allowedIds =
-          personalSources.map((SourceState item) => item.source.id).toSet();
+      final Set<String> allowedIds = personalSources
+          .map((SourceState item) => item.source.id)
+          .toSet();
       final List<VpnNode> cleaned = _vpn.nodes
           .where((VpnNode node) => allowedIds.contains(node.sourceId))
-          .map((VpnNode node) =>
-              node.disabled ? node.copyWith(disabled: false) : node)
+          .map(
+            (VpnNode node) =>
+                node.disabled ? node.copyWith(disabled: false) : node,
+          )
           .toList();
       if (cleaned.length != _vpn.nodes.length ||
           _vpn.nodes.any((VpnNode node) => node.disabled)) {
@@ -387,12 +399,16 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
 
-    _personalFetchedFor =
-        personal.map((SourceState item) => item.source.url).join('|');
+    _personalFetchedFor = personal
+        .map((SourceState item) => item.source.url)
+        .join('|');
     _BatchFetch batch = await _fetchMany(personal, logErrors: false);
     List<VpnNode> fetched = batch.nodes;
 
-    if (!batch.settledSourceIds.contains(personal.first.source.id) && _auth.signedIn && !_disposed && _signature == syncSignature) {
+    if (!batch.settledSourceIds.contains(personal.first.source.id) &&
+        _auth.signedIn &&
+        !_disposed &&
+        _signature == syncSignature) {
       final SourceState primary = personal.first;
       final List<VpnNode> viaGateway = await _tryFetchViaGateway(primary);
       if (viaGateway.isNotEmpty) {
@@ -401,15 +417,20 @@ class SubscriptionController extends ChangeNotifier {
       }
     }
 
-    if (fetched.isEmpty && !refreshedAccount && _auth.signedIn && !_disposed && _signature == syncSignature) {
+    if (fetched.isEmpty &&
+        !refreshedAccount &&
+        _auth.signedIn &&
+        !_disposed &&
+        _signature == syncSignature) {
       final String previousUrl = personal.first.source.url;
       await _auth.refreshAccount(silent: true);
       _rebuildSources();
       syncSignature = _signature;
       personal = personalSources;
       if (personal.isNotEmpty && personal.first.source.url != previousUrl) {
-        _personalFetchedFor =
-            personal.map((SourceState item) => item.source.url).join('|');
+        _personalFetchedFor = personal
+            .map((SourceState item) => item.source.url)
+            .join('|');
         batch = await _fetchMany(personal, logErrors: false);
         fetched = batch.nodes;
         if (fetched.isEmpty && _auth.signedIn && !_disposed) {
@@ -444,8 +465,9 @@ class SubscriptionController extends ChangeNotifier {
           level: 'warning',
         );
       } else {
-        final String detail =
-            state.error.isNotEmpty ? state.error : 'سرور اشتراک پاسخ نداد.';
+        final String detail = state.error.isNotEmpty
+            ? state.error
+            : 'سرور اشتراک پاسخ نداد.';
         _log.add(detail, level: 'error');
       }
       if (!_disposed) {
@@ -486,8 +508,10 @@ class SubscriptionController extends ChangeNotifier {
         state.loading = false;
         return const <VpnNode>[];
       }
-      final ParseReport report =
-          SubscriptionParser.parseAuto(content, state.source.id);
+      final ParseReport report = SubscriptionParser.parseAuto(
+        content,
+        state.source.id,
+      );
       if (report.nodes.isEmpty) {
         state.loading = false;
         return const <VpnNode>[];
@@ -530,8 +554,11 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> refreshOne(SourceState state) async {
     final String signature = _signature;
     final ParseReport? report = await _fetch(state);
-    if (_disposed || !_auth.signedIn || signature != _signature ||
-        !_sources.contains(state)) return;
+    if (_disposed ||
+        !_auth.signedIn ||
+        signature != _signature ||
+        !_sources.contains(state))
+      return;
     if (report != null && report.nodes.isNotEmpty) {
       await _applyNodes(
         report.nodes,
@@ -552,8 +579,10 @@ class SubscriptionController extends ChangeNotifier {
     if (items.isEmpty) {
       return const _BatchFetch(<VpnNode>[], <String>{});
     }
-    final List<ParseReport?> reports =
-        List<ParseReport?>.filled(items.length, null);
+    final List<ParseReport?> reports = List<ParseReport?>.filled(
+      items.length,
+      null,
+    );
     final Set<String> settled = <String>{};
     int cursor = 0;
     int done = 0;
@@ -590,21 +619,25 @@ class SubscriptionController extends ChangeNotifier {
     List<VpnNode> fetched, {
     Set<String> refreshedSourceIds = const <String>{},
   }) async {
-    final Set<String> currentIds =
-        _sources.map((SourceState item) => item.source.id).toSet();
-    final Set<String> fetchedIds =
-        fetched.map((VpnNode node) => node.id).toSet();
+    final Set<String> currentIds = _sources
+        .map((SourceState item) => item.source.id)
+        .toSet();
+    final Set<String> fetchedIds = fetched
+        .map((VpnNode node) => node.id)
+        .toSet();
     final List<VpnNode> keep = _vpn.nodes
-        .where((VpnNode node) =>
-            currentIds.contains(node.sourceId) &&
-            !refreshedSourceIds.contains(node.sourceId) &&
-            !fetchedIds.contains(node.id))
+        .where(
+          (VpnNode node) =>
+              currentIds.contains(node.sourceId) &&
+              !refreshedSourceIds.contains(node.sourceId) &&
+              !fetchedIds.contains(node.id),
+        )
         .toList();
     final Set<String> seenIds = <String>{};
-    final List<VpnNode> nextNodes = <VpnNode>[
+    final List<VpnNode> nextNodes = deduplicateNodes(<VpnNode>[
       for (final VpnNode node in <VpnNode>[...fetched, ...keep])
         if (seenIds.add(node.id)) node,
-    ];
+    ]);
     if (nextNodes.isEmpty) {
       _log.add('هیچ مسیر فعالی از اشتراک دریافت نشد.', level: 'warning');
       return 0;
@@ -648,12 +681,78 @@ class SubscriptionController extends ChangeNotifier {
   static bool _hasNativeShareLink(VpnNode node) =>
       node.raw.trim().contains('://');
 
+  static String _identityHeaders(
+    Map<String, dynamic> params,
+    String streamHost,
+    String sni,
+  ) {
+    final Object? raw = params['headers'];
+    if (raw == null) {
+      return '';
+    }
+    Map<String, dynamic> headers;
+    if (raw is Map) {
+      headers = JsonX.asMap(raw);
+    } else {
+      headers = JsonX.asMap(JsonX.text(raw));
+    }
+    if (headers.isEmpty) {
+      return JsonX.text(raw).trim();
+    }
+    final Map<String, dynamic> rest = <String, dynamic>{};
+    for (final MapEntry<String, dynamic> entry in headers.entries) {
+      final String key = entry.key.toLowerCase();
+      final String value = JsonX.text(entry.value).trim().toLowerCase();
+      if (key == 'host' && (value == streamHost || value == sni)) {
+        continue;
+      }
+      rest[key] = value;
+    }
+    if (rest.isEmpty) {
+      return '';
+    }
+    final List<String> keys = rest.keys.toList()..sort();
+    return jsonEncode(<String, dynamic>{
+      for (final String key in keys) key: rest[key],
+    });
+  }
+
   static String endpointIdentity(VpnNode node) {
     final Map<String, dynamic> p = node.params;
     String norm(Object? value) => JsonX.text(value).trim();
     String normLower(Object? value) => norm(value).toLowerCase();
-    String transport = normLower(p['network'] ?? p['type']);
-    if (transport.isEmpty || transport == 'raw') {
+    String firstOf(List<String> keys) {
+      for (final String key in keys) {
+        final String value = norm(p[key]);
+        if (value.isNotEmpty) {
+          return value;
+        }
+      }
+      return '';
+    }
+
+    String transport = normLower(p['network']);
+    if (transport.isEmpty) {
+      final String type = normLower(p['type']);
+      transport =
+          const <String>{
+            'tcp',
+            'ws',
+            'grpc',
+            'http',
+            'h2',
+            'quic',
+            'httpupgrade',
+            'xhttp',
+            'splithttp',
+            'kcp',
+            'mkcp',
+            'raw',
+          }.contains(type)
+          ? type
+          : 'tcp';
+    }
+    if (transport == 'raw') {
       transport = 'tcp';
     } else if (transport == 'h2') {
       transport = 'http';
@@ -661,42 +760,94 @@ class SubscriptionController extends ChangeNotifier {
       transport = 'xhttp';
     }
     String security = normLower(p['security']);
+    if (node.protocol == NodeProtocol.vmess &&
+        security.isNotEmpty &&
+        security != 'tls' &&
+        security != 'reality' &&
+        security != 'none') {
+      security = normLower(p['tls']) == 'tls' ? 'tls' : '';
+    }
     if (security.isEmpty && JsonX.boolean(p['tls'])) {
       security = 'tls';
     }
-    if (security.isEmpty && norm(p['pbk'] ?? p['publicKey']).isNotEmpty &&
+    if (security.isEmpty &&
+        norm(p['pbk']).isNotEmpty &&
         node.protocol == NodeProtocol.vless) {
       security = 'reality';
     }
-    if (security.isEmpty && node.protocol == NodeProtocol.trojan) {
+    if (security.isEmpty &&
+        const <NodeProtocol>{
+          NodeProtocol.trojan,
+          NodeProtocol.naive,
+          NodeProtocol.anytls,
+          NodeProtocol.hysteria2,
+          NodeProtocol.tuic,
+        }.contains(node.protocol)) {
       security = 'tls';
     }
+    final String sni = normLower(firstOf(<String>['sni', 'servername']));
+    String streamHost = normLower(p['host']);
+    if (streamHost == sni) {
+      streamHost = '';
+    }
+    String path = norm(p['path']);
+    if (path == '/') {
+      path = '';
+    }
+    String plugin = normLower(p['plugin']);
+    if (plugin.isNotEmpty && !plugin.contains(';')) {
+      final List<String> opts = <String>[];
+      final String obfs = normLower(p['obfs']);
+      final String obfsHost = normLower(
+        firstOf(<String>['obfs-host', 'obfs_host']),
+      );
+      if (obfs.isNotEmpty) {
+        opts.add('obfs=$obfs');
+      }
+      if (obfsHost.isNotEmpty) {
+        opts.add('obfs-host=$obfsHost');
+      }
+      if (opts.isNotEmpty) {
+        plugin = '$plugin;${opts.join(';')}';
+      }
+    }
+    final String uotRaw = normLower(
+      firstOf(<String>['uot', 'udp-over-tcp', 'udp_over_tcp']),
+    );
+    final String uot = uotRaw == '1' || uotRaw == 'true' ? '1' : '';
     final Object? rawExtra = p['extra'];
     final String extra = rawExtra == null
         ? ''
         : (rawExtra is String ? rawExtra.trim() : jsonEncode(rawExtra));
+    final Object? bindings = p['portBindings'];
+    final String address = JsonX.asList(p['address'])
+        .map((Object? e) => norm(e))
+        .where((String e) => e.isNotEmpty)
+        .join(',');
     return <String>[
       node.protocol.name,
       node.host.trim().toLowerCase(),
       '${node.port}',
-      norm(p['id'] ?? p['uuid']),
+      firstOf(<String>['id', 'uuid']),
       norm(p['password']),
-      norm(p['username']),
-      norm(p['publicKey']),
-      norm(p['privateKey'] ?? p['pk'] ?? p['private_key']),
-      norm(p['hostKey'] ?? p['hk']),
-      normLower(p['method'] ?? p['cipher']),
-      normLower(p['plugin']),
+      firstOf(<String>['username', 'user']),
+      firstOf(<String>['publicKey', 'peer_pk', 'peer_public_key']),
+      firstOf(<String>['privateKey', 'pk', 'private_key', 'private-key']),
+      firstOf(<String>['hostKey', 'hk', 'host_key', 'host-key']),
+      normLower(firstOf(<String>['method', 'cipher'])),
+      plugin,
       normLower(p['obfs']),
-      normLower(p['obfs-host'] ?? p['obfs_host']),
-      norm(p['mport']),
+      normLower(p['obfs-password']),
+      normLower(firstOf(<String>['obfs-host', 'obfs_host'])),
+      firstOf(<String>['mport', 'ports']),
       transport,
       normLower(p['mode']),
-      norm(p['path'] ?? p['serviceName']),
-      normLower(p['host']),
+      path,
+      norm(p['serviceName']),
+      streamHost,
       normLower(p['headerType']),
       security,
-      normLower(p['sni'] ?? p['servername']),
+      sni,
       norm(p['pbk']),
       norm(p['sid']),
       norm(p['spx']),
@@ -705,6 +856,24 @@ class SubscriptionController extends ChangeNotifier {
       norm(p['encryption']),
       norm(p['fragment']),
       extra,
+      normLower(
+        firstOf(<String>['congestion_control', 'congestion-controller']),
+      ),
+      normLower(firstOf(<String>['udp_relay_mode', 'udp-relay-mode'])),
+      normLower(p['quic']),
+      norm(p['hysteriaVersion']),
+      p['transport'] is String &&
+              !norm(p['transport']).startsWith('{')
+          ? normLower(p['transport'])
+          : '',
+      bindings == null ? '' : jsonEncode(bindings),
+      address,
+      normLower(firstOf(<String>['allowedIps', 'allowed-ips', 'allowed_ips'])),
+      norm(p['version']),
+      uot,
+      _identityHeaders(p, streamHost, sni),
+      normLower(p['authority']),
+      norm(p['downloadSettings']),
     ].join('\x1f');
   }
 
@@ -727,30 +896,27 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   Map<String, String> _subHeaders({String? userAgent}) => <String, String>{
-        'Accept': 'text/plain, application/json, */*',
-        'Cache-Control': 'no-cache',
-        'User-Agent': userAgent ?? 'Umbrella-Windows/${AppConfig.version}',
-      };
+    'Accept': 'text/plain, application/json, */*',
+    'Cache-Control': 'no-cache',
+    'User-Agent': userAgent ?? 'Umbrella-Windows/${AppConfig.version}',
+  };
 
   Future<
-      ({
-        http.Response? response,
-        bool tlsFailed,
-        bool timedOut,
-        DownloadProblem? problem,
-      })> _downloadWithTransports(Uri uri, {String? userAgent}) async {
+    ({
+      http.Response? response,
+      bool tlsFailed,
+      bool timedOut,
+      DownloadProblem? problem,
+    })
+  >
+  _downloadWithTransports(Uri uri, {String? userAgent}) async {
     final Map<String, String> headers = _subHeaders(userAgent: userAgent);
     if (_injectedClient) {
       try {
         final http.Response r = await _client
             .get(uri, headers: headers)
             .timeout(const Duration(seconds: 15));
-        return (
-          response: r,
-          tlsFailed: false,
-          timedOut: false,
-          problem: null,
-        );
+        return (response: r, tlsFailed: false, timedOut: false, problem: null);
       } on TimeoutException {
         return (
           response: null,
@@ -797,12 +963,12 @@ class SubscriptionController extends ChangeNotifier {
         attempts++;
         final NativeHttpResponse? native =
             await NativeBridge.performHttpRequest(
-          method: 'GET',
-          url: uri.toString(),
-          headers: headers,
-          timeoutMs: 15000,
-          useProxy: useProxy,
-        );
+              method: 'GET',
+              url: uri.toString(),
+              headers: headers,
+              timeoutMs: 15000,
+              useProxy: useProxy,
+            );
         if (native == null) {
           break;
         }
@@ -812,12 +978,15 @@ class SubscriptionController extends ChangeNotifier {
           } else if (native.winError == 12002) {
             sawTimeout = true;
           }
-          detectedProblem ??=
-              DownloadProblem.fromStatusOrSignal(winError: native.winError);
+          detectedProblem ??= DownloadProblem.fromStatusOrSignal(
+            winError: native.winError,
+          );
           continue;
         }
-        final http.Response resp =
-            http.Response.bytes(native.bodyBytes, native.statusCode);
+        final http.Response resp = http.Response.bytes(
+          native.bodyBytes,
+          native.statusCode,
+        );
         if (resp.statusCode >= 200 && resp.statusCode < 300) {
           return (
             response: resp,
@@ -845,10 +1014,7 @@ class SubscriptionController extends ChangeNotifier {
     final http.Client? proxyClient = _proxyClient;
     final List<http.Client> dartClients = preferProxy && proxyClient != null
         ? <http.Client>[proxyClient, _client]
-        : <http.Client>[
-            _client,
-            if (proxyClient != null) proxyClient,
-          ];
+        : <http.Client>[_client, if (proxyClient != null) proxyClient];
     for (final http.Client client in dartClients) {
       attempts++;
       try {
@@ -884,14 +1050,14 @@ class SubscriptionController extends ChangeNotifier {
         detectedProblem ??= DownloadProblem.fromStatusOrSignal(tlsFailed: true);
       } on SocketException catch (error) {
         detectedProblem ??= DownloadProblem.fromStatusOrSignal(error: error);
-      } on Object {
-      }
+      } on Object {}
     }
 
     final CoreProvisioner? provisioner = _provisioner;
     if (fallbackError == null && Platform.isWindows && provisioner != null) {
-      final String? engineExe =
-          await provisioner.locateBinary(UmbrellaCore.engineBinary);
+      final String? engineExe = await provisioner.locateBinary(
+        UmbrellaCore.engineBinary,
+      );
       if (engineExe != null) {
         attempts++;
         final String umbrellaDir =
@@ -945,7 +1111,8 @@ class SubscriptionController extends ChangeNotifier {
       response: fallbackError,
       tlsFailed: effectiveTls,
       timedOut: sawTimeout,
-      problem: detectedProblem ??
+      problem:
+          detectedProblem ??
           DownloadProblem.fromStatusOrSignal(
             statusCode: fallbackError?.statusCode ?? 0,
             tlsFailed: effectiveTls,
@@ -986,11 +1153,13 @@ class SubscriptionController extends ChangeNotifier {
         bool tlsFailed,
         bool timedOut,
         DownloadProblem? problem,
-      }) result = await _downloadWithTransports(uri);
+      })
+      result = await _downloadWithTransports(uri);
       final http.Response? response = result.response;
 
       if (response == null) {
-        final DownloadProblem problem = result.problem ??
+        final DownloadProblem problem =
+            result.problem ??
             DownloadProblem.fromStatusOrSignal(
               tlsFailed: result.tlsFailed,
               timedOut: result.timedOut,
@@ -1011,8 +1180,9 @@ class SubscriptionController extends ChangeNotifier {
 
       state.lastStatus = response.statusCode;
       if (response.statusCode >= 300) {
-        final DownloadProblem problem =
-            DownloadProblem.fromStatusOrSignal(statusCode: response.statusCode);
+        final DownloadProblem problem = DownloadProblem.fromStatusOrSignal(
+          statusCode: response.statusCode,
+        );
         final String message = problem.messageFa;
         state
           ..error = message
@@ -1026,7 +1196,9 @@ class SubscriptionController extends ChangeNotifier {
         return null;
       }
 
-      String body = utf8.decode(response.bodyBytes, allowMalformed: true);
+      String body =
+          SubscriptionParser.decodeZipText(response.bodyBytes) ??
+          utf8.decode(response.bodyBytes, allowMalformed: true);
       Map<String, String> responseHeaders = response.headers;
       if (SubscriptionParser.looksLikeHtml(body)) {
         final ({
@@ -1034,22 +1206,24 @@ class SubscriptionController extends ChangeNotifier {
           bool tlsFailed,
           bool timedOut,
           DownloadProblem? problem,
-        }) alt =
-            await _downloadWithTransports(uri, userAgent: 'SingBox/1.10.0');
+        })
+        alt = await _downloadWithTransports(uri, userAgent: 'SingBox/1.10.0');
         if (alt.response != null &&
             alt.response!.statusCode >= 200 &&
             alt.response!.statusCode < 300) {
-          body = utf8.decode(alt.response!.bodyBytes, allowMalformed: true);
+          body =
+              SubscriptionParser.decodeZipText(alt.response!.bodyBytes) ??
+              utf8.decode(alt.response!.bodyBytes, allowMalformed: true);
           responseHeaders = alt.response!.headers;
         }
       }
 
       state.body = body;
       state.metadata = SubscriptionHeaders.parse(responseHeaders, body);
-      final ParseReport report =
-          state.source.format == SubscriptionFormat.xray
-              ? SubscriptionParser.parseAuto(body, state.source.id)
-              : SubscriptionParser.parse(body, state.source);
+      final ParseReport report = SubscriptionParser.parseAuto(
+        body,
+        state.source.id,
+      );
       state
         ..loading = false
         ..loaded = report.nodes.isNotEmpty

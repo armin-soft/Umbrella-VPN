@@ -20,6 +20,7 @@ require_once __DIR__ . '/../Config/Environment.php';
 require_once __DIR__ . '/Scheduler.php';
 require_once __DIR__ . '/../Core/App/App-Device-Limit.php';
 require_once __DIR__ . '/../Core/App/App-Two-Step.php';
+require_once __DIR__ . '/../Core/Commerce/Commerce.php';
 
 final class AdminFlow {
 private const CFG_KEYS = [
@@ -228,7 +229,7 @@ $Devices = $Db->fetchAll(
 . '(`D`.`User_UUID` IS NOT NULL AND `D`.`User_UUID` != \'\' AND `O`.`Client_ID` = `D`.`User_UUID`) OR '
 . '(COALESCE(`D`.`Telegram_ID`, 0) <= 0 AND `D`.`Phone` IS NOT NULL AND LENGTH(`D`.`Phone`) > 0 AND `O`.`Phone` = `D`.`Phone`)'
 . ') '
-. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC',
+. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC LIMIT 2000',
 []
 );
 } catch (Throwable $Error) {
@@ -249,7 +250,8 @@ $ActivityStats = [];
 try {
 $StatRows = $Db->fetchAll(
 'SELECT `Device_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At` '
-. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\')',
+. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND `Last_Seen_At` >= ' . (time() - 86400) . ' '
+. 'ORDER BY `Last_Seen_At` DESC LIMIT 20000',
 []
 );
 $RowsByDevice = [];
@@ -771,7 +773,7 @@ if ($ActConds !== []) {
 try {
 $RawActivities = $Db->fetchAll(
 'SELECT `Device_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At` '
-. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND (' . implode(' OR ', $ActConds) . ') ORDER BY `Last_Seen_At` DESC, `Hits` DESC',
+. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND (' . implode(' OR ', $ActConds) . ') ORDER BY `Last_Seen_At` DESC, `Hits` DESC LIMIT 5000',
 $ActParams
 );
 } catch (Throwable) {}
@@ -1220,7 +1222,7 @@ if ($ActConds !== []) {
 try {
 $RawActs = $Db->fetchAll(
 'SELECT `Device_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At` '
-. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND (' . implode(' OR ', $ActConds) . ') ORDER BY `Last_Seen_At` DESC, `Hits` DESC',
+. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND (' . implode(' OR ', $ActConds) . ') ORDER BY `Last_Seen_At` DESC, `Hits` DESC LIMIT 5000',
 $ActParams
 );
 } catch (Throwable) {}
@@ -1253,7 +1255,7 @@ $Devices = $Db->fetchAll(
 . '(`D`.`User_UUID` IS NOT NULL AND `D`.`User_UUID` != \'\' AND `O`.`Client_ID` = `D`.`User_UUID`) OR '
 . '(COALESCE(`D`.`Telegram_ID`, 0) <= 0 AND `D`.`Phone` IS NOT NULL AND LENGTH(`D`.`Phone`) > 0 AND `O`.`Phone` = `D`.`Phone`)'
 . ') '
-. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC',
+. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC LIMIT 2000',
 []
 );
 } catch (Throwable) {
@@ -1268,7 +1270,7 @@ $Devices = $Db->fetchAll(
 . '(`D`.`User_UUID` IS NOT NULL AND `D`.`User_UUID` != \'\' AND `O`.`Client_ID` = `D`.`User_UUID`) OR '
 . '(COALESCE(`D`.`Telegram_ID`, 0) <= 0 AND `D`.`Phone` IS NOT NULL AND LENGTH(`D`.`Phone`) > 0 AND `O`.`Phone` = `D`.`Phone`)'
 . ') '
-. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC',
+. 'ORDER BY `D`.`Last_Seen_At` DESC, `D`.`ID` DESC LIMIT 2000',
 []
 );
 } catch (Throwable) {}
@@ -1279,7 +1281,7 @@ $AllActs = [];
 try {
 $AllActs = $Db->fetchAll(
 'SELECT `Device_ID`, `User_UUID`, `Telegram_ID`, `Category`, `Target`, `Hits`, `Bytes_Down`, `Bytes_Up`, `Last_Seen_At` '
-. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') ORDER BY `Last_Seen_At` DESC, `Hits` DESC',
+. 'FROM `App_User_Activity` WHERE `Category` IN (\'site\', \'app\', \'software\', \'mobile\') AND `Last_Seen_At` >= ' . (time() - 86400) . ' ORDER BY `Last_Seen_At` DESC, `Hits` DESC LIMIT 20000',
 []
 );
 } catch (Throwable) {}
@@ -4638,11 +4640,15 @@ $Port = (int)($Config['port'] ?? 3306);
 $Dbname = (string)($Config['database'] ?? '');
 $User = (string)($Config['user'] ?? '');
 $Pass = Environment::getDatabasePassword();
-$Backup_Dir = sys_get_temp_dir() . '/umbrella_backups';
+$Backup_Dir = sys_get_temp_dir() . '/umbrella_backups_' . bin2hex(random_bytes(6));
 
-if (!is_dir($Backup_Dir)) {
-@mkdir($Backup_Dir, 0700, true);
+if (!@mkdir($Backup_Dir, 0700, true) || is_link($Backup_Dir)) {
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . '❌خطا: ساخت پوشه موقت پشتیبان ناموفق بود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
+]));
+return;
 }
+@chmod($Backup_Dir, 0700);
 
 $Filename = 'backup_' . (preg_replace('/[^A-Za-z0-9_-]/', '_', $Dbname) ?: 'db') . '_' . date('Y-m-d_H-i-s') . '_' . bin2hex(random_bytes(4)) . '.sql';
 $Filepath = $Backup_Dir . '/' . $Filename;
@@ -4672,6 +4678,7 @@ $Error_Raw = $Output !== [] ? implode("\n", array_slice($Output, 0, 5)) : (is_fi
 if (is_file($Filepath)) {
 @unlink($Filepath);
 }
+@rmdir($Backup_Dir);
 $Error_Msg = trim($Error_Raw);
 TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "❌خطا: تهیه نسخه پشتیبان ناموفق بود.\n⚠️علت: ابزار پشتیبان گیری دیتابیس با خطا مواجه شد.\n💬جزئیات: " . mb_substr($Error_Msg, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 [['text' => '🔁تلاش مجدد', 'callback_data' => 'پشتیبان گیری دیتابیس']],
@@ -4694,6 +4701,7 @@ $Send_Result = TelegramClient::sendDocument($Context->ChatId, $Filepath, $Backup
 
 if (is_array($Send_Result) && ($Send_Result['ok'] ?? false) === true) {
 @unlink($Filepath);
+@rmdir($Backup_Dir);
 }
 
 else {
@@ -8153,6 +8161,22 @@ if ($Days_R > 0) $Parts[] = Helper::toPersian((string)$Days_R) . ' روز';
 return empty($Parts) ? Helper::toPersian((string)$Days) . ' روز' : implode(' و ', $Parts);
 }
 
+private static function commerceStatsText(): string {
+try {
+$C = Commerce::salesStats();
+} catch (Throwable) {
+return "\n└─❌آمار تجارت در دسترس نیست";
+}
+return "\n├─🧾فاکتورها: *" . Helper::toPersian((string)$C['invoices_total']) . "* (" . Helper::formatCurrency((float)$C['invoices_payable_total']) . ")"
+. "\n├─🏷کد تخفیف: *" . Helper::toPersian((string)$C['discount_codes']) . "* · مصرف: *" . Helper::toPersian((string)$C['discount_redemptions']) . "*"
+. "\n├─🔥کمپین فعال: *" . Helper::toPersian((string)$C['campaigns_active']) . "*"
+. "\n├─🎁هدیه فعال/مصرف شده: *" . Helper::toPersian((string)$C['gifts_active']) . "*/*" . Helper::toPersian((string)$C['gifts_redeemed']) . "*"
+. "\n├─👥معرفی در انتظار/پاداش گرفته: *" . Helper::toPersian((string)$C['referrals_pending']) . "*/*" . Helper::toPersian((string)$C['referrals_rewarded']) . "*"
+. "\n├─⭐️امتیاز وفاداری نزد کاربران: *" . Helper::toPersian((string)$C['loyalty_points_outstanding']) . "*"
+. "\n├─💳کارت به کارت در انتظار بررسی: *" . Helper::toPersian((string)$C['card_payments_pending']) . "*"
+. "\n└─🔌درخواست پورت دستی: *" . Helper::toPersian((string)$C['port_requests_pending']) . "*";
+}
+
 public static function financialReport(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
@@ -8182,7 +8206,7 @@ $Top_Text .= "├─" . Helper::rankLine($Rank, $Name_Link, Helper::formatCurren
 }
 
 if ($Top_Text === '') $Top_Text = "└─❌داده ای موجود نیست\n";
-$Text = Helper::adminGreeting($Context, 'گزارش مالی پیشرفته') . '💰*درآمد (تومان):*' . "\n├─📅امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\n├─🗓هفت روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n├─📆سی روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\n└─💎کل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n🏆*۵ کاربر برتر (مجموع شارژ):*\n" . $Top_Text . "\n💳*کیف پول:*\n├─💵مجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n├─📊میانگین: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\n└─👥دارای موجودی: *" . Helper::toPersian((string)$Stats['users_with_balance']) . "* نفر\n\n🧾*جمع کل مالی:*\n├─📥مجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\n├─📤مجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\n└─🧮کل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n\n📈*مصرف سرور:*\n├─📦سهمیه کل: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\n├─📥مصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\n└─💎اشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*" . Helper::adminFooter();
+$Text = Helper::adminGreeting($Context, 'گزارش مالی پیشرفته') . '💰*درآمد (تومان):*' . "\n├─📅امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\n├─🗓هفت روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n├─📆سی روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\n└─💎کل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n🏆*۵ کاربر برتر (مجموع شارژ):*\n" . $Top_Text . "\n💳*کیف پول:*\n├─💵مجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n├─📊میانگین: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\n└─👥دارای موجودی: *" . Helper::toPersian((string)$Stats['users_with_balance']) . "* نفر\n\n🧾*جمع کل مالی:*\n├─📥مجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\n├─📤مجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\n└─🧮کل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n\n📈*مصرف سرور:*\n├─📦سهمیه کل: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\n├─📥مصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\n└─💎اشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n\n🎁*تجارت و پاداش:*" . self::commerceStatsText() . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
 [['text' => '🔁بروزرسانی', 'callback_data' => 'گزارش مالی']],
 [['text' => '📅گزارش روزانه دقیق', 'callback_data' => 'گزارش روزانه']],

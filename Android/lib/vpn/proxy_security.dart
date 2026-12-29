@@ -11,7 +11,7 @@ class ProxySecurity {
     final String raw = node.raw.trim().toLowerCase();
     final String method = text(p['method'] ?? p['cipher']);
     final String insecure = text(p['allowInsecure'] ?? p['allow_insecure'] ?? p['insecure']);
-    final bool pinned = <String>['pinnedPeerCertificateChainSha256', 'pinned_peer_certificate_chain_sha256', 'certificate_public_key_sha256', 'certificate', 'certificate_path', 'pbk']
+    final bool pinned = <String>['pinnedPeerCertificateChainSha256', 'pinned_peer_certificate_chain_sha256', 'certificate_public_key_sha256', 'certificate', 'certificate_path']
         .any((String key) => text(p[key]).isNotEmpty);
     if ((insecure == 'true' || insecure == '1') && !pinned &&
         (security == 'tls' || tls == 'tls' || tls == 'true' ||

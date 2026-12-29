@@ -15,6 +15,11 @@ constexpr int kMenuQuit = 1004;
 constexpr int kMenuServers = 1005;
 constexpr UINT kIconId = 1;
 
+UINT TaskbarCreatedMessage() {
+  static const UINT message = RegisterWindowMessageW(L"TaskbarCreated");
+  return message;
+}
+
 std::wstring ToWide(const std::string& value) {
   if (value.empty()) return std::wstring();
   int size = MultiByteToWideChar(CP_UTF8, 0, value.c_str(),
@@ -235,6 +240,17 @@ LRESULT CALLBACK TrayIcon::WindowProc(HWND window, UINT message, WPARAM wparam,
 
 LRESULT TrayIcon::HandleMessage(HWND window, UINT message, WPARAM wparam,
                                 LPARAM lparam) {
+  if (message == TaskbarCreatedMessage()) {
+    if (window_ != nullptr) {
+      data_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+      icon_added_ = Shell_NotifyIconW(NIM_ADD, &data_) != FALSE;
+      if (icon_added_) {
+        data_.uVersion = NOTIFYICON_VERSION_4;
+        Shell_NotifyIconW(NIM_SETVERSION, &data_);
+      }
+    }
+    return 0;
+  }
   if (message == kTrayMessage) {
     UINT event = LOWORD(lparam);
     if (event == NIN_SELECT || event == NIN_KEYSELECT ||

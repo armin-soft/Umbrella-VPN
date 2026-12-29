@@ -19,6 +19,7 @@ private const ROUTES = [
 'منوی خدمات ربات' => [UserFlow::class, 'serviceMenu'],
 'user_subscriptions_menu' => [UserFlow::class, 'subscriptionsMenu'],
 'user_wallet_menu' => [UserFlow::class, 'walletMenu'],
+'user_commerce_menu' => [UserFlow::class, 'commerceMenu'],
 'user_account_menu' => [UserFlow::class, 'accountMenu'],
 'user_device_menu' => [UserFlow::class, 'deviceMenu'],
 'user_security_shield' => [UserFlow::class, 'securityShieldMenu'],
@@ -91,6 +92,8 @@ Scheduler::channelMembershipChanged($Context->Raw);
 return;
 }
 if ($Context->UserId <= 0) return;
+if (isset($Context->Raw['edited_message']) && !isset($Context->Raw['message'])) return;
+if (!$Context->IsPrivateChat) return;
 $Context->saveUser();
 
 if (!$Context->isAdmin() && Repository::isBlocked($Context->UserId)) {

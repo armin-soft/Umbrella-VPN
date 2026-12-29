@@ -334,6 +334,11 @@ class CoreFetchClient {
               );
             } else if (streamId == 1) {
               if (type == 0x00) {
+                if (responseData.length + payload.length >
+                    16 * 1024 * 1024) {
+                  if (!done.isCompleted) done.complete(null);
+                  return;
+                }
                 responseData.add(payload);
                 if (length > 0) {
                   final Uint8List win = Uint8List(4);

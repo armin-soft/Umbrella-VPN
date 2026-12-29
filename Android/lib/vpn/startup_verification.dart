@@ -17,7 +17,16 @@ class StartupVerification {
     });
     try {
       while (!cancelled() && clock.elapsed < budget) {
-        if (!await alive() || cancelled()) return false;
+        final Duration aliveBudget = budget - clock.elapsed;
+        if (aliveBudget <= Duration.zero) return false;
+        final bool isAlive = await Future.any(<Future<bool>>[
+          alive().timeout(
+            aliveBudget < attemptTimeout ? aliveBudget : attemptTimeout,
+            onTimeout: () => false,
+          ),
+          stopped.future,
+        ]);
+        if (!isAlive || cancelled()) return false;
         final Duration remaining = budget - clock.elapsed;
         if (remaining <= Duration.zero) return false;
         final Duration timeout =

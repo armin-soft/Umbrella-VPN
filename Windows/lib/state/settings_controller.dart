@@ -84,10 +84,24 @@ class SettingsController extends ChangeNotifier {
     _window
       ..closeToTray = _settings.closeToTray
       ..notificationsEnabled = _settings.notificationsEnabled;
-    if (Platform.isWindows && _settings.startWithWindows) {
-      unawaited(
-        _native.setAutostart(true, appName: AppConfig.autostartName),
-      );
+    if (Platform.isWindows) {
+      if (_settings.startWithWindows) {
+        unawaited(
+          _native.setAutostart(true, appName: AppConfig.autostartName),
+        );
+      } else {
+        unawaited(() async {
+          final bool registered = await _native.autostartEnabled(
+            appName: AppConfig.autostartName,
+          );
+          if (registered && !_settings.startWithWindows) {
+            await update(
+              _settings.copyWith(startWithWindows: true),
+              applyNative: false,
+            );
+          }
+        }());
+      }
     }
     await _restoreOrExpireDebugSession();
     notifyListeners();
@@ -338,6 +352,46 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(blockQuic: value));
   }
 
+  Future<void> setConnectionProfile(ConnectionProfile value) async {
+    await update(_settings.copyWith(connectionProfile: value));
+  }
+
+  Future<void> setDualConnection(bool value) async {
+    await update(_settings.copyWith(dualConnection: value));
+  }
+
+  Future<void> setKillSwitch(bool value) async {
+    await update(_settings.copyWith(killSwitch: value));
+  }
+
+  Future<void> setDnsBlockTrackers(bool value) async {
+    await update(_settings.copyWith(dnsBlockTrackers: value));
+  }
+
+  Future<void> setLeakProtection(bool value) async {
+    await update(_settings.copyWith(leakProtection: value));
+  }
+
+  Future<void> setWebrtcBlock(bool value) async {
+    await update(_settings.copyWith(webrtcBlock: value));
+  }
+
+  Future<void> setAppLock({
+    required bool enabled,
+    String salt = '',
+    String hash = '',
+    int timeoutMinutes = 5,
+  }) async {
+    await update(
+      _settings.copyWith(
+        appLockEnabled: enabled,
+        appLockSalt: salt,
+        appLockHash: hash,
+        appLockTimeoutMinutes: timeoutMinutes,
+      ),
+    );
+  }
+
   Future<void> setLogLevel(String level) async {
     await update(_settings.copyWith(logLevel: CoreLogLevel.normalize(level)));
   }
@@ -508,6 +562,9 @@ class SettingsController extends ChangeNotifier {
 
   Future<bool> requestElevation() async {
     final bool ok = await _native.relaunchElevated();
+    if (ok) {
+      await _window.quit();
+    }
     return ok;
   }
 

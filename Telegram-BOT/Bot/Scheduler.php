@@ -14,6 +14,7 @@ require_once __DIR__ . '/../Core/Database/Database.php';
 require_once __DIR__ . '/../Config/Environment.php';
 require_once __DIR__ . '/../Core/Subscription/Auto-Renew.php';
 require_once __DIR__ . '/../Core/Payment/ZarinPal.php';
+require_once __DIR__ . '/../Core/Commerce/Commerce.php';
 
 final class Scheduler {
 private const REPORT_TIME = '00:00';
@@ -326,11 +327,16 @@ $Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
 ? Helper::formatExpirationDateTime($Exp_Stamp)
 : (method_exists(Helper::class, 'formatExpirationShort') ? Helper::formatExpirationShort($Exp_Stamp) : '');
 $Event = implode(':', [$User_ID, $Exp_Stamp, $Days]);
+$Offer_Code = null;
+try { $Offer_Code = Commerce::ensureExpiryOfferCode($User_ID, $Exp_Stamp); } catch (Throwable) {}
+$Offer_Text = $Offer_Code !== null
+? ' پیشنهاد تمدید: کد ' . $Offer_Code['code'] . ' با ' . Helper::toPersian((string)(int)$Offer_Code['percent']) . '٪ تخفیف در برنامه قابل استفاده است.'
+: '';
 
 $App_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':app');
 if (!self::hasSetting($App_Key) && self::claimDaily('renewal_app', $User_ID, $Today)) {
 if (self::claimOnce($App_Key, '1')) {
-SystemNotifications::queue($User_ID, 'یادآور تمدید اشتراک', 'اشتراک ' . $Subscription . ' شما ' . Helper::toPersian((string)$Days) . ' روز دیگر به پایان می رسد. زمان باقیمانده: ' . $Remaining_Label, 'expiry-warning:' . $Event, 'warning');
+SystemNotifications::queue($User_ID, 'یادآور تمدید اشتراک', 'اشتراک ' . $Subscription . ' شما ' . Helper::toPersian((string)$Days) . ' روز دیگر به پایان می رسد. زمان باقیمانده: ' . $Remaining_Label . $Offer_Text, 'expiry-warning:' . $Event, 'warning');
 }
 }
 
@@ -341,7 +347,7 @@ if (self::claimOnce($Telegram_Key, '1')) {
 Repository::setSetting($Telegram_Key, '1');
 $Expire_Line = $Exp_Display !== '' ? "\n📅پایان اعتبار: *{$Exp_Display}*" : '';
 $Message = "⚠️اشتراک {$Subscription} شما " . Helper::toPersian((string)$Days)
-. " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
+. " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}" . ($Offer_Text !== '' ? "\n🎁" . $Offer_Text : '') . "\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
 $Result = TelegramClient::sendMessage(
 $Chat_ID,
 Helper::frame('کاربر', $Full_Name, 'تمدید اشتراک', $User_ID) . "📨{$Message}" . Helper::userFooter(),

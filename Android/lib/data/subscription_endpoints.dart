@@ -6,16 +6,23 @@ class SubscriptionEndpoints {
 
   static const String subPath = 'sub/';
 
-  static const List<String> paths = <String>[subPath, 'wireguard/', 'amnezia/', 'mieru/'];
+  static const List<String> paths = <String>[
+    subPath, 'clash/', 'singbox/', 'wireguard/', 'amnezia/', 'mieru/',
+  ];
 
   static const List<SubscriptionFormat> formats = <SubscriptionFormat>[
-    SubscriptionFormat.xray, SubscriptionFormat.wireguard,
+    SubscriptionFormat.xray, SubscriptionFormat.clash,
+    SubscriptionFormat.clash, SubscriptionFormat.wireguard,
     SubscriptionFormat.amnezia, SubscriptionFormat.mieru,
   ];
 
-  static const List<String> titles = <String>['اشتراک خودکار', 'وایرگارد', 'آمنزیا', 'میرو'];
+  static const List<String> titles = <String>[
+    'اشتراک خودکار', 'کلش متا', 'سینگ باکس', 'وایرگارد', 'آمنزیا', 'میرو',
+  ];
 
-  static const List<String> icons = <String>['auto', 'wireguard', 'amnezia', 'mieru'];
+  static const List<String> icons = <String>[
+    'auto', 'clash', 'singbox', 'wireguard', 'amnezia', 'mieru',
+  ];
 
   static final RegExp _uuidPattern = RegExp(
     r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',

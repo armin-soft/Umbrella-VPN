@@ -17,7 +17,7 @@ void main() {
       accountBase: base,
       uuid: uuid,
     );
-    expect(sources, hasLength(4));
+    expect(sources, hasLength(7));
     expect(sources.first.id, 'user-sub');
     expect(sources.first.title, 'اشتراک خودکار');
     expect(sources.first.url, '$base$uuid/sub/');
@@ -25,7 +25,8 @@ void main() {
     expect(sources.first.personal, isTrue);
     expect(SubscriptionEndpoints.isComplete(sources), isTrue);
     expect(sources.map((source) => source.url), <String>[
-      '$base$uuid/sub/', '$base$uuid/wireguard/',
+      '$base$uuid/sub/', '$base$uuid/clashmeta/', '$base$uuid/singbox/',
+      '$base$uuid/xray/', '$base$uuid/wireguard/',
       '$base$uuid/amnezia/', '$base$uuid/mieru/',
     ]);
   });
@@ -44,7 +45,7 @@ void main() {
         accountBase: '',
         uuid: uuid,
       );
-      expect(sources, hasLength(4), reason: legacy);
+      expect(sources, hasLength(7), reason: legacy);
       expect(sources.first.url, '$base$uuid/sub/', reason: legacy);
       expect(sources.first.personal, isTrue, reason: legacy);
     }
@@ -56,7 +57,7 @@ void main() {
       accountBase: '',
       uuid: '',
     );
-    expect(sources, hasLength(4));
+    expect(sources, hasLength(7));
     expect(sources.first.id, 'user-sub');
     expect(sources.first.url, '$base$uuid/sub/');
     expect(sources.first.personal, isTrue);
@@ -68,7 +69,7 @@ void main() {
       accountBase: base,
       uuid: uuid,
     );
-    expect(sources, hasLength(4));
+    expect(sources, hasLength(7));
     expect(sources.first.url, '$base$uuid/sub/');
   });
 
@@ -79,7 +80,7 @@ void main() {
       accountBase: '',
       uuid: otherUuid,
     );
-    expect(sources, hasLength(4));
+    expect(sources, hasLength(7));
     expect(sources.first.url, '$base$otherUuid/sub/');
   });
 
@@ -91,7 +92,7 @@ void main() {
       accountBase: 'https://user.umbrella-server.ir/$otherUuid/',
       uuid: otherUuid,
     );
-    expect(built, hasLength(4));
+    expect(built, hasLength(7));
     expect(built.first.personal, isTrue);
     expect(built.first.url, '$base$otherUuid/sub/');
   });
