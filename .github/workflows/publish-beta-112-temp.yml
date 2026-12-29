@@ -1,0 +1,125 @@
+name: Publish beta 1.1.2 temp
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        required: true
+        default: publish
+        options: [publish, cleanup]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: inputs.stage == 'publish'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-beta-apk-1.1.2-beta.1
+          run-id: 52543751054
+          github-token: ${{ github.token }}
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-beta-windows-1.1.2-beta.1
+          run-id: 52543794159
+          github-token: ${{ github.token }}
+          path: out
+      - name: Verify signatures, publish prerelease, verify checksums
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd out
+          ls -l
+          mv UmbrellaVPN-1.1.2-beta.1-universal.apk UmbrellaVPN-1.1.2-beta.1-android-universal.apk
+          APKSIGNER=$(find "$ANDROID_HOME" /usr/local/lib/android/sdk -name apksigner -type f 2>/dev/null | sort | tail -1)
+          echo "apksigner: $APKSIGNER"
+          for apk in UmbrellaVPN-1.1.2-beta.1-*.apk; do
+            echo "== $apk"
+            "$APKSIGNER" verify --verbose --print-certs "$apk" | tee cert.txt
+            grep -qi "Armin" cert.txt
+          done
+          python3 - <<'PY'
+          import struct
+          p='UmbrellaVPN-Setup-1.1.2-beta.1-x64.exe'
+          d=open(p,'rb').read()
+          pe=struct.unpack_from('<I',d,0x3c)[0]
+          opt=pe+24
+          magic=struct.unpack_from('<H',d,opt)[0]
+          dd=opt+(112 if magic==0x20b else 96)
+          addr,size=struct.unpack_from('<II',d,dd+4*8)
+          print(f'Windows PE certificate table addr={addr} size={size}')
+          assert size>0, 'Windows installer is not Authenticode-signed'
+          assert b'Armin' in d or 'Armin'.encode('utf-16le') in d
+          print('Windows installer signed, Armin cert present')
+          PY
+          sha256sum UmbrellaVPN-1.1.2-beta.1-android-universal.apk UmbrellaVPN-1.1.2-beta.1-armeabi-v7a.apk UmbrellaVPN-1.1.2-beta.1-arm64-v8a.apk UmbrellaVPN-1.1.2-beta.1-x86_64.apk UmbrellaVPN-Setup-1.1.2-beta.1-x64.exe > SHA256SUMS.txt
+          sha256sum UmbrellaVPN-Setup-1.1.2-beta.1-x64.exe > SHA256SUMS-windows.txt
+          cat SHA256SUMS.txt SHA256SUMS-windows.txt
+          if gh release view 1.1.2-beta.1 --repo armin-soft/Umbrella-VPN-Releases >/dev/null 2>&1; then echo 'release already exists'; exit 1; fi
+          cat > /tmp/notes.md <<'NOTES'
+          # Umbrella VPN 1.1.2-beta.1 (نسخه آزمایشی / Pre-release)
+
+          > این نسخه **بتا** است و برای تست منتشر شده؛ نسخه پایدار فعلی همچنان **1.0.10** است و دست‌نخورده باقی مانده است.
+
+          ## ممیزی کامل (Full Audit)
+          - بازبینی کامل کد اندروید و ویندوز، مسیرهای اتصال، مدیریت اشتراک، کیف پول، پرداخت، تیکت پشتیبانی، به‌روزرسانی و تنظیمات.
+          - اصلاح خطای کامپایل پلاگین نیتیو ویندوز در killSwitchEnable (دسترسی به EncodableMap) و ساخت موفق هر دو پلتفرم از یک هد یکسان.
+          - بررسی امضای همه APKها با گواهی Armin Soft و امضای Authenticode نصب‌کننده ویندوز پیش از انتشار.
+          - انتشار فایل‌های SHA256SUMS برای راستی‌آزمایی یکپارچگی دانلودها.
+
+          ## پروتکل‌ها از اشتراک (Subscription)
+          - خواندن و استفاده از همه پروتکل‌های موجود در اشتراک کاربر: VLESS، VMess، Trojan، Shadowsocks و در صورت وجود در اشتراک Hysteria2، TUIC و WireGuard.
+          - انتخاب خودکار/دستی سرور، تست تأخیر (پینگ) و نمایش وضعیت اتصال.
+
+          ## قابلیت‌های جدید و بهبودها
+          - پنل کاربری متصل به API: ورود، مشاهده اشتراک و حجم/زمان باقی‌مانده.
+          - کیف پول و شارژ، خرید/تمدید اشتراک از داخل برنامه.
+          - پرداخت کارت‌به‌کارت و ثبت رسید برای بررسی.
+          - درخواست پورت‌فورواردینگ از داخل برنامه.
+          - تیکت پشتیبانی، اعلان‌ها و بررسی به‌روزرسانی با انتخاب فایل متناسب با معماری دستگاه.
+          - کیل‌سوییچ، اسپلیت‌تانلینگ (انتخاب برنامه‌ها)، DNS سفارشی و تنظیمات پیشرفته اتصال.
+          - نسخه ویندوز x64 با نصب‌کننده امضاشده و هسته همراه برنامه.
+          - فایل‌های اندروید: Universal، armeabi-v7a، arm64-v8a و x86_64.
+
+          ## محدودیت‌های صادقانه (مهم)
+          - پورت‌فورواردینگ خودکار و آنی نیست؛ درخواست در صف بررسی ادمین قرار می‌گیرد و پس از تأیید فعال می‌شود.
+          - پرداخت کارت‌به‌کارت نیازمند شماره کارت مقصد است که باید از پشتیبانی/پنل دریافت شود؛ بدون آن پرداخت کامل نمی‌شود.
+          - پروتکل‌های OpenVPN و IKEv2 پشتیبانی نمی‌شوند.
+          - این بتا روی دستگاه واقعی به‌صورت کامل تست نشده است (real-device untested)؛ ممکن است روی برخی دستگاه‌ها/شبکه‌ها اشکال داشته باشد. لطفاً مشکلات را با ذکر مدل دستگاه و نسخه اندروید/ویندوز گزارش کنید.
+          - نصب‌کننده ویندوز و APKها با گواهی Armin Soft امضا شده‌اند؛ هشدار SmartScreen/منبع ناشناس در نصب بتا ممکن است نمایش داده شود.
+
+          ## دانلود و راستی‌آزمایی
+          فایل متناسب با دستگاه را دانلود کنید و هش SHA-256 آن را با SHA256SUMS.txt (ویندوز: SHA256SUMS-windows.txt) مقایسه کنید.
+          NOTES
+          gh release create 1.1.2-beta.1 --repo armin-soft/Umbrella-VPN-Releases --prerelease --title "Umbrella VPN 1.1.2-beta.1" --notes-file /tmp/notes.md UmbrellaVPN-1.1.2-beta.1-android-universal.apk UmbrellaVPN-1.1.2-beta.1-armeabi-v7a.apk UmbrellaVPN-1.1.2-beta.1-arm64-v8a.apk UmbrellaVPN-1.1.2-beta.1-x86_64.apk UmbrellaVPN-Setup-1.1.2-beta.1-x64.exe SHA256SUMS.txt SHA256SUMS-windows.txt
+          gh api repos/armin-soft/Umbrella-VPN-Releases/releases/tags/1.1.2-beta.1 --jq '{tag_name,prerelease,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}' | tee /tmp/release.json
+          mkdir -p /tmp/verify && gh release download 1.1.2-beta.1 --repo armin-soft/Umbrella-VPN-Releases --dir /tmp/verify --clobber
+          cd /tmp/verify && ls -l && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt
+  cleanup:
+    if: inputs.stage == 'cleanup'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify new beta, delete old beta, verify release list
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/armin-soft/Umbrella-VPN-Releases/releases/tags/1.1.2-beta.1 --jq '{tag_name,prerelease,html_url,assets:[.assets[]|{name,size,digest}]}'
+          mkdir -p /tmp/verify && gh release download 1.1.2-beta.1 --repo armin-soft/Umbrella-VPN-Releases --dir /tmp/verify --clobber
+          cd /tmp/verify && ls -l && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt
+          test "$(ls -1 | wc -l)" = "7"
+          if gh release view 1.1.1-beta.1 --repo armin-soft/Umbrella-VPN-Releases >/dev/null 2>&1; then
+            gh release delete 1.1.1-beta.1 --repo armin-soft/Umbrella-VPN-Releases --cleanup-tag --yes
+          fi
+          gh api 'repos/armin-soft/Umbrella-VPN-Releases/releases?per_page=100' --jq '[.[]|{tag_name,prerelease,html_url,assets:(.assets|length)}]' | tee /tmp/releases.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('/tmp/releases.json'))
+          tags=sorted(x['tag_name'] for x in r)
+          print(tags)
+          assert tags==['1.0.10','1.1.2-beta.1'], tags
+          PY
