@@ -10,7 +10,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASES_TOKEN }}
       - name: Merge arena into Default with arena tree
         shell: bash
         run: |
@@ -22,6 +21,8 @@ jobs:
           git checkout -B Default origin/Default
           git merge --allow-unrelated-histories --no-commit -X theirs origin/arena/5cc3937d-umbrella-vpn || true
           git read-tree --reset -u origin/arena/5cc3937d-umbrella-vpn
+          git checkout origin/Default -- .github/workflows/temp-merge-arena.yml
+          git add .github/workflows/temp-merge-arena.yml
           grep -n '^version:' Android/pubspec.yaml
           grep -q '1.1.0-beta.1+20' Android/pubspec.yaml
           test -f .github/workflows/beta-signed.yml
@@ -30,5 +31,5 @@ jobs:
           git commit -m 'Merge arena/5cc3937d-umbrella-vpn into Default'
           echo "Merge commit: $(git rev-parse HEAD)"
           git diff --stat HEAD origin/arena/5cc3937d-umbrella-vpn
-          test -z "$(git diff --name-only HEAD origin/arena/5cc3937d-umbrella-vpn)"
+          test "$(git diff --name-only HEAD origin/arena/5cc3937d-umbrella-vpn)" = '.github/workflows/temp-merge-arena.yml'
           git push origin HEAD:Default
