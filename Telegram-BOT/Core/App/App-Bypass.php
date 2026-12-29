@@ -3,15 +3,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/App-Filter.php';
 require_once __DIR__ . '/../Database/Database.php';
 
-/** Per-account split routing. Domains are direct, never used to bypass blocks. */
 final class AppBypass {
 public const MAX_DOMAINS = 200;
 private function __construct() {}
 
-/**
- * هر هدف مسیر مستقیم را به صورت دامنه استاندارد یا آدرس IP/CIDR عمومی برمی گرداند.
- * آدرس های محلی/خصوصی، دامنه زیرساخت آمبرلا و مقادیر نامعتبر رد می شوند.
- */
 public static function normalizeTarget(string $Raw): ?string {
 $Value = trim($Raw);
 if ($Value === '') return null;
@@ -57,7 +52,6 @@ return strtolower($MaybeIp);
 return AppFilter::normalizeDomain($Raw);
 }
 
-/** @return array{add: string[], remove: string[], invalid: string[]} */
 public static function parseTargetsInput(string $Raw): array {
 $Normalized = str_replace(['،', '؛', "\r"], [',', ';', "\n"], $Raw);
 $Add = [];

@@ -11,7 +11,6 @@ import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/shell_widgets.dart';
 
-/// صفحه معرفی که فقط یک بار در اولین اجرا نمایش داده می شود.
 class LandingPage extends StatefulWidget {
   const LandingPage({super.key, required this.onStart});
 
@@ -41,7 +40,7 @@ class _LandingPageState extends State<LandingPage>
   }
 
   static const List<(IconData, String, String)> _features = <(IconData, String, String)>[
-    (Icons.lock_rounded, 'حالت تونل امن', 'امکان استفاده از تونل یا پروکسی بر اساس تنظیمات اتصال.'),
+    (Icons.lock_rounded, 'تونل کامل امن', 'تمام ترافیک دستگاه از کارت شبکه امن مجازی عبور می کند.'),
     (Icons.hub_rounded, 'هسته اتصال آمبرلا', 'اتصال با هسته همراه برنامه و تنظیمات شبکه قابل انتخاب.'),
     (Icons.speed_rounded, 'انتخاب خودکار سرور', 'پایدارترین سرور با کمترین پینگ، خودکار انتخاب می شود.'),
     (Icons.security_rounded, 'پایش اتصال', 'وضعیت تونل و مسیر اتصال به صورت دوره ای بررسی می شود.'),
@@ -96,7 +95,13 @@ class _LandingPageState extends State<LandingPage>
                 if (constraints.maxWidth < AppMetrics.breakpointColumns * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0)) {
                   return _compactLanding(context, colors);
                 }
-                return Padding(
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: AppMetrics.maxContentWidth,
+                      maxHeight: constraints.maxHeight,
+                    ),
+                    child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space10, vertical: AppMetrics.space8),
               child: Row(
                 children: <Widget>[
@@ -104,8 +109,14 @@ class _LandingPageState extends State<LandingPage>
                     flex: 5,
                     child: FadeTransition(
                       opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-                      child: SingleChildScrollView(
-                        child: Column(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) =>
+                            SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(0, box.maxHeight),
+                          ),
+                          child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
@@ -158,7 +169,9 @@ class _LandingPageState extends State<LandingPage>
                                 ),
                           ),
                         ],
+                          ),
                         ),
+                            ),
                       ),
                     ),
                   ),
@@ -211,7 +224,9 @@ class _LandingPageState extends State<LandingPage>
                   ),
                 ],
               ),
-            );
+                    ),
+                  ),
+                );
               },
             ),
           ),

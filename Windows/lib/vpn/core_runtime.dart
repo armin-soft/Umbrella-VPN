@@ -7,16 +7,10 @@ import 'package:crypto/crypto.dart';
 
 import 'runtime_config.dart';
 
-/// Compile once and cache by SHA-256 fingerprint of engine + links + settings,
-/// so warm connects and background-prewarmed sessions launch `srun` in <2 ms
-/// without spawning redundant `parse`/`build` subprocesses (matching Hiddify's
-/// pre-validated profile launch path).
 class CoreRuntime {
   const CoreRuntime._();
 
-  /// Bump whenever [RuntimeConfig.finalize] semantics change so cached
-  /// `runtime.json` files from older app versions rebuild automatically.
-  static const String cacheSchemaVersion = 'umbrella-runtime-v9';
+  static const String cacheSchemaVersion = 'umbrella-runtime-v10';
 
   static int _nonce = 0;
 
@@ -31,12 +25,14 @@ class CoreRuntime {
     void Function(Process)? onFinished,
     int? clashApiPort,
     int? blockPagePort,
+    int? httpsFilterPort,
+    int? httpsFilterEgressPort,
+    String? httpsFilterSecret,
+    bool httpsFilterBroadMode = false,
     int stickyMinutes = 15,
     bool useCache = true,
     Map<String, String>? localRuleSetPaths,
   }) async {
-    // `build` enables data/clash.db, but srun does not perform hcore.Setup's
-    // directory creation. A fresh installation must work without old files.
     final String sep = Platform.pathSeparator;
     await Directory('$runDir${sep}data').create(recursive: true);
     if (cancelled()) throw const FormatException('Core preparation cancelled');
@@ -59,21 +55,25 @@ class CoreRuntime {
         .where((String k) => k.isNotEmpty)
         .toList()
       ..sort();
+    final String secretDigest = (httpsFilterSecret != null &&
+            httpsFilterSecret.isNotEmpty)
+        ? sha256.convert(utf8.encode(httpsFilterSecret)).toString()
+        : '';
     final String runtimeKey = _sha256(<List<int>>[
       utf8.encode(
-        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|sticky=$stickyMinutes|local=${localKeys.join(',')}|',
+        '$cacheSchemaVersion|runtime|$parsedKey|clash=${clashApiPort ?? 'default'}|block=${blockPagePort ?? 'none'}|https=${httpsFilterPort ?? 'none'}|egress=${httpsFilterEgressPort ?? 'none'}|sec=$secretDigest|broad=$httpsFilterBroadMode|sticky=$stickyMinutes|local=${localKeys.join(',')}|',
       ),
       _canonicalSettingsBytes(settingsBytes),
     ]);
 
-    // Fast path (Level 2): identical engine, links and effective settings ->
-    // launch `srun` immediately without spawning `parse` or `build`.
     if (useCache &&
         await _stampMatches(runtimeStampFile, runtimeKey) &&
         await _validRuntimeFile(
           runtimeFile,
           clashApiPort: clashApiPort,
           blockPagePort: blockPagePort,
+          httpsFilterPort: httpsFilterPort,
+          httpsFilterEgressPort: httpsFilterEgressPort,
         )) {
       if (cancelled()) throw const FormatException('Core preparation cancelled');
       return runtimeFile;
@@ -93,7 +93,6 @@ class CoreRuntime {
         runInShell: false,
       );
       onStarted?.call(process);
-      // Do not retain parser output: it can contain subscription credentials.
       final Future<void> stdout = process.stdout.drain<void>();
       final Future<void> stderr = process.stderr.drain<void>();
       try {
@@ -118,8 +117,6 @@ class CoreRuntime {
       }
     }
 
-    // Level 1 cache: if only settings changed (e.g. TUN <-> Proxy or DNS),
-    // reuse validated `parsed.json` and skip the `parse` subprocess entirely.
     Set<String>? tags;
     if (useCache && await _stampMatches(parsedStampFile, parsedKey)) {
       tags = await _readProfileTags(parsedFile);
@@ -171,6 +168,10 @@ class CoreRuntime {
         coreSettings: decodedSettings,
         stickyMinutes: stickyMinutes,
         blockPagePort: blockPagePort,
+        httpsFilterPort: httpsFilterPort,
+        httpsFilterEgressPort: httpsFilterEgressPort,
+        httpsFilterSecret: httpsFilterSecret,
+        httpsFilterBroadMode: httpsFilterBroadMode,
         localRuleSetPaths: localRuleSetPaths,
         localDataDir: '$runDir${sep}data',
       );
@@ -188,8 +189,6 @@ class CoreRuntime {
     }
   }
 
-  /// Strips `log-file` from the cache digest because [RuntimeConfig.finalize]
-  /// always removes `log.output` from the built runtime JSON.
   static List<int> _canonicalSettingsBytes(List<int> raw) {
     try {
       final Object? decoded = jsonDecode(utf8.decode(raw));
@@ -205,7 +204,6 @@ class CoreRuntime {
         );
       }
     } on Object {
-      // Fall back to raw bytes.
     }
     return raw;
   }
@@ -226,7 +224,6 @@ class CoreRuntime {
           );
         }
       } on FileSystemException {
-        // Non-existent candidate path is simply omitted.
       }
     }
     return buffer.toString();
@@ -274,6 +271,8 @@ class CoreRuntime {
     File runtime, {
     required int? clashApiPort,
     int? blockPagePort,
+    int? httpsFilterPort,
+    int? httpsFilterEgressPort,
   }) async {
     try {
       if (!await runtime.exists()) return false;
@@ -297,6 +296,25 @@ class CoreRuntime {
         );
         if (!hasBlockOutbound) return false;
       }
+      if (httpsFilterPort != null && httpsFilterPort > 0) {
+        final bool hasHttpsOutbound = outbounds.any(
+          (dynamic o) =>
+              o is Map &&
+              o['tag'] == RuntimeConfig.httpsFilterOutboundTag &&
+              o['server_port'] == httpsFilterPort,
+        );
+        final Object? inbounds = decoded['inbounds'];
+        final bool hasEgressInbound = httpsFilterEgressPort == null ||
+            httpsFilterEgressPort <= 0 ||
+            (inbounds is List &&
+                inbounds.any(
+                  (dynamic i) =>
+                      i is Map &&
+                      i['tag'] == RuntimeConfig.httpsFilterEgressInboundTag &&
+                      i['listen_port'] == httpsFilterEgressPort,
+                ));
+        if (!hasHttpsOutbound || !hasEgressInbound) return false;
+      }
       return true;
     } on Object {
       return false;
@@ -316,7 +334,6 @@ class CoreRuntime {
     try {
       await file.writeAsString(content, flush: true);
     } on FileSystemException {
-      // Cache metadata failure must never abort a connection.
     }
   }
 
@@ -324,7 +341,6 @@ class CoreRuntime {
     try {
       if (await file.exists()) await file.delete();
     } on FileSystemException {
-      // Best-effort cleanup of temporary compile artifacts.
     }
   }
 }

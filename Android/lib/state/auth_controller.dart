@@ -14,11 +14,6 @@ import '../vpn/clash_api.dart';
 
 enum AuthPhase { phone, profile, code, telegram, done }
 
-/// ورود دو مرحله ای: شماره موبایل، سپس کد پیامکی، سپس تایید دستگاه در تلگرام.
-///
-/// اگر شماره در سرویس یا ربات نباشد، پیش از ارسال کد نام و نام خانوادگی
-/// خواسته می شود. همه تصمیم ها (خودم بودم / نبودم) در سرور و تلگرام انجام
-/// می شود و برنامه فقط وضعیت را می پرسد.
 class AuthController extends ChangeNotifier {
   AuthController({
     required NativeBridge native,
@@ -32,7 +27,6 @@ class AuthController extends ChangeNotifier {
         _sound = sound,
         _tray = tray,
         _store = store ?? LocalStore.instance {
-    // نشانی ذخیره شده در تنظیمات بر پیش فرض برنامه اولویت دارد.
     final String stored = _store.read(AppConfig.gatewayStoreKey) ?? '';
     _gateway = gateway ??
         GatewayClient(
@@ -46,16 +40,25 @@ class AuthController extends ChangeNotifier {
   final LocalStore _store;
   final AppLogger _log = AppLogger.instance;
 
-  /// پخش صدای اعلان و بالون سینی سیستم؛ اگر ساخته نشده باشند بی صدا رد می شوند.
   final SoundService? _sound;
   final TrayService? _tray;
 
-  /// آیا اعلان ها با صدا و بالون ویندوز اعلام شوند؟ از تنظیمات کاربر.
   bool notificationsEnabled = true;
   bool soundEnabled = true;
 
-  /// شناسه اعلان هایی که یک بار اعلام شده اند تا با هر به روز رسانی حساب،
-  /// صدا و بالون تکرار نشود.
+  Map<String, dynamic> Function()? securityStateProvider;
+
+  Future<void> _syncNativeBackgroundSecurityAuth() async {
+    final SessionData? s = _session;
+    await NativeBridge.syncBackgroundSecurityAuth(
+      _native,
+      gatewayBase: _gateway.baseUrl,
+      token: s?.token ?? '',
+      deviceId: _deviceId,
+      appVersion: AppConfig.version,
+    );
+  }
+
   final Set<String> _announced = <String>{};
 
   SessionData? _session;
@@ -124,6 +127,8 @@ class AuthController extends ChangeNotifier {
   bool _savingFilter = false;
   bool get savingFilter => _savingFilter;
 
+  bool _disposed = false;
+
   bool _claimingOffer = false;
   bool get claimingOffer => _claimingOffer;
   String _claimingPlanType = '';
@@ -152,6 +157,8 @@ class AuthController extends ChangeNotifier {
       _botLinked = linked;
       notifyListeners();
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return;
       if (error.code == 'device_revoked') await _handleDeviceRevoked(error.message);
     }
   }
@@ -172,6 +179,8 @@ class AuthController extends ChangeNotifier {
       }
       return JsonX.text(result['url']);
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -235,6 +244,7 @@ class AuthController extends ChangeNotifier {
       _applyWallet(value);
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return false;
       if (error.code == 'account_not_linked') _walletLoaded = false;
       if (error.code == 'device_revoked') {
@@ -283,6 +293,7 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
@@ -310,7 +321,6 @@ class AuthController extends ChangeNotifier {
     try {
       final result = await _gateway.startWalletTopup(token: session.token, amount: amount);
       if (_session?.token != session.token) return null;
-      // Pending state is retained even if opening the external browser fails.
       _walletPaymentPending = true;
       _walletPendingId = JsonX.text(result['pending_id']);
       _walletTopupPending = true;
@@ -319,6 +329,7 @@ class AuthController extends ChangeNotifier {
       _walletCheckoutUrl = JsonX.text(result['checkout_url']);
       return result;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
       if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
@@ -340,20 +351,24 @@ class AuthController extends ChangeNotifier {
   bool _purchasingSubscription = false;
   bool get purchasingSubscription => _purchasingSubscription;
 
-
-  /// وقتی کنترل محتوا تغییر کند (از برنامه یا مستقیم از ربات تلگرام) صدا زده
-  /// می شود تا هسته اتصال قوانین جدید را بلافاصله اعمال کند.
   void Function(FilterSettings filter)? onFilterChanged;
 
-  /// پس از فعال سازی موفق اشتراک رایگان یا نوروزی صدا زده می شود تا سرورهای
-  /// شخصی کاربر بی درنگ دریافت شوند.
   Future<void> Function()? onSubscriptionClaimed;
 
-  /// وقتی تنظیمات اعلان داخل برنامه از سرور دریافت یا به روزرسانی شد صدا زده می شود.
   void Function(AppAnnouncement announcement)? onAnnouncementUpdated;
+
+  void Function(PromoAnnouncement promo)? onPromoAnnouncementUpdated;
 
   AppAnnouncement _announcement = AppAnnouncement.fallback();
   AppAnnouncement get announcement => _announcement;
+
+  PromoAnnouncement _promoAnnouncement = PromoAnnouncement.empty;
+  PromoAnnouncement get promoAnnouncement => _promoAnnouncement;
+
+  final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
+  final Map<String, Future<Uint8List?>> _promoImageFetches =
+      <String, Future<Uint8List?>>{};
+  Uint8List? get promoImageBytes => promoImageBytesFor(_promoAnnouncement);
 
   bool _cancellingSignIn = false;
   Timer? _pollTimer;
@@ -362,6 +377,7 @@ class AuthController extends ChangeNotifier {
   bool _restored = false;
   bool _checkingDeviceAccess = false;
   bool _revokingSession = false;
+  bool _accountBlocked = false;
   bool _batterySaving = false;
   bool _appVisible = true;
   DateTime? _lastHeartbeatAt;
@@ -408,16 +424,27 @@ class AuthController extends ChangeNotifier {
     }
     _restored = true;
     _device = await _native.deviceInfo();
-    // Keep the phone field filled after an update or an expired server session.
-    // The sign-in token is restored separately below; never save an OTP.
     _phone = _store.read(StoreKeys.lastPhone) ?? '';
-    _deviceId = _store.read(StoreKeys.deviceId) ?? '';
+    _deviceId = (_store.read(StoreKeys.deviceId) ?? '').trim();
+    if (_deviceId.isEmpty) {
+      try {
+        final String backedUp = (_store.readFileSync('device_id.txt') ?? '').trim();
+        if (RegExp(r'^[A-Za-z0-9_-]{16,64}$').hasMatch(backedUp)) {
+          _deviceId = backedUp;
+          await _store.write(StoreKeys.deviceId, _deviceId);
+        }
+      } catch (_) {}
+    }
     if (_deviceId.isEmpty) {
       _deviceId = _generateDeviceId();
       await _store.write(StoreKeys.deviceId, _deviceId);
     }
-    // اعلان های ذخیره شده پیش از شروع پایش دوره ای بارگذاری می شوند تا هیچ
-    // درخواست همزمانی تاریخچه قبلی را جا نیندازد یا دوباره صدا ندهد.
+    try {
+      final String? existingBackup = _store.readFileSync('device_id.txt');
+      if (existingBackup == null || existingBackup.trim() != _deviceId) {
+        _store.writeFileSync('device_id.txt', _deviceId);
+      }
+    } catch (_) {}
     final List<dynamic> cached = _store.readJsonList(StoreKeys.notifications);
     _notifications = _sortAndTrim(
       cached
@@ -434,6 +461,12 @@ class AuthController extends ChangeNotifier {
     if (cachedAnn.isNotEmpty) {
       _announcement = AppAnnouncement.fromJson(cachedAnn);
     }
+    final Map<String, dynamic> promoState =
+        _store.readJson(StoreKeys.promoAnnouncementState);
+    final Map<String, dynamic> cachedPromo = JsonX.asMap(promoState['cached']);
+    if (cachedPromo.isNotEmpty) {
+      _promoAnnouncement = PromoAnnouncement.fromJson(cachedPromo);
+    }
     final Map<String, dynamic> json = _store.readJson(StoreKeys.session);
     if (json.isNotEmpty) {
       _session = SessionData.fromJson(json);
@@ -443,11 +476,19 @@ class AuthController extends ChangeNotifier {
         if (_session!.announcement != null) {
           await _applyAnnouncement(_session!.announcement, notify: false);
         }
+        if (_session!.promoAnnouncement != null) {
+          await _applyPromoAnnouncement(
+            _session!.promoAnnouncement,
+            notify: false,
+            triggerSystemBar: false,
+          );
+        }
         _phase = AuthPhase.done;
         _phone = _session!.account.phone;
         await _syncNotificationOwner(_session!.ownerKey);
         onFilterChanged?.call(filter);
         _startHeartbeat();
+        unawaited(_syncNativeBackgroundSecurityAuth());
         unawaited(refreshAccount(silent: true).then<void>((_) {}));
       }
     }
@@ -477,12 +518,202 @@ class AuthController extends ChangeNotifier {
 
   Future<void> syncAnnouncement() async {
     try {
-      final AppAnnouncement? latest = await _gateway.fetchAnnouncement();
-      if (latest != null) {
-        await _applyAnnouncement(latest);
+      final ({
+        AppAnnouncement? announcement,
+        PromoAnnouncement? promoAnnouncement,
+      }) latest = await _gateway.fetchAnnouncements();
+      if (latest.announcement != null) {
+        await _applyAnnouncement(latest.announcement);
+      }
+      if (latest.promoAnnouncement != null) {
+        await _applyPromoAnnouncement(latest.promoAnnouncement);
       }
     } catch (_) {
-      // دریافت اعلان در پس زمینه بی صدا است.
+    }
+  }
+
+  List<PromoAnnouncement> get promoQueue => _promoAnnouncement.queue;
+
+  Future<void> _applyPromoAnnouncement(
+    PromoAnnouncement? incoming, {
+    bool notify = true,
+    bool triggerSystemBar = true,
+  }) async {
+    if (incoming == null) return;
+    final bool changed = !_promoAnnouncement.sameContentAs(incoming);
+    _promoAnnouncement = incoming;
+    final Set<String> liveUrls = <String>{
+      for (final PromoAnnouncement item in incoming.queue)
+        if (item.hasImage) item.imageUrl.trim(),
+    };
+    _promoImageCache.removeWhere(
+      (String url, Uint8List _) => !liveUrls.contains(url),
+    );
+    final Map<String, dynamic> state = Map<String, dynamic>.from(
+      _store.readJson(StoreKeys.promoAnnouncementState),
+    );
+    state['cached'] = incoming.toJson();
+    await _store.writeJson(StoreKeys.promoAnnouncementState, state);
+    for (final PromoAnnouncement item in incoming.queue) {
+      if (item.hasImage) {
+        unawaited(loadPromoImageBytesFor(item).catchError((Object _) => null));
+      }
+    }
+    if (changed) {
+      onPromoAnnouncementUpdated?.call(incoming);
+      if (notify) {
+        notifyListeners();
+      }
+    }
+    if (triggerSystemBar && incoming.queue.isNotEmpty) {
+      unawaited(_notifyPromoSystemBarIfDue());
+    }
+  }
+
+  Uint8List? promoImageBytesFor(PromoAnnouncement promo) =>
+      _promoImageCache[promo.imageUrl.trim()];
+
+  Future<Uint8List?> loadPromoImageBytesFor(
+    PromoAnnouncement promo, {
+    bool force = false,
+  }) async {
+    final String url = promo.imageUrl.trim();
+    if (url.isEmpty) {
+      return null;
+    }
+    if (!force && _promoImageCache.containsKey(url)) {
+      return _promoImageCache[url];
+    }
+    final Future<Uint8List?>? running = _promoImageFetches[url];
+    if (!force && running != null) {
+      return running;
+    }
+    final Future<Uint8List?> task = _gateway.fetchPromoImage(url);
+    _promoImageFetches[url] = task;
+    try {
+      final Uint8List? bytes = await task;
+      if (bytes != null) {
+        _promoImageCache[url] = bytes;
+        notifyListeners();
+      }
+      return bytes;
+    } finally {
+      if (identical(_promoImageFetches[url], task)) {
+        _promoImageFetches.remove(url);
+      }
+    }
+  }
+
+  Future<Uint8List?> loadPromoImageBytes({bool force = false}) =>
+      loadPromoImageBytesFor(_promoAnnouncement, force: force);
+
+  bool shouldShowPromoBanner({DateTime? now, PromoAnnouncement? promo}) =>
+      _promoBannerDue(
+        promo ?? _promoAnnouncement,
+        (now ?? DateTime.now()).toUtc(),
+      );
+
+  List<PromoAnnouncement> promoBannerQueue({DateTime? now}) {
+    final DateTime current = (now ?? DateTime.now()).toUtc();
+    return promoQueue
+        .where((PromoAnnouncement promo) => _promoBannerDue(promo, current))
+        .toList(growable: false);
+  }
+
+  bool _promoBannerDue(PromoAnnouncement promo, DateTime current) {
+    if (!promo.isActive || promo.isScheduledInFutureAt(current)) {
+      return false;
+    }
+    final Map<String, dynamic> state = _store.readJson(promo.stateKey);
+    final int dismissedVersion =
+        JsonX.integer(state['banner_dismissed_version']);
+    final int dismissedAtMs = JsonX.integer(state['banner_dismissed_at_ms']);
+    return !(dismissedAtMs > 0 && dismissedVersion == promo.version);
+  }
+
+  Future<void> dismissPromoBanner({DateTime? now, PromoAnnouncement? promo}) async {
+    final PromoAnnouncement target = promo ?? _promoAnnouncement;
+    final Map<String, dynamic> state = Map<String, dynamic>.from(
+      _store.readJson(target.stateKey),
+    );
+    state['banner_dismissed_version'] = target.version;
+    state['banner_dismissed_at_ms'] =
+        (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
+    await _store.writeJson(target.stateKey, state);
+    notifyListeners();
+  }
+
+  bool _promoBalloonDue(PromoAnnouncement promo, DateTime current) {
+    if (!promo.isActive || promo.isScheduledInFutureAt(current)) {
+      return false;
+    }
+    final Map<String, dynamic> state = _store.readJson(promo.stateKey);
+    final int notifiedVersion = JsonX.integer(state['bar_notified_version']);
+    final int notifiedAtMs = JsonX.integer(state['bar_notified_at_ms']);
+    if (notifiedAtMs <= 0 || notifiedVersion != promo.version) {
+      return true;
+    }
+    if (notifiedAtMs > current.millisecondsSinceEpoch) {
+      return false;
+    }
+    if (promo.intervalHours <= 0) {
+      return false;
+    }
+    final int requiredMs = promo.intervalHours * 3600 * 1000;
+    return (current.millisecondsSinceEpoch - notifiedAtMs) >= requiredMs;
+  }
+
+  Future<bool> shouldNotifyPromoSystemBar({
+    DateTime? now,
+    PromoAnnouncement? promo,
+  }) async {
+    final DateTime current = (now ?? DateTime.now()).toUtc();
+    return _promoBalloonDue(promo ?? _promoAnnouncement, current);
+  }
+
+  PromoAnnouncement? _nextPromoBalloon(DateTime current) {
+    for (final PromoAnnouncement item in promoQueue) {
+      if (_promoBalloonDue(item, current)) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _notifyPromoSystemBarIfDue({DateTime? now}) async {
+    try {
+      final TrayService? tray = _tray;
+      if (!notificationsEnabled || tray == null) {
+        return;
+      }
+      final DateTime current = (now ?? DateTime.now()).toUtc();
+      final PromoAnnouncement? due = _nextPromoBalloon(current);
+      if (due == null) {
+        return;
+      }
+      final Map<String, dynamic> state = Map<String, dynamic>.from(
+        _store.readJson(due.stateKey),
+      );
+      state['bar_notified_version'] = due.version;
+      state['bar_notified_at_ms'] = current.millisecondsSinceEpoch;
+      await _store.writeJson(due.stateKey, state);
+
+      Uint8List? imageBytes;
+      if (due.hasImage) {
+        try {
+          imageBytes = await loadPromoImageBytesFor(due)
+              .timeout(const Duration(seconds: 4));
+        } catch (_) {
+          imageBytes = null;
+        }
+      }
+      await tray.promoBalloon(
+        title: due.title,
+        body: due.body,
+        actionUrl: due.buttonUrl,
+        imageBytes: imageBytes,
+      );
+    } catch (_) {
     }
   }
 
@@ -495,7 +726,6 @@ class AuthController extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// خطای سرویس فقط یک بار ثبت می شود تا پایش دوره ای گزارش را پر نکند.
   String _lastServiceError = '';
 
   void _logError(String message) {
@@ -508,8 +738,6 @@ class AuthController extends ChangeNotifier {
     _log.add('خطای سرویس: $full', level: 'error');
   }
 
-  /// اگر نشانی سفارشی کهنه در تنظیمات ذخیره شده باشد و خطای شبکه یا ۴۰۴ بدهد،
-  /// به صورت خودکار نشانی پیش فرض رسمی آمبرلا آزموده و جایگزین می شود.
   Future<T> _callGatewayWithDefaultFallback<T>(
     Future<T> Function(GatewayClient client) call,
   ) async {
@@ -543,19 +771,17 @@ class AuthController extends ChangeNotifier {
 
   String get baseUrl => _gateway.baseUrl;
 
-  /// نشانی درگاهی که همین حالا استفاده می شود.
   String get gatewayBase => _gateway.baseUrl;
 
   String get gatewayHost => Uri.tryParse(_gateway.baseUrl)?.host ?? '';
 
-  /// نشانی درگاه را عوض می کند و کلاینت را با نشانی تازه می سازد؛ مقدار
-  /// خالی یعنی بازگشت به پیش فرض برنامه.
   Future<void> setGatewayBase(String base) async {
-    final String cleaned = base.trim();
+    final String cleaned = Fa.toEn(base.trim());
     if (cleaned.isEmpty) {
       await _store.remove(AppConfig.gatewayStoreKey);
       _gateway.close();
       _gateway = GatewayClient();
+      unawaited(_syncNativeBackgroundSecurityAuth());
       notifyListeners();
       return;
     }
@@ -569,10 +795,10 @@ class AuthController extends ChangeNotifier {
     _gateway.close();
     _gateway = GatewayClient(baseUrl: cleaned);
     _error = '';
+    unawaited(_syncNativeBackgroundSecurityAuth());
     notifyListeners();
   }
 
-  /// یک درخواست سبک به درگاه می زند تا کاربر مطمئن شود نشانی درست است.
   Future<bool> testGateway() async {
     _busy = true;
     _error = '';
@@ -585,8 +811,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     return ok;
   }
-
-  // ── گام یک: شماره موبایل ─────────────────────────────────────────────
 
   Future<bool> submitPhone(String rawPhone) async {
     _revokingSession = false;
@@ -638,8 +862,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  // ── گام دو: نام و نام خانوادگی برای کاربر جدید ───────────────────────
-
   Future<bool> submitProfile(String first, String last) async {
     _error = '';
     if (!IranPhone.validName(first) || !IranPhone.validName(last)) {
@@ -679,8 +901,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  // ── گام سه: کد تایید ─────────────────────────────────────────────────
-
   Future<bool> verifyCode(String code) async {
     _error = '';
     final String clean = Fa.toEn(code).trim();
@@ -705,12 +925,14 @@ class AuthController extends ChangeNotifier {
             ? result.message
             : 'جزئیات دستگاه به تلگرام شما ارسال شد؛ تایید کنید.';
         _startPolling();
+        return true;
       } else if (result.stage == SignInStage.approved) {
         await _finishSignIn();
+        return _session != null;
       } else {
         _error = 'وضعیت ورود نامشخص است؛ دوباره تلاش کنید.';
+        return false;
       }
-      return true;
     } on ApiError catch (error) {
       _error = error.message;
       _logError(error.message);
@@ -762,6 +984,7 @@ class AuthController extends ChangeNotifier {
     try {
       final SessionData session = await _gateway.session(_challenge);
       _session = session;
+      _accountBlocked = false;
       _phase = AuthPhase.done;
       _phone = session.account.phone.isNotEmpty ? session.account.phone : _phone;
       _historySynced = false;
@@ -769,14 +992,19 @@ class AuthController extends ChangeNotifier {
       if (session.announcement != null) {
         await _applyAnnouncement(session.announcement, notify: false);
       }
+      if (session.promoAnnouncement != null) {
+        await _applyPromoAnnouncement(
+          session.promoAnnouncement,
+          notify: false,
+        );
+      }
       await _store.writeJson(StoreKeys.session, session.toJson());
       await _store.writeJson(StoreKeys.filter, session.filter.toJson());
       onFilterChanged?.call(session.filter);
       _startHeartbeat();
+      unawaited(_syncNativeBackgroundSecurityAuth());
       _log.add('ورود موفق؛ خوش آمدید ${session.account.displayName}.');
       notifyListeners();
-      // نشست فقط خلاصه حساب را دارد؛ پروفایل کامل و نشانی اشتراک از همین
-      // مسیر از سرور گرفته می شود.
       unawaited(refreshAccount(silent: true).then<void>((_) {}));
     } on ApiError catch (error) {
       _error = error.message;
@@ -876,8 +1104,6 @@ class AuthController extends ChangeNotifier {
     _rescheduleHeartbeat();
   }
 
-  /// وضعیت مجوز دستگاه از درگاه بررسی می شود. خطای شبکه نشست را باطل نمی کند؛
-  /// اما لغو دسترسی از تلگرام، اعلان را نشان می دهد و سپس کاربر را خارج می کند.
   Future<void> _checkDeviceAccess() async {
     if (_checkingDeviceAccess || _revokingSession) return;
     final SessionData? session = _session;
@@ -888,6 +1114,7 @@ class AuthController extends ChangeNotifier {
     try {
       final List<Map<String, dynamic>> pendingActivity =
           ActivityMonitorBuffer.instance.snapshotPayload();
+      final Map<String, dynamic>? secState = securityStateProvider?.call();
       final ({
         Account? account,
         FilterSettings? filter,
@@ -895,21 +1122,34 @@ class AuthController extends ChangeNotifier {
         bool? emergencyEnabled,
         bool? botLinked,
         AppAnnouncement? announcement,
+        PromoAnnouncement? promoAnnouncement,
       }) beat = await _gateway.heartbeat(
         token: session.token,
         deviceId: _deviceId,
         activity: pendingActivity,
-        deviceName: _device.hostname,
-        platform: defaultTargetPlatform == TargetPlatform.android
-            ? 'Android'
-            : 'Windows',
+        deviceName: _device.deviceName,
+        platform: _device.platformLabel.isNotEmpty
+            ? _device.platformLabel
+            : (defaultTargetPlatform == TargetPlatform.android
+                ? 'Android'
+                : 'Windows'),
         appVersion: AppConfig.version,
+        securityStatus: secState?['security_status'] as String?,
+        scannedAtMs: secState?['scanned_at_ms'] as int?,
+        scannedFiles: secState?['scanned_files'] as int?,
+        scannedApps: secState?['scanned_apps'] as int?,
+        scannedProcesses: secState?['scanned_processes'] as int?,
       );
+      if (_session?.token != session.token) return;
+      _accountBlocked = false;
       if (pendingActivity.isNotEmpty) {
         ActivityMonitorBuffer.instance.confirmSent(pendingActivity);
       }
       if (beat.announcement != null) {
         await _applyAnnouncement(beat.announcement);
+      }
+      if (beat.promoAnnouncement != null) {
+        await _applyPromoAnnouncement(beat.promoAnnouncement);
       }
       await _applyLiveServerState(
         account: beat.account,
@@ -921,7 +1161,13 @@ class AuthController extends ChangeNotifier {
       final bool wantHistory = !_historySynced;
       await fetchNotifications(includeHistory: wantHistory);
     } on ApiError catch (error) {
-      if (error.code == 'device_revoked') {
+      if (_session?.token != session.token) return;
+      if (error.code == 'account_blocked') {
+        await _handleAccountBlocked(error.message, expectedToken: session.token);
+        if (_session?.token == session.token) {
+          await fetchNotifications(includeHistory: !_historySynced);
+        }
+      } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
         await signOut(callServer: false);
@@ -930,6 +1176,61 @@ class AuthController extends ChangeNotifier {
       }
     } finally {
       _checkingDeviceAccess = false;
+    }
+  }
+
+  Future<void> _handleAccountBlocked(
+    String serverMessage, {
+    String? expectedToken,
+  }) async {
+    final SessionData? current = _session;
+    if (_accountBlocked ||
+        current == null ||
+        (expectedToken != null && current.token != expectedToken)) {
+      return;
+    }
+    _accountBlocked = true;
+    final String message = serverMessage.trim().isNotEmpty
+        ? serverMessage.trim()
+        : 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.';
+    final SessionData blockedSession = current.copyWith(
+      account: current.account.copyWith(enable: false, isActive: false),
+    );
+    _session = blockedSession;
+    _error = message;
+    _info = 'اتصال فیلترشکن متوقف شد؛ برای پیگیری با پشتیبانی تماس بگیرید.';
+    try {
+      onAccessRevoked?.call(message);
+    } catch (_) {}
+    try {
+      await _store.writeJson(StoreKeys.session, blockedSession.toJson());
+    } catch (_) {}
+    if (_session?.token != current.token) return;
+    if (notificationsEnabled) {
+      try {
+        await _tray?.balloon('دسترسی حساب مسدود شد', message, warning: true);
+      } catch (_) {}
+    }
+    if (_session?.token != current.token) return;
+    if (soundEnabled) {
+      try {
+        await _sound?.play('notify');
+      } catch (_) {}
+    }
+    if (_session?.token != current.token) return;
+    _logError(message);
+    notifyListeners();
+  }
+
+  Future<void> _handleBlockedApiError(
+    ApiError error,
+    String expectedToken, {
+    bool fetchNotice = true,
+  }) async {
+    if (error.code != 'account_blocked') return;
+    await _handleAccountBlocked(error.message, expectedToken: expectedToken);
+    if (fetchNotice && _session?.token == expectedToken) {
+      await fetchNotifications(includeHistory: !_historySynced);
     }
   }
 
@@ -944,11 +1245,9 @@ class AuthController extends ChangeNotifier {
     _info = 'پس از نمایش این اعلان از حساب خارج می شوید.';
     notifyListeners();
 
-    // اعلان و قطع تونل پیش از پاک شدن نشست انجام می شود تا کاربر علت خروج را ببیند.
     try {
       await onSessionRevoked?.call(message);
     } catch (_) {
-      // خروج محلی باید حتی اگر اعلان یا قطع اتصال خطا داد انجام شود.
     }
     if (notificationsEnabled) {
       try {
@@ -967,15 +1266,10 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// اعلان و قطع اتصال برای سلب مجوز دستگاه (جدا از اتمام اشتراک).
   Future<void> Function(String reason)? onSessionRevoked;
 
-  /// وقتی دسترسی حساب از بین می رود (انقضا، مسدود شدن یا اتمام حجم) صدا زده
-  /// می شود تا اتصال فعال قطع شود. در main به VpnController وصل می شود.
   void Function(String reason)? onAccessRevoked;
 
-  /// دریافت اشتراک اختصاصی کاربر از طریق درگاه ربات (مسیر کمکی بدون هیچ منبع
-  /// عمومی، فقط برای خود حساب واردشده).
   Future<String?> fetchSubscriptionViaGateway() async {
     final SessionData? session = _session;
     if (session == null || session.token.isEmpty) {
@@ -984,6 +1278,7 @@ class AuthController extends ChangeNotifier {
     try {
       final ({String content, String subscriptionUrl, String accountBase})?
           fetched = await _gateway.fetchSubscription(session.token);
+      if (_session?.token != session.token) return null;
       if (fetched == null) {
         return null;
       }
@@ -1008,6 +1303,8 @@ class AuthController extends ChangeNotifier {
       }
       return fetched.content;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
@@ -1068,7 +1365,8 @@ class AuthController extends ChangeNotifier {
         a.emergencyEnabled == b.emergencyEnabled &&
         a.channelStatus == b.channelStatus &&
         a.channelGraceRemainingSeconds == b.channelGraceRemainingSeconds &&
-        a.channelDisabled == b.channelDisabled;
+        a.channelDisabled == b.channelDisabled &&
+        a.nightlyReportEnabled == b.nightlyReportEnabled;
   }
 
   static bool _subscriptionNeedsResync(Account prev, Account next) {
@@ -1084,8 +1382,6 @@ class AuthController extends ChangeNotifier {
         next.effectiveExpiryDate != prev.effectiveExpiryDate;
   }
 
-  /// دریافت اعداد زندهٔ حساب فقط از درگاه احراز هویت شده سرور؛ هیچ درخواست
-  /// مستقیمی از برنامه به پنل مدیریتی ارسال نمی شود.
   Future<bool> refreshAccount({bool silent = false}) async {
     final SessionData? session = _session;
     if (session == null) {
@@ -1096,8 +1392,12 @@ class AuthController extends ChangeNotifier {
       if (_session?.token != session.token) {
         return false;
       }
+      _accountBlocked = false;
       final Account prev = session.account;
-      final Account preserved = _mergeAccount(prev, fresh.account);
+      final Account preserved = _mergeAccount(
+        prev,
+        fresh.account,
+      );
       final FilterSettings previousFilter = session.filter;
       final bool needsSubResync =
           preserved.canConnect && _subscriptionNeedsResync(prev, preserved);
@@ -1106,9 +1406,16 @@ class AuthController extends ChangeNotifier {
         filter: fresh.filter,
         offers: fresh.offers,
         announcement: fresh.announcement,
+        promoAnnouncement: fresh.promoAnnouncement,
       );
       if (fresh.announcement != null) {
         await _applyAnnouncement(fresh.announcement, notify: false);
+      }
+      if (fresh.promoAnnouncement != null) {
+        await _applyPromoAnnouncement(
+          fresh.promoAnnouncement,
+          notify: false,
+        );
       }
       await _syncNotificationOwner(_session!.ownerKey);
       await _store.writeJson(StoreKeys.session, _session!.toJson());
@@ -1125,7 +1432,13 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return true;
     } on ApiError catch (error) {
-      if (error.code == 'device_revoked') {
+      if (_session?.token != session.token) return false;
+      if (error.code == 'account_blocked') {
+        await _handleAccountBlocked(error.message, expectedToken: session.token);
+        if (_session?.token == session.token) {
+          await fetchNotifications(includeHistory: !_historySynced);
+        }
+      } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
         await signOut(callServer: false);
@@ -1136,9 +1449,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// اعمال خودکار تغییرات دریافتی از ربات تلگرام و پنل سرور (وضعیت حساب،
-  /// مصرف، کنترل محتوا و وضعیت منوی اشتراک رایگان / نوروزی) بدون بستن یا
-  /// ورود مجدد.
   Future<void> _applyLiveServerState({
     Account? account,
     FilterSettings? filter,
@@ -1225,7 +1535,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// همگام سازی کاملاً خودکار پس زمینه (کنترل محتوا، هدیه ها، حساب و اعلان ها).
   DateTime? _lastAutoSyncAt;
   bool _autoSyncInFlight = false;
 
@@ -1246,13 +1555,11 @@ class AuthController extends ChangeNotifier {
         await refreshAccount(silent: true);
       }
     } catch (_) {
-      // همگام سازی پس زمینه کاملاً بی صداست و خطای موقت شبکه کاربر را آزار نمی دهد.
     } finally {
       _autoSyncInFlight = false;
     }
   }
 
-  /// همگام سازی خودکار و بی صدای کنترل محتوا با ربات تلگرام.
   Future<bool> syncFilter({bool silent = true}) async {
     final SessionData? session = _session;
     if (session == null || _syncingFilter || _savingFilter) {
@@ -1264,6 +1571,7 @@ class AuthController extends ChangeNotifier {
     }
     try {
       final FilterSettings latest = await _gateway.getFilter(session.token);
+      if (_session?.token != session.token) return false;
       final SessionData? current = _session;
       if (current != null && !_savingFilter && !current.filter.sameAs(latest)) {
         final bool effectChanged = !current.filter.sameEffectAs(latest);
@@ -1277,6 +1585,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
@@ -1306,7 +1616,8 @@ class AuthController extends ChangeNotifier {
       final FilterSettings previous = session.filter;
       final FilterSettings saved =
           await _gateway.saveFilter(session.token, settings);
-      final SessionData nextSession = (_session ?? session).copyWith(
+      if (_session?.token != session.token) return false;
+      final SessionData nextSession = _session!.copyWith(
         filter: saved,
       );
       _session = nextSession;
@@ -1317,6 +1628,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1352,6 +1665,8 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1378,6 +1693,8 @@ class AuthController extends ChangeNotifier {
       _walletBalance = result.balance;
       return true;
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return false;
       if (!silent) {
         _error = error.message;
         _logError(error.message);
@@ -1389,8 +1706,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// خرید یا تمدید از همان تعرفه/کیف پول ربات؛ checkout URL فقط پس از ساخت
-  /// سفارش سرورمحور برمی گردد و نتیجه پرداخت در callback زرین پال تایید می شود.
   Future<({String status, String checkoutUrl, String message})?>
       purchaseSubscriptionPlan(String month, {int? days, double? gb, int? quotedPrice}) async {
     final SessionData? session = _session;
@@ -1407,8 +1722,6 @@ class AuthController extends ChangeNotifier {
       String message = JsonX.text(result['message']);
       final String checkoutUrl = JsonX.text(result['checkout_url']);
       if (status == 'payment_required') {
-        // Show the pending order immediately, then fetch its server-issued
-        // cancellation token. Never manufacture a token from checkout data.
         _walletPaymentPending = true;
         _walletPendingId = '';
         _walletTopupPending = false;
@@ -1428,6 +1741,8 @@ class AuthController extends ChangeNotifier {
       }
       return (status: status, checkoutUrl: checkoutUrl, message: message);
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else {
@@ -1441,7 +1756,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// فعال سازی اشتراک رایگان (۱ گیگ / ۱ روز) یا نوروزی (۵ گیگ / ۱۳ روز) همگام با ربات.
   Future<String?> claimSubscriptionOffer(String type) async {
     final SessionData? session = _session;
     if (session == null || _claimingOffer) {
@@ -1461,7 +1775,8 @@ class AuthController extends ChangeNotifier {
         token: session.token,
         type: type,
       );
-      final SessionData base = _session ?? session;
+      if (_session?.token != session.token) return null;
+      final SessionData base = _session!;
       final Account prev = base.account;
       final Account merged = res.account.copyWith(
         panelId: res.account.panelId > 0 ? res.account.panelId : prev.panelId,
@@ -1489,6 +1804,8 @@ class AuthController extends ChangeNotifier {
               ? 'اشتراک نوروزی با موفقیت فعال شد.'
               : 'اشتراک رایگان با موفقیت فعال شد.');
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token);
+      if (_session?.token != session.token) return null;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.code == 'already_claimed' ||
@@ -1525,13 +1842,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// ادغام اعلان های دریافتی از درگاه با تاریخچه ذخیره شده محلی.
-  ///
-  /// درگاه در حالت عادی فقط اعلان های تحویل نشده را برمی گرداند و بلافاصله
-  /// `Delivered_At` را پر می کند؛ بنابراین جایگزینی مستقیم لیست باعث پاک شدن
-  /// تمام اعلان های قبلی در درخواست بعدی می شد. این متد اعلان های قبلی را حفظ
-  /// می کند، وضعیت خوانده شدن هر اعلان را نگه می دارد، و اعلان های تاریخی
-  /// بازیابی شده (`delivered == true`) را بدون پخش مجدد صدا در فهرست قرار می دهد.
   static ({List<AppNotification> merged, List<AppNotification> fresh})
       mergeNotificationHistory({
     required List<AppNotification> existing,
@@ -1560,6 +1870,7 @@ class AuthController extends ChangeNotifier {
         byKey[key] = previous.copyWith(
           title: item.title.isNotEmpty ? item.title : previous.title,
           body: item.body.isNotEmpty ? item.body : previous.body,
+          fullBody: item.fullBody.isNotEmpty ? item.fullBody : previous.fullBody,
           level: item.level.isNotEmpty ? item.level : previous.level,
           sentAt: item.sentAt ?? previous.sentAt,
           read: previous.read,
@@ -1570,7 +1881,6 @@ class AuthController extends ChangeNotifier {
       }
 
       if (item.delivered == true) {
-        // اعلان قدیمی بازیابی شده از تاریخچه سرور: نمایش در فهرست بدون هشدار مجدد.
         byKey[key] = item.copyWith(read: true, clearDelivered: true);
         announced.add(key);
       } else {
@@ -1630,6 +1940,7 @@ class AuthController extends ChangeNotifier {
           x.read != y.read ||
           x.title != y.title ||
           x.body != y.body ||
+          x.fullBody != y.fullBody ||
           x.level != y.level ||
           x.sentAt != y.sentAt) {
         return false;
@@ -1677,11 +1988,9 @@ class AuthController extends ChangeNotifier {
         session.token,
         includeHistory: includeHistory,
       ))
-          // A revoke warning can be queued immediately before this same device
-          // is re-approved. The gateway filters it too; keep older deployments
-          // and delayed responses from showing that stale warning after approval.
           .where((AppNotification item) => !_isStaleDeviceRevocation(item))
           .toList();
+      if (_session?.token != session.token) return;
       if (includeHistory) {
         _historySynced = true;
       }
@@ -1702,15 +2011,16 @@ class AuthController extends ChangeNotifier {
       if (changed || includeHistory) {
         notifyListeners();
       }
-      // اعلان تازه باید هم صدا داشته باشد و هم در گوشه ویندوز دیده شود.
       if (result.fresh.isNotEmpty) {
         await _announce(result.fresh);
       }
     } on ApiError catch (error) {
+      await _handleBlockedApiError(error, session.token, fetchNotice: false);
       if (_loadingNotifications) {
         _loadingNotifications = false;
         notifyListeners();
       }
+      if (_session?.token != session.token) return;
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
@@ -1741,8 +2051,6 @@ class AuthController extends ChangeNotifier {
 
   static String _keyOf(AppNotification item) => item.identityKey;
 
-  /// ثبت اعلان مهم محلی (مثل اتمام اشتراک) در مرکز اعلان ها تا بعداً هم قابل
-  /// مشاهده باشد.
   void recordLocalNotification({
     required String title,
     String body = '',
@@ -1754,7 +2062,6 @@ class AuthController extends ChangeNotifier {
       return;
     }
     final DateTime now = DateTime.now();
-    // جلوگیری از ثبت تکراری یک اعلان محلی یکسان در بازه کوتاه.
     final bool duplicate = _notifications.any(
       (AppNotification item) =>
           item.id < 0 &&
@@ -1779,10 +2086,6 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// اعلام اعلان تازه: صدا و بالون سینی سیستم.
-  ///
-  /// چند اعلان همزمان فقط یک صدا می دهد تا گوش کاربر اذیت نشود؛ متن بالون
-  /// آخرین اعلان است.
   Future<void> _announce(List<AppNotification> fresh) async {
     for (final AppNotification item in fresh) {
       _announced.add(_keyOf(item));
@@ -1854,16 +2157,17 @@ class AuthController extends ChangeNotifier {
     onFilterChanged?.call(FilterSettings.empty);
     _phase = AuthPhase.phone;
     _stage = SignInStage.unknown;
+    final String challenge = _challenge;
     _challenge = '';
     _error = '';
     _info = '';
     await _store.remove(StoreKeys.session);
+    unawaited(_syncNativeBackgroundSecurityAuth());
     notifyListeners();
     if (callServer && session != null) {
       try {
-        await _gateway.signOut(token: session.token, challenge: _challenge);
+        await _gateway.signOut(token: session.token, challenge: challenge);
       } on ApiError {
-        // قطع نشست در سرور اختیاری است؛ خروج محلی در هر حال انجام می شود.
       }
     }
     _log.add('از حساب خارج شدید.');
@@ -1893,7 +2197,15 @@ class AuthController extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _pollTimer?.cancel();
     _clockTimer?.cancel();
     _heartbeatTimer?.cancel();

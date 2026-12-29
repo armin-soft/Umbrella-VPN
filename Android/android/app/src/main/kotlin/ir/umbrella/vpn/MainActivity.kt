@@ -7,9 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.Settings as AndroidSettings
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -36,6 +39,10 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         private const val REQ_VPN_PERMISSION = 2001
         private const val REQ_NOTIFICATION_PERMISSION = 2002
         private const val REQ_SMS_USER_CONSENT = 2003
+        private const val REQ_STORAGE_TREE_ACCESS = 2004
+        private const val REQ_ALL_FILES_ACCESS = 2005
+        private const val REQ_LEGACY_STORAGE_ACCESS = 2006
+        private const val REQ_MEDIA_ACCESS = 2007
 
         fun extractVerificationCode(message: String?): String {
             if (message.isNullOrBlank()) return ""
@@ -56,38 +63,88 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
 
     private val eventHandler = EventHandler()
     private val serviceConnection by lazy { ServiceConnection(this, this) }
+    private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
+    private var methodHandler: MethodHandler? = null
     private var vpnPermissionDeferred: CompletableDeferred<Boolean>? = null
     private var notificationPermissionDeferred: CompletableDeferred<Boolean>? = null
     private var smsReceiver: BroadcastReceiver? = null
+    private var lastKnownStorageAccess: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         UmbrellaApplication.initialize(this)
         super.onCreate(savedInstanceState)
+        lastKnownStorageAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
         ir.umbrella.vpn.bg.DefaultNetworkMonitor.onNetworkStateChanged = { online, fp ->
             eventHandler.onNetworkStateChanged(online, fp)
         }
         serviceConnection.connect()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val hasAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
+        val prev = lastKnownStorageAccess
+        lastKnownStorageAccess = hasAccess
+        if (prev != null && prev != hasAccess) {
+            UmbrellaSecurityScanner.invalidateAllCleanCache()
+            if (hasAccess) {
+                startSecurityFileWatcher()
+            }
+            eventHandler.onSecurityFileEvent("storage_access:$hasAccess")
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
-            .setMethodCallHandler(MethodHandler(this))
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL)
-            .setStreamHandler(eventHandler)
+        methodHandler?.destroy()
+        methodChannel?.setMethodCallHandler(null)
+        eventChannel?.setStreamHandler(null)
+        val handler = MethodHandler(this)
+        methodHandler = handler
+        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL).also {
+            it.setMethodCallHandler(handler)
+        }
+        eventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENT_CHANNEL).also {
+            it.setStreamHandler(eventHandler)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
+        methodHandler?.destroy()
+        methodHandler = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
+        methodHandler?.destroy()
+        methodHandler = null
         ir.umbrella.vpn.bg.DefaultNetworkMonitor.onNetworkStateChanged = null
         UmbrellaSecurityScanner.stopFileObservers()
+        val appCtx = applicationContext
+        runCatching {
+            UmbrellaSecurityScanner.startFileObservers {
+                ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedFileScan(appCtx)
+            }
+        }
         unregisterSmsReceiver()
         runCatching { serviceConnection.disconnect() }
         super.onDestroy()
     }
 
     fun startSecurityFileWatcher(): Boolean {
+        val appCtx = applicationContext
         return UmbrellaSecurityScanner.startFileObservers { path ->
             eventHandler.onSecurityFileEvent(path)
+            ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.triggerDebouncedFileScan(appCtx)
         }
     }
 
@@ -226,6 +283,76 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         return withTimeoutOrNull(45_000L) { deferred.await() } ?: false
     }
 
+    fun launchAllFilesAccessSettings(): Boolean {
+        if (UmbrellaSecurityScanner.hasStorageScanAccess(this)) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !UmbrellaSecurityScanner.hasMediaScanAccess(this)
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VIDEO,
+                    Manifest.permission.READ_MEDIA_AUDIO,
+                ),
+                REQ_MEDIA_ACCESS,
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val appIntent = Intent(
+                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.fromParts("package", packageName, null),
+            )
+            val openedApp = runCatching {
+                @Suppress("DEPRECATION")
+                startActivityForResult(appIntent, REQ_ALL_FILES_ACCESS)
+                true
+            }.getOrDefault(false)
+            if (openedApp) return true
+
+            val allIntent = Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+            val openedAll = runCatching {
+                @Suppress("DEPRECATION")
+                startActivityForResult(allIntent, REQ_ALL_FILES_ACCESS)
+                true
+            }.getOrDefault(false)
+            if (openedAll) return true
+
+            return launchStorageTreePicker()
+        }
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ),
+            REQ_LEGACY_STORAGE_ACCESS,
+        )
+        return true
+    }
+
+    fun launchStorageTreePicker(): Boolean {
+        return runCatching {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    putExtra(
+                        DocumentsContract.EXTRA_INITIAL_URI,
+                        Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload"),
+                    )
+                }
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_STORAGE_TREE_ACCESS)
+            true
+        }.getOrDefault(false)
+    }
+
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -244,6 +371,28 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
                 }
                 unregisterSmsReceiver()
             }
+            REQ_STORAGE_TREE_ACCESS -> {
+                if (resultCode == RESULT_OK) {
+                    val treeUri = data?.data
+                    if (treeUri != null) {
+                        UmbrellaSecurityScanner.persistSafTreeUri(
+                            this,
+                            treeUri,
+                            data.flags,
+                        )
+                        eventHandler.onSecurityFileEvent(treeUri.toString())
+                    }
+                }
+            }
+            REQ_ALL_FILES_ACCESS -> {
+                val hasAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
+                lastKnownStorageAccess = hasAccess
+                UmbrellaSecurityScanner.invalidateAllCleanCache()
+                if (hasAccess) {
+                    startSecurityFileWatcher()
+                    eventHandler.onSecurityFileEvent("all_files_access")
+                }
+            }
         }
     }
 
@@ -254,10 +403,23 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_NOTIFICATION_PERMISSION) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-            notificationPermissionDeferred?.complete(granted)
-            notificationPermissionDeferred = null
+        when (requestCode) {
+            REQ_NOTIFICATION_PERMISSION -> {
+                val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+                notificationPermissionDeferred?.complete(granted)
+                notificationPermissionDeferred = null
+            }
+            REQ_LEGACY_STORAGE_ACCESS,
+            REQ_MEDIA_ACCESS, -> {
+                val hasAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this) ||
+                    UmbrellaSecurityScanner.hasMediaScanAccess(this)
+                lastKnownStorageAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
+                UmbrellaSecurityScanner.invalidateAllCleanCache()
+                if (hasAccess) {
+                    startSecurityFileWatcher()
+                    eventHandler.onSecurityFileEvent("legacy_storage_access")
+                }
+            }
         }
     }
 

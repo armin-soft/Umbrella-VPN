@@ -11,33 +11,32 @@ import '../platform/native.dart';
 import '../platform/services.dart';
 import '../vpn/clash_api.dart';
 import 'auth_controller.dart';
+import 'security_allowlist.dart';
 
-/// سپر امنیتی همیشه فعال آمبرلا:
-/// پروسه ها، برنامه های نصب شده، رجیستری، فایل های دانلودی/تصاویر و لینک های باز شده را می پاید؛
-/// فایل های بدافزار دانلودی و لینک های تروجانی را در لحظه حذف یا مسدود می کند
-/// و اعلان فوری تلگرام برای کاربر ارسال می نماید.
 class SecurityScannerController extends ChangeNotifier {
   SecurityScannerController({
     required NativeBridge native,
     AuthController? auth,
     this.isVpnActive,
     this.autoDeleteMaliciousDownloads = true,
+    SecurityAllowlist? allowlist,
   })  : _native = native,
-        _auth = auth;
+        _auth = auth,
+        _allowlist = allowlist ?? SecurityAllowlist();
 
   final NativeBridge _native;
   final AuthController? _auth;
 
-  /// حذف خودکار فایل های بدافزار و تصاویر آلوده هنگام کشف در پوشه دانلودها.
+  final SecurityAllowlist _allowlist;
+
+  SecurityAllowlist get allowlist => _allowlist;
+
   final bool autoDeleteMaliciousDownloads;
 
-  /// تابعی برای بررسی فعال بودن تونل VPN (برای قطع فوری هنگام تشخیص تهدید).
   bool Function()? isVpnActive;
 
-  /// وقتی هنگام فعال بودن اتصال VPN تهدید جدی پیدا شود فراخوانی می شود.
   void Function(List<SecurityThreat> threats)? onThreatBlockedWhileConnected;
 
-  /// وقتی یک فایل بدافزار یا لینک تروجانی به صورت خودکار حذف یا مسدود شود فراخوانی می شود.
   void Function(NeutralizedSecurityEvent event)? onThreatNeutralized;
 
   static const Duration scanInterval = Duration(seconds: 45);
@@ -63,9 +62,22 @@ class SecurityScannerController extends ChangeNotifier {
       <NeutralizedSecurityEvent>[];
   final Map<String, DateTime> _recentBlockedLinks = <String, DateTime>{};
 
-  /// کلیدهایی که اخیراً به سرور گزارش شده اند تا پیش از تغییر وضعیت تکرار نشوند.
   Set<String> _reportedActiveKeys = <String>{};
   bool _hasCompletedInitialScan = false;
+  bool _initialStateSynced = false;
+
+  Map<String, dynamic> buildSecurityStatePayload() {
+    final int scannedAt = _lastResult.scannedAtMs > 0
+        ? _lastResult.scannedAtMs
+        : (_lastScannedAt?.millisecondsSinceEpoch ?? 0);
+    return <String, dynamic>{
+      'security_status': _lastResult.hasThreats ? 'warning' : 'safe',
+      if (scannedAt > 0) 'scanned_at_ms': scannedAt,
+      'scanned_files': _lastResult.scannedFiles,
+      'scanned_apps': _lastResult.scannedApps,
+      'scanned_processes': _lastResult.scannedProcesses,
+    };
+  }
 
   bool get alwaysActive => true;
   bool get scanning => _scanning;
@@ -135,6 +147,10 @@ class SecurityScannerController extends ChangeNotifier {
     if (appData != null && appData.isNotEmpty) {
       candidates.add('$appData\\Telegram Desktop');
     }
+    final String? localAppData = Platform.environment['LOCALAPPDATA'];
+    if (localAppData != null && localAppData.isNotEmpty) {
+      candidates.add('$localAppData\\Temp');
+    }
     for (final String path in candidates.toSet()) {
       try {
         final Directory dir = Directory(path);
@@ -147,14 +163,13 @@ class SecurityScannerController extends ChangeNotifier {
             .listen(
           (FileSystemEvent event) {
             final String lower = event.path.toLowerCase();
-            if (lower.contains('umbrella') ||
-                lower.endsWith('.tmp') ||
+            if (lower.endsWith('.tmp') ||
                 lower.endsWith('.crdownload') ||
                 lower.endsWith('.part')) {
               return;
             }
             _watchDebounce?.cancel();
-            _watchDebounce = Timer(const Duration(milliseconds: 800), () {
+            _watchDebounce = Timer(const Duration(milliseconds: 450), () {
               unawaited(scanNow(silent: true));
             });
           },
@@ -201,6 +216,8 @@ class SecurityScannerController extends ChangeNotifier {
       final SecurityScanResult rawResult = await _native.scanDeviceSecurity();
       return await _evaluateScanResult(rawResult, updateLastResult: true);
     } catch (error) {
+      _hasCompletedInitialScan = true;
+      _lastScannedAt ??= DateTime.now();
       AppLogger.instance.add('خطا در پایش امنیتی: $error', level: 'warning');
       return _lastResult;
     } finally {
@@ -213,6 +230,12 @@ class SecurityScannerController extends ChangeNotifier {
     SecurityScanResult rawResult, {
     required bool updateLastResult,
   }) async {
+    await _allowlist.ready;
+    rawResult = rawResult.copyWith(
+      threats: rawResult.threats
+          .where((SecurityThreat t) => !_allowlist.allows(t))
+          .toList(growable: false),
+    );
     final List<SecurityThreat> remaining = <SecurityThreat>[];
     final List<NeutralizedSecurityEvent> newlyDeleted =
         <NeutralizedSecurityEvent>[];
@@ -305,7 +328,6 @@ class SecurityScannerController extends ChangeNotifier {
     onThreatNeutralized?.call(event);
   }
 
-  /// بررسی اتصالات زنده VPN و قطع فوری لینک ها یا دامنه های تروجانی در لحظه باز شدن.
   Future<int> inspectLiveConnections(
     List<CoreActivitySample> samples, {
     Future<bool> Function(String id)? closeConnection,
@@ -334,9 +356,11 @@ class SecurityScannerController extends ChangeNotifier {
         continue;
       }
       _recentBlockedLinks[hit.key] = now;
-      final String procNote = sample.process.isNotEmpty
-          ? ' (برنامه: ${sample.process})'
+      final String friendlyProc = sample.process.isNotEmpty
+          ? ClashApi.friendlyProcessName(sample.process)
           : '';
+      final String procNote =
+          friendlyProc.isNotEmpty ? ' (برنامه: $friendlyProc)' : '';
       final NeutralizedSecurityEvent event = NeutralizedSecurityEvent(
         key: hit.key,
         name: hit.title,
@@ -363,8 +387,6 @@ class SecurityScannerController extends ChangeNotifier {
     return blockedCount;
   }
 
-  /// ثبت خودکار مسدودسازی یک دامنه تروجانی/فیشینگ که در لحظه توسط هسته یا
-  /// سرور صفحه مسدودی آمبرلا رهگیری و متوقف شده است.
   Future<MaliciousLinkMatch?> handleObservedMaliciousHost(
     String rawHost, {
     String process = '',
@@ -380,7 +402,10 @@ class SecurityScannerController extends ChangeNotifier {
       return hit;
     }
     _recentBlockedLinks[hit.key] = now;
-    final String procNote = process.isNotEmpty ? ' (برنامه: $process)' : '';
+    final String friendlyProc =
+        process.isNotEmpty ? ClashApi.friendlyProcessName(process) : '';
+    final String procNote =
+        friendlyProc.isNotEmpty ? ' (برنامه: $friendlyProc)' : '';
     final NeutralizedSecurityEvent event = NeutralizedSecurityEvent(
       key: hit.key,
       name: hit.title,
@@ -425,21 +450,31 @@ class SecurityScannerController extends ChangeNotifier {
     await _syncServerAlertsIfNeeded(_lastResult);
   }
 
-  /// پیش از هر بار اتصال بررسی می کند سیستم پاک باشد؛ در غیر این صورت اتصال مسدود می شود.
   Future<SecurityScanResult> ensureCleanBeforeConnect() async {
-    if (!_lastResult.hasThreats) {
-      final SecurityScanResult? quick =
-          await NativeBridge.quickScanDeviceSecurity(_native);
-      if (quick != null) {
-        final SecurityScanResult evaluated =
-            await _evaluateScanResult(quick, updateLastResult: false);
-        if (evaluated.hasThreats) {
-          _lastMessage =
-              'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
-          notifyListeners();
-        }
-        return evaluated;
+    if (_native.runtimeType == NativeBridge && !_lastResult.hasThreats) {
+      SecurityScanResult? quick;
+      try {
+        quick = await NativeBridge.quickScanDeviceSecurity(_native).timeout(
+          const Duration(milliseconds: 600),
+          onTimeout: () => null,
+        );
+      } catch (_) {
+        quick = null;
       }
+      if (quick == null) {
+        return _lastResult;
+      }
+      final int prevNeutralizedCount = _neutralizedEvents.length;
+      final SecurityScanResult evaluated =
+          await _evaluateScanResult(quick, updateLastResult: false);
+      if (evaluated.hasThreats) {
+        _lastMessage =
+            'پیش از برقراری اتصال باید برنامه ها یا تهدیدهای مسدود شده حذف شوند.';
+        notifyListeners();
+      } else if (_neutralizedEvents.length != prevNeutralizedCount) {
+        notifyListeners();
+      }
+      return evaluated;
     }
     final SecurityScanResult result = await scanNow(silent: false);
     if (result.hasThreats) {
@@ -533,10 +568,12 @@ class SecurityScannerController extends ChangeNotifier {
         currentKeys.any((String k) => !_reportedActiveKeys.contains(k));
     final List<NeutralizedSecurityEvent> pendingBatch =
         List<NeutralizedSecurityEvent>.from(_pendingNeutralizedForTelegram);
-    if (!hasNew && resolved.isEmpty && pendingBatch.isEmpty) {
+    final bool needInitialSync = !_initialStateSynced && _hasCompletedInitialScan;
+    if (!hasNew && resolved.isEmpty && pendingBatch.isEmpty && !needInitialSync) {
       return;
     }
 
+    final Map<String, dynamic> state = buildSecurityStatePayload();
     try {
       await auth.gateway.reportSecurityAlert(
         token: session.token,
@@ -547,18 +584,24 @@ class SecurityScannerController extends ChangeNotifier {
         neutralized: pendingBatch,
         resolvedKeys: resolved,
         syncAll: true,
+        securityStatus: state['security_status'] as String?,
+        scannedAtMs: state['scanned_at_ms'] as int?,
+        scannedFiles: state['scanned_files'] as int?,
+        scannedApps: state['scanned_apps'] as int?,
+        scannedProcesses: state['scanned_processes'] as int?,
       );
       _reportedActiveKeys = currentKeys;
+      _initialStateSynced = true;
       for (final NeutralizedSecurityEvent sent in pendingBatch) {
         _pendingNeutralizedForTelegram.remove(sent);
       }
     } catch (_) {
-      // اگر شبکه موقتاً در دسترس نبود، در اسکن بعدی دوباره همگام می شود.
     }
   }
 
   void resetReportedCache() {
     _reportedActiveKeys = <String>{};
+    _initialStateSynced = false;
   }
 
   @override

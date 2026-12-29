@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
 import '../../core/persian.dart';
 import '../../core/theme.dart';
+import '../../platform/services.dart';
+import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
+import 'security_shield_dialog.dart';
 
-/// اعلان های شناور بالای وسط صفحه با رنگ و آیکون مناسب.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({super.key, required this.controller});
 
@@ -27,7 +31,12 @@ class ToastOverlay extends StatelessWidget {
             bottom: false,
             child: IgnorePointer(
               ignoring: items.isEmpty,
-              child: Column(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   for (final ToastMessage item in items)
@@ -36,7 +45,9 @@ class ToastOverlay extends StatelessWidget {
                       message: item,
                       onClose: () => controller.dismiss(item.id),
                     ),
-                ],
+                  ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -170,7 +181,6 @@ class _ToastCard extends StatelessWidget {
   }
 }
 
-/// نوار بالای اندروید: لوگو، وضعیت زنده و دکمه های اعلان و تغییر تم.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -212,8 +222,11 @@ class TitleBar extends StatelessWidget {
       ),
       child: SafeArea(
         bottom: false,
-        child: SizedBox(
-          height: landscapePhone ? 44 : 52,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                landscapePhone ? AppMetrics.minTouchTarget : AppMetrics.controlHeight,
+          ),
           child: Row(
             children: <Widget>[
               Flexible(
@@ -248,18 +261,16 @@ class TitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            Fa.num(AppConfig.appName),
-                            maxLines: 1,
-                            style:
-                                Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: colors.textPrimary,
-                                    ),
-                          ),
+                        child: Text(
+                          Fa.num(AppConfig.appName),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.textPrimary,
+                                  ),
                         ),
                       ),
                     ],
@@ -308,20 +319,21 @@ class TitleBar extends StatelessWidget {
                                 ),
                                 const SizedBox(width: AppMetrics.space2),
                                 Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      Fa.num(current.label),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            color: tone,
-                                          ),
-                                    ),
+                                  child: Text(
+                                    Fa.num(current == VpnStatus.connected
+                                        ? OccasionService.instance
+                                            .connectedTitleBar(current.label)
+                                        : current.label),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          color: tone,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -342,6 +354,7 @@ class TitleBar extends StatelessWidget {
                     onTap: onNotifications!,
                   ),
                 ),
+              const _SecurityHeaderButton(),
               if (onToggleTheme != null)
                 Padding(
                   padding: EdgeInsetsDirectional.only(
@@ -364,7 +377,29 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// دکمه گرد و مدرن نوار بالا (اعلان و تم) با عدد نشان.
+class _SecurityHeaderButton extends StatelessWidget {
+  const _SecurityHeaderButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final SecurityScannerController? security =
+        context.maybeWatch<SecurityScannerController>();
+    if (security == null) {
+      return const SizedBox.shrink();
+    }
+    final int threats = security.threats.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
+      child: _HeaderIconButton(
+        icon: threats > 0 ? Icons.gpp_maybe_rounded : Icons.shield_rounded,
+        tooltip: security.shortBadgeLabel,
+        badge: threats,
+        onTap: () => unawaited(SecurityShieldDialog.show(context)),
+      ),
+    );
+  }
+}
+
 class _HeaderIconButton extends StatefulWidget {
   const _HeaderIconButton({
     required this.icon,
@@ -407,9 +442,12 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Container(
-                width: AppMetrics.iconButton,
-                height: AppMetrics.iconButton,
+              SizedBox.square(
+                dimension: AppMetrics.minTouchTarget,
+                child: Center(
+                  child: Container(
+                    width: AppMetrics.iconButton,
+                    height: AppMetrics.iconButton,
                 decoration: BoxDecoration(
                   color: _hover ? colors.surfaceHigh : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
@@ -417,18 +455,21 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                     color: _hover ? colors.border : Colors.transparent,
                   ),
                 ),
-                child: Icon(
-                  hasBadge
-                      ? (widget.filledIcon ?? widget.icon)
-                      : widget.icon,
-                  size: AppMetrics.iconSm,
-                  color: hasBadge ? colors.primary : colors.textSecondary,
+                    child: Icon(
+                      hasBadge
+                          ? (widget.filledIcon ?? widget.icon)
+                          : widget.icon,
+                      size: AppMetrics.iconSm,
+                      color:
+                          hasBadge ? colors.primary : colors.textSecondary,
+                    ),
+                  ),
                 ),
               ),
               if (hasBadge)
                 Positioned(
-                  top: -1,
-                  right: -1,
+                  top: AppMetrics.space1,
+                  right: AppMetrics.space1,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppMetrics.space1,
@@ -475,7 +516,6 @@ class NavDestination {
   final IconData activeIcon;
 }
 
-/// نوار کنار (سمت راست) با فهرست بخش ها.
 class SideNav extends StatelessWidget {
   const SideNav({
     super.key,
@@ -484,6 +524,7 @@ class SideNav extends StatelessWidget {
     required this.onSelect,
     required this.status,
     this.onStatusTap,
+    this.onShare,
     this.updateAvailable = false,
   });
 
@@ -492,6 +533,7 @@ class SideNav extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VpnStatus status;
   final VoidCallback? onStatusTap;
+  final VoidCallback? onShare;
   final bool updateAvailable;
 
   @override
@@ -535,6 +577,23 @@ class SideNav extends StatelessWidget {
                               i == destinations.length - 1,
                           onTap: () => onSelect(i),
                         ),
+                      if (onShare != null) ...<Widget>[
+                        Divider(
+                          height: AppMetrics.space4,
+                          color: colors.border.withValues(alpha: 0.5),
+                        ),
+                        _NavItem(
+                          key: const ValueKey<String>('sidenav-share-button'),
+                          destination: const NavDestination(
+                            label: 'اشتراک گذاری',
+                            icon: Icons.share_outlined,
+                            activeIcon: Icons.share_rounded,
+                          ),
+                          selected: false,
+                          compact: compact,
+                          onTap: onShare!,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -612,14 +671,16 @@ class SideNav extends StatelessWidget {
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: withUiClick(context, onStatusTap),
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppMetrics.space2),
-                              child: Container(
+                            child: SizedBox.square(
+                              dimension: AppMetrics.minTouchTarget,
+                              child: Center(
+                                child: Container(
                                 width: AppMetrics.space3,
                                 height: AppMetrics.space3,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: statusTone,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: statusTone,
+                                  ),
                                 ),
                               ),
                             ),
@@ -627,8 +688,6 @@ class SideNav extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppMetrics.space3),
-                    // پایین منوی کناری فقط شماره نسخه می آید، به شکل ساده
-                    // `1.0.18` — بدون کلمه «نسخه» و بدون نام سازنده.
                     if (compact)
                       Center(
                         child: Tooltip(
@@ -681,6 +740,7 @@ class SideNav extends StatelessWidget {
 
 class _NavItem extends StatefulWidget {
   const _NavItem({
+    super.key,
     required this.destination,
     required this.selected,
     required this.onTap,
@@ -692,10 +752,8 @@ class _NavItem extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// در پنجره باریک فقط آیکون نشان داده می شود و متن در Tooltip می آید.
   final bool compact;
   final bool showDot;
-
 
   @override
   State<_NavItem> createState() => _NavItemState();

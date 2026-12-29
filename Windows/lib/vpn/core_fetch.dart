@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'umbrella_core.dart';
 
-/// نتیجه فراخوانی `FetchUrl` از هسته با دست دادن مرورگر کروم.
 class CoreFetchResult {
   const CoreFetchResult({
     this.statusCode = 0,
@@ -24,16 +23,12 @@ class CoreFetchResult {
   bool get hasHttpResponse => statusCode > 0 && fetchError == 0;
 }
 
-/// دریافت مستقیم اشتراک از مسیر داخلی هسته (`mode 3`, HTTP/2 gRPC روی لوپ بک)
-/// برای عبور از محدودیت هایی که دست دادن TLS کلاینت های غیراستاندارد را مسدود
-/// می کنند. صفر وابستگی خارجی دارد و فرایند هسته بلافاصله پس از پاسخ بسته می شود.
 class CoreFetchClient {
   const CoreFetchClient._();
 
   static final String _readyPrefix = '${UmbrellaCore.id.toUpperCase()}_CORE_READY ';
   static final String _errorPrefix = '${UmbrellaCore.id.toUpperCase()}_CORE_ERROR ';
 
-  /// کدگذاری پیام Protobuf برای `FetchUrlRequest`.
   static Uint8List encodeRequest({
     required String url,
     required String userAgent,
@@ -57,7 +52,6 @@ class CoreFetchClient {
     return out.takeBytes();
   }
 
-  /// رمزگشایی پاسخ Protobuf برای `FetchUrlResponse`.
   static CoreFetchResult decodeResponse(Uint8List bytes) {
     int statusCode = 0;
     final Map<String, String> headers = <String, String>{};
@@ -140,8 +134,6 @@ class CoreFetchClient {
     return (name, value);
   }
 
-  /// اجرای موقت هسته در حالت gRPC محلی بدون رمزنگاری روی یک پورت آزاد و
-  /// دریافت نشانی با امضای مرورگر کروم.
   static Future<CoreFetchResult?> fetchUrl({
     required String executable,
     required String workDir,
@@ -206,7 +198,6 @@ class CoreFetchClient {
         try {
           await process.stdin.close();
         } on Object {
-          // Stdin may already be closed.
         }
         try {
           await process.exitCode.timeout(const Duration(seconds: 2));
@@ -252,8 +243,6 @@ class CoreFetchClient {
     }
   }
 
-  /// ارسال یک تماس گواهی نشده `h2c` روی سوکت لوپ بک به مسیر `/hcore.Core/FetchUrl`.
-  /// قابل تست مستقل بر روی هر سرور HTTP/2 آزمایشی.
   static Future<CoreFetchResult?> callGrpcFetchUrl({
     required String host,
     required int port,
@@ -266,7 +255,6 @@ class CoreFetchClient {
       socket = await Socket.connect(host, port, timeout: const Duration(seconds: 5));
       socket.setOption(SocketOption.tcpNoDelay, true);
 
-      // RFC 7540 connection preface + empty SETTINGS frame.
       socket.add(utf8.encode('PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n'));
       socket.add(_buildFrame(type: 0x04, flags: 0x00, streamId: 0, payload: Uint8List(0)));
 
@@ -325,7 +313,6 @@ class CoreFetchClient {
             pos += 9 + length;
 
             if (type == 0x04 && (flags & 0x01) == 0) {
-              // Server SETTINGS -> ACK.
               _trySend(
                 socket,
                 _buildFrame(
@@ -336,7 +323,6 @@ class CoreFetchClient {
                 ),
               );
             } else if (type == 0x06 && (flags & 0x01) == 0) {
-              // Server PING -> PONG.
               _trySend(
                 socket,
                 _buildFrame(
@@ -365,7 +351,6 @@ class CoreFetchClient {
                   );
                 }
               } else if (type == 0x03 || type == 0x07) {
-                // RST_STREAM or GOAWAY
                 if (!done.isCompleted) done.complete(null);
                 return;
               }

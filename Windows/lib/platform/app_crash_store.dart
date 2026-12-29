@@ -2,10 +2,8 @@ import 'dart:io';
 
 import '../core/app_config.dart';
 import 'services.dart';
+import 'support_auto_reporter.dart';
 
-/// نگهداری کوتاه مدت گزارش خطاهای پیش بینی نشده برنامه برای تشخیص سریع پس از
-/// بسته شدن ناگهانی، همراه با پاک سازی خودکار گزارش های قدیمی تر از یک روز یا
-/// مربوط به نسخه های پیشین برنامه.
 class AppCrashStore {
   AppCrashStore._();
 
@@ -89,6 +87,7 @@ class AppCrashStore {
     String? appVersion,
     DateTime? now,
   }) {
+    SupportAutoReporter.reportUnexpected(error, source: source);
     final Directory? dir = _directory;
     if (dir == null || _writtenThisRun >= maxReportsPerRun) {
       return;
@@ -115,7 +114,6 @@ class AppCrashStore {
       );
       target.writeAsStringSync(payload, flush: true);
     } on FileSystemException {
-      // Crash persistence must never re-enter error handlers.
     }
   }
 
@@ -146,7 +144,6 @@ class AppCrashStore {
         await file.delete();
       }
     } on FileSystemException {
-      // Ignore cleanup failure.
     }
   }
 }

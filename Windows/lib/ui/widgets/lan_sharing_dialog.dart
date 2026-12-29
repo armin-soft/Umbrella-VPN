@@ -14,25 +14,16 @@ import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
 
-/// پنجره اشتراک گذاری اتصال (کد QR، نشانی IP شبکه محلی، ویرایش پورت، مدیریت
-/// رمز پروکسی و کپی لینک کامل یا لینک تلگرام).
 class LanSharingDialog extends StatefulWidget {
-  const LanSharingDialog({super.key, this.initialOtherDevices = true});
+  const LanSharingDialog({super.key});
 
-  final bool initialOtherDevices;
-
-  static Future<void> show(
-    BuildContext context, {
-    bool initialOtherDevices = true,
-  }) {
+  static Future<void> show(BuildContext context) {
     return showDialog<void>(
       context: context,
-      builder: (BuildContext context) =>
-          LanSharingDialog(initialOtherDevices: initialOtherDevices),
+      builder: (BuildContext context) => const LanSharingDialog(),
     );
   }
 
-  /// ویرایش، ساخت رمز تصادفی یا حذف رمز پروکسی.
   static Future<void> editPassword(
     BuildContext context,
     SettingsController settings,
@@ -59,7 +50,6 @@ class LanSharingDialog extends StatefulWidget {
 }
 
 class _LanSharingDialogState extends State<LanSharingDialog> {
-  late bool _otherDevices;
   bool _loadingIp = true;
   List<String> _lanIps = const <String>[];
   int _selectedIpIndex = 0;
@@ -70,7 +60,6 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
   @override
   void initState() {
     super.initState();
-    _otherDevices = widget.initialOtherDevices;
     unawaited(_loadLanIps());
   }
 
@@ -141,24 +130,17 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
     final SettingsController settings = context.watch<SettingsController>();
     final VpnController vpn = context.read<VpnController>();
     final AppSettings cfg = settings.settings;
-    final bool isVpnMode = cfg.serviceMode == InboundServiceMode.vpn;
-    final bool showLan = isVpnMode || _otherDevices;
-
     final String? lanHost = _lanIps.isEmpty
         ? null
         : _lanIps[_selectedIpIndex.clamp(0, _lanIps.length - 1)];
-    final String activeHost = showLan ? (lanHost ?? '127.0.0.1') : '127.0.0.1';
-    final int activePort = showLan ? cfg.lanSharingPort : cfg.mixedPort;
+    final String activeHost = lanHost ?? '127.0.0.1';
+    final int activePort = cfg.lanSharingPort;
     final String secret = cfg.lanSharingPassword.trim();
-    final bool localAuthActive = cfg.localProxyAuth &&
-        cfg.serviceMode != InboundServiceMode.systemProxy;
-    final String effectiveSecret =
-        showLan ? secret : (localAuthActive ? secret : '');
+    final String effectiveSecret = secret;
     final bool shared = cfg.allowConnectionFromLan;
 
-    final bool hasValidLink = showLan ? (shared && lanHost != null) : true;
-    final String profileName =
-        showLan ? LanSharing.lanProfileName : LanSharing.localProfileName;
+    final bool hasValidLink = shared && lanHost != null;
+    const String profileName = LanSharing.lanProfileName;
     final String? fullLink = hasValidLink || (!shared && lanHost != null)
         ? LanSharing.socksLink(
             host: activeHost,
@@ -167,7 +149,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
             profileName: profileName,
           )
         : null;
-    final String? qrData = showLan && lanHost != null
+    final String? qrData = lanHost != null
         ? LanSharing.qrPayload(
             host: lanHost,
             port: activePort,
@@ -192,9 +174,11 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
           colors: colors,
         ),
         const SizedBox(height: AppMetrics.space3),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppMetrics.space1,
+          runSpacing: AppMetrics.space1,
           children: <Widget>[
             Icon(
               Icons.lan_rounded,
@@ -223,8 +207,8 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppMetrics.space2,
-                    vertical: AppMetrics.space1,
+                    horizontal: AppMetrics.space3,
+                    vertical: AppMetrics.space3,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -279,74 +263,6 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
       ],
     );
 
-    final Widget localBody = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.all(AppMetrics.space3),
-          decoration: BoxDecoration(
-            color: colors.surfaceHigh.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (final String step in const <String>[
-                '۱. تنظیمات پروکسی برنامه مورد نظر را باز کنید',
-                '۲. نوع پروکسی را روی ساکس ۵ یا وب بگذارید',
-                '۳. نشانی و پورت زیر را وارد کنید (با کلیک کپی می شود)',
-                '۴. اتصال آمبرلا را روشن نگه دارید',
-              ])
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppMetrics.space1,
-                  ),
-                  child: Text(
-                    Fa.num(step),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppMetrics.space4),
-        _buildAddressAndPortRow(
-          context: context,
-          colors: colors,
-          hostLabel: 'سرور',
-          hostValue: activeHost,
-          canCopyHost: true,
-          portValue: activePort,
-          onEditPort: () => _editPort(
-            currentPort: cfg.mixedPort,
-            forbiddenPort: cfg.lanSharingPort,
-            onSave: settings.setMixedPort,
-            vpn: vpn,
-          ),
-        ),
-        const SizedBox(height: AppMetrics.space2),
-        _buildPasswordTile(
-          context: context,
-          colors: colors,
-          secret: effectiveSecret,
-          onSetQuickPassword: () async {
-            if (secret.isEmpty) {
-              await settings
-                  .setLanSharingPassword(LanSharing.generateSecret());
-            }
-            await settings.setLocalProxyAuth(true);
-            vpn.scheduleLiveReload();
-          },
-          onEditPassword: () =>
-              LanSharingDialog.editPassword(context, settings, vpn),
-        ),
-      ],
-    );
-
     return Dialog(
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
@@ -393,17 +309,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                 ],
               ),
               const SizedBox(height: AppMetrics.space4),
-              if (!isVpnMode) ...<Widget>[
-                _DialogModeSwitch(
-                  otherDevices: _otherDevices,
-                  onChanged: (bool next) =>
-                      setState(() => _otherDevices = next),
-                ),
-                const SizedBox(height: AppMetrics.space4),
-              ],
-              if (!showLan)
-                localBody
-              else if (shared)
+              if (shared)
                 lanBody
               else
                 Stack(
@@ -439,7 +345,11 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                   ],
                 ),
               const SizedBox(height: AppMetrics.space3),
-              Row(
+              Wrap(
+                spacing: AppMetrics.space2,
+                runSpacing: AppMetrics.space2,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   if (hasValidLink && fullLink != null && tgLink != null)
                     _CopyLinkMenuButton(
@@ -448,8 +358,13 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                       fullLink: fullLink,
                       onSelect: (String value) => _copyValue('link', value),
                     ),
-                  const Spacer(),
                   TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(
+                        0,
+                        AppMetrics.controlHeightSmall,
+                      ),
+                    ),
                     onPressed: withUiClick(context, () => Navigator.of(context).pop()),
                     icon: Icon(
                       Icons.check_rounded,
@@ -538,18 +453,13 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                       ],
                     ),
                     const SizedBox(height: AppMetrics.space1),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        hostValue,
-                        textDirection: TextDirection.ltr,
-                        maxLines: 1,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: colors.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
+                    Text(
+                      hostValue,
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                   ],
                 ),
@@ -610,21 +520,16 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                             ],
                           ),
                           const SizedBox(height: AppMetrics.space1),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              Fa.num('$portValue'),
-                              textDirection: TextDirection.ltr,
-                              maxLines: 1,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(
-                                    color: colors.textPrimary,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
+                          Text(
+                            Fa.num('$portValue'),
+                            textDirection: TextDirection.ltr,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
                         ],
                       ),
@@ -634,7 +539,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                           BorderRadius.circular(AppMetrics.radiusPill),
                       onTap: withUiClick(context, onEditPort),
                       child: Padding(
-                        padding: const EdgeInsets.all(AppMetrics.space1),
+                        padding: const EdgeInsets.all(AppMetrics.space3),
                         child: Icon(
                           Icons.edit_rounded,
                           size: AppMetrics.iconSm,
@@ -686,8 +591,8 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
               onTap: withUiClick(context, onSetQuickPassword),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppMetrics.space2,
-                  vertical: AppMetrics.space1,
+                  horizontal: AppMetrics.space3,
+                  vertical: AppMetrics.space3,
                 ),
                 child: Text(
                   'گذاشتن رمز',
@@ -773,7 +678,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                   () => setState(() => _showPassword = !_showPassword),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
+                  padding: const EdgeInsets.all(AppMetrics.space3),
                   child: Icon(
                     _showPassword
                         ? Icons.visibility_off_rounded
@@ -788,7 +693,7 @@ class _LanSharingDialogState extends State<LanSharingDialog> {
                 borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
                 onTap: withUiClick(context, onEditPassword),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space1),
+                  padding: const EdgeInsets.all(AppMetrics.space3),
                   child: Icon(
                     Icons.edit_rounded,
                     size: AppMetrics.iconSm,
@@ -900,97 +805,6 @@ class _ShareQrBox extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DialogModeSwitch extends StatelessWidget {
-  const _DialogModeSwitch({
-    required this.otherDevices,
-    required this.onChanged,
-  });
-
-  final bool otherDevices;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceHigh.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        children: <Widget>[
-          _tab(
-            context,
-            colors,
-            icon: Icons.computer_rounded,
-            label: 'این دستگاه',
-            active: !otherDevices,
-            onTap: () => onChanged(false),
-          ),
-          _tab(
-            context,
-            colors,
-            icon: Icons.devices_rounded,
-            label: 'دستگاه های دیگر',
-            active: otherDevices,
-            onTap: () => onChanged(true),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tab(
-    BuildContext context,
-    UmbrellaColors colors, {
-    required IconData icon,
-    required String label,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    final Color fg = active ? colors.primary : colors.textSecondary;
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
-        onTap: withUiClick(context, onTap),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppMetrics.space2),
-          decoration: BoxDecoration(
-            color: active
-                ? colors.primary.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, size: AppMetrics.iconXs, color: fg),
-              const SizedBox(width: AppMetrics.space1),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    Fa.num(label),
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: fg,
-                          fontWeight:
-                              active ? FontWeight.w800 : FontWeight.w600,
-                        ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -1122,7 +936,7 @@ class _CopyLinkMenuButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppMetrics.space3,
-                vertical: AppMetrics.space2,
+                vertical: AppMetrics.space3,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1278,7 +1092,8 @@ class _PasswordEditorDialogState extends State<_PasswordEditorDialog> {
         side: BorderSide(color: colors.border),
       ),
       title: const Text('رمز پروکسی'),
-      content: Column(
+      content: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1326,6 +1141,7 @@ class _PasswordEditorDialogState extends State<_PasswordEditorDialog> {
             ],
           ),
         ],
+        ),
       ),
       actions: <Widget>[
         TextButton(

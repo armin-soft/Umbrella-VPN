@@ -34,23 +34,6 @@ private const MIN_TOPUP = 80000;
 private function __construct() {
 }
 
-private static function buyMenu(Context $Context, ?\Closure $Send = null): void {
-$Money = Helper::formatCurrency(Repository::getBalance($Context->UserId));
-$Rows = [
-[['text' => "🔄💳به روزرسانی اعتبار حساب", 'callback_data' => "user_wallet_menu"]],
-Menu::back('منوی قبلی', 'user_subscriptions_menu'), Menu::userHome(),
-];
-
-$Text = Common::greet($Context, 'مدیریت اشتراک') . "➖➖➖➖➖➖➖➖➖\n🌏ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی: *{$Money}*\n\n💎وضعیت اشتراک:*❌ندارید*\n\nℹ️برای تهیه اشتراک، از بخش مدیریت اشتراک یکی از گزینه های «💎اشتراک های آماده»، «🛠اشتراک دلخواه» یا «🎁اشتراک رایگان» را انتخاب کنید.\n\n⚠️نکته:همه اشتراک ها ۱ کاربره و با حجم نامحدود می باشد." . Helper::userFooter();
-
-if ($Send !== null) { $Send($Text, TelegramClient::inlineKeyboard($Rows)); return; }
-if ($Context->IsCallback && $Context->MessageId !== null) {
-try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows)); return; } catch (Throwable) {}
-}
-
-TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Rows));
-}
-
 public static function readyPlansMenu(Context $Context): void {
 $Money = Helper::formatCurrency(Repository::getBalance($Context->UserId));
 $Rows = [];
@@ -59,7 +42,6 @@ foreach (self::PLANS as $Month_Key => $Plan_Data) {
 $Plan_Name = $Plan_Data[0];
 $Plan_Price = BotConfig::getPlanPrice((int)$Month_Key);
 
-// پلنی که در پنل قیمت نخورده است نمایش داده نمی شود تا کسی اشتراک رایگان نگیرد.
 if ($Plan_Price <= 0) continue;
 
 $Price_Label = Helper::formatCurrency($Plan_Price);
@@ -103,7 +85,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => 'custom_plan_days']);
 $Text = Common::greet($Context, 'اشتراک دلخواه') . ""
 . "📌در این بخش می توانید *تعداد روز* و *حجم* اشتراک را خودتان انتخاب کنید.\n\n"
 . "💰*نرخ هر روز: {$Day_Label}* تومان\n"
-. "🧮محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)Environment::get('PLAN_PRICE_1')) . "* تومان ÷ ۳۰\n"
+. "🧮محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)BotConfig::getPlanPrice('1')) . "* تومان ÷ ۳۰\n"
 . "📦*حجم:* بین {$Min_GB_Label} تا {$Max_GB_Label} — *هزینه ای جداگانه ندارد* و فقط سهمیه شماست.\n\n"
 . "📏*محدوده مجاز:* *{$Min_Label}* تا *{$Max_Label}* روز\n\n"
 . "👇مرحله ۱ از ۲ — *تعداد روز* اشتراک را به عدد وارد کنید:" . Helper::userFooter();
@@ -119,7 +101,6 @@ try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Te
 TelegramClient::sendMessage($Context->ChatId, $Text, $Keyboard);
 }
 
-/** سازگاری با دکمه های قدیمی: هدایت مستقیم به گام اول اشتراک دلخواه. */
 public static function startCustomPlan(Context $Context): void {
 self::customPlansMenu($Context);
 }
@@ -262,33 +243,6 @@ return;
 
 $Need = $Total - $Balance;
 $Need_Label = Helper::formatCurrency($Need);
-$Direct_Url = '';
-
-if (Zarinpal::isConfigured() && $Phone !== '') {
-$Call_Back_Base = Environment::getPaymentCallbackUrl();
-$Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
-$Pre = self::preflightGateway($Context, $Need, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
-
-if (is_array($Pre) && isset($Pre['Authority'], $Pre['RedirectUrl'])) {
-$Direct_Url = Zarinpal::payLink($Pre);
-$Final_Amount = (float)($Pre['Amount'] ?? $Need);
-Repository::updateUserSession($Context->UserId, [
-'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
-'Pending_Topup' => (string)$Need,
-'Pending_Plan' => null,
-'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
-]);
-}
-}
-
-if ($Direct_Url === '') {
-Repository::updateUserSession($Context->UserId, [
-'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
-'Pending_Topup' => (string)$Need,
-'Pending_Plan' => null,
-]);
-}
-
 $Min_Payment = Environment::getMinimumPaymentAmount();
 
 if ($Need < $Min_Payment) {
@@ -313,12 +267,14 @@ TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeybo
 return;
 }
 
+$Direct_Url = '';
 $Final_Amount = 0.0;
 $Fee_Label = '';
 $Pre = null;
 
 if (Zarinpal::isConfigured() && $Phone !== '') {
 $Call_Back_Base = Environment::getPaymentCallbackUrl();
+if ($Call_Back_Base !== '') {
 $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
 $Pre = self::preflightGateway($Context, $Need, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
 
@@ -333,6 +289,15 @@ Repository::updateUserSession($Context->UserId, [
 'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
 ]);
 }
+}
+}
+
+if ($Direct_Url === '') {
+Repository::updateUserSession($Context->UserId, [
+'Pending_Custom_Plan' => $Days . '|' . $Total . '|' . $GB,
+'Pending_Topup' => (string)$Need,
+'Pending_Plan' => null,
+]);
 }
 
 $Final_Amount_Label = $Final_Amount > 0 ? self::paymentAmount($Final_Amount) : $Need_Label;
@@ -382,6 +347,7 @@ self::confirmCustomPlanCallbackUnlocked($Context);
 private static function confirmCustomPlanCallbackUnlocked(Context $Context): void {
 $Session = Repository::getUserSession($Context->UserId);
 $Days = (int)($Session['Custom_Days'] ?? 0);
+$GB = max(0.0, (float)($Session['Custom_GB'] ?? 0.0));
 
 if ($Days <= 0) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️جلسه منقضی شده.', true);
@@ -392,8 +358,10 @@ return;
 $Day_Rate = BotConfig::getCustomDayRate();
 $Total = (int)round($Days * $Day_Rate);
 $Days_Label = Helper::toPersian((string)$Days);
-$Name = "💎اشتراک {$Days_Label} روزه";
-self::purchaseCustom($Context, $Name, $Days, $Total);
+$Name = $GB > 0
+? "💎اشتراک {$Days_Label} روزه - " . Helper::formatGB($GB)
+: "💎اشتراک {$Days_Label} روزه";
+self::purchaseCustom($Context, $Name, $Days, $Total, $GB);
 }
 
 private static function purchaseCustom(Context $Context, string $Name, int $Days, int $Amount, float $GB = 0.0): void {
@@ -426,7 +394,7 @@ Menu::userHome(),
 return;
 }
 
-self::activateCustom($Context, $Name, $Days, $GB);
+self::activateCustom($Context, $Name, $Days, $GB, (float)$Amount);
 return;
 }
 
@@ -449,11 +417,13 @@ Menu::userHome()
 return;
 }
 
+$Direct_Url = '';
 $Final_Amount = 0.0;
 $Fee_Label = '';
 
 if (Zarinpal::isConfigured()) {
 $Call_Back_Base = Environment::getPaymentCallbackUrl();
+if ($Call_Back_Base !== '') {
 $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '?') . 'Uid=' . $Context->UserId;
 $Pre = self::preflightGateway($Context, $Need_Gateway_Amount, $Call_Back_Url, 'خرید ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
 
@@ -467,6 +437,7 @@ Repository::updateUserSession($Context->UserId, [
 'Pending_Plan' => null,
 'Pending_Payment' => 'topup|' . $Final_Amount . '|' . $Pre['Authority'],
 ]);
+}
 }
 }
 
@@ -505,7 +476,8 @@ try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Te
 TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
-private static function activateCustom(Context $Context, string $Name, int $Days, float $GB = 0.0): void {
+private static function activateCustom(Context $Context, string $Name, int $Days, float $GB = 0.0, float $Refund_Amount = 0.0, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $User_ID = $Context->UserId;
 $User = Repository::getUser($User_ID);
 $Client_ID = (string)($User['Client_ID'] ?? '');
@@ -515,7 +487,7 @@ $Server_Name = $Full_Name_User !== '' ? $Full_Name_User : ('user-' . $User_ID);
 $Usage_Limit = $GB > 0 ? max(1, (int)round($GB)) : self::UNLIMITED_GB;
 
 if ($Client_ID !== '' && $Client_ID !== '_') {
-self::renewSubscription($Context, $Name, $Usage_Limit, $Days, $Client_ID);
+self::renewSubscription($Context, $Name, $Usage_Limit, $Days, $Client_ID, 'paid', $Refund_Amount, $Succeeded);
 return;
 }
 
@@ -525,7 +497,15 @@ $Data = $Response['Json'] ?? null;
 if (is_array($Data) && ($Response['StatusCode'] ?? 0) < 300 && isset($Data['uuid'])) {
 $Actual_Gb = max($Usage_Limit, (int)round((float)($Data['usage_limit_GB'] ?? 0)));
 self::activateSubscription($Context, $Data, $Name, $Actual_Gb, $Days);
+$Succeeded = true;
 return;
+}
+
+if ($Refund_Amount > 0) {
+Repository::addMoney($User_ID, $Refund_Amount, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'bot');
+}
+if ($User_ID > 0 && method_exists(Repository::class, 'updateUserSession')) {
+Repository::updateUserSession($User_ID, ['Custom_Days' => $Days, 'Custom_GB' => $GB]);
 }
 
 $Api_Error = '';
@@ -590,7 +570,6 @@ return true;
 return false;
 }
 
-/** Paid plans exposed to the authenticated Windows app; prices are the bot's live tariff. */
 public static function appPlanCatalog(): array {
 $Plans = [];
 foreach (self::PLANS as $Month => [$Name, $Days, $Gb]) {
@@ -601,13 +580,11 @@ $Plans[] = ['month' => (string)$Month, 'name' => $Name, 'days' => $Days, 'gb' =>
 return $Plans;
 }
 
-/** The app and Telegram use the same wallet minimum and pending-order ledger. */
 public static function appWalletTerms(): array {
 return ['min_topup' => max(self::MIN_TOPUP, (int)ceil(Environment::getMinimumPaymentAmount())),
 'max_topup' => 100000000];
 }
 
-/** Start a pure wallet top-up under the shared purchase lock; no client can mark it paid. */
 public static function startAppWalletTopup(int $User_ID, int $Amount): array {
 $Terms = self::appWalletTerms();
 if ($Amount < $Terms['min_topup'] || $Amount > $Terms['max_topup']) throw new InvalidArgumentException('invalid_topup');
@@ -636,7 +613,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Custom-plan constraints/rates are sourced from the same live bot settings. */
 public static function appCustomPlanTerms(): array {
 return [
 'day_rate' => BotConfig::getCustomDayRate(),
@@ -647,7 +623,6 @@ return [
 ];
 }
 
-/** Validate custom days and volume against the exact live bot constraints. */
 private static function validateAppCustomPlan(int $Days, float $GB): array {
 $Terms = self::appCustomPlanTerms();
 if ($Days < $Terms['min_days'] || $Days > $Terms['max_days'] || !is_finite($GB)
@@ -659,7 +634,6 @@ if ($Price <= 0) throw new RuntimeException('custom_plan_unavailable');
 return [$Price, $Terms];
 }
 
-/** Apply wallet-funded custom plan with the same ledger and activation pipeline as Telegram. */
 public static function purchaseCustomFromAppWallet(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -675,9 +649,10 @@ $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
 if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک دلخواه - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+$Activated = false;
 try {
 $Name = 'اشتراک ' . Helper::toPersian((string)$Days) . ' روزه - ' . Helper::formatGB($GB);
-self::activateCustom($Context, $Name, $Days, $GB);
+self::activateCustom($Context, $Name, $Days, $GB, 0.0, $Activated);
 } catch (Throwable $Error) {
 if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (خطا در فعالسازی)', 'app');
 throw $Error;
@@ -685,7 +660,7 @@ throw $Error;
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
-if ($After_Expiry <= $Before_Expiry) {
+if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
 if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک دلخواه (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('activation_failed');
 }
@@ -696,7 +671,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Create a custom-plan ZarinPal order in the same pending-payment ledger used by Telegram. */
 public static function startAppCustomCheckout(int $User_ID, int $Days, float $GB, ?int $Quoted_Price = null): array {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -734,7 +708,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Create an app checkout under the same per-user purchase lock used by bot purchases. */
 public static function startAppCheckout(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid checkout');
 $Lock = 'subscription_purchase_' . $User_ID;
@@ -771,7 +744,6 @@ Repository::releaseCronLock($Lock);
 }
 }
 
-/** Apply a wallet-funded app purchase through the same activation path used by the bot. */
 public static function purchaseFromAppWallet(int $User_ID, string $Month_Key, ?int $Quoted_Price = null): array {
 if (!isset(self::PLANS[$Month_Key])) throw new InvalidArgumentException('Invalid subscription plan');
 $Lock = 'subscription_purchase_' . $User_ID;
@@ -789,8 +761,9 @@ $Before_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
 $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 $Context = new Context([], $User_ID, $Chat_ID, (string)(($User['First_Name'] ?? '') ?: 'کاربر'), false, null, null, null, null);
 if (!Repository::removeMoney($User_ID, $Price, 'خرید اشتراک - پرداخت از کیف پول', 'app')) throw new RuntimeException('wallet_changed');
+$Activated = false;
 try {
-self::purchaseUnlocked($Context, 'paid', $Month_Key, true);
+self::purchaseUnlocked($Context, 'paid', $Month_Key, true, 0.0, $Activated);
 } catch (Throwable $Error) {
 if (Repository::getBalance($User_ID) <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'app');
 throw $Error;
@@ -798,7 +771,7 @@ throw $Error;
 $After = Repository::getUser($User_ID);
 $After_Expiry = (int)($After['Expiration_Time_Stamp'] ?? 0);
 $After_Balance = Repository::getBalance($User_ID);
-if ($After_Expiry <= $Before_Expiry) {
+if (!$Activated || $After_Expiry <= 0 || ($After_Expiry <= $Before_Expiry && $After_Expiry <= time())) {
 if ($After_Balance <= $Balance - $Price) Repository::addMoney($User_ID, $Price, 'بازگشت وجه اشتراک (فعال سازی تأیید نشد)', 'app');
 throw new RuntimeException('Subscription activation was not confirmed');
 }
@@ -856,7 +829,8 @@ return true;
 return false;
 }
 
-private static function purchase(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false): void {
+private static function purchase(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false, ?float $Charged_Amount = null, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Lock = 'subscription_purchase_' . $Context->UserId;
 if (!Repository::tryCronLock($Lock, 180)) {
 if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'درخواست خرید دیگری در حال پردازش است؛ کمی بعد دوباره تلاش کنید.', true);
@@ -868,13 +842,14 @@ if ($Type === 'paid' && !$Direct_Charge
 if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'یک پرداخت قبلی در حال بررسی است؛ ابتدا همان سفارش را تکمیل کنید.', true);
 return;
 }
-self::purchaseUnlocked($Context, $Type, $Month_Key, $Direct_Charge);
+self::purchaseUnlocked($Context, $Type, $Month_Key, $Direct_Charge, $Charged_Amount, $Succeeded);
 } finally {
 Repository::releaseCronLock($Lock);
 }
 }
 
-private static function purchaseUnlocked(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false): void {
+private static function purchaseUnlocked(Context $Context, string $Type, string $Month_Key = '', bool $Direct_Charge = false, ?float $Charged_Amount = null, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Greeting = Common::greet($Context, 'خرید اشتراک');
 $Full_Name = $Context->profileName();
 $User = Repository::getUser($Context->UserId);
@@ -899,7 +874,7 @@ return;
 }
 
 if ($Type === 'free') {
-$Name = '۱ روزه'; $Gb = 1; $Days = 1;
+$Name = '۱ روزه'; $Gb = 3; $Days = 1;
 }
 
 elseif ($Type === 'nowruz') {
@@ -910,8 +885,6 @@ else {
 [$Name, $Days, $Gb] = self::PLANS[$Month_Key];
 $Amount = BotConfig::getPlanPrice($Month_Key);
 
-// A verified/directly charged order must still activate if the tariff was later disabled.
-// Unpaid orders must never create a free subscription.
 if ($Amount <= 0 && !$Direct_Charge) {
 TelegramClient::sendMessage($Context->ChatId, $Greeting . "⚠️این اشتراک هنوز قیمت گذاری نشده است و قابل خرید نیست.\n➖➖➖➖➖➖➖➖➖\n👌لطفاً یکی از اشتراک های دیگر را انتخاب کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '💎خرید اشتراک', 'callback_data' => 'اشتراک آماده']],
@@ -986,6 +959,7 @@ Repository::updateUserSession($Context->UserId, [
 
 $Direct_Url = '';
 $Pre_Payment = null;
+$Final_Amount = 0.0;
 $Fee_Label = '';
 
 if (Zarinpal::isConfigured()) {
@@ -1046,8 +1020,10 @@ $Phone_For_Comment = (string)($User['Phone'] ?? '');
 $Full_Name_User = trim((string)($User['Full_Name'] ?? ''));
 $Server_Name = $Full_Name_User !== '' ? $Full_Name_User : ('user-' . $Context->UserId);
 
+$Refund_Amount = $Charged_Amount !== null ? max(0.0, $Charged_Amount) : ($Type === 'paid' ? (float)$Amount : 0.0);
+
 if ($Client_ID !== '' && $Client_ID !== '_') {
-self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type);
+self::renewSubscription($Context, $Name, $Gb, $Days, $Client_ID, $Type, $Refund_Amount, $Succeeded);
 return;
 }
 
@@ -1058,10 +1034,14 @@ if (is_array($Data) && ($Response['StatusCode'] ?? 0) < 300 && isset($Data['uuid
 $Gb = max($Gb, (int)round((float)($Data['usage_limit_GB'] ?? 0)));
 if ($Type === 'free') {
 Repository::updateUser($Context->UserId, ['Free_Plan_Claimed' => 1]);
+if (method_exists(Repository::class, 'setSetting')) {
+Repository::setSetting('App_Free_Claimed_' . (string)$Data['uuid'], '1');
+}
 } elseif ($Type === 'nowruz') {
 BotConfig::markNowruzClaimed($Context->UserId, (string)$Data['uuid']);
 }
 self::activateSubscription($Context, $Data, $Name, $Gb, $Days);
+$Succeeded = true;
 return;
 }
 
@@ -1069,7 +1049,7 @@ if ($Type === 'free') {
 Repository::updateUser($Context->UserId, ['Free_Plan_Claimed' => 0]);
 }
 
-if ($Type === 'paid') Repository::addMoney($Context->UserId, $Amount, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'bot');
+if ($Type === 'paid' && $Refund_Amount > 0) Repository::addMoney($Context->UserId, $Refund_Amount, 'بازگشت وجه اشتراک (خطا در فعالسازی)', 'bot');
 $Api_Error = '';
 
 if (is_array($Data) && isset($Data['detail'])) {
@@ -1175,8 +1155,6 @@ Menu::userHome(),
 ]));
 }
 
-/** The provider cannot invalidate an already opened checkout. Keep the old
- * authority and credit any verified late payment to the wallet instead. */
 public static function cancelAppPayment(int $User_ID, string $ExpectedHash): bool {
 $Lock = 'subscription_purchase_' . $User_ID;
 if (!Repository::tryCronLock($Lock, 180)) throw new RuntimeException('purchase_busy');
@@ -1204,10 +1182,6 @@ TelegramClient::sendSystemMessage($User_ID, $Frame . '💳 پرداخت دیره
 return true;
 }
 
-/**
- * تسویه خودکار سفارش درگاه برای کاربری که از ربات برنگشته است.
- * اگر پرداخت هنوز انجام نشده باشد هیچ پیامی برای کاربر نمی فرستد.
- */
 public static function recoverPendingPayment(int $User_ID): bool {
 if ($User_ID <= 0) return false;
 
@@ -1238,7 +1212,6 @@ error_log('[Umbrella-Bot][Payment-Recovery] verify failed | User=' . $User_ID . 
 return false;
 }
 
-// تا وقتی درگاه تایید نکند هیچ اتفاقی نمی افتد (بدون پیام برای کاربر).
 if (empty($Verify['Ok'])) return false;
 
 $User = Repository::getUser($User_ID);
@@ -1252,7 +1225,6 @@ return self::settleGatewayPayment($Context, $Pending_Payment, $Verify, $Session)
 private static function settleGatewayPayment(Context $Context, ?string $Expected_Payment = null, ?array $Verified = null, ?array $Expected_Session = null): bool {
 $Session = Repository::getUserSession($Context->UserId);
 $Pending_Payment = (string)($Session['Pending_Payment'] ?? '');
-// A new order may have replaced this one while verify was in flight.
 if ($Expected_Payment !== null && $Expected_Payment !== $Pending_Payment) return false;
 if ($Expected_Session !== null) {
 foreach (['Pending_Topup', 'Pending_Plan', 'Pending_Custom_Plan'] as $Key) {
@@ -1375,9 +1347,6 @@ $Plan_Name = self::PLANS[$Plan_Month][0];
 
 $Wallet_Balance = (float)(Repository::getUser($Context->UserId)['Balance'] ?? 0);
 $Is_Pure_Topup = ($Topup_Amount > 0 && !$Is_Custom && $Pending_Plan === '');
-// The gateway is only asked for the shortfall (price - wallet balance), so the
-// rest of the price is still owed by the wallet. Without this charge the user
-// would keep the balance the plan was supposed to consume.
 $Wallet_Share = 0.0;
 
 if ($Is_Custom && $Pending_Custom !== '') {
@@ -1387,7 +1356,6 @@ $Wallet_Share = max(0.0, (float)$Wallet_Parts[1]);
 
 elseif ($Pending_Plan !== '' && str_starts_with($Pending_Plan, 'paid|')) {
 [, $Wallet_Month, $Order_Price] = array_pad(explode('|', $Pending_Plan, 3), 3, '');
-// New app orders retain their original server tariff; legacy bot orders fall back to the current tariff.
 $Wallet_Share = $Order_Price !== '' ? max(0.0, (float)$Order_Price) : max(0.0, (float)BotConfig::getPlanPrice($Wallet_Month));
 }
 
@@ -1454,12 +1422,15 @@ Menu::userHome(),
 
 $User_For_Admin = Repository::getUser($Context->UserId);
 $Phone_Admin = (string)($User_For_Admin['Phone'] ?? '');
+$Uname_Admin_Raw = ltrim(trim((string)($Context->Username ?? ($User_For_Admin['Username'] ?? ''))), '@');
+$Uname_Admin = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Uname_Admin_Raw) === 1 ? $Uname_Admin_Raw : '';
 $Phone_Admin_Label = $Phone_Admin !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone_Admin) : Helper::toPersian($Phone_Admin))
 : '';
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId())) . "💳✅پرداخت موفق زرین پال\n\n"
 . "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . Helper::toPersian($Context->UserId) . "`\n"
+. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
 . ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
 . "💎اشتراک: {$Plan_Name}\n"
 . "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
@@ -1476,7 +1447,8 @@ if ($Admin_ID > 0) {
 try {
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin_ID) . "💳✅پرداخت موفق زرین پال\n\n"
 . "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . Helper::toPersian($Context->UserId) . "`\n"
+. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
 . ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
 . ($Is_Pure_Topup ? "🧾نوع تراکنش:💳شارژ اعتبار کیف پول\n" : "💎اشتراک: {$Plan_Name}\n")
 . "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
@@ -1500,14 +1472,18 @@ error_log('[Umbrella-Bot][Payment-Notify] خطا در ارسال گزارش پر
 }
 }
 
+$Paid_Refund = $Wallet_Charged > 0
+? $Wallet_Charged
+: (($Topup_Amount <= 0 && !$Is_Pure_Topup) ? (float)$Amount : 0.0);
+
 if ($Is_Custom) {
-self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0));
+self::activateCustom($Context, $Plan_Name, $Custom_Days, (float)($Custom_GB ?? 0), $Paid_Refund);
 return true;
 }
 
 if ($Pending_Plan !== '' && str_starts_with($Pending_Plan, 'paid|')) {
 [, $Plan_Month] = explode('|', $Pending_Plan, 3);
-self::purchase($Context, 'paid', $Plan_Month, true);
+self::purchase($Context, 'paid', $Plan_Month, true, $Paid_Refund);
 return true;
 }
 
@@ -1523,7 +1499,7 @@ if ($Custom_GB_FB > 0) {
 $Name_FB .= " - " . Helper::formatGB($Custom_GB_FB);
 }
 
-self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB);
+self::activateCustom($Context, $Name_FB, $Custom_Days_FB, $Custom_GB_FB, $Paid_Refund);
 return true;
 }
 }
@@ -1726,7 +1702,6 @@ public static function handleGatewayCallback(int $User_ID, string $Status, strin
 if ($User_ID <= 0 || !Zarinpal::validAuthority($Authority) || !in_array(strtoupper($Status), ['OK', 'NOK'], true)) return;
 $Pending = (string)(Repository::getUserSession($User_ID)['Pending_Payment'] ?? '');
 $Parts = array_pad(explode('|', $Pending, 3), 3, '');
-// Ignore replayed/foreign callbacks; never verify a different current order.
 if ($Pending === '' || !hash_equals($Parts[2], $Authority)) {
 if (strtoupper($Status) === 'OK') self::recoverCancelledPayment($User_ID, $Authority);
 return;
@@ -1737,17 +1712,20 @@ $First_Name = (string)(($User['First_Name'] ?? '') ?: 'کاربر');
 $Full_Name = trim((string)($User['Full_Name'] ?? ''));
 $Display_Name = $Full_Name !== '' ? $Full_Name : $First_Name;
 $Phone = (string)($User['Phone'] ?? '');
+$Uname_Raw = ltrim(trim((string)($User['Username'] ?? '')), '@');
+$Uname_Clean = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Uname_Raw) === 1 ? $Uname_Raw : '';
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 $Phone_Label = $Phone !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone) : Helper::toPersian($Phone))
 : '';
-$User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . Helper::toPersian($User_ID) . "`" . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
+$User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . (int)$User_ID . "`" . ($Uname_Clean !== '' ? "\n🏷نام کاربری: @{$Uname_Clean}" : '') . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
 
 if (strtoupper($Status) !== 'OK') {
 TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Display_Name, 'پرداخت زرین پال', $User_ID) . "⚠️بازگشت از درگاه با وضعیت ناموفق یا لغوشده دریافت شد.\n➖➖➖➖➖➖➖➖➖\n⚠️اگر وجه کسر شده، دوباره پرداخت نکنید؛ وضعیت را از درگاه یا پشتیبانی پیگیری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 $Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin) . "❌پرداخت ناموفق / لغو شده توسط کاربر\n\n"
 . "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n"
-. "🆔آیدی: `" . Helper::toPersian($User_ID) . "`\n"
+. "🆔آیدی: `" . (int)$User_ID . "`\n"
+. ($Uname_Clean !== '' ? "🏷نام کاربری: @{$Uname_Clean}\n" : '')
 . ($Phone_Label !== '' ? "📞موبایل: `{$Phone_Label}`\n" : '')
 . "🚦وضعیت: *ناموفق*\n"
 . ""
@@ -1762,7 +1740,6 @@ return;
 
 $Context = new Context([], $User_ID, $Chat_ID, $First_Name, false, null, null, null, null);
 if (!self::settleGatewayPayment($Context, $Pending)) {
-// Cancellation may have archived the order while verification was in flight.
 self::recoverCancelledPayment($User_ID, $Authority);
 }
 }
@@ -1813,8 +1790,27 @@ ServerClient::updateUser((string)$Data['uuid'], $Profile_Push);
 }
 
 $Greeting = Common::greet($Context, 'فعالسازی اشتراک');
+$Resolved_Uuid = trim((string)($Data['uuid'] ?? ''));
+if ($Resolved_Uuid !== '' && class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now_Tehran->getTimestamp(), $Days, $Now_Tehran->format('Y-m-d'));
+}
 
-TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت فعال گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+$Chat_ID = (int)(($Context->ChatId > 0 ? $Context->ChatId : ($User['Chat_ID'] ?? 0)) ?: $User_ID);
+$Duration_Badge = $Days === 1 ? '۱ روز (۲۴ ساعت)' : self::durationLabel($Days);
+$Start_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Now_Tehran->getTimestamp())
+: Helper::formatPersianDate($Now_Tehran->getTimestamp(), true);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Expire_Time_Stamp)
+: Helper::formatExpirationShort($Expire_Time_Stamp);
+$Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB((float)$Gb) : Helper::toPersian((string)$Gb) . ' گیگابایت';
+
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت فعال گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
+. "📦حجم اشتراک: *{$Gb_Label}*\n"
+. "🕒شروع اعتبار: *{$Start_Display}*\n"
+. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
@@ -1825,7 +1821,9 @@ Repository::addSubscriptionLog($Context->UserId, 'activate', $Name, $Days, (floa
 $Phone_Admin_Display = $Phone !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone) : Helper::toPersian($Phone))
 : 'ثبت نشده';
-TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "🎁✅لحظاتی پیش اشتراک {$Name} فعال گردید.\n👤نام: " . Helper::mention((string)$Full_Name, (int)$User_ID) . "\n📞شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\n🆔آیدی: `" . Helper::toPersian($User_ID) . "`\n🚀شناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\n📆تاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+$Act_Uname_Raw = ltrim(trim((string)($Context->Username ?? ($User['Username'] ?? ''))), '@');
+$Act_Uname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Act_Uname_Raw) === 1 ? $Act_Uname_Raw : '';
+TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "🎁✅لحظاتی پیش اشتراک {$Name} فعال گردید.\n👤نام: " . Helper::mention((string)$Full_Name, (int)$User_ID, $Act_Uname) . "\n" . ($Act_Uname !== '' ? "🏷نام کاربری: @{$Act_Uname}\n" : '') . "📞شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\n🆔آیدی: `" . (int)$User_ID . "`\n🚀شناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\n📆تاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
 ]));
 
@@ -1841,7 +1839,8 @@ $Sms_Text = $Template !== null
 Repository::schedule('منقضی اشتراک', $User_ID, $Expire_Time_Stamp);
 }
 
-private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid'): void {
+private static function renewSubscription(Context $Context, string $Name, int $Gb, int $Days, string $Client_ID, string $Type = 'paid', float $Refund_Amount = 0.0, ?bool &$Succeeded = null): void {
+$Succeeded = false;
 $Greeting = Common::greet($Context, 'تمدید اشتراک');
 $User_ID = $Context->UserId;
 $Full_Name = $Context->profileName();
@@ -1859,6 +1858,7 @@ $Payload = [
 'start_date' => $Today,
 'package_days' => $Days,
 'usage_limit_GB' => $Gb,
+'current_usage_GB' => 0,
 'is_active' => true,
 'enable' => true,
 'last_reset_time' => $Today,
@@ -1871,6 +1871,12 @@ $Response = ServerClient::updateUser($Client_ID, $Payload);
 $Data = $Response['Json'] ?? null;
 
 if (!is_array($Data) || ($Response['StatusCode'] ?? 0) >= 300 || !isset($Data['uuid'])) {
+if ($Type === 'free') {
+Repository::updateUser($User_ID, ['Free_Plan_Claimed' => 0]);
+} elseif ($Type === 'paid' && $Refund_Amount > 0) {
+Repository::addMoney($User_ID, $Refund_Amount, 'بازگشت وجه اشتراک (خطا در تمدید)', 'bot');
+}
+
 $Api_Error = '';
 
 if (is_array($Data) && isset($Data['detail'])) {
@@ -1892,6 +1898,9 @@ return;
 
 $Usage_Limit = (float)max($Gb, (float)($Data['usage_limit_GB'] ?? $Gb));
 $Resolved_Uuid = (string)($Data['uuid'] ?? $Client_ID);
+if ($Resolved_Uuid !== '' && class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now_Tehran->getTimestamp(), $Days, $Today);
+}
 $User_Fields = [
 'Client_ID'  => $Resolved_Uuid,
 'Subscription'  => $Name,
@@ -1935,7 +1944,22 @@ BotConfig::markNowruzClaimed($User_ID, $Resolved_Uuid);
 }
 Repository::updateUserSession($User_ID, ['Pending_Plan' => null]);
 
-TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت تمدید گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+$Chat_ID = (int)(($Context->ChatId > 0 ? $Context->ChatId : ($User['Chat_ID'] ?? 0)) ?: $User_ID);
+$Duration_Badge = $Days === 1 ? '۱ روز (۲۴ ساعت)' : self::durationLabel($Days);
+$Start_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Now_Tehran->getTimestamp())
+: Helper::formatPersianDate($Now_Tehran->getTimestamp(), true);
+$Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($Expire_Time_Stamp)
+: Helper::formatExpirationShort($Expire_Time_Stamp);
+$Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB($Usage_Limit) : Helper::toPersian((string)$Usage_Limit) . ' گیگابایت';
+
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت تمدید گردید.\n"
+. "➖➖➖➖➖➖➖➖➖\n"
+. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
+. "📦حجم اشتراک: *{$Gb_Label}*\n"
+. "🕒شروع اعتبار: *{$Start_Display}*\n"
+. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
 [['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
@@ -1953,6 +1977,7 @@ IppanelClient::sendOnce($User_ID, $Phone, $Sms_Text, IppanelClient::subscription
 }
 
 Repository::schedule('منقضی اشتراک', $User_ID, $Expire_Time_Stamp);
+$Succeeded = true;
 }
 
 private static function durationLabel(int $Days): string {

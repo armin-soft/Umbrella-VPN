@@ -9,7 +9,6 @@ import '../../core/theme.dart';
 import '../../platform/services.dart';
 import '../../state/motion_controller.dart';
 
-/// ابزار خواندن/گوش دادن ایمن به Providerهای اختیاری بدون از دست رفتن انطباق نوع غیر-nullable.
 extension OptionalProviderContext on BuildContext {
   T? maybeRead<T extends Object>() {
     try {
@@ -28,7 +27,6 @@ extension OptionalProviderContext on BuildContext {
   }
 }
 
-/// Optional in isolated tests; audio failures must not block the action.
 void playUiClick(BuildContext context) {
   final SoundService? sound = context.read<SoundService?>();
   if (sound != null && sound.enabled) {
@@ -39,11 +37,9 @@ void playUiClick(BuildContext context) {
 VoidCallback? _withClick(BuildContext context, VoidCallback? action) =>
     action == null ? null : () { playUiClick(context); action(); };
 
-/// تزریق صدای کلیک استاندارد به رویدادهای بدون مقدار (مانند دکمه و کارت).
 VoidCallback? withUiClick(BuildContext context, VoidCallback? action) =>
     _withClick(context, action);
 
-/// تزریق صدای کلیک استاندارد به رویدادهای دارای مقدار (مانند سوئیچ و چیپ).
 ValueChanged<T>? withUiClickValue<T>(
   BuildContext context,
   ValueChanged<T>? action,
@@ -55,7 +51,22 @@ ValueChanged<T>? withUiClickValue<T>(
             action(value);
           };
 
-/// کارت شیشه ای پایه همه بخش ها.
+Widget heightFloorScroll(
+  BuildContext context,
+  BoxConstraints outer,
+  Widget child, {
+  double baseHeight = 560,
+  bool onlyWhenScaled = false,
+}) {
+  final double textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+  if (onlyWhenScaled && textScale <= 1.0) return child;
+  final double minHeight = baseHeight * textScale;
+  if (outer.maxHeight >= minHeight) return child;
+  return SingleChildScrollView(
+    child: SizedBox(height: minHeight, child: child),
+  );
+}
+
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -121,7 +132,6 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// دکمه اصلی با گرادیان برند.
 class GradientButton extends StatelessWidget {
   const GradientButton({
     super.key,
@@ -152,8 +162,13 @@ class GradientButton extends StatelessWidget {
     final Color end = Color.lerp(base, Colors.black, 0.35)!;
     final Color foreground = AppTheme.gradientForeground(base, end);
     final Widget child = Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space6),
+      constraints: BoxConstraints(
+        minHeight: math.max(height, AppMetrics.minTouchTarget),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppMetrics.space6,
+        vertical: AppMetrics.space2,
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
@@ -196,19 +211,14 @@ class GradientButton extends StatelessWidget {
             ),
           if (loading || icon != null) const SizedBox(width: AppMetrics.space3),
           Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Text(
-                Fa.num(label),
-                maxLines: 1,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      // دکمه کم رنگ (tone) رنگ روشن دارد؛ متن سفید روی آن
-                      // خوانده نمی شود.
-                      color: !active ? colors.textSecondary : foreground,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
+            child: Text(
+              Fa.num(label),
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: !active ? colors.textSecondary : foreground,
+                    fontWeight: FontWeight.w800,
+                  ),
             ),
           ),
         ],
@@ -230,7 +240,6 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// پس زمینه مشترک صفحه های مدیریتی؛ اتصال عمداً ظاهر مستقل خود را دارد.
 class MenuPageBackdrop extends StatelessWidget {
   const MenuPageBackdrop({super.key, required this.child});
 
@@ -291,10 +300,6 @@ class MenuPageBackdrop extends StatelessWidget {
   }
 }
 
-/// سربرگ یکدست و حرفه ای منوها: نشان صفحه، مسیر، عنوان، توضیح و عملیات.
-///
-/// اتصال از قاب هویتی خودش استفاده می کند؛ این قطعه فقط برای منوهای مدیریتی
-/// به کار می رود تا همه آن ها وزن بصری، فاصله و سلسله مراتب یکسان داشته باشند.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -605,49 +610,61 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        if (icon != null) ...<Widget>[
-          IconSquare(
-            icon: icon!,
-            color: accent ?? colors.primary,
-            size: AppMetrics.iconBoxLg,
-            radius: AppMetrics.radiusMd,
-          ),
-          const SizedBox(width: AppMetrics.space3),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                Fa.num(title),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppMetrics.space1),
+    final double scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+    final bool stackTrailing =
+        trailing != null && MediaQuery.sizeOf(context).width / scale < 360;
+    final Widget titleRow = Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            IconSquare(
+              icon: icon!,
+              color: accent ?? colors.primary,
+              size: AppMetrics.iconBoxLg,
+              radius: AppMetrics.radiusMd,
+            ),
+            const SizedBox(width: AppMetrics.space3),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 Text(
-                  Fa.num(subtitle!),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                        height: 1.5,
+                  Fa.num(title),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w800,
                       ),
                 ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppMetrics.space1),
+                  Text(
+                    Fa.num(subtitle!),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.textSecondary,
+                          height: 1.5,
+                        ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-        if (trailing != null) ...<Widget>[
-          const SizedBox(width: AppMetrics.space3),
-          trailing!,
+          if (!stackTrailing && trailing != null) ...<Widget>[
+            const SizedBox(width: AppMetrics.space3),
+            Flexible(child: trailing!),
+          ],
         ],
-      ],
-    );
+      );
+        if (!stackTrailing) return titleRow;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            titleRow,
+            const SizedBox(height: AppMetrics.space2),
+            Align(alignment: AlignmentDirectional.centerEnd, child: trailing!),
+          ],
+        );
   }
 }
 
@@ -690,99 +707,17 @@ class Pill extends StatelessWidget {
             ),
             const SizedBox(width: AppMetrics.space1),
           ],
-          Text(
-            Fa.num(label),
-            style: TextStyle(
-              fontSize: dense ? AppMetrics.fontCaption : AppMetrics.fontSmall,
-              fontWeight: FontWeight.w700,
-              color: tone,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class StatTile extends StatelessWidget {
-  const StatTile({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.accent,
-    this.hint,
-    this.compact = false,
-    this.ltr = false,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color? accent;
-  final String? hint;
-  final bool compact;
-  final bool ltr;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final Color tone = accent ?? colors.primary;
-    return GlassCard(
-      padding: EdgeInsets.all(
-        compact ? AppMetrics.space4 : AppMetrics.space5,
-      ),
-      radius: AppMetrics.radiusXl,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              IconSquare(
-                icon: icon,
-                color: tone,
-                size: AppMetrics.iconBoxMd,
-                radius: AppMetrics.radiusMd,
-              ),
-              const SizedBox(width: AppMetrics.space3),
-              Expanded(
-                child: Text(
-                  Fa.num(label),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: compact ? AppMetrics.space2 : AppMetrics.space3),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
+          Flexible(
             child: Text(
-              Fa.num(value),
-              textDirection: ltr ? TextDirection.ltr : null,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: compact
-                        ? AppMetrics.fontButton
-                        : AppMetrics.fontEmphasis,
-                  ),
+              Fa.num(label),
+              style: TextStyle(
+                fontSize: dense ? AppMetrics.fontCaption : AppMetrics.fontSmall,
+                fontWeight: FontWeight.w700,
+                color: tone,
+                fontFamily: AppTheme.fontFamily,
+              ),
             ),
           ),
-          if (hint != null) ...<Widget>[
-            const SizedBox(height: AppMetrics.space1),
-            Text(
-              Fa.num(hint!),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
-            ),
-          ],
         ],
       ),
     );
@@ -841,7 +776,6 @@ class InfoRow extends StatelessWidget {
   final Widget? trailing;
   final bool ltr;
 
-  /// Keeps copyable addresses and identifiers byte-for-byte unchanged.
   final bool technicalValue;
   final bool tooltip;
   final bool stacked;
@@ -987,122 +921,6 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// حلقه مصرف با گرادیان برند.
-class UsageRing extends StatelessWidget {
-  const UsageRing({
-    super.key,
-    required this.percent,
-    required this.centerLabel,
-    this.centerValue = '',
-    this.size = 168,
-    this.color,
-    this.thickness = 12,
-  });
-
-  final double percent;
-  final String centerLabel;
-  final String centerValue;
-  final double size;
-  final Color? color;
-  final double thickness;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final Color tone = color ?? colors.primary;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _RingPainter(
-          percent: (percent / 100).clamp(0.0, 1.0),
-          color: tone,
-          track: colors.surfaceHigh,
-          thickness: thickness,
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                Fa.num(centerValue),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-              ),
-              const SizedBox(height: AppMetrics.space1),
-              Text(
-                Fa.num(centerLabel),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter({
-    required this.percent,
-    required this.color,
-    required this.track,
-    required this.thickness,
-  });
-
-  final double percent;
-  final Color color;
-  final Color track;
-  final double thickness;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Offset center = Offset(size.width / 2, size.height / 2);
-    final double radius = (size.shortestSide - thickness) / 2;
-    final Paint trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness
-      ..strokeCap = StrokeCap.round
-      ..color = track;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    final Rect rect = Rect.fromCircle(center: center, radius: radius);
-    final Paint glowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness + 6
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 3 * math.pi / 2,
-        colors: <Color>[
-          color.withValues(alpha: 0.0),
-          color.withValues(alpha: 0.35),
-        ],
-      ).createShader(rect);
-    final Paint arcPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 3 * math.pi / 2,
-        colors: <Color>[color.withValues(alpha: 0.55), color],
-      ).createShader(rect);
-
-    final double sweep = 2 * math.pi * percent;
-    canvas.drawArc(rect, -math.pi / 2, sweep, false, glowPaint);
-    canvas.drawArc(rect, -math.pi / 2, sweep, false, arcPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter old) =>
-      old.percent != percent || old.color != color;
-}
-
-/// لوگوی وضعیت اتصال با هاله تنفس.
 class StatusOrb extends StatefulWidget {
   const StatusOrb({
     super.key,
@@ -1211,8 +1029,6 @@ class _StatusOrbState extends State<StatusOrb>
                   ),
                 ),
               ClipOval(
-                // بارگذاری تصویر وضعیت هرگز نباید با خاموش شدن تیکر پس زمینه
-                // متوقف شود (حتی اگر وضعیت در حالت کوچک شده در سینی عوض شود).
                 child: TickerMode(
                   enabled: true,
                   child: Image.asset(
@@ -1227,19 +1043,7 @@ class _StatusOrbState extends State<StatusOrb>
                       Object error,
                       StackTrace? stack,
                     ) =>
-                        Image.asset(
-                      BrandAssets.logo,
-                      width: widget.size * 0.84,
-                      height: widget.size * 0.84,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (
-                        BuildContext context,
-                        Object fallbackError,
-                        StackTrace? fallbackStack,
-                      ) =>
-                          Container(
+                        Container(
                         width: widget.size * 0.84,
                         height: widget.size * 0.84,
                         color: colors.surfaceHigh,
@@ -1249,7 +1053,6 @@ class _StatusOrbState extends State<StatusOrb>
                           color: widget.color,
                         ),
                       ),
-                    ),
                   ),
                 ),
               ),
@@ -1278,8 +1081,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    return Center(
-      child: Padding(
+    final Widget content = Padding(
         padding: const EdgeInsets.all(AppMetrics.space7),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1313,7 +1115,17 @@ class EmptyState extends StatelessWidget {
             ],
           ],
         ),
-      ),
+      );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (!constraints.maxHeight.isFinite) return Center(child: content);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: content),
+          ),
+        );
+      },
     );
   }
 }
@@ -1477,7 +1289,6 @@ class ToggleRow extends StatelessWidget {
   }
 }
 
-/// گزینه استاندارد فهرست بازشوی دسکتاپ.
 class SelectOption<T> {
   const SelectOption({
     required this.value,
@@ -1494,7 +1305,6 @@ class SelectOption<T> {
   final bool enabled;
 }
 
-/// کنترل انتخاب بازشوی استاندارد ویندوز (متصل به خود فیلد، بدون پنجره وسط صفحه).
 class AnchoredSelectField<T> extends StatefulWidget {
   const AnchoredSelectField({
     super.key,
@@ -1634,9 +1444,12 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 }
                               },
                         child: Container(
-                          height: AppMetrics.controlHeightSmall,
+                          constraints: const BoxConstraints(
+                            minHeight: AppMetrics.minTouchTarget,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppMetrics.space3,
+                            vertical: AppMetrics.space2,
                           ),
                           decoration: BoxDecoration(
                             color: colors.surfaceHigh,
@@ -1660,23 +1473,16 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                                 const SizedBox(width: AppMetrics.space2),
                               ],
                               Expanded(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      Fa.num(active.label),
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: colors.textPrimary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ),
+                                child: Text(
+                                  Fa.num(active.label),
+                                  softWrap: true,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                 ),
                               ),
                               const SizedBox(width: AppMetrics.space2),
@@ -1741,7 +1547,11 @@ class _SelectMenuItem<T> extends StatelessWidget {
           onTap: option.enabled ? _withClick(context, onSelect) : null,
           child: Opacity(
             opacity: option.enabled ? 1 : 0.45,
-            child: Padding(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.minTouchTarget,
+              ),
+              child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppMetrics.space3,
                 vertical: AppMetrics.space2,
@@ -1799,6 +1609,7 @@ class _SelectMenuItem<T> extends StatelessWidget {
                         : null,
                   ),
                 ],
+              ),
               ),
             ),
           ),
@@ -1890,15 +1701,24 @@ class IconAction extends StatelessWidget {
         onTap: _withClick(context, onTap),
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: colors.surfaceHigh,
-            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-            border: Border.all(color: colors.border),
+        child: SizedBox.square(
+          dimension: math.max(size, AppMetrics.minTouchTarget),
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: colors.surfaceHigh,
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(color: colors.border),
+              ),
+              child: Icon(
+                icon,
+                size: size * 0.5,
+                color: color ?? colors.textSecondary,
+              ),
+            ),
           ),
-          child: Icon(icon, size: size * 0.5, color: color ?? colors.textSecondary),
         ),
       ),
     );
@@ -1906,53 +1726,5 @@ class IconAction extends StatelessWidget {
       return button;
     }
     return Tooltip(message: Fa.num(tooltip!), child: button);
-  }
-}
-
-/// دو ستون که در پنجره باریک زیر هم می روند.
-///
-/// صفحه های دستگاه، حساب و تنظیمات همه یک `Row` با دو `Expanded` داشتند؛ در
-/// پنجره باریک یا بزرگ شده ویندوز، ستون ها آن قدر تنگ می شدند که متن ها روی
-/// هم می افتادند. این ویجت با `LayoutBuilder` عرض واقعی را می سنجد و زیر
-/// [breakpoint] چیدمان را عمودی می کند.
-class ResponsiveColumns extends StatelessWidget {
-  const ResponsiveColumns({
-    super.key,
-    required this.left,
-    required this.right,
-    this.leftFlex = 3,
-    this.rightFlex = 2,
-    this.spacing = AppMetrics.space4,
-    this.breakpoint = AppMetrics.breakpointColumns,
-  });
-
-  final Widget left;
-  final Widget right;
-  final int leftFlex;
-  final int rightFlex;
-  final double spacing;
-  final double breakpoint;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-        if (constraints.maxWidth < breakpoint * scale) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[left, SizedBox(height: spacing), right],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(flex: leftFlex, child: left),
-            SizedBox(width: spacing),
-            Expanded(flex: rightFlex, child: right),
-          ],
-        );
-      },
-    );
   }
 }

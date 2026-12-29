@@ -72,7 +72,7 @@ class AdvancedNetworkSettings extends StatelessWidget {
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
                         child: Text(
-                          Fa.num(settings.appRoutes[i].process),
+                          settings.appRoutes[i].process,
                           textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                 color: colors.textPrimary,
@@ -297,8 +297,8 @@ class _FeatureCard extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: AppMetrics.space4),
-          SizedBox(
-            height: AppMetrics.controlHeightSmall,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
             child: OutlinedButton.icon(
               icon: Icon(actionIcon, size: AppMetrics.iconSm),
               label: Text(actionLabel),
@@ -319,22 +319,15 @@ class AppRouteDialog extends StatefulWidget {
 }
 
 class _AppRouteDialogState extends State<AppRouteDialog> {
-  late final TextEditingController process;
+  late String _process;
   late AppRouteAction action;
   String? error;
-  bool _pickingFile = false;
 
   @override
   void initState() {
     super.initState();
-    process = TextEditingController(text: widget.initial?.process ?? '');
+    _process = widget.initial?.process ?? '';
     action = widget.initial?.action ?? AppRouteAction.proxy;
-  }
-
-  @override
-  void dispose() {
-    process.dispose();
-    super.dispose();
   }
 
   Future<void> _pickInstalledApp() async {
@@ -346,72 +339,45 @@ class _AppRouteDialogState extends State<AppRouteDialog> {
     );
     if (chosen == null || !mounted) return;
     setState(() {
-      process.text = chosen.ruleTarget;
+      _process = chosen.ruleTarget;
       error = null;
     });
-  }
-
-  Future<void> _browseExeFile() async {
-    if (_pickingFile) return;
-    playUiClick(context);
-    setState(() => _pickingFile = true);
-    try {
-      final NativeBridge native = context.maybeRead<NativeBridge>() ?? NativeBridge();
-      final String? picked = await native.pickExecutableFile();
-      if (picked != null && picked.isNotEmpty && mounted) {
-        setState(() {
-          process.text = picked;
-          error = null;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _pickingFile = false);
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('قانون برنامه'),
-        content: SizedBox(
-          width: AppMetrics.dialogMaxWidth,
-          child: Column(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppMetrics.dialogMaxWidth,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              TextField(
-                controller: process,
-                textDirection: TextDirection.ltr,
+              InputDecorator(
+                key: const ValueKey<String>('app-route-selected-app'),
                 decoration: InputDecoration(
-                  labelText: 'نام برنامه یا مسیر کامل فایل اجرایی',
-                  hintText: 'نام برنامه ویندوز (مثلاً chrome.exe)',
+                  labelText: 'برنامه انتخاب شده',
                   errorText: error,
+                ),
+                child: Text(
+                  _process.isEmpty ? 'هنوز برنامه ای انتخاب نشده است' : _process,
+                  textDirection: TextDirection.ltr,
+                  style: _process.isEmpty
+                      ? Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: context.colors.textSecondary,
+                          )
+                      : null,
                 ),
               ),
               const SizedBox(height: AppMetrics.space2),
-              Wrap(
-                spacing: AppMetrics.space2,
-                runSpacing: AppMetrics.space2,
-                children: <Widget>[
-                  OutlinedButton.icon(
-                    key: const ValueKey<String>('app-route-pick-installed'),
-                    onPressed: _pickInstalledApp,
-                    icon: const Icon(Icons.apps_rounded, size: AppMetrics.iconSm),
-                    label: const Text('انتخاب از برنامه های نصب شده'),
-                  ),
-                  OutlinedButton.icon(
-                    key: const ValueKey<String>('app-route-browse-exe'),
-                    onPressed: _pickingFile ? null : _browseExeFile,
-                    icon: Icon(
-                      _pickingFile
-                          ? Icons.hourglass_top_rounded
-                          : Icons.folder_open_rounded,
-                      size: AppMetrics.iconSm,
-                    ),
-                    label: const Text('انتخاب فایل (.exe)'),
-                  ),
-                ],
+              OutlinedButton.icon(
+                key: const ValueKey<String>('app-route-pick-installed'),
+                onPressed: _pickInstalledApp,
+                icon: const Icon(Icons.apps_rounded, size: AppMetrics.iconSm),
+                label: const Text('انتخاب از برنامه های نصب شده'),
               ),
               const SizedBox(height: AppMetrics.space3),
               DropdownButtonFormField<AppRouteAction>(
@@ -435,10 +401,11 @@ class _AppRouteDialogState extends State<AppRouteDialog> {
               ),
               const SizedBox(height: AppMetrics.space3),
               Text(
-                'نام برنامه همه پردازش های هم نام را شامل می شود؛ برای تطبیق دقیق، مسیر کامل فایل اجرایی را وارد کنید.',
+                'برنامه را از فهرست برنامه های نصب شده انتخاب کنید. نام برنامه همه پردازش های هم نام را شامل می شود.',
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ],
+            ),
           ),
         ),
         actions: <Widget>[
@@ -449,7 +416,7 @@ class _AppRouteDialogState extends State<AppRouteDialog> {
           FilledButton(
             onPressed: withUiClick(context, () {
               final AppRouteRule rule = AppRouteRule(
-                process: process.text.trim(),
+                process: _process.trim(),
                 action: action,
                 enabled: widget.initial?.enabled ?? true,
               );
@@ -523,10 +490,15 @@ class _InstalledAppsPickerDialogState
 
     return AlertDialog(
       title: const Text('انتخاب برنامه نصب شده یا در حال اجرا'),
-      content: SizedBox(
-        width: AppMetrics.dialogMaxWidth,
-        height: AppMetrics.controlMaxWidth,
-        child: Column(
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: AppMetrics.dialogMaxWidth,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        ),
+        child: SizedBox(
+          width: AppMetrics.dialogMaxWidth,
+          height: AppMetrics.controlMaxWidth,
+          child: Column(
           children: <Widget>[
             TextField(
               key: const ValueKey<String>('installed-apps-search'),
@@ -627,6 +599,7 @@ class _InstalledAppsPickerDialogState
                         ),
             ),
           ],
+          ),
         ),
       ),
       actions: <Widget>[

@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
 
-/// پاسخ درخواست HTTP بومی اندروید (OkHttp).
 class NativeHttpResponse {
   const NativeHttpResponse({
     required this.ok,
@@ -26,7 +25,6 @@ class NativeHttpResponse {
   final String error;
 }
 
-/// وضعیت بهینه سازی باتری و انرژی گوشی اندروید.
 class BatteryPowerState {
   const BatteryPowerState({
     required this.hasBattery,
@@ -57,7 +55,6 @@ class BatteryPowerState {
       powerKnown && hasBattery && (onBattery || energySaver);
 }
 
-/// رویداد وضعیت سرویس VPN / Proxy اندروید.
 class AndroidServiceEvent {
   const AndroidServiceEvent({
     required this.type,
@@ -103,7 +100,6 @@ class AndroidServiceEvent {
   }
 }
 
-/// اطلاعات اپلیکیشن نصب شده در گوشی برای فیلترشکن برنامه ها (Per-App Proxy).
 class InstalledAppInfo {
   const InstalledAppInfo({
     required this.packageName,
@@ -127,7 +123,6 @@ class InstalledAppInfo {
   }
 }
 
-/// نتیجه دریافت URL از طریق هسته بومی (`hiddify-core` FetchUrl با uTLS کروم).
 class CoreFetchNativeResult {
   const CoreFetchNativeResult({
     required this.ok,
@@ -146,7 +141,6 @@ class CoreFetchNativeResult {
   final String errorDetail;
 }
 
-/// پل ارتباط با لایه بومی اندروید (`ir.umbrella.vpn`).
 class NativeBridge {
   NativeBridge();
 
@@ -187,7 +181,6 @@ class NativeBridge {
     return _serviceEvents!;
   }
 
-  /// استخراج کد تایید پیامکی (پشتیبانی از ارقام فارسی، عربی و لاتین).
   static String extractSmsVerificationCode(String message) {
     if (message.trim().isEmpty) return '';
     final StringBuffer normalized = StringBuffer();
@@ -209,18 +202,15 @@ class NativeBridge {
     return fallback?.group(0) ?? '';
   }
 
-  /// آغاز گوش دادن امن به پیامک تایید از طریق Google SMS User Consent API.
   Future<bool> startSmsUserConsent() async {
     final bool? started = await _invoke<bool>('startSmsUserConsent');
     return started ?? false;
   }
 
-  /// توقف گوش دادن به پیامک تایید.
   Future<void> stopSmsUserConsent() async {
     await _invoke<bool>('stopSmsUserConsent');
   }
 
-  /// هماهنگ سازی وضعیت فعال بودن اعلان های سیستم در سرویس بومی اندروید.
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _invoke<bool>(
       'setNotificationsEnabled',
@@ -228,7 +218,6 @@ class NativeBridge {
     );
   }
 
-  /// به روزرسانی اعلان وضعیت متصل در نوار اعلان بالای گوشی و تبلت.
   Future<void> updateConnectedNotification({
     required String title,
     required String body,
@@ -244,7 +233,14 @@ class NativeBridge {
     );
   }
 
-  /// نمایش اعلان متصل، تغییر مسیر یا خطا با الگوی یکسان با ویندوز.
+  Future<void> showOccasionNotice({required String title, required String body}) async {
+    await _invoke<bool>('showOccasionNotice', <String, dynamic>{'title': title, 'body': body});
+  }
+
+  Future<void> cancelOccasionNotice() async {
+    await _invoke<bool>('cancelOccasionNotice');
+  }
+
   Future<void> showTrayBalloon({
     required String title,
     required String body,
@@ -260,7 +256,24 @@ class NativeBridge {
     );
   }
 
-  /// جریان کدهای تایید پیامکی استخراج شده در سمت اندروید.
+  Future<bool> showPromoBalloon({
+    required String title,
+    required String body,
+    String actionUrl = '',
+    Uint8List? imageBytes,
+  }) async {
+    final bool? shown = await _invoke<bool>(
+      'showPromoBalloon',
+      <String, dynamic>{
+        'title': title,
+        'body': body,
+        'actionUrl': actionUrl,
+        if (imageBytes != null && imageBytes.isNotEmpty) 'imageBytes': imageBytes,
+      },
+    );
+    return shown ?? false;
+  }
+
   Stream<String> smsCodeEvents() {
     return serviceEvents()
         .where((AndroidServiceEvent event) => event.type == 'smsCode')
@@ -309,7 +322,6 @@ class NativeBridge {
     required String configPath,
     required String settingsJson,
     required String profileName,
-    String serviceMode = 'vpn',
     bool enableRawConfig = false,
   }) async {
     final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
@@ -318,7 +330,6 @@ class NativeBridge {
         'configPath': configPath,
         'settingsJson': settingsJson,
         'profileName': profileName,
-        'serviceMode': serviceMode,
         'enableRawConfig': enableRawConfig,
       },
     );
@@ -478,6 +489,8 @@ class NativeBridge {
     int timeoutMs = 15000,
     String? proxyHost,
     int proxyPort = 0,
+    String proxyUser = '',
+    String proxyPassword = '',
     bool followRedirects = true,
   }) async {
     try {
@@ -492,6 +505,9 @@ class NativeBridge {
           'timeoutMs': timeoutMs,
           if (proxyHost != null && proxyHost.isNotEmpty) 'proxyHost': proxyHost,
           if (proxyPort > 0) 'proxyPort': proxyPort,
+          if (proxyPort > 0 && proxyUser.isNotEmpty) 'proxyUser': proxyUser,
+          if (proxyPort > 0 && proxyPassword.isNotEmpty)
+            'proxyPassword': proxyPassword,
           'followRedirects': followRedirects,
         },
       );
@@ -578,7 +594,6 @@ class NativeBridge {
         }
       }
     } on Object {
-      // نادیده گرفته می شود.
     }
     return '';
   }
@@ -623,15 +638,12 @@ class NativeBridge {
 
   Future<int?> processCpuTimeMicros([int? pid]) async => null;
 
-  /// Android VpnService resets interface DNS automatically on restart/stop.
-  Future<bool> flushDns() async => true;
+  Future<bool> flushDns() async => false;
 
-  /// No global OS proxy settings exist to reset on Android.
-  Future<bool> restoreNetworkDefaults() async => true;
+  Future<bool> restoreNetworkDefaults() async => false;
 
   Future<bool> shutdownCores() async => stopCore();
 
-  /// بستن پس زمینه اپلیکیشن های VPN دیگر پیش از برقراری تونل آمبرلا.
   Future<int> closeConflictingVpns() async {
     if (!available) return 0;
     final Map<Object?, Object?>? raw =
@@ -655,6 +667,45 @@ class NativeBridge {
       return null;
     }
     return SecurityScanResult.fromJson(JsonX.asMap(raw));
+  }
+
+  static Future<void> syncBackgroundSecurityAuth(
+    NativeBridge bridge, {
+    required String gatewayBase,
+    required String token,
+    required String deviceId,
+    required String appVersion,
+  }) async {
+    if (bridge.runtimeType != NativeBridge || !bridge.available) {
+      return;
+    }
+    await bridge._invoke<bool>(
+      'syncBackgroundSecurityAuth',
+      <String, dynamic>{
+        'gatewayBase': gatewayBase,
+        'token': token,
+        'deviceId': deviceId,
+        'appVersion': appVersion,
+      },
+    );
+  }
+
+  static Future<List<Map<String, dynamic>>>
+      consumePendingBackgroundSecurityEvents(NativeBridge bridge) async {
+    if (bridge.runtimeType != NativeBridge || !bridge.available) {
+      return const <Map<String, dynamic>>[];
+    }
+    final List<Object?>? raw = await bridge._invoke<List<Object?>>(
+      'consumePendingBackgroundSecurityEvents',
+    );
+    if (raw == null || raw.isEmpty) {
+      return const <Map<String, dynamic>>[];
+    }
+    return raw
+        .whereType<Map<Object?, Object?>>()
+        .map(JsonX.asMap)
+        .where((Map<String, dynamic> m) => m.isNotEmpty)
+        .toList(growable: false);
   }
 
   Future<SecurityScanResult> scanDeviceSecurity() async {
@@ -726,7 +777,6 @@ class NativeBridge {
     return ok ?? false;
   }
 
-  /// جریان لحظه ای تغییر شبکه فیزیکی اندروید (وای فای / دیتا / قطع اینترنت).
   Stream<({bool online, String fingerprint})> networkEvents() {
     return serviceEvents()
         .where((AndroidServiceEvent event) => event.type == 'network')
@@ -736,7 +786,6 @@ class NativeBridge {
             ));
   }
 
-  /// خواندن وضعیت فعلی شبکه پایه غیر VPN اندروید.
   Future<({bool online, String fingerprint})?> networkState() async {
     try {
       final Map<Object?, Object?>? raw =
@@ -751,7 +800,6 @@ class NativeBridge {
     }
   }
 
-  /// تبدیل شناسه پکیج های اندروید به نام واقعی اپلیکیشن نصب شده روی دستگاه.
   Future<Map<String, String>> resolveAppLabels(List<String> packages) async {
     if (packages.isEmpty) return const <String, String>{};
     try {
@@ -775,7 +823,6 @@ class NativeBridge {
     }
   }
 
-  /// بارگذاری زنده پیکربندی تکمیل شده بدون بستن تونل اندروید.
   Future<({bool ok, String message})> hotReloadConfig({
     required String configPath,
     String profileName = 'Umbrella VPN',
@@ -792,5 +839,46 @@ class NativeBridge {
       ok: JsonX.boolean(map['ok']),
       message: JsonX.text(map['message']),
     );
+  }
+
+  Future<bool> isHttpsCaTrusted({required String sha256Hex}) async {
+    final String clean = sha256Hex.trim().toLowerCase();
+    if (clean.length != 64) return false;
+    final bool? ok = await _invoke<bool>(
+      'isHttpsCaTrusted',
+      <String, dynamic>{'sha256Hex': clean},
+    );
+    return ok ?? false;
+  }
+
+  Future<({bool ok, bool needsManualConfirm, String message})> installHttpsCa({
+    required String certPath,
+    required String certPem,
+  }) async {
+    final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+      'installHttpsCa',
+      <String, dynamic>{
+        'certPath': certPath,
+        'certPem': certPem,
+      },
+    );
+    if (raw == null) {
+      return (
+        ok: false,
+        needsManualConfirm: true,
+        message: 'تنظیمات نصب گواهی روی این دستگاه در دسترس نبود.',
+      );
+    }
+    final Map<String, dynamic> map = JsonX.asMap(raw);
+    return (
+      ok: JsonX.boolean(map['ok']),
+      needsManualConfirm: JsonX.boolean(map['needsManualConfirm']),
+      message: JsonX.text(map['message']),
+    );
+  }
+
+  Future<bool> openCertificateSettings() async {
+    final bool? ok = await _invoke<bool>('openCertificateSettings');
+    return ok ?? false;
   }
 }

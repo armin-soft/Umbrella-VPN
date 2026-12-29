@@ -15,33 +15,28 @@ import '../../vpn/vpn_controller.dart';
 import '../shell/app_shell.dart';
 import '../widgets/common.dart';
 
-enum _DeviceSection { overview, hardware, network, identity }
+enum _DeviceSection { hardware, network, identity }
 
 extension _DeviceSectionX on _DeviceSection {
   String get title => switch (this) {
-        _DeviceSection.overview => 'نمای کلی',
         _DeviceSection.hardware => 'سخت افزار',
         _DeviceSection.network => 'شبکه',
         _DeviceSection.identity => 'هویت و امنیت',
       };
 
   String get detail => switch (this) {
-        _DeviceSection.overview => 'شاخص های وضعیت دستگاه',
         _DeviceSection.hardware => 'پردازنده، حافظه و سیستم عامل',
         _DeviceSection.network => 'کارت شبکه و نشانی های فعال',
         _DeviceSection.identity => 'شناسه دستگاه و مجوز اجرایی',
       };
 
   IconData get icon => switch (this) {
-        _DeviceSection.overview => Icons.dashboard_rounded,
         _DeviceSection.hardware => Icons.memory_rounded,
         _DeviceSection.network => Icons.lan_rounded,
         _DeviceSection.identity => Icons.phonelink_lock_rounded,
       };
 }
 
-/// صفحه اختصاصی «دستگاه من»: فقط اطلاعات سخت افزار، حافظه، سیستم عامل، شبکه محلی
-/// و شناسه یکتای همین رایانه (کاملاً مجزا از اطلاعات حساب کاربری و اشتراک).
 class DevicePage extends StatefulWidget {
   const DevicePage({super.key});
 
@@ -172,13 +167,11 @@ class _DevicePageState extends State<DevicePage> {
     context.read<ToastController>().success('$label کپی شد');
   }
 
-  /// نشانی اینترنتی باید به شکل دقیق و قابل کپی بماند.
   static String _technicalAddress(String raw) {
     final String clean = raw.trim();
     return clean.isEmpty ? 'شناسایی نشده' : clean;
   }
 
-  /// گزارش متنی کاملاً فارسی و اختصاصی مشخصات فنی همین دستگاه اندرویدی.
   String _buildDeviceReport(
     DeviceProfile device,
     int cores,
@@ -219,7 +212,6 @@ class _DevicePageState extends State<DevicePage> {
 
   @override
   Widget build(BuildContext context) {
-    // آمار سرعتِ هر ثانیه روی این صفحه نمایش داده نمی شود.
     context.select<VpnController, (DeviceProfile, VpnStatus, String)>(
       (vpn) => (vpn.device, vpn.status, vpn.realIp),
     );
@@ -232,7 +224,6 @@ class _DevicePageState extends State<DevicePage> {
 
     final int cores =
         device.cpuCores > 0 ? device.cpuCores : Platform.numberOfProcessors;
-    final int build = device.resolvedOsBuild;
     final bool hasLocalIp = device.localIp.isNotEmpty;
     final bool hasMac = device.mac.isNotEmpty;
     final bool hasRam = device.ramTotalMb > 0;
@@ -261,45 +252,6 @@ class _DevicePageState extends State<DevicePage> {
         : (vpn.realIp.isNotEmpty
             ? _technicalAddress(vpn.realIp)
             : (hasLocalIp ? 'متصل به اینترنت' : 'در حال بررسی شبکه'));
-
-    final List<Widget> summaryTiles = <Widget>[
-      _DeviceMetricTile(
-        icon: Icons.android_rounded,
-        accent: colors.primary,
-        label: 'سیستم عامل',
-        value: device.osTitleFa,
-        caption: build > 0
-            ? 'ساخت ${Fa.num(build)} • ${device.archLabelFa}'
-            : device.archLabelFa,
-      ),
-      _DeviceMetricTile(
-        icon: Icons.developer_board_rounded,
-        accent: colors.info,
-        label: 'پردازنده مرکزی',
-        value: '${Fa.num(cores)} هسته منطقی',
-        caption: device.cpuLabelFa,
-      ),
-      _DeviceMetricTile(
-        icon: Icons.memory_rounded,
-        accent: ramTone,
-        label: 'حافظه رم سیستم',
-        value: hasRam
-            ? '${Fa.decimal(ramPct, fraction: 0)} درصد فعال'
-            : 'در حال پایش',
-        caption: hasRam
-            ? '${Fa.decimal(device.ramUsedGb, fraction: 1)} از ${Fa.decimal(device.ramTotalGb, fraction: 1)} گیگابایت'
-            : 'حافظه اصلی دستگاه',
-      ),
-      _DeviceMetricTile(
-        icon: Icons.battery_saver_rounded,
-        accent: device.batteryOptimized ? colors.warning : colors.success,
-        label: 'بهینه سازی باتری',
-        value: device.batteryOptimized ? 'محدودیت سیستم فعال' : 'معاف از محدودیت',
-        caption: device.batteryOptimized
-            ? 'برای اتصال پایدار در پس زمینه معاف کنید'
-            : 'آماده اتصال پیوسته در پس زمینه',
-      ),
-    ];
 
     final Widget memoryCard = _MemoryAndStorageCard(
       device: device,
@@ -436,13 +388,8 @@ class _DevicePageState extends State<DevicePage> {
         children: <Widget>[
           SectionHeader(
             icon: Icons.phonelink_lock_rounded,
-            title: 'هویت و امنیت این دستگاه',
-            subtitle: 'شناسه دستگاه، محدودیت باتری و سطح دسترسی برنامه',
-            trailing: Pill(
-              label: device.batteryOptimized ? 'نیاز به تنظیم باتری' : 'پیکربندی بهینه',
-              color: device.batteryOptimized ? colors.warning : colors.success,
-              dense: true,
-            ),
+            title: 'هویت این دستگاه',
+            subtitle: 'نام و مدل دستگاه برای شناسایی در پنل',
           ),
           const Divider(height: AppMetrics.space5),
           InfoRow(
@@ -480,7 +427,49 @@ class _DevicePageState extends State<DevicePage> {
                     onTap: () => _copy('مدل دستگاه', device.username),
                   ),
           ),
-          const Divider(height: AppMetrics.space3),
+          const SizedBox(height: AppMetrics.space4),
+          Wrap(
+            spacing: AppMetrics.space2,
+            runSpacing: AppMetrics.space2,
+            children: <Widget>[
+              OutlinedButton.icon(
+                icon: const Icon(
+                  Icons.copy_all_rounded,
+                  size: AppMetrics.iconSm,
+                ),
+                label: const Text('کپی مشخصات فنی این دستگاه'),
+                onPressed: withUiClick(
+                  context,
+                  () => _copy(
+                    'مشخصات فنی دستگاه',
+                    _buildDeviceReport(device, cores, liveUptime, bootAt),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final Widget permissionsCard = GlassCard(
+      key: const ValueKey<String>('device-permissions-card'),
+      padding: AppMetrics.responsiveCardPadding(context),
+      radius: AppMetrics.radiusXl,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SectionHeader(
+            icon: Icons.admin_panel_settings_rounded,
+            title: 'مجوزها و به روزرسانی',
+            subtitle: 'باتری، نصب نسخه جدید و اعلان های برنامه',
+            trailing: Pill(
+              label: device.batteryOptimized ? 'نیاز به تنظیم باتری' : 'پیکربندی بهینه',
+              color: device.batteryOptimized ? colors.warning : colors.success,
+              dense: true,
+            ),
+          ),
+          const Divider(height: AppMetrics.space5),
           InfoRow(
             icon: Icons.battery_saver_rounded,
             label: 'وضعیت بهینه سازی باتری',
@@ -533,20 +522,6 @@ class _DevicePageState extends State<DevicePage> {
                   () => context.read<NativeBridge>().openVpnSystemSettings(),
                 ),
               ),
-              OutlinedButton.icon(
-                icon: const Icon(
-                  Icons.copy_all_rounded,
-                  size: AppMetrics.iconSm,
-                ),
-                label: const Text('کپی مشخصات فنی این دستگاه'),
-                onPressed: withUiClick(
-                  context,
-                  () => _copy(
-                    'مشخصات فنی دستگاه',
-                    _buildDeviceReport(device, cores, liveUptime, bootAt),
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -558,9 +533,14 @@ class _DevicePageState extends State<DevicePage> {
 
     return DefaultTabController(
       length: _DeviceSection.values.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final bool compactHeight = constraints.maxHeight <
+              560 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          final Widget headerBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
           Padding(
             padding: pagePad,
             child: PageHeader(
@@ -654,90 +634,20 @@ class _DevicePageState extends State<DevicePage> {
               },
             ),
           ),
+          ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (compactHeight)
+                Flexible(child: SingleChildScrollView(child: headerBlock))
+              else
+                headerBlock,
           Expanded(
             child: Padding(
               padding: bodyPad,
               child: TabBarView(
                 children: <Widget>[
-                  SingleChildScrollView(
-                    key: const PageStorageKey<String>(
-                      'device-section-content-overview',
-                    ),
-                    padding: const EdgeInsets.only(
-                      bottom: AppMetrics.space4,
-                    ),
-                    child: LayoutBuilder(
-                      builder: (BuildContext context,
-                          BoxConstraints constraints) {
-                        final double scale = MediaQuery.textScalerOf(context)
-                            .scale(1)
-                            .clamp(1.0, 2.0)
-                            .toDouble();
-                        final double width = constraints.maxWidth / scale;
-                        if (width >= AppMetrics.breakpointColumns) {
-                          return IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                for (int i = 0; i < summaryTiles.length; i++)
-                                  ...<Widget>[
-                                    if (i > 0)
-                                      const SizedBox(
-                                        width: AppMetrics.space3,
-                                      ),
-                                    Expanded(child: summaryTiles[i]),
-                                  ],
-                              ],
-                            ),
-                          );
-                        }
-                        if (width >= 320) {
-                          return Column(
-                            children: <Widget>[
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    Expanded(child: summaryTiles[0]),
-                                    const SizedBox(
-                                      width: AppMetrics.space3,
-                                    ),
-                                    Expanded(child: summaryTiles[1]),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppMetrics.space3),
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    Expanded(child: summaryTiles[2]),
-                                    const SizedBox(
-                                      width: AppMetrics.space3,
-                                    ),
-                                    Expanded(child: summaryTiles[3]),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            for (int i = 0; i < summaryTiles.length; i++)
-                              ...<Widget>[
-                                if (i > 0)
-                                  const SizedBox(height: AppMetrics.space3),
-                                summaryTiles[i],
-                              ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
                   SingleChildScrollView(
                     key: const PageStorageKey<String>(
                       'device-section-content-hardware',
@@ -763,86 +673,27 @@ class _DevicePageState extends State<DevicePage> {
                     padding: const EdgeInsets.only(
                       bottom: AppMetrics.space4,
                     ),
-                    child: identityCard,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        identityCard,
+                        const SizedBox(height: AppMetrics.space4),
+                        permissionsCard,
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        ],
+          ],
+          );
+        },
       ),
     );
   }
 }
 
-/// کارت شاخص سریع ویژه مشخصات دستگاه.
-class _DeviceMetricTile extends StatelessWidget {
-  const _DeviceMetricTile({
-    required this.icon,
-    required this.accent,
-    required this.label,
-    required this.value,
-    required this.caption,
-  });
-
-  final IconData icon;
-  final Color accent;
-  final String label;
-  final String value;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    return GlassCard(
-      padding: const EdgeInsets.all(AppMetrics.space4),
-      radius: AppMetrics.radiusXl,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              IconSquare(
-                icon: icon,
-                color: accent,
-                size: AppMetrics.iconBoxMd,
-                radius: AppMetrics.radiusMd,
-              ),
-              const SizedBox(width: AppMetrics.space2),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppMetrics.space3),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w900,
-                ),
-          ),
-          const SizedBox(height: AppMetrics.space1),
-          Text(
-            caption,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: colors.textSecondary,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// کارت پایش زنده حافظه رم و فضای ذخیره سازی داخلی دستگاه.
 class _MemoryAndStorageCard extends StatelessWidget {
   const _MemoryAndStorageCard({
     required this.device,
@@ -908,12 +759,26 @@ class _MemoryAndStorageCard extends StatelessWidget {
                         valueColor: AlwaysStoppedAnimation<Color>(ramTone),
                       ),
                     ),
-                    Text(
-                      hasRam ? '${Fa.decimal(ramPct, fraction: 0)}٪' : '—',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: ramTone,
-                            fontWeight: FontWeight.w900,
-                          ),
+                    Padding(
+                      padding: const EdgeInsets.all(AppMetrics.space2),
+                      child: Text(
+                        hasRam ? '${Fa.decimal(ramPct, fraction: 0)}٪' : '—',
+                        textAlign: TextAlign.center,
+                        style:
+                            Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: ramTone,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: (AppMetrics.fontBody /
+                                    MediaQuery.textScalerOf(context)
+                                        .scale(1)
+                                        .clamp(1.0, 2.0))
+                                .clamp(
+                                  AppMetrics.fontMicro,
+                                  AppMetrics.fontBody,
+                                )
+                                .toDouble(),
+                                ),
+                      ),
                     ),
                   ],
                 ),
@@ -957,17 +822,18 @@ class _MemoryAndStorageCard extends StatelessWidget {
             ),
           ),
           const Divider(height: AppMetrics.space5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppMetrics.space2,
+            runSpacing: AppMetrics.space1,
             children: <Widget>[
-              Flexible(
-                child: Text(
-                  'فضای ذخیره سازی دستگاه',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
+              Text(
+                'فضای ذخیره سازی دستگاه',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
               Text(
                 hasDisk ? Fa.percent(diskPct) : 'در حال بررسی',
@@ -1011,7 +877,6 @@ class _MemoryAndStorageCard extends StatelessWidget {
   }
 }
 
-/// کارت مشخصات پردازنده، سیستم عامل، نمایشگر، تغذیه و زمان روشن شدن شمسی.
 class _ProcessorAndSystemCard extends StatelessWidget {
   const _ProcessorAndSystemCard({
     required this.device,
@@ -1070,14 +935,6 @@ class _ProcessorAndSystemCard extends StatelessWidget {
             icon: Icons.monitor_rounded,
             label: 'وضوح نمایشگر اصلی',
             value: device.screenLabelFa,
-          ),
-          const Divider(height: AppMetrics.space2),
-          InfoRow(
-            icon: Icons.battery_charging_full_rounded,
-            label: 'وضعیت بهینه سازی باتری',
-            value: device.batteryOptimized
-                ? 'محدودیت سیستم عامل فعال'
-                : 'معاف از محدودیت پس زمینه',
           ),
           const Divider(height: AppMetrics.space2),
           InfoRow(

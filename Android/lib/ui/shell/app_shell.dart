@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/persian.dart';
+import '../../core/storage.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../platform/services.dart';
@@ -18,15 +19,15 @@ import '../pages/about_page.dart';
 import '../pages/account_page.dart';
 import '../pages/connect_page.dart';
 import '../pages/device_page.dart';
-import '../pages/exit_page.dart';
 import '../pages/logs_page.dart';
 import '../pages/settings_page.dart';
 import '../pages/updates_page.dart';
+import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/share_app_dialog.dart';
 import '../widgets/shell_widgets.dart';
 import '../widgets/telegram_channel_dialog.dart';
 
-/// پوسته اصلی برنامه: ناوبری واکنش گرا در گوشی (نوار پایین) و تبلت (نوار کنار).
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.windowService});
 
@@ -45,11 +46,18 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
   bool _appVisible = true;
+  bool _wasLeftApp = false;
   bool _assetsPrecached = false;
   bool _telegramPromptOpen = false;
   Timer? _telegramInitTimer;
   Timer? _telegramPeriodicTimer;
+  Timer? _occasionTimer;
+  Timer? _occasionStartTimer;
+  bool _forceUpdateNoticed = false;
+  Occasion? _occasionToday;
   AuthController? _boundAuth;
+  UpdateController? _boundUpdates;
+  bool _updateNoticeBusy = false;
 
   static const List<NavDestination> _destinations = <NavDestination>[
     NavDestination(label: 'اتصال', icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded),
@@ -74,6 +82,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _telegramPeriodicTimer = Timer.periodic(const Duration(hours: 6), (_) {
       unawaited(_maybeShowTelegramChannelPrompt());
     });
+    _occasionToday = OccasionService.instance.activeAt(DateTime.now());
+    scheduleMicrotask(
+      () => OccasionService.instance.publishToday(_occasionToday),
+    );
+    _occasionTimer = Timer.periodic(const Duration(minutes: 20), (_) {
+      unawaited(_refreshOccasion());
+    });
+    _occasionStartTimer = Timer(
+      const Duration(seconds: 3),
+      () => unawaited(_refreshOccasion()),
+    );
+    OccasionService.instance.today.addListener(_onOccasionChanged);
   }
 
   @override
@@ -84,10 +104,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (_boundAuth?.onAnnouncementUpdated == _onAnnouncementUpdated) {
         _boundAuth?.onAnnouncementUpdated = null;
       }
+      if (_boundAuth?.onPromoAnnouncementUpdated ==
+          _onPromoAnnouncementUpdated) {
+        _boundAuth?.onPromoAnnouncementUpdated = null;
+      }
       _boundAuth = auth;
       if (auth != null) {
         auth.onAnnouncementUpdated = _onAnnouncementUpdated;
+        auth.onPromoAnnouncementUpdated = _onPromoAnnouncementUpdated;
       }
+    }
+    final UpdateController? updates = context.maybeRead<UpdateController>();
+    if (!identical(_boundUpdates, updates)) {
+      _boundUpdates?.removeListener(_onUpdateChanged);
+      _boundUpdates = updates;
+      _boundUpdates?.addListener(_onUpdateChanged);
+      unawaited(_refreshUpdateNotice());
     }
     if (_assetsPrecached) {
       return;
@@ -103,18 +135,60 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  void _onUpdateChanged() {
+    unawaited(_refreshUpdateNotice());
+  }
+
+  Future<void> _refreshUpdateNotice() async {
+    if (!mounted || _updateNoticeBusy || !LocalStore.instance.isReady) return;
+    final UpdateInfo? info = _boundUpdates?.available;
+    if (info == null || info.version.isEmpty) return;
+    if ((LocalStore.instance.read(StoreKeys.updateNoticedVersion) ?? '') == info.version) {
+      return;
+    }
+    const String title = 'نسخه جدید فیلترشکن آمبرلا';
+    final String body = 'نسخه ${info.version} آماده دریافت و نصب است.';
+    context.maybeRead<AuthController>()?.recordLocalNotification(
+      title: title,
+      body: body,
+    );
+    _updateNoticeBusy = true;
+    try {
+      final TrayService? tray = context.maybeRead<TrayService>();
+      final bool sent = tray != null && await tray.balloon(title, body);
+      if (!mounted) return;
+      if (sent || tray == null) {
+        await LocalStore.instance.write(StoreKeys.updateNoticedVersion, info.version);
+      }
+    } finally {
+      _updateNoticeBusy = false;
+    }
+  }
+
   void _onAnnouncementUpdated(AppAnnouncement _) {
+    unawaited(_maybeShowTelegramChannelPrompt());
+  }
+
+  void _onPromoAnnouncementUpdated(PromoAnnouncement _) {
     unawaited(_maybeShowTelegramChannelPrompt());
   }
 
   @override
   void dispose() {
+    _boundUpdates?.removeListener(_onUpdateChanged);
     if (_boundAuth?.onAnnouncementUpdated == _onAnnouncementUpdated) {
       _boundAuth?.onAnnouncementUpdated = null;
+    }
+    if (_boundAuth?.onPromoAnnouncementUpdated ==
+        _onPromoAnnouncementUpdated) {
+      _boundAuth?.onPromoAnnouncementUpdated = null;
     }
     WidgetsBinding.instance.removeObserver(this);
     _telegramInitTimer?.cancel();
     _telegramPeriodicTimer?.cancel();
+    _occasionTimer?.cancel();
+    _occasionStartTimer?.cancel();
+    OccasionService.instance.today.removeListener(_onOccasionChanged);
     super.dispose();
   }
 
@@ -132,18 +206,45 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _telegramPromptOpen = true;
     try {
       final AuthController? auth = context.maybeRead<AuthController>();
+      bool shownChannel = false;
       if (auth != null) {
-        await TelegramChannelPrompt.showAnnouncementIfDue(
+        shownChannel = await TelegramChannelPrompt.showAnnouncementIfDue(
           context,
           announcement: auth.announcement,
         );
       } else {
-        await TelegramChannelPrompt.showIfDue(context);
+        shownChannel = await TelegramChannelPrompt.showIfDue(context);
+      }
+      if (!shownChannel &&
+          mounted &&
+          _appVisible &&
+          !widget.windowService.isHiddenToTray &&
+          auth != null) {
+        final ModalRoute<dynamic>? currentRoute = ModalRoute.of(context);
+        if (currentRoute == null || currentRoute.isCurrent) {
+          await _showDuePromoAnnouncements(context, auth);
+        }
       }
     } catch (_) {
-      // خطای احتمالی انبار محلی هرگز نباید کار پوسته اصلی را متوقف کند.
     } finally {
       _telegramPromptOpen = false;
+    }
+  }
+
+  Future<void> _showDuePromoAnnouncements(
+    BuildContext context,
+    AuthController auth,
+  ) async {
+    for (final PromoAnnouncement promo in auth.promoQueue) {
+      if (!mounted || !context.mounted) {
+        return;
+      }
+      await PromoAnnouncementPrompt.showIfDue(
+        context,
+        promo: promo,
+        initialImageBytes: auth.promoImageBytesFor(promo),
+        loadImage: () => auth.loadPromoImageBytesFor(promo),
+      );
     }
   }
 
@@ -174,16 +275,60 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       }
     }
-    // فقط زمانی که تونل فعال نیست آی پی واقعی سیستم را بازخوانی کن تا آی پی
-    // خروجی سرور VPN جایگزین آی پی واقعی پیش از اتصال نشود.
     if (!accountOnly && !vpn.status.active && !vpn.status.busy) {
       unawaited(vpn.refreshIp());
     }
   }
 
+  Future<void> _refreshForceUpdate() async {
+    if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
+      return;
+    }
+    if (widget.windowService.isVisible) return;
+    final TrayService? tray = context.maybeRead<TrayService>();
+    if (tray == null) return;
+    final bool sent = await tray.balloon(
+      'بروزرسانی لازم است',
+      'برای اتصال، نرم افزار را به آخرین نسخه پایدار بروزرسانی کنید.',
+      warning: true,
+    );
+    if (sent) _forceUpdateNoticed = true;
+  }
+
+  void _onOccasionChanged() {
+    if (!mounted) return;
+    final Occasion? today = OccasionService.instance.today.value;
+    if (today?.id != _occasionToday?.id) setState(() => _occasionToday = today);
+  }
+
+  Future<void> _refreshOccasion() async {
+    if (!mounted) return;
+    final DateTime now = DateTime.now();
+    final Occasion? today = OccasionService.instance.activeAt(now);
+    if (today?.id != _occasionToday?.id) {
+      setState(() => _occasionToday = today);
+    }
+    OccasionService.instance.publishToday(today);
+    unawaited(_refreshForceUpdate());
+    final TrayService? tray = context.maybeRead<TrayService>();
+    if (today == null) {
+      unawaited(tray?.cancelOccasionNotice());
+      return;
+    }
+    final Occasion? due = await OccasionService.instance.pendingNotice(now);
+    if (!mounted) return;
+    final bool pinned = tray != null && await tray.pinOccasionNotice(today.notice, today.subtitle);
+    if (due != null && pinned) await OccasionService.instance.markNoticeShown(due, now);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final bool visible = AppShell.isLifecycleVisible(state);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _wasLeftApp = true;
+    }
     widget.windowService.setLifecycleVisible(visible);
     context.maybeRead<MotionController>()?.setAppVisible(visible);
     context.maybeRead<VpnController>()?.setAppVisible(visible);
@@ -193,6 +338,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       _triggerAutoSync(force: _index == 2);
+      unawaited(_refreshOccasion());
       final AuthController? auth = context.maybeRead<AuthController>();
       if (auth != null) {
         unawaited(auth.syncAnnouncement());
@@ -203,8 +349,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(security.scanNow(silent: true));
       }
       final UpdateController? updates = context.maybeRead<UpdateController>();
+      final SettingsController? settings =
+          context.maybeRead<SettingsController>();
       if (updates != null) {
+        if (_wasLeftApp) {
+          _wasLeftApp = false;
+          updates.resetBannerDismissal();
+        }
         unawaited(updates.resumePendingInstallIfPermitted());
+        if (settings == null || settings.settings.checkUpdatesOnStart) {
+          unawaited(updates.checkIfDue(silent: true));
+        }
       }
       unawaited(_maybeShowTelegramChannelPrompt());
     }
@@ -284,6 +439,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   },
                 ),
                 _MoreTile(
+                  key: const ValueKey<String>('more-share-app-tile'),
+                  icon: Icons.share_rounded,
+                  title: 'اشتراک گذاری',
+                  subtitle: 'بارکد و لینک مستقیم دانلود برای اندروید و ویندوز',
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openShareDialog();
+                  },
+                ),
+                _MoreTile(
                   icon: Icons.info_rounded,
                   title: 'درباره',
                   subtitle:
@@ -294,35 +459,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     _selectTab(5);
                   },
                 ),
-                _MoreTile(
-                  icon: Icons.power_settings_new_rounded,
-                  title: 'خروج',
-                  subtitle: 'قطع اتصال و بستن کامل برنامه',
-                  danger: true,
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    final VpnController vpn = context.read<VpnController>();
-                    await showDialog<void>(
-                      context: context,
-                      builder: (_) => Dialog(
-                        insetPadding: const EdgeInsets.all(AppMetrics.space4),
-                        child: ExitPage(
-                          onCancelTap: () => Navigator.of(context).pop(),
-                          onExit: () async {
-                            Navigator.of(context).pop();
-                            await vpn.disconnect(silent: true);
-                            await widget.windowService.quit();
-                          },
-                        ),
-                      ),
-                    );
-                  },
-                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  void _openShareDialog() {
+    ShareAppDialog.show(
+      context,
+      initialPlatform: ShareTargetPlatform.android,
     );
   }
 
@@ -385,10 +533,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       (UpdateController u) => u.available != null,
     );
     final SettingsController settings = context.read<SettingsController>();
+    final bool occasionEffects = context.select<SettingsController, bool>(
+      (SettingsController s) => s.settings.occasionEffects,
+    );
     final UmbrellaColors colors = context.colors;
     final Size viewport = MediaQuery.sizeOf(context);
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
     final bool compact = viewport.width < AppMetrics.breakpointPhone && !landscapePhone;
+    final double textScale =
+        MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0).toDouble();
+    final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     final Widget pageStack = Center(
       child: ConstrainedBox(
@@ -426,6 +580,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         : MenuPageBackdrop(
                             child: _buildActivePage(_index),
                           ),
+                  ),
+                if (_occasionToday != null && occasionEffects)
+                  Positioned.fill(
+                    child: OccasionEffectLayer(occasion: _occasionToday!),
                   ),
               ],
             ),
@@ -471,6 +629,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               playUiClick(context);
                             }
                           },
+                          onShare: _openShareDialog,
                           updateAvailable: hasUpdate,
                         ),
                         Expanded(child: pageStack),
@@ -479,7 +638,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ],
         ),
-        bottomNavigationBar: compact
+        bottomNavigationBar: compact && !keyboardOpen
             ? Container(
                 decoration: BoxDecoration(
                   color: colors.backgroundAlt,
@@ -508,7 +667,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                     ),
                     child: NavigationBar(
-                    height: 64,
+                    height: AppMetrics.space10 +
+                        AppMetrics.space4 +
+                        (textScale - 1) * AppMetrics.space4,
                     selectedIndex: _mobileNavIndex(),
                     backgroundColor: colors.backgroundAlt,
                     indicatorColor: colors.primary.withValues(alpha: 0.16),
@@ -578,13 +739,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
 class _MoreTile extends StatelessWidget {
   const _MoreTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
     this.badge = false,
     this.selected = false,
-    this.danger = false,
   });
 
   final IconData icon;
@@ -593,14 +754,11 @@ class _MoreTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool badge;
   final bool selected;
-  final bool danger;
 
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    final Color tone = danger
-        ? colors.danger
-        : (selected ? colors.primary : colors.textPrimary);
+    final Color tone = selected ? colors.primary : colors.textPrimary;
     return ListTile(
       onTap: withUiClick(context, onTap),
       shape: RoundedRectangleBorder(
@@ -641,8 +799,6 @@ class _NotificationsDialog extends StatefulWidget {
   State<_NotificationsDialog> createState() => _NotificationsDialogState();
 }
 
-/// مرکز اعلان ها: نمایش اعلان های تازه و تمام اعلان های قبلی به ترتیب زمان،
-/// همراه با فیلتر «همه / خوانده نشده»، باز کردن متن کامل و به روز رسانی.
 class _NotificationsDialogState extends State<_NotificationsDialog> {
   bool _unreadOnly = false;
   final Set<String> _expandedKeys = <String>{};
@@ -745,7 +901,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // ── سرصفحه ──────────────────────────────────────────
                   Row(
                     children: <Widget>[
                       IconSquare(
@@ -801,7 +956,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   ),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فیلترها ─────────────────────────────────────────
                   Wrap(
                     spacing: AppMetrics.space2,
                     runSpacing: AppMetrics.space2,
@@ -846,7 +1000,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   const Divider(height: AppMetrics.space1),
                   const SizedBox(height: AppMetrics.space3),
 
-                  // ── فهرست اعلان های تازه و قبلی ─────────────────────
                   Expanded(
                     child: items.isEmpty
                         ? EmptyState(
@@ -959,6 +1112,26 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                             ),
                                           ],
                                           if (expanded &&
+                                              item.historyBody.trim().isNotEmpty &&
+                                              item.historyBody !=
+                                                  item.compactBody) ...<Widget>[
+                                            const SizedBox(
+                                              height: AppMetrics.space2,
+                                            ),
+                                            Text(
+                                              Fa.num(item.historyBody),
+                                              softWrap: true,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        colors.textSecondary,
+                                                    height: 1.5,
+                                                  ),
+                                            ),
+                                          ],
+                                          if (expanded &&
                                               item.sentAt != null) ...<Widget>[
                                             const SizedBox(
                                               height: AppMetrics.space2,
@@ -1006,7 +1179,6 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
   }
 }
 
-/// چیپ فیلتر اعلان ها با شمارنده.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.icon,
@@ -1029,7 +1201,14 @@ class _FilterChip extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
-      child: Container(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppMetrics.minTouchTarget,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppMetrics.space3,
           vertical: AppMetrics.space2,
@@ -1066,6 +1245,8 @@ class _FilterChip extends StatelessWidget {
                   ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

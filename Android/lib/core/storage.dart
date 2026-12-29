@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// انبار محلی اندروید: تنظیمات سبک در SharedPreferences و داده های بزرگ تر در فایل JSON.
 class LocalStore {
   LocalStore._();
 
@@ -135,7 +134,6 @@ class LocalStore {
           await tmp.delete();
         }
       } on FileSystemException {
-        // نادیده گرفته می شود.
       }
     }
   }
@@ -147,12 +145,55 @@ class LocalStore {
         await target.delete();
       }
     } on FileSystemException {
-      // نادیده گرفته می شود.
+    }
+  }
+
+  File fileSync(String name) {
+    final Directory dir =
+        Directory('${directory.path}${Platform.pathSeparator}umbrella');
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    return File('${dir.path}${Platform.pathSeparator}$name');
+  }
+
+  String? readFileSync(String name) {
+    try {
+      final File target = fileSync(name);
+      if (!target.existsSync()) {
+        return null;
+      }
+      return target.readAsStringSync();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  void writeFileSync(String name, String content) {
+    File? tmp;
+    try {
+      final File target = fileSync(name);
+      tmp = File('${target.path}.tmp');
+      tmp.writeAsStringSync(content, flush: true);
+      try {
+        tmp.renameSync(target.path);
+      } on FileSystemException {
+        target.writeAsStringSync(content, flush: true);
+        if (tmp.existsSync()) {
+          tmp.deleteSync();
+        }
+      }
+    } on FileSystemException {
+      try {
+        if (tmp != null && tmp.existsSync()) {
+          tmp.deleteSync();
+        }
+      } on FileSystemException {
+      }
     }
   }
 }
 
-/// کلیدهای ذخیره سازی در یک جا.
 class StoreKeys {
   const StoreKeys._();
 
@@ -169,8 +210,10 @@ class StoreKeys {
   static const String deviceTrusted = 'device.trusted';
   static const String updateSkipped = 'update.skipped';
   static const String updateChannel = 'update.channel';
+  static const String updateNoticedVersion = 'update.noticed_version';
   static const String telegramChannelPromptAt = 'telegram.channel.prompt.at';
   static const String appAnnouncementState = 'app.announcement.state.v1';
+  static const String promoAnnouncementState = 'app.promo_announcement.state.v1';
   static const String securityScanCache = 'security.scan.cache.v1';
   static const String nodesCache = 'nodes-cache.json';
   static const String debugLogUntil = 'logs.debugUntil';

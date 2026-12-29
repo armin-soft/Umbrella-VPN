@@ -14,7 +14,6 @@ import 'ui/pages/login_page.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/widgets/shell_widgets.dart';
 
-/// ریشه برنامه: تم، زبان فارسی و راست چین، و دروازه ورود.
 class UmbrellaApp extends StatelessWidget {
   const UmbrellaApp({super.key, required this.windowService});
 
@@ -27,15 +26,16 @@ class UmbrellaApp extends StatelessWidget {
     );
     final ToastController toasts = context.read<ToastController>();
 
-    return MaterialApp(
-      title: AppConfig.appName,
+    return ValueListenableBuilder<Occasion?>(
+      valueListenable: OccasionService.instance.today,
+      builder: (BuildContext context, Occasion? occasion, Widget? _) {
+        final OccasionSkin? skin = _skinFor(occasion);
+        return MaterialApp(
+          title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(skin: skin),
+          darkTheme: AppTheme.dark(skin: skin),
       themeMode: themeMode,
-      // تغییر تم باید در همان فریم و بدون وقفه انجام شود؛ انیمیشن میانی
-      // `ThemeData.lerp` در دسکتاپ باعث بازسازی مکرر کل درخت ویجت و گیر کردن
-      // لحظه ای هنگام جابه جایی بین تم روشن و تاریک می شد.
       themeAnimationDuration: Duration.zero,
       locale: const Locale('fa'),
       supportedLocales: const <Locale>[Locale('fa'), Locale('en')],
@@ -59,10 +59,20 @@ class UmbrellaApp extends StatelessWidget {
         ],
       ),
     );
+      },
+    );
   }
 }
 
-/// نمایش صفحه معرف (یک بار)، سپس ورود، سپس برنامه اصلی.
+OccasionSkin? _skinFor(Occasion? occasion) {
+  if (occasion == null) return null;
+  return OccasionSkin(
+    primary: Color(occasion.tint),
+    secondary: Color(occasion.secondaryTint ?? occasion.tint),
+    accent: Color(occasion.accentTint ?? occasion.tint),
+  );
+}
+
 class RootGate extends StatelessWidget {
   const RootGate({super.key, required this.windowService});
 

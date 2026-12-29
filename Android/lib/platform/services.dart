@@ -10,13 +10,13 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
 import 'native.dart';
 
-/// پخش صداهای کوتاه برنامه (اتصال، قطع، خطا و اعلان).
 class SoundService {
   SoundService() {
     for (final AudioPlayer player in <AudioPlayer>[
@@ -118,11 +118,9 @@ class SoundService {
   }
 }
 
-/// هماهنگ کننده چرخه عمر برنامه و نوار وضعیت سیستم عامل اندروید.
 class WindowService {
   WindowService(this._native);
 
-  // نگه داشتن مرجع native برای هم راستا شدن سازنده با سایر کنترلرها.
   // ignore: unused_field
   final NativeBridge _native;
 
@@ -192,14 +190,12 @@ class WindowService {
       try {
         await before();
       } on Exception {
-        // خروج متوقف نمی شود.
       }
     }
     await SystemNavigator.pop();
   }
 }
 
-/// هماهنگ کننده وضعیت نوار اعلان و کاشی سریع اندروید.
 class TrayService {
   TrayService(this._native);
 
@@ -220,25 +216,31 @@ class TrayService {
     required String tooltip,
     required bool connected,
   }) async {
-    // اعلان نوار بالای اندروید دقیقاً هم تراز ویندوز است: عنوان «به آمبرلا متصل شد»
-    // و متن پینگ یا وضعیت امن، بنابراین با برچسب سرعت بازنویسی نمی شود.
   }
 
   Future<void> syncConnectedNotification({required String body}) async {
     final String cleanBody = Fa.num(body);
     await _native.updateConnectedNotification(
-      title: 'به آمبرلا متصل شد',
+      title: 'به سرور آمبرلا متصل شد',
       body: cleanBody,
       alert: false,
     );
   }
 
-  Future<void> balloon(String title, String body, {bool warning = false}) async {
+  Future<bool> pinOccasionNotice(String title, String body) async {
+    if (!notificationsEnabled) return false;
+    await _native.showOccasionNotice(title: Fa.num(title), body: Fa.num(body));
+    return true;
+  }
+
+  Future<void> cancelOccasionNotice() => _native.cancelOccasionNotice();
+
+  Future<bool> balloon(String title, String body, {bool warning = false}) async {
     final String cleanTitle = Fa.num(AppNotification.summarizeTitle(title, body));
     final String cleanBody = Fa.num(
       AppNotification.summarizeBody(body, title: title, maxChars: 105),
     );
-    if (!notificationsEnabled) return;
+    if (!notificationsEnabled) return false;
     AppLogger.instance.add(
       cleanBody.isEmpty ? cleanTitle : '$cleanTitle: $cleanBody',
       level: warning ? 'warning' : 'info',
@@ -248,12 +250,41 @@ class TrayService {
       body: cleanBody,
       warning: warning,
     );
+    return true;
+  }
+
+  Future<void> promoBalloon({
+    required String title,
+    required String body,
+    String actionUrl = '',
+    Uint8List? imageBytes,
+  }) async {
+    final String cleanTitle = Fa.num(title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim());
+    final String cleanBody = Fa.num(body.trim());
+    if (!notificationsEnabled) return;
+    AppLogger.instance.add(
+      cleanBody.isEmpty ? cleanTitle : '$cleanTitle: $cleanBody',
+      level: 'info',
+    );
+    try {
+      await _native.showPromoBalloon(
+        title: cleanTitle,
+        body: cleanBody,
+        actionUrl: actionUrl,
+        imageBytes: imageBytes,
+      );
+    } catch (_) {
+      await _native.showTrayBalloon(
+        title: cleanTitle,
+        body: cleanBody,
+        warning: false,
+      );
+    }
   }
 
   Future<void> destroy() async {}
 }
 
-/// بررسی آی پی و موقعیت دستگاه (کشور و شهر) پیش از اتصال.
 class IpService {
   IpService({http.Client? client})
       : _injectedClient = client != null,
@@ -275,8 +306,6 @@ class IpService {
     return IOClient(inner);
   }
 
-  /// خواندن آی پی و موقعیت؛ اگر تونل فعال است، درخواست از همان پروکسی محلی
-  /// می رود تا آی پی واقعی به جای آی پی خروجی گزارش نشود.
   Future<GeoInfo> fetch({
     bool force = false,
     String proxy = '',
@@ -414,7 +443,6 @@ class IpService {
   void dispose() => close();
 }
 
-/// سرویس بررسی، دانلود و نصب به روز رسانی فایل APK اندروید.
 class UpdateService {
   UpdateService({http.Client? client, String? preferredAbi})
       : _injectedClient = client != null,
@@ -424,6 +452,8 @@ class UpdateService {
   final bool _injectedClient;
   final String _preferredAbi;
   final http.Client _client;
+  bool _releaseListFailed = false;
+  bool _latestReleaseFailed = false;
 
   static http.Client _createClient() {
     final HttpClient inner = HttpClient()
@@ -445,20 +475,40 @@ class UpdateService {
   }) async {
     final bool includeBeta = channel == UpdateChannel.beta;
     if (AppConfig.updateManifestUrl.isNotEmpty) {
-      final UpdateInfo? direct =
-          await _fetchManifest(AppConfig.updateManifestUrl);
+      final UpdateInfo? direct = await _fetchManifest(
+        AppConfig.updateManifestUrl,
+        channel: channel,
+      );
       if (direct != null) {
         return (
-          available: direct.isNewer ? direct : null,
+          available: direct.isNewer && hasValidSha256(direct.sha256)
+              ? direct
+              : null,
           releases: <UpdateInfo>[direct],
         );
       }
     }
 
     final List<UpdateInfo> all = await _fetchReleases(includePreReleases: includeBeta);
+    if (all.isEmpty && channel == UpdateChannel.stable) {
+      final UpdateInfo? single = await _checkLatestRelease();
+      if (single != null) {
+        return (
+          available: single.isNewer && hasValidSha256(single.sha256)
+              ? single
+              : null,
+          releases: <UpdateInfo>[single],
+        );
+      }
+    }
+    if (all.isEmpty &&
+        _releaseListFailed &&
+        (channel != UpdateChannel.stable || _latestReleaseFailed)) {
+      throw const SocketException('Release catalog unavailable');
+    }
     UpdateInfo? best;
     for (final UpdateInfo item in all) {
-      if (!item.isNewer) continue;
+      if (!item.isNewer || !hasValidSha256(item.sha256)) continue;
       if (best == null ||
           UpdateInfo.compareVersions(item.version, best.version) > 0) {
         best = item;
@@ -467,7 +517,10 @@ class UpdateService {
     return (available: best, releases: all);
   }
 
-  Future<UpdateInfo?> _fetchManifest(String url) async {
+  Future<UpdateInfo?> _fetchManifest(
+    String url, {
+    UpdateChannel channel = UpdateChannel.stable,
+  }) async {
     try {
       final http.Response res = await _client
           .get(Uri.parse(url), headers: _headers)
@@ -476,7 +529,12 @@ class UpdateService {
       final Map<String, dynamic> map = JsonX.asMap(
         jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true)),
       );
-      return _accept(map);
+      final UpdateInfo? candidate = _accept(map);
+      if (candidate == null) return null;
+      if (channel == UpdateChannel.stable && candidate.preRelease) {
+        return null;
+      }
+      return candidate;
     } on Exception {
       return null;
     }
@@ -485,11 +543,13 @@ class UpdateService {
   Future<List<UpdateInfo>> _fetchReleases({
     required bool includePreReleases,
   }) async {
+    _releaseListFailed = false;
     try {
       final http.Response res = await _client
           .get(Uri.parse(AppConfig.releasesListApiUrl), headers: _headers)
           .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 300) {
+        _releaseListFailed = true;
         return const <UpdateInfo>[];
       }
       final List<dynamic> list = JsonX.asList(
@@ -502,9 +562,34 @@ class UpdateService {
             await _parseGithubRelease(map, includePreReleases: includePreReleases);
         if (parsed != null) items.add(parsed);
       }
+      items.sort(
+        (UpdateInfo a, UpdateInfo b) =>
+            UpdateInfo.compareVersions(b.version, a.version),
+      );
       return items;
     } on Exception {
+      _releaseListFailed = true;
       return const <UpdateInfo>[];
+    }
+  }
+
+  Future<UpdateInfo?> _checkLatestRelease() async {
+    _latestReleaseFailed = false;
+    try {
+      final http.Response res = await _client
+          .get(Uri.parse(AppConfig.releaseApiUrl), headers: _headers)
+          .timeout(const Duration(seconds: 12));
+      if (res.statusCode >= 300) {
+        _latestReleaseFailed = true;
+        return null;
+      }
+      final Map<String, dynamic> map = JsonX.asMap(
+        jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true)),
+      );
+      return await _parseGithubRelease(map, includePreReleases: false);
+    } on Exception {
+      _latestReleaseFailed = true;
+      return null;
     }
   }
 
@@ -541,7 +626,7 @@ class UpdateService {
     if (sha.isEmpty && releaseBody.isNotEmpty) {
       sha = _extractBodySha256(releaseBody, assetName: assetName);
     }
-    if (sha.isEmpty) {
+    if (sha.isEmpty && UpdateInfo.compareVersions(version, AppConfig.installedVersion) > 0) {
       sha = await _shaForRelease(tag: tag, assetName: assetName);
     }
     return UpdateInfo(
@@ -563,26 +648,24 @@ class UpdateService {
     final RegExp? exactAbiPattern = abi.isNotEmpty
         ? RegExp('(^|[-_])${RegExp.escape(abi)}([-_.]|\$)')
         : null;
-    final RegExp knownAbiPattern =
-        RegExp(r'(^|[-_])(arm64-v8a|armeabi-v7a|x86_64|x86)([-_.]|$)');
+    final RegExp universalApkPattern =
+        RegExp(r'(^|[-_])universal([-_.]|$)');
     Map<String, dynamic>? universalApk;
-    Map<String, dynamic>? anyApk;
     for (final Map<String, dynamic> asset in assets) {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
       if (url.isEmpty || !name.endsWith('.apk')) continue;
-      anyApk ??= asset;
       final bool isExactAbi = exactAbiPattern != null &&
           !(abi == 'x86' && name.contains('x86_64')) &&
           exactAbiPattern.hasMatch(name);
       if (isExactAbi) {
         return asset;
       }
-      if (name.contains('universal') || !knownAbiPattern.hasMatch(name)) {
+      if (universalApkPattern.hasMatch(name)) {
         universalApk ??= asset;
       }
     }
-    return universalApk ?? anyApk;
+    return universalApk;
   }
 
   static String _extractDigestSha256(String digest) {
@@ -735,25 +818,42 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
+      final int existing =
+          await partFile.exists() ? await partFile.length() : 0;
 
       final http.Request req = http.Request('GET', downloadUri)
         ..headers.addAll(<String, String>{
           'Accept': 'application/octet-stream',
           'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+          if (existing > 0) 'Range': 'bytes=$existing-',
         });
       final http.StreamedResponse streamed =
           await _client.send(req).timeout(const Duration(seconds: 30));
+      if (existing > 0 &&
+          (streamed.statusCode == 200 || streamed.statusCode == 416)) {
+        await streamed.stream.drain<void>();
+        await partFile.delete();
+        return await download(
+          info,
+          onProgress: onProgress,
+          isCancelled: isCancelled,
+          targetDir: targetDir,
+        );
+      }
       if (streamed.statusCode >= 300) {
         return null;
       }
-      final int total = (streamed.contentLength ?? 0) > 0
-          ? streamed.contentLength!
-          : info.sizeBytes;
-      int received = 0;
-      final IOSink activeSink = partFile.openWrite();
+      final bool resuming = existing > 0 && streamed.statusCode == 206;
+      final int total = resuming
+          ? (_rangeTotal(streamed.headers['content-range']) ??
+              existing + (streamed.contentLength ?? 0))
+          : ((streamed.contentLength ?? 0) > 0
+              ? streamed.contentLength!
+              : info.sizeBytes);
+      int received = resuming ? existing : 0;
+      final IOSink activeSink = partFile.openWrite(
+        mode: resuming ? FileMode.append : FileMode.write,
+      );
       sink = activeSink;
       await for (final List<int> chunk
           in streamed.stream.timeout(const Duration(seconds: 45))) {
@@ -774,9 +874,6 @@ class UpdateService {
       sink = null;
 
       if (received <= 0 || (total > 0 && received < total)) {
-        if (await partFile.exists()) {
-          await partFile.delete();
-        }
         return null;
       }
 
@@ -791,24 +888,22 @@ class UpdateService {
       await partFile.rename(target.path);
       await _pruneOldInstallers(dir, keepName: name);
       return target;
-    } on Exception {
+    } on Object {
       try {
         await sink?.close();
-      } on Exception {
-        // نادیده گرفته می شود.
-      }
-      try {
-        if (partFile != null && await partFile.exists()) {
-          await partFile.delete();
-        }
-      } on Exception {
-        // نادیده گرفته می شود.
+      } on Object {
       }
       return null;
     }
   }
 
-  /// درخواست نصب فایل APK از طریق سیستم عامل اندروید پس از تایید مجدد SHA-256.
+  static int? _rangeTotal(String? header) {
+    if (header == null) return null;
+    final int slash = header.lastIndexOf('/');
+    if (slash < 0) return null;
+    return int.tryParse(header.substring(slash + 1).trim());
+  }
+
   Future<({bool ok, String reason})> installDetailed(
     File file,
     NativeBridge native, {
@@ -860,12 +955,10 @@ class UpdateService {
           try {
             await entity.delete();
           } on FileSystemException {
-            // نادیده گرفته می شود.
           }
         }
       }
     } on FileSystemException {
-      // نادیده گرفته می شود.
     }
   }
 
@@ -888,62 +981,137 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
-/// مناسبت های تقویم شمسی و میلادی به همراه مناسبت های قمری.
+enum OccasionEffect {
+  snow,
+  rain,
+  fish,
+  petals,
+  leaves,
+  sparks,
+  trees,
+  crescent,
+  pomegranate;
+
+  static OccasionEffect fromName(String value) {
+    for (final OccasionEffect effect in values) {
+      if (effect.name == value) return effect;
+    }
+    return OccasionEffect.rain;
+  }
+}
+
 class Occasion {
   const Occasion({
     required this.id,
     required this.title,
     required this.subtitle,
+    required this.notice,
     required this.icon,
     required this.tint,
-    required this.startMonth,
-    required this.startDay,
-    required this.endMonth,
-    required this.endDay,
+    required this.rule,
+    required this.month,
+    required this.day,
+    this.year = 0,
+    this.effect = OccasionEffect.rain,
+    this.days = 1,
     this.secondaryTint,
     this.accentTint,
-    this.gregorian = false,
-    this.hijri = false,
   });
 
   final String id;
   final String title;
   final String subtitle;
+  final String notice;
   final String icon;
   final int tint;
   final int? secondaryTint;
   final int? accentTint;
-  final int startMonth;
-  final int startDay;
-  final int endMonth;
-  final int endDay;
-  final bool gregorian;
-  final bool hijri;
+  final String rule;
+  final int month;
+  final int day;
+  final int year;
+  final OccasionEffect effect;
+  final int days;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
-    final List<int> start = _split(JsonX.text(json['start']));
-    final List<int> end = _split(JsonX.text(json['end']));
+    final String title = JsonX.text(json['title']);
     return Occasion(
       id: JsonX.text(json['id']),
-      title: JsonX.text(json['title']),
+      title: title,
       subtitle: JsonX.text(json['subtitle']),
+      notice: JsonX.text(json['notice'], title),
       icon: JsonX.text(json['icon'], 'auto_awesome'),
       tint: _color(JsonX.text(json['tint'])),
       secondaryTint: _optionalColor(json['secondary_tint']),
       accentTint: _optionalColor(json['accent_tint']),
-      startMonth: start[0],
-      startDay: start[1],
-      endMonth: end[0],
-      endDay: end[1],
-      gregorian: JsonX.text(json['calendar']).toLowerCase() == 'gregorian',
-      hijri: JsonX.boolean(json['hijri']),
+      rule: JsonX.text(json['rule'], 'jalali'),
+      month: JsonX.integer(json['month'], 1),
+      day: JsonX.integer(json['day'], 1),
+      year: JsonX.integer(json['year'], 0),
+      days: JsonX.integer(json['days'], 1).clamp(1, 366).toInt(),
+      effect: OccasionEffect.fromName(JsonX.text(json['effect'], 'rain')),
     );
   }
 
-  static List<int> _split(String value) {
-    final List<String> parts = value.split('-');
-    if (parts.length != 2) return <int>[1, 1];
-    return <int>[int.tryParse(parts[0]) ?? 1, int.tryParse(parts[1]) ?? 1];
+  bool isActiveOn(DateTime now) {
+    for (int back = 0; back < days; back++) {
+      if (occursOn(DateTime(now.year, now.month, now.day - back))) return true;
+    }
+    return false;
+  }
+
+  bool occursOn(DateTime now) {
+    final DateTime date = DateTime(now.year, now.month, now.day);
+    if (rule == 'exact') {
+      return date.year == year && date.month == month && date.day == day;
+    }
+    if (rule == 'gregorian') {
+      return date.month == month && date.day == day;
+    }
+    if (rule == 'chaharshanbe_suri') {
+      return _isChaharshanbeSuriEve(date);
+    }
+    if (rule == 'hijri') {
+      final (int hijriMonth, int hijriDay) = _tabularHijri(date);
+      return hijriMonth == month && hijriDay == day;
+    }
+    final JalaliDate jalali = Fa.jalali(date);
+    return jalali.month == month && jalali.day == day;
+  }
+
+  static (int, int) _tabularHijri(DateTime date) {
+    final int dayNumber = DateTime.utc(date.year, date.month, date.day)
+            .millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay +
+        2440587;
+    int year = (30 * (dayNumber - 1948438)) ~/ 10631 + 1;
+    while (_hijriDayNumber(year, 1, 1) > dayNumber) {
+      year--;
+    }
+    while (_hijriDayNumber(year + 1, 1, 1) <= dayNumber) {
+      year++;
+    }
+    int month = 1;
+    for (int m = 1; m <= 12; m++) {
+      if (_hijriDayNumber(year, m, 1) <= dayNumber) month = m;
+    }
+    return (month, dayNumber - _hijriDayNumber(year, month, 1) + 1);
+  }
+
+  static int _hijriDayNumber(int year, int month, int day) =>
+      day +
+      (59 * (month - 1) + 1) ~/ 2 +
+      (year - 1) * 354 +
+      (3 + 11 * year) ~/ 30 +
+      1948438;
+
+  static bool _isChaharshanbeSuriEve(DateTime date) {
+    if (date.weekday != DateTime.tuesday) return false;
+    final DateTime wednesday = DateTime(date.year, date.month, date.day + 1);
+    final DateTime nextWednesday =
+        DateTime(date.year, date.month, date.day + 8);
+    return Fa.jalali(wednesday).month == 12 &&
+        Fa.jalali(nextWednesday).month == 1;
   }
 
   static int _color(String value) {
@@ -962,18 +1130,96 @@ class Occasion {
   }
 }
 
+class ForceUpdateControl {
+  ForceUpdateControl._();
+
+  static final ForceUpdateControl instance = ForceUpdateControl._();
+  static const String _storageKey = 'app.force_update.v1';
+
+  bool _enabled = false;
+  String _minVersion = '';
+
+  bool get enabled => _enabled;
+  String get minVersion => _minVersion;
+
+  bool get requiresUpdate =>
+      _enabled &&
+      _minVersion.isNotEmpty &&
+      UpdateInfo.compareVersions(AppConfig.version, _minVersion) < 0;
+
+  Future<void> load() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_storageKey);
+      if (raw == null || raw.isEmpty) return;
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      _enabled = decoded['enabled'] == true;
+      _minVersion = JsonX.text(decoded['min_version']).trim();
+    } catch (_) {
+    }
+  }
+
+  void apply(Map<String, dynamic> json) {
+    if (json.isEmpty) return;
+    final bool enabled = json['enabled'] == true;
+    final String minVersion = JsonX.text(json['min_version']).trim();
+    if (enabled == _enabled && minVersion == _minVersion) return;
+    _enabled = enabled;
+    _minVersion = minVersion;
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _storageKey,
+        jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
+      );
+    } catch (_) {
+    }
+  }
+}
+
+class OccasionControl {
+  const OccasionControl({required this.enabled, required this.key});
+
+  final bool enabled;
+  final String key;
+
+  static OccasionControl? fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('enabled')) return null;
+    final String key = (json['key'] ?? '').toString().trim();
+    return OccasionControl(
+      enabled: json['enabled'] == true,
+      key: key.isEmpty ? 'auto' : key,
+    );
+  }
+}
+
 class OccasionService {
   OccasionService._();
 
   static final OccasionService instance = OccasionService._();
+  static const String _shownKey = 'app.occasion.notices.v1';
+  static const int _keepShown = 60;
   List<Occasion> _items = <Occasion>[];
+  OccasionControl? _control;
 
   List<Occasion> get items => _items;
+
+  final ValueNotifier<Occasion?> today = ValueNotifier<Occasion?>(null);
+
+  void publishToday(Occasion? occasion) {
+    if (today.value?.id != occasion?.id) today.value = occasion;
+  }
 
   Future<void> load() async {
     if (_items.isNotEmpty) return;
     try {
-      final String raw = await rootBundle.loadString('assets/data/occasions.json');
+      final String raw =
+          await rootBundle.loadString('assets/data/occasions.json');
       final Map<String, dynamic> json = JsonX.asMap(jsonDecode(raw));
       _items = JsonX.asList(json['items'])
           .map((Object? item) => Occasion.fromJson(JsonX.asMap(item)))
@@ -983,73 +1229,65 @@ class OccasionService {
     }
   }
 
+  void applyRemoteControl(Map<String, dynamic> json) {
+    _control = OccasionControl.fromJson(json);
+    publishToday(activeAt(DateTime.now()));
+  }
+
   Occasion? get active => activeAt(DateTime.now());
 
   Occasion? activeAt(DateTime now) {
-    if (_items.isEmpty) return null;
-    final List<int> jalaliToday = <int>[
-      Fa.jalali(now).month,
-      Fa.jalali(now).day,
-    ];
-    final List<int> gregorianToday = <int>[now.month, now.day];
-    final int hijriMonth = _hijriMonth(now);
+    final OccasionControl? control = _control;
+    if (control != null) {
+      if (!control.enabled) return null;
+      if (control.key != 'auto') {
+        for (final Occasion occasion in _items) {
+          if (occasion.id == control.key) return occasion;
+        }
+        return null;
+      }
+    }
     for (final Occasion occasion in _items) {
-      if (occasion.hijri) {
-        if (hijriMonth == 9) return occasion;
-        continue;
-      }
-      final List<int> today = occasion.gregorian ? gregorianToday : jalaliToday;
-      if (_within(today, occasion.startMonth, occasion.startDay,
-          occasion.endMonth, occasion.endDay)) {
-        return occasion;
-      }
+      if (occasion.isActiveOn(now)) return occasion;
     }
     return null;
   }
 
-  bool _within(List<int> today, int sm, int sd, int em, int ed) {
-    final int value = today[0] * 100 + today[1];
-    final int start = sm * 100 + sd;
-    final int end = em * 100 + ed;
-    if (start <= end) {
-      return value >= start && value <= end;
-    }
-    return value >= start || value <= end;
+  String connectedTitleBar(String plain) {
+    final Occasion? occasion = activeAt(DateTime.now());
+    return occasion == null ? plain : 'متصل (${occasion.title})';
   }
 
-  static int _hijriMonth(DateTime time) {
-    int l = _julianDay(time) - 1948440 + 10632;
-    final int n = (l - 1) ~/ 10631;
-    l = l - 10631 * n + 354;
-    final int j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) +
-        (l ~/ 5670) * ((43 * l) ~/ 15238);
-    l = l -
-        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
-        (j ~/ 16) * ((15238 * j) ~/ 43) +
-        29;
-    final int month = (24 * l) ~/ 709;
-    return month.clamp(1, 12);
+  static String noticeKey(Occasion occasion, DateTime now) {
+    return '${occasion.id}@${now.year}-${now.month}-${now.day}';
   }
 
-  static int _julianDay(DateTime time) {
-    int year = time.year;
-    int month = time.month;
-    final int day = time.day;
-    if (month < 3) {
-      year -= 1;
-      month += 12;
-    }
-    final int a = year ~/ 100;
-    final int b = 2 - a + a ~/ 4;
-    return (365.25 * (year + 4716)).floor() +
-        (30.6001 * (month + 1)).floor() +
-        day +
-        b -
-        1524;
+  Occasion? dueNotice(DateTime now, Set<String> shown) {
+    final Occasion? today = activeAt(now);
+    if (today == null || shown.contains(noticeKey(today, now))) return null;
+    final OccasionControl? control = _control;
+    final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
+    if (!today.occursOn(now) && !pickedByServer) return null;
+    return today;
+  }
+
+  Future<Occasion?> pendingNotice(DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    return dueNotice(now, shown.toSet());
+  }
+
+  Future<void> markNoticeShown(Occasion occasion, DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    final List<String> next = <String>[...shown, noticeKey(occasion, now)];
+    await prefs.setStringList(
+      _shownKey,
+      next.length > _keepShown ? next.sublist(next.length - _keepShown) : next,
+    );
   }
 }
 
-/// گزارش های برنامه برای صفحه «گزارش ها».
 class AppLogger extends ChangeNotifier {
   AppLogger._();
 

@@ -8,24 +8,18 @@ import 'package:flutter/foundation.dart';
 import '../platform/native.dart';
 import 'runtime_config.dart';
 
-/// اعتبارسنجی و آماده سازی پیکربندی برای موتور اندروید (`hiddify-core.aar`).
-///
-/// در اندروید خود هسته داخل سرویس بومی اجرا می شود (`Mobile.setup` + `StartService`)
-/// و نیازی به اجرای زیرفرایند جداگانه نیست؛ این کلاس پیش از ارسال پیکربندی به
-/// سرویس بومی، لینک ها را از طریق gRPC `Parse` به JSON ساختاریافته تبدیل می کند
-/// و پیکربندی نهایی `runtime-android.json` را برای بوت تک مرحله ای (`enableRawConfig`)
-/// کش می کند.
 class CoreRuntime {
   const CoreRuntime._();
 
-  static const String cacheSchemaVersion = 'umbrella-android-runtime-v10';
+  static const String cacheSchemaVersion = 'umbrella-android-runtime-v12-tun-only';
 
   static String runtimeCacheKey({
     required List<String> preparedLinks,
     required Map<String, dynamic> fullSettings,
     required int stickyMinutes,
-    required String serviceMode,
     required bool hasBlockPage,
+    bool hasHttpsFilter = false,
+    bool httpsFilterBroadMode = false,
     Map<String, String>? localRuleSetPaths,
   }) {
     final Map<String, dynamic> strippedSettings =
@@ -40,9 +34,11 @@ class CoreRuntime {
       ..sort();
     final String payload = jsonEncode(<String, dynamic>{
       'v': cacheSchemaVersion,
-      'mode': serviceMode,
+      'mode': 'vpn',
       'sticky': stickyMinutes,
       'blockPage': hasBlockPage,
+      'httpsFilter': hasHttpsFilter,
+      'httpsBroad': httpsFilterBroadMode,
       'links': preparedLinks,
       'settings': _canonicalize(strippedSettings),
       'local': localKeys,
@@ -68,8 +64,12 @@ class CoreRuntime {
     required String runDir,
     required String runtimeKey,
     int? blockPagePort,
+    int? httpsFilterPort,
+    int? httpsFilterEgressPort,
+    String? httpsFilterSecret,
     String coreLogPath = '',
     bool hasBlockPage = false,
+    bool hasHttpsFilter = false,
   }) async {
     final String sep = Platform.pathSeparator;
     final File runtimeFile = File('$runDir${sep}runtime-android.json');
@@ -98,8 +98,6 @@ class CoreRuntime {
         return null;
       }
 
-      // Ensure every local `.srs` rule_set referenced in the cached config
-      // still exists on disk before launching with `enableRawConfig: true`.
       final Object? route = decoded['route'];
       if (route is Map && route['rule_set'] is List) {
         for (final dynamic item in route['rule_set'] as List<dynamic>) {
@@ -128,6 +126,50 @@ class CoreRuntime {
           }
         }
         if (!foundBlockOutbound) {
+          return null;
+        }
+      }
+
+      if (hasHttpsFilter) {
+        bool foundHttpsOutbound = false;
+        for (final dynamic item in outbounds) {
+          if (item is Map &&
+              item['tag'] == RuntimeConfig.httpsFilterOutboundTag) {
+            foundHttpsOutbound = true;
+            if (httpsFilterPort != null &&
+                httpsFilterPort > 0 &&
+                item['server_port'] != httpsFilterPort) {
+              item['server_port'] = httpsFilterPort;
+              mutated = true;
+            }
+            break;
+          }
+        }
+        bool foundEgressInbound = false;
+        for (final dynamic item in inbounds) {
+          if (item is Map &&
+              item['tag'] == RuntimeConfig.httpsFilterEgressInboundTag) {
+            foundEgressInbound = true;
+            if (httpsFilterEgressPort != null &&
+                httpsFilterEgressPort > 0 &&
+                item['listen_port'] != httpsFilterEgressPort) {
+              item['listen_port'] = httpsFilterEgressPort;
+              mutated = true;
+            }
+            if (httpsFilterSecret != null && httpsFilterSecret.isNotEmpty) {
+              final List<Map<String, String>> nextUsers = <Map<String, String>>[
+                <String, String>{
+                  'username': 'umbrella',
+                  'password': httpsFilterSecret,
+                },
+              ];
+              item['users'] = nextUsers;
+              mutated = true;
+            }
+            break;
+          }
+        }
+        if (!foundHttpsOutbound || !foundEgressInbound) {
           return null;
         }
       }

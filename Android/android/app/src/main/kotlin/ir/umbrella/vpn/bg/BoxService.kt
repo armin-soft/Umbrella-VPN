@@ -242,6 +242,11 @@ class BoxService(
                 status.value = Status.Started
             }
             notification.startPolling()
+            runCatching {
+                val appCtx = service.applicationContext
+                UmbrellaBackgroundMonitor.initialize(appCtx)
+                UmbrellaBackgroundMonitor.triggerDebouncedQuickScan(appCtx, delayMs = 3_000L)
+            }
             null
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -272,8 +277,6 @@ class BoxService(
 
     @OptIn(DelicateCoroutinesApi::class)
     private fun coreStopped(message: String?) {
-        // An in-flight startService() handles its own failure and teardown via StartService().
-        // Only tear down asynchronously when the core drops after startup has already succeeded.
         if (status.value != Status.Started) return
         Log.w(TAG, "Core stopped unexpectedly: $message")
         status.value = Status.Stopping
@@ -290,7 +293,6 @@ class BoxService(
         notification.close()
         val runningStart = startJob
         GlobalScope.launch(Dispatchers.IO) {
-            // Interrupt an in-progress StartService() call inside Go before joining startJob.
             runCatching { Mobile.stop() }
             runningStart?.cancelAndJoin()
             teardown(failure)

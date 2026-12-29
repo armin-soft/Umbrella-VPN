@@ -4,8 +4,6 @@ import 'dart:io';
 import '../core/utils.dart';
 import '../models/models.dart';
 
-/// Converts a direct panel profile to the pinned core's sing-box input.
-/// This is a single-profile config: it must never be mixed with share links.
 class DirectProfile {
   const DirectProfile._();
 
@@ -14,9 +12,6 @@ class DirectProfile {
       node.protocol == NodeProtocol.amnezia ||
       (node.protocol == NodeProtocol.mieru && node.raw.trim().startsWith('{'));
 
-  /// Apply the profile's first IP DNS server through the VPN. The core may
-  /// use its normal tunneled fallback resolvers if that server is unavailable.
-  /// AWG logs its IPC keys at debug level, so never enable debug or trace for it.
   static Map<String, dynamic> sessionSettings(
       VpnNode? node, Map<String, dynamic> settings) {
     final Map<String, dynamic> result = Map<String, dynamic>.of(settings);

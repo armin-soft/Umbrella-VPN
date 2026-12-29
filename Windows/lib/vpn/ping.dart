@@ -4,21 +4,14 @@ import 'dart:math' as math;
 import '../models/models.dart';
 import '../platform/native.dart';
 
-/// اندازه گیری پینگ هر گره با آی سی ام پی و اتصال تی سی پی.
-///
-/// بهترین مقدار از هر دو روش گرفته می شود و پراکندگی (جیتر) هم سنجیده می شود
-/// تا «پایدارترین» سرور از «سریع ترین» جدا شود.
 class PingService {
   PingService(this._native);
 
   final NativeBridge _native;
   final Map<String, List<int>> _history = <String, List<int>>{};
 
-  /// کمتر از این مقدار برای یک سرور واقعی ممکن نیست؛ عددهای ۰ و ۱ معمولا
-  /// نتیجه واسطه گر شبکه یا خطای سنجش هستند و نباید نمایش داده شوند.
   static const int minRealMs = 4;
 
-  /// آیا این عدد پینگ برای یک سرور واقعی معقول است؟
   static bool plausible(int ms) => ms >= minRealMs;
 
   Future<VpnNode> measure(VpnNode node, {int attempts = 2}) async {
@@ -27,8 +20,6 @@ class PingService {
     int tcpBest = -1;
 
     for (int attempt = 0; attempt < attempts; attempt++) {
-      // اول اتصال TCP به پورت خود سرور؛ سریع تر است و همان مسیری را می سنجد
-      // که تونل استفاده می کند. فقط اگر بسته شد، پینگ ICMP هم امتحان می شود.
       final int tcp = await _native.tcpPing(node.host, node.port, timeoutMs: 1200);
       final int icmp = tcp >= 0 ? -1 : await _native.ping(node.host, timeoutMs: 1200);
       if (icmp >= 0) {
@@ -58,10 +49,6 @@ class PingService {
     return _derive(node, samples.reduce(math.min));
   }
 
-  /// ثبت تاخیر اندازه گیری شده با هسته (تاخیر واقعی تونل).
-  ///
-  /// عدد تونل دقیق تر از تی سی پی و آی سی ام پی است؛ پس همان مبنای نمایش
-  /// قرار می گیرد و جیتر از تاریخچه حساب می شود.
   VpnNode withTunnelDelay(VpnNode node, int delayMs) {
     if (delayMs <= 0) {
       return node;
@@ -86,7 +73,6 @@ class PingService {
             history.length;
     final int jitter = math.sqrt(variance).round();
 
-    // پایداری: کمترین پینگ و کمترین پراکندگی بهترین است.
     final double stability = (1 -
             ((jitter / math.max(bestPing, 40)).clamp(0.0, 0.65)) -
             ((bestPing / 900).clamp(0.0, 0.3)))
@@ -115,7 +101,6 @@ class PingService {
     return -1;
   }
 
-  /// سنجش همه گره ها با محدودیت همزمانی تا شبکه اشباع نشود.
   Future<List<VpnNode>> measureAll(
     List<VpnNode> nodes, {
     int concurrency = 8,

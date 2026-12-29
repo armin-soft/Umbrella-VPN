@@ -41,9 +41,6 @@ extension _AccountSectionX on _AccountSection {
       };
 }
 
-/// صفحه اختصاصی «حساب من»: پایش زنده حجم مصرفی، تقویم دقیق شمسی اشتراک،
-/// مشخصات مالک حساب از وب سرویس نسخه ۲ پنل و همگام سازی تلگرام (کاملاً مجزا
-/// از مشخصات سخت افزاری رایانه).
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
 
@@ -172,7 +169,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         unawaited(subs.syncPersonal());
       }
     } catch (_) {
-      // به روز رسانی پس زمینه کاملاً خودکار و بی صداست.
     } finally {
       _syncInFlight = false;
     }
@@ -195,11 +191,13 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           context: context,
           builder: (BuildContext dialogContext) => AlertDialog(
             title: const Text('خرید یا تمدید اشتراک'),
-            content: Text(
+            content: SingleChildScrollView(
+              child: Text(
               'پلن ${Fa.num(plan.name)} به مدت ${Fa.num(plan.days)} روز با قیمت '
               '${Fa.num(plan.price)} تومان انتخاب شده است.'
               '${auth.botLinked == true ? ' موجودی کیف پول مشترک شما ${Fa.num(auth.walletBalance)} تومان است.' : ''} '
               'ادامه می دهید؟',
+              ),
             ),
             actions: <Widget>[
               TextButton(
@@ -367,7 +365,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('لغو سفارش پرداخت؟'),
-        content: const Text('لینک درگاه ممکن است همچنان قابل پرداخت باشد. اگر پرداخت دیرتر تأیید شود، مبلغ بدون کارمزد به کیف پول شما اضافه می شود و اشتراک لغوشده فعال نمی شود. اگر وجه کسر شده، دوباره پرداخت نکنید.'),
+        content: const SingleChildScrollView(
+          child: Text('لینک درگاه ممکن است همچنان قابل پرداخت باشد. اگر پرداخت دیرتر تأیید شود، مبلغ بدون کارمزد به کیف پول شما اضافه می شود و اشتراک لغوشده فعال نمی شود. اگر وجه کسر شده، دوباره پرداخت نکنید.'),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: withUiClick(
@@ -570,7 +570,8 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 side: BorderSide(color: colors.border),
               ),
               title: const Text('جزئیات پرداخت'),
-              content: Column(
+              content: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -591,6 +592,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                         ),
                   ),
                 ],
+                ),
               ),
               actions: <Widget>[
                 TextButton(
@@ -671,7 +673,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
     }
   }
 
-  /// باز کردن ربات رسمی حساب آمبرلا.
   Future<void> _openTelegramBot(ToastController toasts) async {
     final Uri uri = Uri.parse('https://t.me/UmbrellaVPN_BOT');
     try {
@@ -774,12 +775,12 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                 ? 'منقضی شده'
                 : (daysLeft > 0
                     ? '${Fa.grouped(daysLeft)} روز'
-                    : '${Fa.num(remDuration.inHours)} ساعت')),
+                    : Fa.spanFa(remDuration, includeMinutes: true))),
         caption: expiry == null
             ? 'بدون محدودیت زمانی'
             : (expired
-                ? 'پایان در ${Fa.tehranDate(expiry)}'
-                : 'تا ${Fa.longDate(Fa.toTehran(expiry))}'),
+                ? 'پایان در ${Fa.tehranCompactDateTime(expiry, seconds: false)}'
+                : 'تا ${Fa.longDate(Fa.toTehran(expiry))} • ساعت ${Fa.tehranClock(expiry, seconds: false)}'),
       ),
       _AccountMetricTile(
         icon: Icons.trending_up_rounded,
@@ -809,9 +810,17 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
     return DefaultTabController(
       length: _AccountSection.values.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          final bool compactHeight = constraints.maxHeight < 500 * scale;
+          final Widget heading = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
           Padding(
             padding: AppMetrics.pagePadding,
             child: const PageHeader(
@@ -907,6 +916,15 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               },
             ),
           ),
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (compactHeight)
+                Flexible(child: SingleChildScrollView(child: heading))
+              else
+                heading,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(
@@ -938,12 +956,18 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     renewalNotice: renewalNotice,
                     renewalTone: renewalTone,
                   ),
-                  _buildProfileTab(account: account, name: name, toasts: toasts),
+                  _buildProfileTab(
+                    account: account,
+                    name: name,
+                    toasts: toasts,
+                  ),
                 ],
               ),
             ),
           ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1244,31 +1268,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                           ),
                         ),
                 ),
-                const Divider(height: AppMetrics.space2),
-                InfoRow(
-                  icon: Icons.category_rounded,
-                  label: 'نوع بسته فعال',
-                  value: account.packageDurationLabel,
-                ),
-                const Divider(height: AppMetrics.space2),
-                InfoRow(
-                  icon: Icons.fingerprint_rounded,
-                  label: 'شناسه یکتای حساب',
-                  value: account.uuid.trim().isEmpty
-                      ? 'نامشخص'
-                      : account.uuid.trim(),
-                  ltr: account.uuid.trim().isNotEmpty,
-                  technicalValue: account.uuid.trim().isNotEmpty,
-                  trailing: account.uuid.isEmpty
-                      ? null
-                      : IconAction(
-                          icon: Icons.copy_rounded,
-                          tooltip: 'کپی شناسه حساب',
-                          size: AppMetrics.iconBoxSm,
-                          onTap: () =>
-                              _copy(toasts, 'شناسه حساب', account.uuid),
-                        ),
-                ),
                 if (account.telegramId.isNotEmpty) ...<Widget>[
                   const Divider(height: AppMetrics.space2),
                   InfoRow(
@@ -1289,46 +1288,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                if (account.wgIpv4.isNotEmpty) ...<Widget>[
-                  const Divider(height: AppMetrics.space2),
-                  InfoRow(
-                    icon: Icons.hub_rounded,
-                    label: 'نشانی اختصاصی تونل استاندارد',
-                    value: account.wgIpv4,
-                    ltr: true,
-                    technicalValue: true,
-                    trailing: IconAction(
-                      icon: Icons.copy_rounded,
-                      tooltip: 'کپی نشانی تونل استاندارد',
-                      size: AppMetrics.iconBoxSm,
-                      onTap: () => _copy(
-                        toasts,
-                        'نشانی تونل استاندارد',
-                        account.wgIpv4,
-                      ),
-                    ),
-                  ),
-                ],
-                if (account.awgIpv4.isNotEmpty) ...<Widget>[
-                  const Divider(height: AppMetrics.space2),
-                  InfoRow(
-                    icon: Icons.auto_fix_high_rounded,
-                    label: 'نشانی اختصاصی تونل پیشرفته',
-                    value: account.awgIpv4,
-                    ltr: true,
-                    technicalValue: true,
-                    trailing: IconAction(
-                      icon: Icons.copy_rounded,
-                      tooltip: 'کپی نشانی تونل پیشرفته',
-                      size: AppMetrics.iconBoxSm,
-                      onTap: () => _copy(
-                        toasts,
-                        'نشانی تونل پیشرفته',
-                        account.awgIpv4,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1340,8 +1299,6 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
 
 }
 
-
-/// کارت شاخص کلیدی ویژه حساب کاربری.
 class _AccountMetricTile extends StatelessWidget {
   const _AccountMetricTile({
     required this.icon,
@@ -1408,7 +1365,6 @@ class _AccountMetricTile extends StatelessWidget {
   }
 }
 
-/// کارت مصرف ترافیک: حلقه درصد، حجم مصرفی و باقی مانده، الگوی بازنشانی و آخرین بازنشانی.
 class _UsageCard extends StatelessWidget {
   const _UsageCard({
     required this.account,
@@ -1516,21 +1472,6 @@ class _UsageCard extends StatelessWidget {
           ),
           const Divider(height: AppMetrics.space5),
           InfoRow(
-            icon: Icons.autorenew_rounded,
-            label: 'الگوی بازنشانی حجم',
-            value: account.modeLabelFa,
-          ),
-          const Divider(height: AppMetrics.space2),
-          InfoRow(
-            icon: Icons.history_rounded,
-            label: 'آخرین بازنشانی ترافیک',
-            value: account.lastResetTime == null
-                ? 'بازنشانی نشده'
-                : Fa.tehranFullDateTime(account.lastResetTime, seconds: false),
-            tooltip: true,
-          ),
-          const Divider(height: AppMetrics.space2),
-          InfoRow(
             icon: Icons.verified_user_rounded,
             label: 'وضعیت مجوز حساب',
             value: account.statusLabelFa,
@@ -1542,7 +1483,6 @@ class _UsageCard extends StatelessWidget {
   }
 }
 
-/// کارت تقویم دقیق هجری شمسی و زمان سنج زنده اعتبار سرویس.
 class _DaysCard extends StatelessWidget {
   const _DaysCard({
     required this.account,
@@ -1615,7 +1555,7 @@ class _DaysCard extends StatelessWidget {
                     Text(
                       start == null
                           ? 'تاریخ شروع پس از نخستین اتصال ثبت می شود'
-                          : 'سپری شده از شروع: ${Fa.spanFa(elapsed, includeMinutes: false)}',
+                          : 'سپری شده از شروع: ${elapsed.inDays > 0 ? Fa.spanFa(elapsed, includeMinutes: false) : Fa.spanFa(elapsed, includeMinutes: true)}',
                       style: Theme.of(context)
                           .textTheme
                           .labelMedium
@@ -1652,7 +1592,7 @@ class _DaysCard extends StatelessWidget {
             label: 'تاریخ شروع بسته',
             value: start == null
                 ? 'ثبت نشده'
-                : '${Fa.tehranFullDate(start)} (${Fa.tehranDate(start)})',
+                : '${Fa.tehranFullDateTime(start, seconds: false)} (${Fa.tehranDate(start)})',
             tooltip: true,
           ),
           const Divider(height: AppMetrics.space2),
@@ -1661,7 +1601,7 @@ class _DaysCard extends StatelessWidget {
             label: 'تاریخ پایان اعتبار',
             value: expiry == null
                 ? 'نامحدود'
-                : '${Fa.tehranFullDate(expiry)} (${Fa.tehranDate(expiry)})',
+                : '${Fa.tehranFullDateTime(expiry, seconds: false)} (${Fa.tehranDate(expiry)})',
             valueColor: expired ? colors.danger : colors.textPrimary,
             tooltip: true,
           ),
@@ -1675,7 +1615,6 @@ class _DaysCard extends StatelessWidget {
             tooltip: true,
           ),
           const Divider(height: AppMetrics.space2),
-          const _TehranClockRow(),
         ],
       ),
     );
@@ -1713,12 +1652,21 @@ class _PercentRing extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation<Color>(tone),
             ),
           ),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: tone,
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppMetrics.space2,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: tone,
+                    ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1754,7 +1702,14 @@ class _PaymentAmountRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(child: Text(label, style: style)),
-          Text('${_walletMoney(amount)} تومان', style: style),
+          const SizedBox(width: AppMetrics.space2),
+          Flexible(
+            child: Text(
+              '${_walletMoney(amount)} تومان',
+              textAlign: TextAlign.end,
+              style: style,
+            ),
+          ),
         ],
       ),
     );
@@ -1766,7 +1721,6 @@ String _walletMoney(double value) {
   return Fa.decimal(value, fraction: 1);
 }
 
-/// کارت کیف پول با نمایش موجودی، پرداخت های معلق و اقدام های امن.
 class _WalletCard extends StatelessWidget {
   const _WalletCard({
     required this.auth,
@@ -1849,20 +1803,15 @@ class _WalletCard extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          auth.walletLoaded
-                              ? _walletMoney(auth.walletExactBalance)
-                              : '— — —',
-                          key: const ValueKey<String>('account-wallet-balance'),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                              ),
-                        ),
+                      Text(
+                        auth.walletLoaded
+                            ? _walletMoney(auth.walletExactBalance)
+                            : '— — —',
+                        key: const ValueKey<String>('account-wallet-balance'),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                       const SizedBox(height: AppMetrics.space1),
                       Text(
@@ -2035,9 +1984,7 @@ class _ActiveSubscriptionCard extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     final String expiryLabel = expiry == null
         ? 'بدون محدودیت زمانی'
-        : (daysLeft > 0
-            ? '${Fa.grouped(daysLeft)} روز باقی مانده'
-            : Fa.spanFa(account.remainingDuration()));
+        : '${daysLeft > 0 ? '${Fa.grouped(daysLeft)} روز باقی مانده' : Fa.spanFa(account.remainingDuration())} (تا ${Fa.tehranCompactDateTime(expiry, seconds: false)})';
 
     return GlassCard(
       key: const ValueKey<String>('account-active-subscription'),
@@ -2084,7 +2031,6 @@ class _ActiveSubscriptionCard extends StatelessWidget {
   }
 }
 
-/// پلن های پولی از تعرفه ربات می آیند و خرید با همان کیف پول/تسویه مشترک انجام می شود.
 class _PaidPlansCard extends StatelessWidget {
   const _PaidPlansCard({
     required this.plans,
@@ -2294,8 +2240,6 @@ class _PaidPlansCard extends StatelessWidget {
   }
 }
 
-/// کارت فعال سازی اشتراک رایگان (یک بار مصرف) و اشتراک نوروزی (هنگام فعال بودن
-/// منوی نوروزی در ربات تلگرام).
 class _GiftPlansCard extends StatelessWidget {
   const _GiftPlansCard({
     required this.offers,
@@ -2320,7 +2264,7 @@ class _GiftPlansCard extends StatelessWidget {
           title: 'اشتراک رایگان',
           badge: 'هدیه اول',
           spec:
-              '${Fa.num(offers.freeGb)} گیگابایت ترافیک  •  ${Fa.num(offers.freeDays)} روز اعتبار',
+              '${Fa.num(offers.freeGb)} گیگابایت ترافیک •  ${Fa.num(offers.freeDays)} روز اعتبار',
           note:
               'یک بار برای شروع آشنایی با سرویس قابل دریافت است و پس از فعال سازی بسته می شود.',
           buttonLabel: 'دریافت اشتراک رایگان',
@@ -2335,7 +2279,7 @@ class _GiftPlansCard extends StatelessWidget {
           title: 'اشتراک نوروزی',
           badge: 'ویژه نوروز',
           spec:
-              '${Fa.num(offers.nowruzGb)} گیگابایت ترافیک  •  ${Fa.num(offers.nowruzDays)} روز اعتبار',
+              '${Fa.num(offers.nowruzGb)} گیگابایت ترافیک •  ${Fa.num(offers.nowruzDays)} روز اعتبار',
           note:
               'هدیه مناسبتی نوروز همگام با ربات تلگرام؛ با یک کلیک روی همین حساب فعال می شود.',
           buttonLabel: 'دریافت اشتراک نوروزی',
@@ -2491,46 +2435,3 @@ class _GiftOfferTile extends StatelessWidget {
   }
 }
 
-/// تنها ردیف ساعت هر ثانیه بازسازی می شود، نه همه کارت های حساب.
-class _TehranClockRow extends StatefulWidget {
-  const _TehranClockRow();
-
-  @override
-  State<_TehranClockRow> createState() => _TehranClockRowState();
-}
-
-class _TehranClockRowState extends State<_TehranClockRow> {
-  DateTime _now = DateTime.now();
-  Timer? _timer;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _timer?.cancel();
-    _timer = null;
-    if (TickerMode.of(context)) {
-      _now = DateTime.now();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _now = DateTime.now());
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = Fa.toTehran(_now);
-    return InfoRow(
-      icon: Icons.today_rounded,
-      label: 'تقویم و ساعت رسمی ایران',
-      value: '${Fa.fullDate(now)} • ساعت ${Fa.clock(now)}',
-      valueColor: context.colors.primary,
-      tooltip: true,
-    );
-  }
-}

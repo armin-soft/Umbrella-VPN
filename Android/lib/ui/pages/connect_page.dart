@@ -9,22 +9,16 @@ import '../../models/models.dart';
 import '../../platform/services.dart';
 import '../../state/auth_controller.dart';
 import '../../state/security_controller.dart';
-import '../../state/settings_controller.dart';
 import '../../state/subscription_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
-import '../widgets/brand_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/flag_view.dart';
 import '../widgets/live_clock.dart';
 import '../widgets/quick_connection_panel.dart';
 import '../widgets/security_shield_dialog.dart';
 
-/// صفحه اصلی اتصال؛ وضعیت و کنترل اتصال را در اولویت نگه می دارد.
-///
-/// گزینه های جانبی اتصال از دکمه اختصاصی باز می شوند تا صفحه اصلی خلوت بماند؛
-/// حالت سرویس و اشتراک گذاری شبکه از پنجره تنظیمات اتصال در دسترس هستند.
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
 
@@ -33,77 +27,90 @@ class ConnectPage extends StatefulWidget {
 }
 
 class _ConnectPageState extends State<ConnectPage> {
+  bool _updatePopupOpen = false;
+  String _updatePopupVersion = '';
+  String _securityPopupKey = '';
+  bool _securityPopupOpen = false;
   bool _preConnectBusy = false;
   int _preConnectEpoch = 0;
 
-  /// آی پی دستگاه برای نمایش در نوار بالا.
-  ///
-  /// وقتی تونل وصل است، آی پی خروجی نشان داده می شود. وقتی قطع است، آی پی
-  /// واقعی همین دستگاه؛ و اگر خواندن آن از اینترنت هنوز تمام نشده باشد، آی پی
-  /// داخلی کارت شبکه.
-  String _deviceIp(VpnController vpn) {
-    if (vpn.status == VpnStatus.connected && vpn.exitIp.isNotEmpty) {
-      return vpn.exitIp;
-    }
-    if (vpn.realIp.isNotEmpty) {
-      return vpn.realIp;
-    }
-    if (vpn.geo.ip.isNotEmpty) {
-      return vpn.geo.ip;
-    }
-    final String local = vpn.device.localIp;
-    return local.isEmpty ? 'در حال خواندن' : local;
+  static String _connectedFlag(VpnController vpn) {
+    final String fromExit = vpn.geo.flagCode;
+    if (fromExit.isNotEmpty) return fromExit;
+    return vpn.activeNode?.flagCode ?? '';
   }
 
-  /// پرچم مناسب همان آی پی که نشان می دهیم.
-  static String _flagForIp(VpnController vpn, bool connected, String ip) {
-    if (connected) {
-      if (vpn.geo.ip.isNotEmpty &&
-          vpn.geo.ip == ip &&
-          vpn.geo.flagCode.isNotEmpty) {
-        return vpn.geo.flagCode;
-      }
-      final String fromNode = vpn.activeNode?.flagCode ?? '';
-      if (fromNode.isNotEmpty) {
-        return fromNode;
-      }
-      final String fromGeo = vpn.geo.flagCode;
-      if (fromGeo.isNotEmpty && !_isPrivateIp(ip)) {
-        return fromGeo;
-      }
-      return '';
+  void _scheduleSecurityPopup(SecurityScannerController security) {
+    final String key = security.threats.map((SecurityThreat t) => t.name).join('|');
+    if (_securityPopupOpen || key == _securityPopupKey) {
+      return;
     }
-    if (_isPrivateIp(ip) || ip == 'در حال خواندن') {
-      return '';
-    }
-    if (vpn.geo.ip.isNotEmpty && vpn.geo.ip == ip) {
-      return vpn.geo.flagCode;
-    }
-    return '';
+    _securityPopupOpen = true;
+    _securityPopupKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _securityPopupOpen = false;
+        return;
+      }
+      unawaited(
+        SecurityShieldDialog.show(context).whenComplete(() {
+          _securityPopupOpen = false;
+        }),
+      );
+    });
   }
 
-  /// آی پی داخلی است؟ (بدون پرچم، بدون کشور)
-  static bool _isPrivateIp(String ip) {
-    final String value = ip.trim();
-    if (value.isEmpty) {
-      return false;
+  void _scheduleUpdatePopup(UpdateController updates, UpdateInfo info) {
+    if (_updatePopupOpen || _updatePopupVersion == info.version) {
+      return;
     }
-    if (value.startsWith('10.') ||
-        value.startsWith('192.168.') ||
-        value.startsWith('127.') ||
-        value.startsWith('169.254.')) {
-      return true;
-    }
-    if (value.startsWith('172.')) {
-      final List<String> parts = value.split('.');
-      if (parts.length > 1) {
-        final int? second = int.tryParse(parts[1]);
-        if (second != null && second >= 16 && second <= 31) {
-          return true;
-        }
+    _updatePopupOpen = true;
+    _updatePopupVersion = info.version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _updatePopupOpen = false;
+        return;
       }
-    }
-    return value.toLowerCase().startsWith('fe80') || value == '::1';
+      showDialog<void>(
+        context: context,
+        barrierDismissible: !info.mandatory,
+        builder: (BuildContext dialogContext) {
+          return PopScope(
+            canPop: !info.mandatory,
+            child: ListenableBuilder(
+              listenable: updates,
+              builder: (BuildContext innerContext, Widget? child) {
+                if (!updates.showBanner &&
+                    !updates.downloading &&
+                    !updates.installing) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).maybePop();
+                    }
+                  });
+                }
+                return AlertDialog(
+                  contentPadding: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
+                  ),
+                  content: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: SingleChildScrollView(
+                      child: _UpdateBanner(
+                        updates: updates,
+                        info: info,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ).whenComplete(() => _updatePopupOpen = false);
+    });
   }
 
   @override
@@ -134,7 +141,6 @@ class _ConnectPageState extends State<ConnectPage> {
     });
   }
 
-  /// خط دوم اعلان اتصال، بدون نام سرور: فقط پینگ و وضعیت.
   static String _connectedNote(VpnController vpn) {
     final int ping = vpn.activePingMs;
     if (ping > 0) {
@@ -143,7 +149,6 @@ class _ConnectPageState extends State<ConnectPage> {
     return 'اتصال امن برقرار است';
   }
 
-  /// آیکون مناسب همان سلام ساعت روز (صبح، ظهر، عصر، شب).
   static IconData _greetingIcon() {
     switch (Fa.greetingKey()) {
       case 'morning':
@@ -157,7 +162,6 @@ class _ConnectPageState extends State<ConnectPage> {
     }
   }
 
-  /// لغو اتصال در حال ساخت (دکمه «لغو اتصال»).
   Future<void> _cancelConnection(
     VpnController vpn,
     ToastController toasts,
@@ -209,23 +213,6 @@ class _ConnectPageState extends State<ConnectPage> {
         if (!mounted || epoch != _preConnectEpoch) {
           return;
         }
-        if (vpn.nodes.isEmpty &&
-            subs.emergencyEnabled &&
-            subs.emergencyNodes.isEmpty &&
-            !subs.emergencyLoading) {
-          await subs.refreshEmergency();
-          if (!mounted || epoch != _preConnectEpoch) return;
-        }
-        if (vpn.nodes.isEmpty &&
-            !(subs.emergencyEnabled && subs.emergencyNodes.isNotEmpty)) {
-          toasts.error(
-            'اشتراک دریافت نشد',
-            'بسته فعال حساب و اتصال اینترنت را بررسی کنید.',
-          );
-          return;
-        }
-        // Start `vpn.connect()` before clearing `_preConnectBusy` so the UI stays
-        // in `در حال اتصال` continuously without a single disconnected frame.
         pendingConnect = vpn.connect();
       } finally {
         if (mounted && epoch == _preConnectEpoch && _preConnectBusy) {
@@ -238,7 +225,7 @@ class _ConnectPageState extends State<ConnectPage> {
       return;
     }
     if (outcome.ok) {
-      toasts.success('به آمبرلا متصل شد', _connectedNote(vpn));
+      toasts.success('به سرور آمبرلا متصل شد', _connectedNote(vpn));
     } else if (outcome.needsSecurityCleanup) {
       toasts.error('سپر امنیتی اتصال را مسدود کرد', outcome.message);
       unawaited(SecurityShieldDialog.show(context));
@@ -250,8 +237,6 @@ class _ConnectPageState extends State<ConnectPage> {
   void _openConnectionSettings() {
     final UmbrellaColors colors = context.colors;
     final Size viewport = MediaQuery.sizeOf(context);
-    // When a display feature splits the viewport, Flutter's RTL fallback picks
-    // the right pane; anchoring at the center avoids that directional bias.
     showModalBottomSheet<void>(
       context: context,
       anchorPoint: Offset(viewport.width / 2, viewport.height / 2),
@@ -279,12 +264,17 @@ class _ConnectPageState extends State<ConnectPage> {
   Widget build(BuildContext context) {
     final VpnController vpn = context.watch<VpnController>();
     final AuthController auth = context.watch<AuthController>();
-    final SettingsController settings = context.watch<SettingsController>();
     final SubscriptionController subs = context.watch<SubscriptionController>();
     final SecurityScannerController? security =
         context.maybeWatch<SecurityScannerController>();
     final UpdateController? updates = context.maybeWatch<UpdateController>();
     final UpdateInfo? availableUpdate = updates?.available;
+    if (updates != null && availableUpdate != null && updates.showBanner) {
+      _scheduleUpdatePopup(updates, availableUpdate);
+    }
+    if (security != null && security.hasThreats) {
+      _scheduleSecurityPopup(security);
+    }
     final ToastController toasts = context.read<ToastController>();
     final UmbrellaColors colors = context.colors;
     final bool preConnecting =
@@ -295,14 +285,10 @@ class _ConnectPageState extends State<ConnectPage> {
         preConnecting ? 'در حال آماده سازی اتصال...' : vpn.message;
     final Color tone = VpnVisuals.color(context, status);
     final bool connected = status == VpnStatus.connected;
+    final String flagCode = connected ? _connectedFlag(vpn) : '';
     final Account account = auth.account;
 
-    final String shownIp = _deviceIp(vpn);
-    final String flagCode = _flagForIp(vpn, connected, shownIp);
-    final String countryName = CountryNames.fa(flagCode);
     final bool hasAccessBanner = !account.canConnect;
-    final bool hasSecurityBlock = security?.hasThreats ?? false;
-    final bool hasOccasionBanner = OccasionService.instance.active != null;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints outer) {
@@ -386,14 +372,6 @@ class _ConnectPageState extends State<ConnectPage> {
           ],
         );
 
-        final Widget ipBadge = _IpChip(
-          ip: shownIp,
-          flagCode: flagCode,
-          country: connected ? countryName : '',
-          connected: connected,
-          dense: phoneSized || landscapeSplit,
-        );
-
         final Widget header = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -408,7 +386,6 @@ class _ConnectPageState extends State<ConnectPage> {
                 children: <Widget>[
                   if (security != null)
                     const SecurityStatusBadge(dense: true),
-                  ipBadge,
                   if (subs.needsLogin)
                     Pill(
                       label: 'برای اشتراک وارد شو',
@@ -436,28 +413,15 @@ class _ConnectPageState extends State<ConnectPage> {
                     const SizedBox(width: AppMetrics.space2),
                     const SecurityStatusBadge(dense: true),
                   ],
-                  const SizedBox(width: AppMetrics.space2),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: innerWidth * 0.44,
+                  if (security != null && !landscapeSplit) ...<Widget>[
+                    const SizedBox(width: AppMetrics.space2),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: innerWidth * 0.44,
+                      ),
+                      child: SecurityStatusBadge(dense: phoneSized),
                     ),
-                    child: landscapeSplit
-                        ? ipBadge
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              if (security != null) ...<Widget>[
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: SecurityStatusBadge(dense: phoneSized),
-                                ),
-                                const SizedBox(height: AppMetrics.space1),
-                              ],
-                              ipBadge,
-                            ],
-                          ),
-                  ),
+                  ],
                 ],
               ),
               if (subs.needsLogin && innerWidth < 420 && !landscapeSplit)
@@ -474,17 +438,6 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                 ),
             ],
-            if (hasSecurityBlock)
-              Padding(
-                padding: EdgeInsets.only(
-                  top: landscapeSplit ? AppMetrics.space1 : AppMetrics.space2,
-                ),
-                child: _SecurityBlockBanner(
-                  threats: security!.threats,
-                  dense: phoneSized || landscapeSplit,
-                  onOpenShield: () => SecurityShieldDialog.show(context),
-                ),
-              ),
             if (hasAccessBanner)
               Padding(
                 padding: EdgeInsets.only(
@@ -498,25 +451,6 @@ class _ConnectPageState extends State<ConnectPage> {
                           : 'حساب شما مسدود شده است'),
                   message: account.accessReason,
                   dense: phoneSized || landscapeSplit,
-                ),
-              ),
-            if (updates != null && availableUpdate != null)
-              Padding(
-                padding: EdgeInsets.only(
-                  top: landscapeSplit ? AppMetrics.space1 : AppMetrics.space2,
-                ),
-                child: _UpdateBanner(
-                  updates: updates,
-                  info: availableUpdate,
-                  dense: phoneSized || landscapeSplit,
-                ),
-              ),
-            if (hasOccasionBanner && !landscapeSplit)
-              Padding(
-                padding: const EdgeInsets.only(top: AppMetrics.space2),
-                child: OccasionBanner(
-                  occasion: OccasionService.instance.active,
-                  enabled: settings.settings.occasionEffects,
                 ),
               ),
           ],
@@ -542,7 +476,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 alignment: Alignment.center,
                 children: <Widget>[
                   StatusOrb(
-                    image: status.image,
+                    image: vpn.orbImage,
                     color: tone,
                     size: orbSize,
                     active: status.busy,
@@ -593,18 +527,13 @@ class _ConnectPageState extends State<ConnectPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (connected && flagCode.isNotEmpty) ...<Widget>[
-                    FlagView(
-                      code: flagCode,
-                      width: dense
-                          ? AppMetrics.flagWidthSmall
-                          : AppMetrics.flagWidth,
-                    ),
+                    FlagView(code: flagCode),
                     const SizedBox(width: AppMetrics.space2),
                   ],
                   Flexible(
                     child: Text(
                       Fa.num(
-                        connected ? 'به آمبرلا متصل شد' : status.label,
+                        connected ? 'به سرور آمبرلا متصل شد' : status.label,
                       ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -629,6 +558,17 @@ class _ConnectPageState extends State<ConnectPage> {
                           : Theme.of(context).textTheme.bodyMedium)
                       ?.copyWith(color: colors.textSecondary),
                 ),
+              if (!connected && vpn.hostCheckSummary.isNotEmpty) ...<Widget>[
+                SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
+                Text(
+                  Fa.num(vpn.hostCheckSummary),
+                  textAlign: TextAlign.center,
+                  style: (dense
+                          ? Theme.of(context).textTheme.bodySmall
+                          : Theme.of(context).textTheme.bodyMedium)
+                      ?.copyWith(color: colors.textSecondary),
+                ),
+              ],
             ],
           );
         }
@@ -680,8 +620,9 @@ class _ConnectPageState extends State<ConnectPage> {
               SizedBox(height: gapAfterPrimary),
               SizedBox(
                 width: AppMetrics.controlMaxWidth,
-                height: secondaryHeight,
-                child: OutlinedButton.icon(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: secondaryHeight),
+                  child: OutlinedButton.icon(
                   key: const ValueKey<String>(
                     'connection-settings-button',
                   ),
@@ -709,6 +650,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     color: colors.primary,
                   ),
                   label: const Text('تنظیمات اتصال'),
+                  ),
                 ),
               ),
             ],
@@ -733,7 +675,7 @@ class _ConnectPageState extends State<ConnectPage> {
         );
 
         if (landscapeSplit) {
-          return Padding(
+          return heightFloorScroll(context, outer, Padding(
             padding: pagePad,
             child: GlassCard(
               radius: AppMetrics.radiusXl,
@@ -755,10 +697,11 @@ class _ConnectPageState extends State<ConnectPage> {
                           children: <Widget>[
                             Expanded(
                               flex: 4,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Column(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: cH),
+                                  child: Center(
+                                    child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: <Widget>[
                                       buildOrbWidget(sideOrb),
@@ -768,6 +711,7 @@ class _ConnectPageState extends State<ConnectPage> {
                                         child: buildStatusTexts(dense: false),
                                       ),
                                     ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -775,16 +719,18 @@ class _ConnectPageState extends State<ConnectPage> {
                             const SizedBox(width: AppMetrics.space4),
                             Expanded(
                               flex: 5,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: SizedBox(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: cH),
+                                  child: Center(
+                                    child: SizedBox(
                                     width: (cW * 0.54)
                                         .clamp(220.0, AppMetrics.controlMaxWidth),
                                     child: buildControls(
                                       buttonHeight: AppMetrics.controlHeightSmall,
                                       secondaryHeight: AppMetrics.controlHeightSmall,
                                       gapAfterPrimary: AppMetrics.space2,
+                                    ),
                                     ),
                                   ),
                                 ),
@@ -804,10 +750,10 @@ class _ConnectPageState extends State<ConnectPage> {
                 ],
               ),
             ),
-          );
+          ), baseHeight: 640, onlyWhenScaled: true);
         }
 
-        return Padding(
+        return heightFloorScroll(context, outer, Padding(
           padding: pagePad,
           child: GlassCard(
             radius: compactCard ? AppMetrics.radiusXl : AppMetrics.radiusHuge,
@@ -856,11 +802,11 @@ class _ConnectPageState extends State<ConnectPage> {
                           .clamp(126.0, maxOrb)
                           .clamp(126.0, (cW - 12).clamp(126.0, 330.0));
 
-                      return Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.center,
-                          child: SizedBox(
+                      return SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: cH),
+                          child: Center(
+                            child: SizedBox(
                             width: cW,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -875,6 +821,7 @@ class _ConnectPageState extends State<ConnectPage> {
                                   gapAfterPrimary: gapPrimary,
                                 ),
                               ],
+                            ),
                             ),
                           ),
                         ),
@@ -894,13 +841,12 @@ class _ConnectPageState extends State<ConnectPage> {
               ],
             ),
           ),
-        );
+        ), baseHeight: 640, onlyWhenScaled: true);
       },
     );
   }
 }
 
-/// برگه تنظیمات اتصال: ورود از پایین، گوشه های نرم و کنترل های لمسی استاندارد.
 class _ConnectionSettingsSheet extends StatelessWidget {
   const _ConnectionSettingsSheet();
 
@@ -927,7 +873,6 @@ class _ConnectionSettingsSheet extends StatelessWidget {
   }
 }
 
-/// آمار زنده اتصال در پایین کارت اصلی.
 class _ConnectionStats extends StatelessWidget {
   const _ConnectionStats({
     required this.vpn,
@@ -973,7 +918,11 @@ class _ConnectionStats extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool narrow = constraints.maxWidth < 540;
+        final double scale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 2.0)
+            .toDouble();
+        final bool narrow = constraints.maxWidth / scale < 540;
         final double gap = dense ? AppMetrics.space2 : AppMetrics.space3;
         final double tileWidth = narrow
             ? (constraints.maxWidth - gap) / 2
@@ -1067,17 +1016,13 @@ class _ConnectionStatTile extends StatelessWidget {
                       ),
                 ),
                 SizedBox(height: dense || compact ? 1 : AppMetrics.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    Fa.num(value),
-                    maxLines: 1,
-                    style: (dense
-                            ? Theme.of(context).textTheme.labelMedium
-                            : Theme.of(context).textTheme.titleSmall)
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
+                Text(
+                  Fa.num(value),
+                  softWrap: true,
+                  style: (dense
+                          ? Theme.of(context).textTheme.labelMedium
+                          : Theme.of(context).textTheme.titleSmall)
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -1088,7 +1033,6 @@ class _ConnectionStatTile extends StatelessWidget {
   }
 }
 
-/// پینگ سرور متصل، زیر وضعیت اتصال.
 class _PingLine extends StatelessWidget {
   const _PingLine({required this.pingMs});
 
@@ -1109,103 +1053,22 @@ class _PingLine extends StatelessWidget {
       children: <Widget>[
         Icon(Icons.speed_rounded, size: AppMetrics.iconSm, color: tone),
         const SizedBox(width: AppMetrics.space2),
-        Text(
-          Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: tone,
-                fontWeight: FontWeight.w800,
-              ),
+        Flexible(
+          child: Text(
+            Fa.num(known ? 'پینگ ${Fa.ms(pingMs)}' : 'پینگ در حال اندازه گیری'),
+            textAlign: TextAlign.center,
+            softWrap: true,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: tone,
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
         ),
       ],
     );
   }
 }
 
-/// بنر هشدار سپر امنیتی هنگام شناسایی بدافزار یا VPN ناسازگار روی گوشی.
-class _SecurityBlockBanner extends StatelessWidget {
-  const _SecurityBlockBanner({
-    required this.threats,
-    required this.onOpenShield,
-    this.dense = false,
-  });
-
-  final List<SecurityThreat> threats;
-  final VoidCallback onOpenShield;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final String names = threats.take(2).map((SecurityThreat t) => t.name).join('، ');
-    final String extra = threats.length > 2
-        ? ' و ${Fa.num(threats.length - 2)} مورد دیگر'
-        : '';
-    return Container(
-      key: const ValueKey<String>('connect-security-banner'),
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.danger.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-        border: Border.all(color: colors.danger.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        children: <Widget>[
-          SecurityShieldLogo(
-            danger: true,
-            size: dense ? AppMetrics.iconLg : AppMetrics.iconBoxSm,
-          ),
-          const SizedBox(width: AppMetrics.space2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  'سپر امنیتی اتصال را مسدود کرده است',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontSize: dense ? AppMetrics.fontCaption : null,
-                        fontWeight: FontWeight.w800,
-                        color: colors.danger,
-                      ),
-                ),
-                Text(
-                  'برنامه ناسازگار یا مخرب شناسایی شد: $names$extra',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppMetrics.space2),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onPrimary,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
-            icon: const Icon(
-              Icons.cleaning_services_rounded,
-              size: AppMetrics.iconSm,
-            ),
-            label: const Text('حذف و رفع مسدودی'),
-            onPressed: onOpenShield,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// هشدار دسترسی: اشتراک منقضی، مسدود یا تمام شده.
 class _AccessBanner extends StatelessWidget {
   const _AccessBanner({
     required this.title,
@@ -1266,27 +1129,24 @@ class _AccessBanner extends StatelessWidget {
   }
 }
 
-/// بنر اطلاع رسانی نسخه جدید روی صفحه اتصال.
 class _UpdateBanner extends StatelessWidget {
   const _UpdateBanner({
     required this.updates,
     required this.info,
-    this.dense = false,
   });
 
   final UpdateController updates;
   final UpdateInfo info;
-  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
+    final TextTheme text = Theme.of(context).textTheme;
     final bool active = updates.downloading || updates.installing;
     final bool hasError = updates.error.isNotEmpty;
-    final Color accent = hasError
-        ? colors.danger
-        : (info.preRelease ? colors.warning : colors.info);
+    final Color accent = hasError ? colors.danger : colors.primary;
     final List<String> changelog = info.changelogItems;
+    final String badge = info.preRelease ? 'نسخه آزمایشی' : 'بروزرسانی';
     final String subtitle = hasError
         ? updates.error
         : active
@@ -1294,21 +1154,17 @@ class _UpdateBanner extends StatelessWidget {
                 ? updates.phase
                 : 'در حال دریافت بسته به روز رسانی...')
             : (changelog.isNotEmpty
-                ? changelog.first
-                : 'برای دریافت و نصب خودکار نسخه جدید اقدام کنید.');
-    final String titleText = info.preRelease
-        ? Fa.num('نسخه آزمایشی جدید ${info.version} در دسترس است')
-        : Fa.num('نسخه جدید ${info.version} در دسترس است');
+                ? 'امکانات این نسخه:'
+                : 'برای دریافت و نصب خودکار اقدام کنید.');
 
     final Widget actionButton = (updates.downloading && !updates.installing)
         ? OutlinedButton(
             key: const ValueKey<String>('connect-update-action-button'),
             style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
               ),
-              visualDensity: VisualDensity.compact,
             ),
             onPressed: withUiClick(context, updates.cancelDownload),
             child: const Text('لغو'),
@@ -1318,11 +1174,15 @@ class _UpdateBanner extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: accent,
               foregroundColor: colors.onPrimary,
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-                vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
+              minimumSize: const Size.fromHeight(AppMetrics.controlHeight),
+              textStyle: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: AppMetrics.fontButton,
+                fontWeight: FontWeight.w900,
               ),
-              visualDensity: VisualDensity.compact,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
+              ),
             ),
             onPressed: updates.installing
                 ? null
@@ -1330,7 +1190,7 @@ class _UpdateBanner extends StatelessWidget {
                     context,
                     () => unawaited(updates.downloadAndInstall()),
                   ),
-            icon: const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
+            icon: const Icon(Icons.download_rounded, size: AppMetrics.iconMd),
             label: Text(
               updates.installing
                   ? 'در حال نصب...'
@@ -1338,202 +1198,172 @@ class _UpdateBanner extends StatelessWidget {
             ),
           );
 
-    final Widget? dismissButton = (!active && !info.mandatory)
-        ? IconButton(
+    final Widget? laterButton = (!active && !info.mandatory)
+        ? TextButton(
             key: const ValueKey<String>('connect-update-dismiss-button'),
-            tooltip: 'بعدا',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            visualDensity: VisualDensity.compact,
-            onPressed: withUiClick(
-              context,
-              () => unawaited(updates.skipCurrent()),
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppMetrics.minTouchTarget),
+              foregroundColor: colors.textSecondary,
             ),
-            icon: Icon(
+            onPressed: withUiClick(context, updates.dismissBanner),
+            child: const Text('بعداً'),
+          )
+        : null;
+
+    final Widget? closeButton = (!active && !info.mandatory)
+        ? IconButton(
+            tooltip: 'بستن',
+            visualDensity: VisualDensity.standard,
+            onPressed: withUiClick(context, updates.dismissBanner),
+            icon: const Icon(
               Icons.close_rounded,
-              size: AppMetrics.iconSm,
-              color: colors.textSecondary,
+              size: AppMetrics.iconMd,
+              color: Colors.white,
             ),
           )
         : null;
 
-    final Widget infoColumn = Expanded(
+    final Widget hero = Container(
+      height: 150,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[accent, colors.primaryDeep],
+        ),
+      ),
+      child: Stack(
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              padding: const EdgeInsets.all(AppMetrics.space2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.16),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 18,
+                  ),
+                ],
+              ),
+              child: Image.asset(BrandAssets.logo, fit: BoxFit.contain),
+            ),
+          ),
+          PositionedDirectional(
+            start: AppMetrics.space3,
+            top: AppMetrics.space3,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppMetrics.space3,
+                vertical: AppMetrics.space1,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: AppMetrics.fontCaption,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          if (closeButton != null)
+            PositionedDirectional(end: 2, top: 2, child: closeButton),
+        ],
+      ),
+    );
+
+    final Widget body = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppMetrics.space5,
+        AppMetrics.space5,
+        AppMetrics.space5,
+        AppMetrics.space5,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            titleText,
-            softWrap: true,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontSize: dense ? AppMetrics.fontCaption : null,
-                  fontWeight: FontWeight.w800,
-                  color: accent,
-                ),
+            Fa.num('نسخه جدید فیلترشکن آمبرلا'),
+            textAlign: TextAlign.center,
+            style: text.titleLarge?.copyWith(
+              fontWeight: FontWeight.w900,
+              color: colors.textPrimary,
+              height: 1.3,
+            ),
           ),
+          const SizedBox(height: AppMetrics.space1),
           Text(
-            Fa.num(subtitle),
+            Fa.num('نسخه \u2066${info.version}\u2069 · $subtitle'),
+            textAlign: TextAlign.center,
             softWrap: true,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: hasError ? colors.danger : colors.textSecondary,
-                ),
+            style: text.bodyMedium?.copyWith(color: colors.textSecondary),
           ),
+          if (!active && !hasError && changelog.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppMetrics.space4),
+            for (final String item in changelog)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppMetrics.space2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: AppMetrics.iconSm,
+                      color: accent,
+                    ),
+                    const SizedBox(width: AppMetrics.space2),
+                    Expanded(
+                      child: Text(
+                        Fa.num(item),
+                        softWrap: true,
+                        style: text.bodyMedium?.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (updates.downloading) ...<Widget>[
-            const SizedBox(height: AppMetrics.space1),
+            const SizedBox(height: AppMetrics.space3),
             ProgressLine(
               value: updates.progress,
               color: accent,
-              height: 4,
+              height: 6,
             ),
+          ],
+          const SizedBox(height: AppMetrics.space5),
+          actionButton,
+          if (laterButton != null) ...<Widget>[
+            const SizedBox(height: AppMetrics.space1),
+            laterButton,
           ],
         ],
       ),
     );
-
-    final Widget leadingIcon = active
-        ? SizedBox(
-            width: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            height: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.2,
-              color: accent,
-              value: updates.downloading && updates.progress > 0
-                  ? updates.progress
-                  : null,
-            ),
-          )
-        : Icon(
-            Icons.system_update_rounded,
-            size: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-            color: accent,
-          );
 
     return Container(
       key: const ValueKey<String>('connect-update-banner'),
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 : AppMetrics.space2,
-      ),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppMetrics.radiusHuge),
       ),
-      child: dense
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    leadingIcon,
-                    const SizedBox(width: AppMetrics.space2),
-                    infoColumn,
-                    if (dismissButton != null) dismissButton,
-                  ],
-                ),
-                const SizedBox(height: AppMetrics.space1),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: actionButton,
-                ),
-              ],
-            )
-          : Row(
-              children: <Widget>[
-                leadingIcon,
-                const SizedBox(width: AppMetrics.space2),
-                infoColumn,
-                const SizedBox(width: AppMetrics.space2),
-                actionButton,
-                if (dismissButton != null) dismissButton,
-              ],
-            ),
-    );
-  }
-}
-
-/// نشان خوانا و مرتب آی پی با پرچم کشور و دکمه تازه سازی.
-class _IpChip extends StatelessWidget {
-  const _IpChip({
-    required this.ip,
-    required this.flagCode,
-    required this.country,
-    required this.connected,
-    this.dense = false,
-  });
-
-  final String ip;
-  final String flagCode;
-  final String country;
-  final bool connected;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final String caption = connected
-        ? (country.isNotEmpty ? 'آی پی اتصال · $country' : 'آی پی اتصال')
-        : 'آی پی دستگاه';
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? AppMetrics.space2 + 2 : AppMetrics.space3,
-        vertical: dense ? AppMetrics.space1 + 2 : AppMetrics.space2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceHigh,
-        borderRadius: BorderRadius.circular(
-          dense ? AppMetrics.radiusMd : AppMetrics.radiusLg,
-        ),
-        border: Border.all(
-          color: connected
-              ? colors.success.withValues(alpha: 0.35)
-              : colors.border,
-        ),
-      ),
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (flagCode.isNotEmpty) ...<Widget>[
-            FlagView(
-              code: flagCode,
-              width: dense ? AppMetrics.flagWidthSmall : AppMetrics.flagWidth,
-            ),
-            const SizedBox(width: AppMetrics.space2),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  Fa.num(caption),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: dense ? AppMetrics.fontMicro : null,
-                        color:
-                            connected ? colors.success : colors.textSecondary,
-                        fontWeight:
-                            connected ? FontWeight.w700 : FontWeight.w600,
-                      ),
-                ),
-                SizedBox(height: dense ? 1 : AppMetrics.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    ip,
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    style: (dense
-                            ? Theme.of(context).textTheme.labelMedium
-                            : Theme.of(context).textTheme.titleSmall)
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[hero, body],
       ),
     );
   }

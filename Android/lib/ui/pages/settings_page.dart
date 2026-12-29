@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +13,7 @@ import '../../state/auth_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/power_controller.dart';
 import '../../state/toast_controller.dart';
+import '../../vpn/https_ad_filter_proxy.dart';
 import '../../vpn/vpn_controller.dart';
 import '../widgets/advanced_network_settings.dart';
 import '../widgets/common.dart';
@@ -18,7 +21,6 @@ import '../widgets/bypass_control.dart';
 import '../widgets/lan_sharing_dialog.dart';
 import '../widgets/security_shield_dialog.dart';
 
-/// دسته های تنظیمات برنامه اندروید.
 enum SettingsCategory {
   general,
   routing,
@@ -62,11 +64,11 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.battery:
         return 'کاهش مصرف پس زمینه هنگام استفاده از باتری';
       case SettingsCategory.routing:
-        return 'منطقه مسیریابی، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+        return 'آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، کارت شبکه تونل، پروکسی محلی و اشتراک گذاری';
+        return 'تونل کامل، تنظیمات ورودی و اشتراک در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، مبهم سازی نام سرور و لایه پرکننده';
     }
@@ -79,11 +81,11 @@ extension SettingsCategoryX on SettingsCategory {
       case SettingsCategory.battery:
         return 'مدیریت مصرف برنامه هنگام کار با باتری دستگاه';
       case SettingsCategory.routing:
-        return 'منطقه مسیریابی، قوانین توکار، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+        return 'قوانین توکار، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
       case SettingsCategory.dns:
         return 'سرورهای دی ان اس اصلی و مستقیم، شیوه انتخاب نشانی و دی ان اس مجازی';
       case SettingsCategory.inbound:
-        return 'حالت سرویس، تنظیمات کارت شبکه تونل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
+        return 'تنظیمات تونل کامل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
       case SettingsCategory.tlsTricks:
         return 'تکه تکه سازی بسته ها، درهم سازی حروف نام سرور و لایه گذاری برای عبور از محدودیت ها';
     }
@@ -124,7 +126,6 @@ extension SettingsCategoryX on SettingsCategory {
   }
 }
 
-/// صفحه تنظیمات آمبرلا برای پیکربندی اتصال و تجربه کاربری.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.initialSection});
 
@@ -134,13 +135,40 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage>
+    with WidgetsBindingObserver {
   SettingsCategory? _section;
+  bool _httpsCaBusy = false;
 
   @override
   void initState() {
     super.initState();
     _section = widget.initialSection;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final VpnController vpn = context.read<VpnController>();
+      final SettingsController settings = context.read<SettingsController>();
+      unawaited(() async {
+        final bool wasTrusted = vpn.httpsCaTrusted;
+        final bool nowTrusted = await vpn.refreshHttpsCaStatus();
+        if (!wasTrusted &&
+            nowTrusted &&
+            settings.settings.httpsAdFilter &&
+            vpn.status.active) {
+          vpn.scheduleLiveReload();
+        }
+      }());
+    }
   }
 
   @override
@@ -197,7 +225,6 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final SettingsController settings = context.watch<SettingsController>();
-    // آمار اتصال هر ثانیه عوض می شود؛ تنظیمات فقط برای فرمان ها به vpn نیاز دارد.
     final VpnController vpn = context.read<VpnController>();
     final bool batterySaving = context.select<PowerController?, bool>(
       (power) => power?.active == true,
@@ -210,7 +237,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
 
     final SettingsCategory active = _section!;
-    // سربرگ و بازگشت همیشه در دسترس هستند، حتی پس از پیمایش گزینه های طولانی.
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
@@ -227,9 +253,17 @@ class _SettingsPageState extends State<SettingsPage> {
           autofocus: true,
           child: Padding(
             padding: AppMetrics.responsivePagePadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double scale = MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 2.0)
+                    .toDouble();
+                final bool compactHeight = constraints.maxHeight < 560 * scale;
+                final Widget headerBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
                 PageHeader(
                   title: active.title,
                   eyebrow: 'بخش تنظیمات',
@@ -249,6 +283,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
                 const SizedBox(height: AppMetrics.space4),
+                  ],
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (compactHeight)
+                      Flexible(
+                        child: SingleChildScrollView(child: headerBlock),
+                      )
+                    else
+                      headerBlock,
                 Expanded(
                   child: SingleChildScrollView(
                     key: ValueKey<String>('settings-detail-${active.name}'),
@@ -264,7 +309,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -348,21 +395,13 @@ class _SettingsPageState extends State<SettingsPage> {
         if (hasActiveRules) {
           return 'کنترل محتوا';
         }
-        if (cfg.routingRegion != RoutingRegion.other) {
-          return cfg.routingRegion.label;
-        }
-        final int activeApps =
-            cfg.appRoutes.where((AppRouteRule r) => r.enabled).length;
-        if (activeApps > 0) {
-          return Fa.num('$activeApps برنامه');
-        }
-        return cfg.blockAds ? 'ضد تبلیغات' : null;
+        return 'ضد تبلیغات';
       case SettingsCategory.dns:
         return cfg.enableFakeDns ? 'دی ان اس مجازی' : null;
       case SettingsCategory.inbound:
         return cfg.allowConnectionFromLan
-            ? '${cfg.serviceMode.shortLabel} · اشتراک روشن'
-            : cfg.serviceMode.shortLabel;
+            ? 'تونل کامل · اشتراک روشن'
+            : 'تونل کامل';
       case SettingsCategory.tlsTricks:
         return cfg.tlsTricks.anyEnabled ? 'فعال' : null;
     }
@@ -407,7 +446,6 @@ class _SettingsPageState extends State<SettingsPage> {
           colors,
           settings,
           vpn,
-          toasts,
           cfg,
         );
       case SettingsCategory.tlsTricks:
@@ -456,9 +494,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۱. عمومی
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildGeneralSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -482,185 +517,145 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
         const SizedBox(height: AppMetrics.space5),
-        ResponsiveColumns(
-          leftFlex: 1,
-          rightFlex: 1,
-          spacing: AppMetrics.space5,
-          left: _Section(
-            icon: Icons.smartphone_rounded,
-            title: 'دستگاه و اتصال خودکار',
-            subtitle: 'شروع با دستگاه و رفتار خودکار اتصال',
-            children: <Widget>[
-              ToggleRow(
-                icon: Icons.rocket_launch_rounded,
-                title: 'شروع هنگام ورود به سیستم',
-                subtitle: 'اجرای خودکار آمبرلا پس از روشن شدن دستگاه',
-                value: cfg.startOnBoot,
-                onChanged: settings.setStartOnBoot,
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.bolt_rounded,
-                title: 'اتصال خودکار در شروع برنامه',
-                subtitle: 'برقراری خودکار اتصال به محض باز شدن آمبرلا',
-                value: cfg.autoConnect,
-                onChanged: settings.setAutoConnect,
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.swap_horiz_rounded,
-                title: 'جابه جایی خودکار سرور',
-                subtitle: 'انتخاب بی وقفه سرور سالم هنگام افت مسیر فعال',
-                value: cfg.autoFailover,
-                onChanged: (bool v) =>
-                    _applyRuntime(vpn, () => settings.setAutoFailover(v)),
-              ),
-            ],
-          ),
-          right: _Section(
-            icon: Icons.tune_rounded,
-            title: 'انتخاب سرور، اعلان ها و عیب یابی',
-            subtitle: 'پروکسی پیش فرض، پیام های سیستم، سطح گزارش و تعمیر شبکه',
-            children: <Widget>[
-              AnchoredSelectField<SelectionMode>(
-                label: 'پروکسی پیش فرض',
-                leadingIcon: Icons.alt_route_rounded,
-                value: SelectionModeList.visible.contains(cfg.selectionMode)
-                    ? cfg.selectionMode
-                    : SelectionMode.auto,
-                options: <SelectOption<SelectionMode>>[
-                  for (final SelectionMode mode in SelectionModeList.visible)
-                    SelectOption<SelectionMode>(
-                      value: mode,
-                      label: mode.label,
-                      subtitle: mode.description,
-                      icon: mode.icon,
-                    ),
-                ],
-                onChanged: (SelectionMode picked) => _applyRuntime(
-                  vpn,
-                  () => settings.setSelectionMode(picked),
+        _Section(
+          icon: Icons.smartphone_rounded,
+          title: 'دستگاه و اتصال خودکار',
+          subtitle: 'شروع با دستگاه و رفتار خودکار اتصال',
+          children: <Widget>[
+            ToggleRow(
+              icon: Icons.rocket_launch_rounded,
+              title: 'شروع هنگام ورود به سیستم',
+              subtitle: 'اجرای خودکار آمبرلا پس از روشن شدن دستگاه',
+              value: cfg.startOnBoot,
+              onChanged: settings.setStartOnBoot,
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.bolt_rounded,
+              title: 'اتصال خودکار در شروع برنامه',
+              subtitle: 'برقراری خودکار اتصال به محض باز شدن آمبرلا',
+              value: cfg.autoConnect,
+              onChanged: settings.setAutoConnect,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppMetrics.space5),
+        _Section(
+          icon: Icons.notifications_active_rounded,
+          title: 'اعلان ها و صدا',
+          subtitle: 'پیام های سیستم، صداها و جلوه های صفحه اتصال',
+          children: <Widget>[
+            ToggleRow(
+              icon: Icons.notifications_active_rounded,
+              title: 'اعلان های سیستم',
+              subtitle: 'نمایش اعلان های کوتاه برای تغییر وضعیت اتصال و حساب',
+              value: cfg.notificationsEnabled,
+              onChanged: settings.setNotifications,
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.volume_up_rounded,
+              title: 'صداهای برنامه',
+              subtitle: 'پخش صدا برای منوها، کنترل ها، اعلان ها و وضعیت اتصال',
+              value: cfg.soundEnabled,
+              onChanged: settings.setSound,
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.auto_awesome_rounded,
+              title: 'جلوه مناسبت ها',
+              subtitle: 'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
+              value: cfg.occasionEffects,
+              onChanged: settings.setOccasionEffects,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppMetrics.space5),
+        _Section(
+          icon: Icons.build_rounded,
+          title: 'عیب یابی',
+          subtitle: 'سطح گزارش هسته و ابزارهای تعمیر شبکه',
+          children: <Widget>[
+            AnchoredSelectField<String>(
+              label: 'سطح گزارش هسته',
+              leadingIcon: Icons.receipt_long_rounded,
+              value: CoreLogLevel.normalize(cfg.logLevel),
+              options: const <SelectOption<String>>[
+                SelectOption<String>(
+                  value: 'warn',
+                  label: 'هشدار (پیشنهادی)',
+                  subtitle: 'سبک و بهینه برای استفاده روزمره',
+                  icon: Icons.warning_amber_rounded,
                 ),
-              ),
-              const SizedBox(height: AppMetrics.space3),
-              AnchoredSelectField<String>(
-                label: 'سطح گزارش هسته',
-                leadingIcon: Icons.receipt_long_rounded,
-                value: CoreLogLevel.normalize(cfg.logLevel),
-                options: const <SelectOption<String>>[
-                  SelectOption<String>(
-                    value: 'warn',
-                    label: 'هشدار (پیشنهادی)',
-                    subtitle: 'سبک و بهینه برای استفاده روزمره',
-                    icon: Icons.warning_amber_rounded,
+                SelectOption<String>(
+                  value: 'info',
+                  label: 'اطلاعات',
+                  subtitle: 'ثبت رویدادهای اصلی اتصال',
+                  icon: Icons.info_outline_rounded,
+                ),
+                SelectOption<String>(
+                  value: 'debug',
+                  label: 'عیب یابی (۱۰ دقیقه)',
+                  subtitle: 'جزئیات کامل با بازگشت خودکار به هشدار',
+                  icon: Icons.bug_report_rounded,
+                ),
+                SelectOption<String>(
+                  value: 'error',
+                  label: 'فقط خطا',
+                  subtitle: 'ثبت خطاهای بحرانی',
+                  icon: Icons.error_outline_rounded,
+                ),
+              ],
+              onChanged: (String level) =>
+                  _applyRuntime(vpn, () => settings.setLogLevel(level)),
+            ),
+            const Divider(height: AppMetrics.space4),
+            Wrap(
+              spacing: AppMetrics.space2,
+              runSpacing: AppMetrics.space2,
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTouchTarget,
                   ),
-                  SelectOption<String>(
-                    value: 'info',
-                    label: 'اطلاعات',
-                    subtitle: 'ثبت رویدادهای اصلی اتصال',
-                    icon: Icons.info_outline_rounded,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(
+                      Icons.settings_backup_restore_rounded,
+                      size: AppMetrics.iconSm,
+                    ),
+                    label: const Text('تعمیر شبکه دستگاه'),
+                    onPressed: withUiClick(context, () async {
+                      await vpn.restoreNetwork();
+                      toasts.success('تنظیمات شبکه دستگاه بازگردانی شد');
+                    }),
                   ),
-                  SelectOption<String>(
-                    value: 'debug',
-                    label: 'عیب یابی (۱۰ دقیقه)',
-                    subtitle: 'جزئیات کامل با بازگشت خودکار به هشدار',
-                    icon: Icons.bug_report_rounded,
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTouchTarget,
                   ),
-                  SelectOption<String>(
-                    value: 'error',
-                    label: 'فقط خطا',
-                    subtitle: 'ثبت خطاهای بحرانی',
-                    icon: Icons.error_outline_rounded,
-                  ),
-                ],
-                onChanged: (String level) =>
-                    _applyRuntime(vpn, () => settings.setLogLevel(level)),
-              ),
-              const Divider(height: AppMetrics.space4),
-              ToggleRow(
-                icon: Icons.notifications_active_rounded,
-                title: 'اعلان های سیستم',
-                subtitle: 'نمایش اعلان های کوتاه برای تغییر وضعیت اتصال و حساب',
-                value: cfg.notificationsEnabled,
-                onChanged: settings.setNotifications,
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.volume_up_rounded,
-                title: 'صداهای برنامه',
-                subtitle: 'پخش صدا برای منوها، کنترل ها، اعلان ها و وضعیت اتصال',
-                value: cfg.soundEnabled,
-                onChanged: settings.setSound,
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.auto_awesome_rounded,
-                title: 'جلوه مناسبت ها',
-                subtitle: 'نمایش المان های تصویری مناسبتی در صفحه اتصال',
-                value: cfg.occasionEffects,
-                onChanged: settings.setOccasionEffects,
-              ),
-              const Divider(height: AppMetrics.space4),
-              Wrap(
-                spacing: AppMetrics.space2,
-                runSpacing: AppMetrics.space2,
-                children: <Widget>[
-                  SizedBox(
-                    height: AppMetrics.controlHeightSmall,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.settings_backup_restore_rounded,
-                        size: AppMetrics.iconSm,
-                      ),
-                      label: const Text('تعمیر شبکه دستگاه'),
-                      onPressed: withUiClick(context, () async {
-                        await vpn.restoreNetwork();
-                        toasts.success('تنظیمات شبکه دستگاه بازگردانی شد');
-                      }),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(
+                      Icons.vpn_lock_rounded,
+                      size: AppMetrics.iconSm,
+                    ),
+                    label: const Text('تنظیمات اتصال همیشگی'),
+                    onPressed: withUiClick(
+                      context,
+                      () => context
+                          .read<NativeBridge>()
+                          .openVpnSystemSettings(),
                     ),
                   ),
-                  SizedBox(
-                    height: AppMetrics.controlHeightSmall,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.vpn_lock_rounded,
-                        size: AppMetrics.iconSm,
-                      ),
-                      label: const Text('تنظیمات اتصال همیشگی'),
-                      onPressed: withUiClick(
-                        context,
-                        () => context
-                            .read<NativeBridge>()
-                            .openVpnSystemSettings(),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: AppMetrics.controlHeightSmall,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(
-                        Icons.battery_saver_rounded,
-                        size: AppMetrics.iconSm,
-                      ),
-                      label: const Text('لغو محدودیت باتری'),
-                      onPressed: withUiClick(
-                        context,
-                        () => context
-                            .read<NativeBridge>()
-                            .requestIgnoreBatteryOptimization(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildRoutingSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -674,29 +669,10 @@ class _SettingsPageState extends State<SettingsPage> {
       children: <Widget>[
         _Section(
           icon: Icons.route_rounded,
-          title: 'منطقه و قوانین مسیریابی',
+          title: 'قوانین مسیریابی',
           subtitle:
-              'عبور مستقیم ترافیک داخلی منطقه انتخابی، شبکه محلی، مسدودسازی تبلیغات و تنظیم آی پی نسخه ۶',
+              'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
-            AnchoredSelectField<RoutingRegion>(
-              label: 'منطقه',
-              leadingIcon: Icons.public_rounded,
-              value: cfg.routingRegion,
-              options: <SelectOption<RoutingRegion>>[
-                for (final RoutingRegion r in RoutingRegion.values)
-                  SelectOption<RoutingRegion>(
-                    value: r,
-                    label: r.label,
-                    icon: r.icon,
-                    subtitle: r == RoutingRegion.other
-                        ? 'عبور تمام ترافیک از مسیر انتخابی'
-                        : 'اتصال مستقیم سایت ها و نشانی های داخلی ${r.shortLabel}',
-                  ),
-              ],
-              onChanged: (RoutingRegion picked) =>
-                  _applyRuntime(vpn, () => settings.setRoutingRegion(picked)),
-            ),
-            const SizedBox(height: AppMetrics.space3),
             AnchoredSelectField<Ipv6RouteMode>(
               label: 'حالت مسیریابی آی پی نسخه ۶',
               leadingIcon: Icons.language_rounded,
@@ -723,14 +699,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   _applyRuntime(vpn, () => settings.setBypassLan(v)),
             ),
             const Divider(height: AppMetrics.space3),
-            ToggleRow(
-              icon: Icons.gpp_bad_outlined,
-              title: 'مسدودسازی تبلیغات و بدافزار',
-              subtitle: 'مسدود کردن دامنه های تبلیغاتی و ردیاب در سطح هسته',
-              value: cfg.blockAds,
-              onChanged: (bool v) =>
-                  _applyRuntime(vpn, () => settings.setBlockAds(v)),
-            ),
+            _buildHttpsAdFilterSection(context, colors, settings, vpn, toasts, cfg),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
               icon: Icons.travel_explore_rounded,
@@ -756,7 +725,7 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.apps_rounded,
           title: 'مسیریابی بر اساس برنامه',
           subtitle:
-              'تعیین کنید هر برنامه از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
+              'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
           children: <Widget>[AdvancedNetworkSettings()],
         ),
         const SizedBox(height: AppMetrics.space5),
@@ -770,9 +739,330 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۴. DNS
-  // ═══════════════════════════════════════════════════════════════════════════
+  Future<void> _handleInstallAndroidHttpsCa(
+    VpnController vpn,
+    SettingsController settings,
+    ToastController toasts, {
+    bool enableAfterInstall = false,
+  }) async {
+    if (_httpsCaBusy) return;
+    setState(() => _httpsCaBusy = true);
+    try {
+      final ({bool ok, bool needsManualConfirm, String message}) res =
+          await vpn.installHttpsCa();
+      if (!mounted) return;
+      if (vpn.httpsCaTrusted) {
+        if (enableAfterInstall && !settings.settings.httpsAdFilter) {
+          await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
+        }
+        toasts.success('گواهی محلی روی دستگاه فعال است');
+      } else if (res.ok) {
+        if (enableAfterInstall && !settings.settings.httpsAdFilter) {
+          await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
+        }
+        await _showAndroidCaGuideDialog(
+          vpn: vpn,
+          settings: settings,
+          toasts: toasts,
+          exportMessage: res.message,
+        );
+      } else {
+        toasts.warning(
+          'اماده سازی گواهی ناموفق بود',
+          res.message.isEmpty ? 'دوباره تلاش کنید یا تنظیمات امنیت را باز کنید.' : res.message,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _httpsCaBusy = false);
+    }
+  }
+
+  Future<void> _showAndroidCaGuideDialog({
+    required VpnController vpn,
+    required SettingsController settings,
+    required ToastController toasts,
+    required String exportMessage,
+  }) async {
+    final UmbrellaColors colors = context.colors;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          scrollable: true,
+          title: Row(
+            children: <Widget>[
+              Icon(Icons.shield_rounded, color: colors.info, size: AppMetrics.iconMd),
+              const SizedBox(width: AppMetrics.space3),
+              const Expanded(child: Text('نصب گواهی محلی آمبرلا در اندروید')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'فایل گواهی محلی اختصاصی شما با نام Umbrella-HTTPS-CA.crt آماده شده است. '
+                'این کلید فقط روی دستگاه خودتان ساخته شده و به هیچ سروری ارسال نمی شود.',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+              if (exportMessage.isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppMetrics.space2),
+                Text(
+                  exportMessage,
+                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                        color: colors.info,
+                      ),
+                ),
+              ],
+              const SizedBox(height: AppMetrics.space3),
+              Text(
+                'مراحل سریع نصب:\n'
+                '۱. در تنظیمات بازشده وارد Encryption & credentials (یا Install from storage) شوید.\n'
+                '۲. گزینه CA certificate -> Install anyway را بزنید.\n'
+                '۳. فایل Umbrella-HTTPS-CA.crt را از پوشه Downloads انتخاب کنید.\n'
+                '۴. پس از بازگشت، وضعیت گواهی به صورت خودکار سبز می شود.',
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                      height: 1.55,
+                    ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: withUiClick(dialogContext, () async {
+                final bool trusted = await vpn.refreshHttpsCaStatus();
+                if (!dialogContext.mounted) return;
+                if (trusted) {
+                  Navigator.of(dialogContext).pop();
+                  toasts.success('گواهی محلی تایید و فعال شد');
+                  if (settings.settings.httpsAdFilter && vpn.status.active) {
+                    vpn.scheduleLiveReload();
+                  }
+                } else {
+                  toasts.info('گواهی هنوز در سیستم نصب نشده است');
+                }
+              }),
+              child: const Text('بررسی وضعیت'),
+            ),
+            FilledButton.icon(
+              icon: const Icon(Icons.settings_rounded, size: AppMetrics.iconSm),
+              label: const Text('باز کردن تنظیمات گواهی'),
+              onPressed: withUiClick(dialogContext, () async {
+                await vpn.openAndroidCertificateSettings();
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHttpsAdFilterSection(
+    BuildContext context,
+    UmbrellaColors colors,
+    SettingsController settings,
+    VpnController vpn,
+    ToastController toasts,
+    AppSettings cfg,
+  ) {
+    final bool trusted = vpn.httpsCaTrusted;
+    final HttpsFilterStats stats = vpn.httpsFilterStats;
+    final bool isBroad = cfg.httpsAdFilterMode == 'broad';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ToggleRow(
+          icon: Icons.filter_center_focus_rounded,
+          title: 'فیلتر عمیق تبلیغات HTTPS (یوتیوب و وبسایت ها)',
+          subtitle:
+              'حذف تبلیغات ویدیویی یوتیوب در مرورگر و پنهان سازی کادرها و بنرهای تبلیغاتی وبسایت ها با گواهی محلی اختصاصی دستگاه',
+          value: cfg.httpsAdFilter,
+          onChanged: (bool next) async {
+            if (!next) {
+              await _applyRuntime(vpn, () => settings.setHttpsAdFilter(false));
+              return;
+            }
+            final bool nowTrusted = vpn.httpsCaStatusChecked
+                ? vpn.httpsCaTrusted
+                : await vpn.refreshHttpsCaStatus();
+            if (!nowTrusted && mounted) {
+              await _handleInstallAndroidHttpsCa(
+                vpn,
+                settings,
+                toasts,
+                enableAfterInstall: true,
+              );
+              return;
+            }
+            await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
+          },
+        ),
+        const SizedBox(height: AppMetrics.space2),
+        Container(
+          padding: const EdgeInsets.all(AppMetrics.space3),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+            border: Border.all(
+              color: trusted
+                  ? colors.success.withValues(alpha: 0.35)
+                  : (cfg.httpsAdFilter
+                      ? colors.warning.withValues(alpha: 0.45)
+                      : colors.border),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Wrap(
+                spacing: AppMetrics.space2,
+                runSpacing: AppMetrics.space2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: <Widget>[
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        trusted ? Icons.verified_rounded : Icons.gpp_maybe_rounded,
+                        size: AppMetrics.iconSm,
+                        color: trusted ? colors.success : colors.warning,
+                      ),
+                      const SizedBox(width: AppMetrics.space2),
+                      Pill(
+                        label: trusted
+                            ? 'گواهی محلی نصب و معتبر است'
+                            : (cfg.httpsAdFilter
+                                ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
+                                : 'نیازمند نصب یک باره گواهی محلی'),
+                        color: trusted ? colors.success : colors.warning,
+                        dense: true,
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: AppMetrics.space2,
+                    runSpacing: AppMetrics.space2,
+                    children: <Widget>[
+                      if (!trusted)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: AppMetrics.minTouchTarget,
+                          ),
+                          child: FilledButton.icon(
+                            icon: _httpsCaBusy
+                                ? const SizedBox(
+                                    width: AppMetrics.iconSm,
+                                    height: AppMetrics.iconSm,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
+                            label: Text(_httpsCaBusy ? 'در حال آماده سازی...' : 'نصب گواهی محلی'),
+                            onPressed: _httpsCaBusy
+                                ? null
+                                : withUiClick(
+                                    context,
+                                    () => _handleInstallAndroidHttpsCa(
+                                      vpn,
+                                      settings,
+                                      toasts,
+                                      enableAfterInstall: !cfg.httpsAdFilter,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppMetrics.minTouchTarget,
+                        ),
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.refresh_rounded, size: AppMetrics.iconSm),
+                          label: const Text('بررسی وضعیت'),
+                          onPressed: withUiClick(context, () async {
+                            final bool ok = await vpn.refreshHttpsCaStatus();
+                            if (!mounted) return;
+                            if (ok) {
+                              toasts.success('گواهی محلی در سیستم تایید شد');
+                              if (cfg.httpsAdFilter && vpn.status.active) {
+                                vpn.scheduleLiveReload();
+                              }
+                            } else {
+                              toasts.info('گواهی محلی هنوز در سیستم نصب نشده است');
+                            }
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (cfg.httpsAdFilter) ...<Widget>[
+                const SizedBox(height: AppMetrics.space3),
+                Text(
+                  'محدوده فیلتر عمیق HTTPS:',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: AppMetrics.space2),
+                Wrap(
+                  spacing: AppMetrics.space2,
+                  runSpacing: AppMetrics.space2,
+                  children: <Widget>[
+                    ChoiceChip(
+                      label: const Text('هوشمند (یوتیوب و سایت های منتخب)'),
+                      selected: !isBroad,
+                      onSelected: (bool sel) {
+                        if (sel && isBroad) {
+                          unawaited(_applyRuntime(
+                            vpn,
+                            () => settings.setHttpsAdFilterMode('smart'),
+                          ));
+                        }
+                      },
+                    ),
+                    ChoiceChip(
+                      label: const Text('گسترده (همه سایت ها به جز بانک ها و پیام رسان ها)'),
+                      selected: isBroad,
+                      onSelected: (bool sel) {
+                        if (sel && !isBroad) {
+                          unawaited(_applyRuntime(
+                            vpn,
+                            () => settings.setHttpsAdFilterMode('broad'),
+                          ));
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+              if (vpn.isHttpsFilterProxyActive || stats.interceptedConnections > 0) ...<Widget>[
+                const SizedBox(height: AppMetrics.space2),
+                Text(
+                  Fa.num(
+                    'اتصال بررسی شده: ${stats.interceptedConnections}  |  تبلیغ خنثی شده: ${stats.blockedRequests}  |  صفحه تمیز شده: ${stats.injectedHtmlPages + stats.prunedJsonResponses}',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                ),
+              ],
+              const SizedBox(height: AppMetrics.space2),
+              Text(
+                'راهنمای یوتیوب بدون تبلیغ: پس از نصب گواهی و روشن کردن این گزینه، برای حذف کامل تبلیغات ویدیویی یوتیوب را در مرورگر گوشی (یا با افزونه های ضدتبلیغ) باز کنید؛ برنامه رسمی یوتیوب به دلیل قفل گواهی داخلی بدون فیلتر عبور می کند تا دچار خطای اتصال نشود.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                      height: 1.5,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildDnsSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -867,15 +1157,11 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۵. ورودی
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildInboundSection(
     BuildContext context,
     UmbrellaColors colors,
     SettingsController settings,
     VpnController vpn,
-    ToastController toasts,
     AppSettings cfg,
   ) {
     final String secret = cfg.lanSharingPassword.trim();
@@ -884,35 +1170,37 @@ class _SettingsPageState extends State<SettingsPage> {
       children: <Widget>[
         _Section(
           icon: Icons.login_rounded,
-          title: 'حالت سرویس و کارت شبکه تونل',
-          subtitle: 'انتخاب شیوه دریافت ترافیک سیستم و تنظیمات سطح پایین تونل',
+          title: 'تنظیمات تونل کامل',
+          subtitle: 'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
-            AnchoredSelectField<InboundServiceMode>(
-              label: 'حالت سرویس',
-              leadingIcon: Icons.shield_outlined,
-              value: cfg.serviceMode == InboundServiceMode.proxy
-                  ? InboundServiceMode.proxy
-                  : InboundServiceMode.vpn,
-              options: const <SelectOption<InboundServiceMode>>[
-                SelectOption<InboundServiceMode>(
-                  value: InboundServiceMode.vpn,
-                  label: 'تونل کامل',
-                  subtitle: 'عبور تمام برنامه ها و بازی ها از کارت شبکه امن مجازی',
-                  icon: Icons.vpn_lock_rounded,
+            Container(
+              padding: const EdgeInsets.all(AppMetrics.space3),
+              decoration: BoxDecoration(
+                color: colors.info.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(
+                  color: colors.info.withValues(alpha: 0.22),
                 ),
-                SelectOption<InboundServiceMode>(
-                  value: InboundServiceMode.proxy,
-                  label: 'فقط سرویس پروکسی',
-                  subtitle: 'ایجاد پروکسی محلی ساکس ۵ و وب بدون فعال سازی تونل',
-                  icon: Icons.hub_rounded,
-                ),
-              ],
-              onChanged: (InboundServiceMode picked) async {
-                await _applyRuntime(
-                  vpn,
-                  () => settings.setServiceMode(picked),
-                );
-              },
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, color: colors.info),
+                  const SizedBox(width: AppMetrics.space2),
+                  Expanded(
+                    child: Text(
+                      Fa.num(
+                        'اتصال فقط از تونل کامل انجام می شود؛ اگر ساخت تونل ناموفق باشد، '
+                        'اتصال بدون جایگزین پروکسی متوقف می شود.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.5,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppMetrics.space3),
             AnchoredSelectField<TunStack>(
@@ -964,146 +1252,141 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
         const SizedBox(height: AppMetrics.space5),
-        ResponsiveColumns(
-          leftFlex: 1,
-          rightFlex: 1,
-          spacing: AppMetrics.space5,
-          left: _Section(
-            icon: Icons.computer_rounded,
-            title: 'پروکسی محلی (این دستگاه)',
-            subtitle: 'پورت ترکیبی ساکس ۵ و وب روی نشانی ۱۲۷.۰.۰.۱',
-            children: <Widget>[
-              _EditableValueRow(
-                icon: Icons.settings_ethernet_rounded,
+        _Section(
+          icon: Icons.computer_rounded,
+          title: 'پروکسی محلی (این دستگاه)',
+          subtitle: 'پورت ترکیبی ساکس ۵ و وب روی نشانی ۱۲۷.۰.۰.۱',
+          children: <Widget>[
+            _EditableValueRow(
+              icon: Icons.settings_ethernet_rounded,
+              title: 'پورت پروکسی محلی',
+              value: Fa.num('${cfg.mixedPort}'),
+              onTap: () => _editTextValue(
                 title: 'پورت پروکسی محلی',
-                value: Fa.num('${cfg.mixedPort}'),
-                onTap: () => _editTextValue(
-                  title: 'پورت پروکسی محلی',
-                  label: 'بین ۱۰۲۴ تا ۶۵۵۳۵',
-                  initialValue: '${cfg.mixedPort}',
-                  numericOnly: true,
-                  validator: (String v) {
-                    final int? p = int.tryParse(v.trim());
-                    return p != null &&
-                            LanSharing.isValidPort(
-                              p,
-                              forbiddenPort: cfg.lanSharingPort,
-                            )
-                        ? null
-                        : 'پورتی بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت اشتراک وارد کنید';
-                  },
-                  onSubmit: (String v) => _applyRuntime(
-                    vpn,
-                    () => settings.setMixedPort(int.parse(v.trim())),
-                  ),
-                ),
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.swap_calls_rounded,
-                title: 'باز ماندن در حالت تونل کامل',
-                subtitle: 'فعال ماندن پورت ۱۲۷.۰.۰.۱ هنگام روشن بودن تونل کامل',
-                value: cfg.localProxyInVpn,
-                onChanged: (bool v) =>
-                    _applyRuntime(vpn, () => settings.setLocalProxyInVpn(v)),
-              ),
-              const Divider(height: AppMetrics.space3),
-              ToggleRow(
-                icon: Icons.password_rounded,
-                title: 'درخواست رمز در پروکسی محلی',
-                subtitle: 'الزام به وارد کردن رمز پروکسی برای برنامه های محلی',
-                value: cfg.localProxyAuth,
-                onChanged: (bool v) async {
-                  if (v && secret.isEmpty) {
-                    await settings.setLanSharingPassword(
-                      LanSharing.generateSecret(),
-                    );
-                  }
-                  await _applyRuntime(
-                    vpn,
-                    () => settings.setLocalProxyAuth(v),
-                  );
+                label: 'بین ۱۰۲۴ تا ۶۵۵۳۵',
+                initialValue: '${cfg.mixedPort}',
+                numericOnly: true,
+                validator: (String v) {
+                  final int? p = int.tryParse(v.trim());
+                  return p != null &&
+                          LanSharing.isValidPort(
+                            p,
+                            forbiddenPort: cfg.lanSharingPort,
+                          )
+                      ? null
+                      : 'پورتی بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت اشتراک وارد کنید';
                 },
-              ),
-            ],
-          ),
-          right: _Section(
-            icon: Icons.wifi_tethering_rounded,
-            title: 'اشتراک گذاری اتصال در شبکه محلی',
-            subtitle:
-                'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
-            trailing: SizedBox(
-              height: AppMetrics.controlHeightSmall,
-              child: OutlinedButton.icon(
-                icon: const Icon(
-                  Icons.qr_code_2_rounded,
-                  size: AppMetrics.iconSm,
-                ),
-                label: const Text('رمزینه تصویری'),
-                onPressed: withUiClick(
-                  context,
-                  () => LanSharingDialog.show(context),
+                onSubmit: (String v) => _applyRuntime(
+                  vpn,
+                  () => settings.setMixedPort(int.parse(v.trim())),
                 ),
               ),
             ),
-            children: <Widget>[
-              ToggleRow(
-                icon: Icons.share_rounded,
-                title: 'اشتراک در شبکه محلی',
-                subtitle: 'باز کردن درگاه ساکس ۵ روی شبکه وای فای و کابلی فعلی',
-                value: cfg.allowConnectionFromLan,
-                onChanged: (bool v) => _applyRuntime(
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.swap_calls_rounded,
+              title: 'باز ماندن در حالت تونل کامل',
+              subtitle: 'فعال ماندن پورت ۱۲۷.۰.۰.۱ هنگام روشن بودن تونل کامل',
+              value: cfg.localProxyInVpn,
+              onChanged: (bool v) =>
+                  _applyRuntime(vpn, () => settings.setLocalProxyInVpn(v)),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.password_rounded,
+              title: 'درخواست رمز در پروکسی محلی',
+              subtitle: 'الزام به وارد کردن رمز پروکسی برای برنامه های محلی',
+              value: cfg.localProxyAuth,
+              onChanged: (bool v) async {
+                if (v && secret.isEmpty) {
+                  await settings.setLanSharingPassword(
+                    LanSharing.generateSecret(),
+                  );
+                }
+                await _applyRuntime(
                   vpn,
-                  () => settings.setAllowConnectionFromLan(v),
-                ),
+                  () => settings.setLocalProxyAuth(v),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppMetrics.space5),
+        _Section(
+          icon: Icons.wifi_tethering_rounded,
+          title: 'اشتراک گذاری اتصال در شبکه محلی',
+          subtitle:
+              'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
+          trailing: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppMetrics.minTouchTarget,
+            ),
+            child: OutlinedButton.icon(
+              icon: const Icon(
+                Icons.qr_code_2_rounded,
+                size: AppMetrics.iconSm,
               ),
-              const Divider(height: AppMetrics.space3),
-              _EditableValueRow(
-                icon: Icons.numbers_rounded,
-                title: 'پورت اشتراک',
-                value: Fa.num('${cfg.lanSharingPort}'),
-                onTap: () => _editTextValue(
-                  title: 'پورت اشتراک شبکه محلی',
-                  label: 'بین ۱۰۲۴ تا ۶۵۵۳۵ (پیش فرض ۱۲۳۳۸)',
-                  initialValue: '${cfg.lanSharingPort}',
-                  numericOnly: true,
-                  validator: (String v) {
-                    final int? p = int.tryParse(v.trim());
-                    return p != null &&
-                            LanSharing.isValidPort(
-                              p,
-                              forbiddenPort: cfg.mixedPort,
-                            )
-                        ? null
-                        : 'پورتی بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت محلی وارد کنید';
-                  },
-                  onSubmit: (String v) => _applyRuntime(
-                    vpn,
-                    () => settings.setLanSharingPort(int.parse(v.trim())),
-                  ),
-                ),
+              label: const Text('رمزینه تصویری'),
+              onPressed: withUiClick(
+                context,
+                () => LanSharingDialog.show(context),
               ),
-              const Divider(height: AppMetrics.space3),
-              _EditableValueRow(
-                icon: secret.isEmpty
-                    ? Icons.lock_open_rounded
-                    : Icons.lock_rounded,
-                title: 'رمز پروکسی',
-                value: secret.isEmpty ? 'رمز تنظیم نشده' : 'تنظیم شده (••••••••)',
-                valueColor: secret.isEmpty ? colors.danger : colors.success,
-                onTap: () =>
-                    LanSharingDialog.editPassword(context, settings, vpn),
-              ),
-            ],
+            ),
           ),
+          children: <Widget>[
+            ToggleRow(
+              icon: Icons.share_rounded,
+              title: 'اشتراک در شبکه محلی',
+              subtitle: 'باز کردن درگاه ساکس ۵ روی شبکه وای فای و کابلی فعلی',
+              value: cfg.allowConnectionFromLan,
+              onChanged: (bool v) => _applyRuntime(
+                vpn,
+                () => settings.setAllowConnectionFromLan(v),
+              ),
+            ),
+            const Divider(height: AppMetrics.space3),
+            _EditableValueRow(
+              icon: Icons.numbers_rounded,
+              title: 'پورت اشتراک',
+              value: Fa.num('${cfg.lanSharingPort}'),
+              onTap: () => _editTextValue(
+                title: 'پورت اشتراک شبکه محلی',
+                label: 'بین ۱۰۲۴ تا ۶۵۵۳۵ (پیش فرض ۱۲۳۳۸)',
+                initialValue: '${cfg.lanSharingPort}',
+                numericOnly: true,
+                validator: (String v) {
+                  final int? p = int.tryParse(v.trim());
+                  return p != null &&
+                          LanSharing.isValidPort(
+                            p,
+                            forbiddenPort: cfg.mixedPort,
+                          )
+                      ? null
+                      : 'پورتی بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت محلی وارد کنید';
+                },
+                onSubmit: (String v) => _applyRuntime(
+                  vpn,
+                  () => settings.setLanSharingPort(int.parse(v.trim())),
+                ),
+              ),
+            ),
+            const Divider(height: AppMetrics.space3),
+            _EditableValueRow(
+              icon: secret.isEmpty
+                  ? Icons.lock_open_rounded
+                  : Icons.lock_rounded,
+              title: 'رمز پروکسی',
+              value: secret.isEmpty ? 'رمز تنظیم نشده' : 'تنظیم شده (••••••••)',
+              valueColor: secret.isEmpty ? colors.danger : colors.success,
+              onTap: () =>
+                  LanSharingDialog.editPassword(context, settings, vpn),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ۶. ترفندهای اتصال امن
-  // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildTlsTricksSection(
     BuildContext context,
     UmbrellaColors colors,
@@ -1246,7 +1529,19 @@ class _CategoryNavTile extends StatelessWidget {
           horizontal: AppMetrics.space5,
           vertical: AppMetrics.space4,
         ),
-        child: Row(
+        child: LayoutBuilder(
+          builder: (BuildContext ctx, BoxConstraints constraints) {
+            final double textScale = MediaQuery.textScalerOf(ctx).scale(1).clamp(1.0, 2.0).toDouble();
+            final bool stackBadge = badge != null && constraints.maxWidth / textScale < 360;
+            final Widget? badgeWidget = badge == null
+                ? null
+                : Pill(
+                    label: badge!,
+                    icon: Icons.check_circle_rounded,
+                    color: accent,
+                    dense: true,
+                  );
+            final Widget titleRow = Row(
           children: <Widget>[
             IconSquare(
               icon: category.icon,
@@ -1277,13 +1572,8 @@ class _CategoryNavTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (badge != null) ...<Widget>[
-              Pill(
-                label: badge!,
-                icon: Icons.check_circle_rounded,
-                color: accent,
-                dense: true,
-              ),
+            if (!stackBadge && badge != null) ...<Widget>[
+              badgeWidget!,
               const SizedBox(width: AppMetrics.space2),
             ],
             Icon(
@@ -1292,6 +1582,17 @@ class _CategoryNavTile extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ],
+            );
+            if (!stackBadge) return titleRow;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                titleRow,
+                const SizedBox(height: AppMetrics.space2),
+                Align(alignment: AlignmentDirectional.centerStart, child: badgeWidget!),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1321,7 +1622,11 @@ class _EditableValueRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
-      child: Padding(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppMetrics.minTouchTarget,
+        ),
+        child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppMetrics.space2,
           vertical: AppMetrics.space2,
@@ -1341,7 +1646,6 @@ class _EditableValueRow extends StatelessWidget {
             ),
             const SizedBox(width: AppMetrics.space2),
             Flexible(
-              flex: 0,
               child: Text(
                 Fa.num(value),
                 textDirection: ltrValue ? TextDirection.ltr : null,
@@ -1358,6 +1662,7 @@ class _EditableValueRow extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1410,6 +1715,7 @@ class _ValueInputDialogState extends State<_ValueInputDialog> {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppMetrics.radiusXl),

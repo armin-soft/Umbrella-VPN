@@ -9,12 +9,12 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'core/app_config.dart';
 import 'core/malicious_link_guard.dart';
-import 'core/persian.dart';
 import 'core/safe_url_launcher.dart';
 import 'core/storage.dart';
 import 'core/utils.dart';
 import 'models/models.dart';
 import 'platform/app_crash_store.dart';
+import 'platform/support_auto_reporter.dart';
 import 'platform/native.dart';
 import 'platform/services.dart';
 import 'state/auth_controller.dart';
@@ -30,7 +30,6 @@ import 'vpn/cores.dart';
 import 'vpn/umbrella_core.dart';
 import 'vpn/vpn_controller.dart';
 
-/// نقطه شروع برنامه: آماده سازی انبار داده، پنجره، سرویس ها و کنترلرها.
 Future<void> main(List<String> arguments) async {
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -77,11 +76,9 @@ Future<void> main(List<String> arguments) async {
         );
       }
     } on Object {
-      // ادامه اجرا حتی در صورت محدودیت دسترسی به پوشه گزارش های سقوط.
     }
 
     final NativeBridge native = NativeBridge();
-    // یک فراخوانی سبک تا مشخص شود پل بومی ویندوز واقعا بارگذاری شده است.
     final bool elevatedNow = await native.isElevated();
     final SoundService sound = SoundService();
     final WindowService window = WindowService(native);
@@ -110,8 +107,6 @@ Future<void> main(List<String> arguments) async {
 
     final IpService ipService = IpService();
     final TrayService tray = TrayService(native);
-    // صدا و بالون سینی به کنترلر حساب داده می شود تا اعلان تازه با صدا اعلام
-    // شود (صدا فقط پس از آماده شدن سینی و تنظیمات کار می کند).
     final AuthController auth = AuthController(
       native: native,
       sound: sound,
@@ -121,8 +116,6 @@ Future<void> main(List<String> arguments) async {
       ..soundEnabled = settings.settings.soundEnabled
       ..notificationsEnabled = settings.settings.notificationsEnabled;
     final CoreProvisioner provisioner = CoreProvisioner();
-    // فهرست هسته ها و پوشه داده پیش از ساخت رابط خوانده می شود تا وضعیت هسته ها
-    // از همان ابتدا درست نمایش داده شود.
     await provisioner.init();
     AppLogger.instance.add(
       '${AppConfig.appName} ${Fa.num(AppConfig.version)} راه اندازی شد',
@@ -139,8 +132,6 @@ Future<void> main(List<String> arguments) async {
         '${elevatedNow ? 'بله' : 'خیر'}',
       );
     }
-    // تنها هسته نسخه: موتور هسته که UmbrellaCli.exe (لانچر خود ما) آن را بار
-    // می کند؛ کتابخانه هسته و کرونتش باید در پوشه هسته باشند.
     final String? corePath =
         await provisioner.locateBinary(UmbrellaCore.cliBinary);
     if (corePath == null) {
@@ -167,6 +158,7 @@ Future<void> main(List<String> arguments) async {
       auth: auth,
       isVpnActive: () => vpn.status.active,
     );
+    auth.securityStateProvider = security.buildSecurityStatePayload;
 
     vpn = VpnController(
       native: native,
@@ -188,7 +180,6 @@ Future<void> main(List<String> arguments) async {
           'نسخه نصب هسته ها را همراه ندارد؛ برنامه را با نصب کننده رسمی دوباره نصب کنید.',
         );
       },
-      // بدون اشتراک سالم، هیچ اتصالی برقرار نمی شود.
       accessGuard: () => auth.account.canConnect ? '' : auth.account.accessReason,
       securityGuard: () async {
         if (native.available) {
@@ -199,11 +190,9 @@ Future<void> main(List<String> arguments) async {
           );
         }
         final SecurityScanResult scan = await security.ensureCleanBeforeConnect();
-        final List<SecurityThreat> blocking = settings.settings.tunMode
-            ? scan.threats
-                .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
-                .toList()
-            : scan.threats;
+        final List<SecurityThreat> blocking = scan.threats
+            .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+            .toList();
         if (blocking.isEmpty) {
           return '';
         }
@@ -213,7 +202,6 @@ Future<void> main(List<String> arguments) async {
             .join('، ');
         return 'تهدید یا برنامه ناسازگار شناسایی شد ($names). ابتدا از بخش سپر امنیتی آن را حذف یا متوقف کنید.';
       },
-      // اتصال خودکار فقط پس از معرفی، ورود به حساب و سالم بودن اشتراک مجاز است.
       canAutoConnect: () =>
           settings.landingSeen &&
           auth.signedIn &&
@@ -246,9 +234,13 @@ Future<void> main(List<String> arguments) async {
         event.name,
       );
     };
+    SafeUrlLauncher.activeFilterProvider = () => auth.filter;
     SafeUrlLauncher.onThreatBlocked = (MaliciousLinkMatch hit) {
       unawaited(security.recordBlockedExternalUrl(hit));
       toasts.error(hit.title, hit.detail);
+    };
+    SafeUrlLauncher.onContentBlocked = (MaliciousLinkMatch hit) {
+      toasts.warning(hit.title, hit.detail);
     };
     vpn.onNetworkConnectionsObserved = (List<CoreActivitySample> samples) =>
         security.inspectLiveConnections(
@@ -284,22 +276,17 @@ Future<void> main(List<String> arguments) async {
     settings.addListener(() {
       vpn.updateSettings(settings.settings);
       power.setEnabled(settings.settings.batteryOptimization);
-      // خاموش کردن صدا یا اعلان در تنظیمات، همان لحظه روی اعلان ها اثر می گذارد.
       auth
         ..soundEnabled = settings.settings.soundEnabled
         ..notificationsEnabled = settings.settings.notificationsEnabled;
     });
-    // هر مسیر خروج برنامه (دکمه بستن، سینی سیستم، خاموشی ویندوز یا نصب آپدیت)
-    // پیش از نابود شدن پنجره، هسته و CLI را به طور کامل و قطعی می بندد.
     window.onBeforeQuit = () async {
       security.dispose();
       power.dispose();
       motion.dispose();
       await vpn.shutdownForExit();
     };
-    // همگام سازی زنده کنترل محتوا از ربات تلگرام یا تنظیمات برنامه روی موتور اتصال.
     auth.onFilterChanged = vpn.updateContentFilter;
-    // اگر حساب در میانه کار منقضی یا مسدود شد، اتصال همان لحظه بسته می شود.
     auth.onAccessRevoked = (String reason) {
       if (vpn.status.active) {
         unawaited(vpn.disconnect());
@@ -321,8 +308,6 @@ Future<void> main(List<String> arguments) async {
         await vpn.disconnect();
       }
     };
-    // نشست بازیابی شده را پس از نصب callback قطع اتصال بررسی کن تا اگر مجوزش
-    // لغو شده بود، قبل از خروج اتصال VPN هم حتماً قطع شود.
     await auth.restore();
 
     final SubscriptionController subscriptions = SubscriptionController(
@@ -347,7 +332,26 @@ Future<void> main(List<String> arguments) async {
     });
     final UpdateController updates = UpdateController(native)
       ..onExitForInstall = window.quit;
+    bool wasHiddenToTray = startHidden;
+    window.onVisibilityChanged = () {
+      final bool notHidden = !window.isHiddenToTray;
+      motion.setAppVisible(window.isVisible);
+      vpn.setAppVisible(notHidden);
+      auth.setAppVisible(notHidden);
+      if (window.isHiddenToTray) {
+        wasHiddenToTray = true;
+      } else if (wasHiddenToTray) {
+        wasHiddenToTray = false;
+        updates.resetBannerDismissal();
+        if (settings.settings.checkUpdatesOnStart) {
+          unawaited(updates.checkIfDue(silent: true));
+        }
+      }
+    };
     await OccasionService.instance.load();
+    await ForceUpdateControl.instance.load();
+
+    SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
 
     runApp(
       MultiProvider(
@@ -376,8 +380,6 @@ Future<void> main(List<String> arguments) async {
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await tray.init();
-      // اگر اجرای قبلی ناگهان بسته شده باشد، پروکسی سیستمی بازمانده کاربر را بی
-      // اینترنت می کند؛ در شروع اجرا پاک می شود.
       await native.disableSystemProxy();
       if (startHidden) {
         await window.hide();
@@ -387,13 +389,11 @@ Future<void> main(List<String> arguments) async {
       if (settings.settings.checkUpdatesOnStart) {
         unawaited(updates.checkIfDue(silent: true));
       }
-      // بررسی خودکار دوره ای نسخه جدید در پس زمینه (کانال فعال کاربر).
       Timer.periodic(const Duration(minutes: 60), (_) {
         if (settings.settings.checkUpdatesOnStart) {
           unawaited(updates.checkIfDue(silent: true));
         }
       });
-      // همگام سازی خودکار حساب از درگاه سرور، کنترل محتوا، طرح های هدیه و سرورها.
       bool syncing = false;
       int bgSyncCounter = 0;
       Timer.periodic(const Duration(minutes: 5), (_) {
@@ -417,8 +417,6 @@ Future<void> main(List<String> arguments) async {
       if (auth.signedIn) {
         unawaited(auth.fetchNotifications(includeHistory: true));
         unawaited(auth.refreshAccount(silent: true).then<void>((_) {}));
-        // فقط اشتراک اختصاصی حساب کاربر واردشده دریافت می شود؛ هیچ منبع عمومی
-        // یا رایگان وجود ندارد.
         unawaited(subscriptions.syncPersonal());
       }
       security.startMonitoring();

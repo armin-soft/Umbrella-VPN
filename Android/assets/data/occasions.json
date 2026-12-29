@@ -1,72 +1,108 @@
 {
-  "schema": 1,
+  "schema": 2,
   "items": [
     {
       "id": "yalda",
       "title": "شب یلدا",
-      "subtitle": "بلندترین شب سال، گرم و امن در کنار هم",
-      "start": "12-15",
-      "end": "12-22",
+      "notice": "امشب شب یلدا است",
+      "subtitle": "بلندترین شب سال؛ گرم و امن در کنار هم",
+      "rule": "jalali",
+      "month": 9,
+      "day": 30,
+      "days": 2,
       "icon": "nightlight",
-      "tint": "#C2185B"
+      "tint": "#8E1B3A",
+      "effect": "pomegranate",
+      "secondary_tint": "#C62828",
+      "accent_tint": "#FFB300"
     },
     {
       "id": "christmas",
       "title": "کریسمس",
+      "notice": "امروز کریسمس است",
       "subtitle": "جشن میلاد مسیح؛ روشنایی، امید و مهربانی",
-      "start": "12-24",
-      "end": "12-25",
-      "calendar": "gregorian",
+      "rule": "gregorian",
+      "month": 12,
+      "day": 25,
+      "days": 12,
       "icon": "christmas_tree",
       "tint": "#1B5E20",
       "secondary_tint": "#B71C1C",
-      "accent_tint": "#F9A825"
+      "accent_tint": "#F9A825",
+      "effect": "snow"
+    },
+    {
+      "id": "chaharshanbe_suri",
+      "title": "چهارشنبه سوری",
+      "notice": "امشب چهارشنبه سوری است",
+      "subtitle": "آتش و شادی؛ امن و بی خطر",
+      "rule": "chaharshanbe_suri",
+      "days": 1,
+      "icon": "local_fire_department",
+      "tint": "#FF3D00",
+      "effect": "sparks",
+      "secondary_tint": "#FF9100",
+      "accent_tint": "#FFD54F"
+    },
+    {
+      "id": "sizdah_bedar",
+      "title": "سیزده بدر",
+      "notice": "امروز سیزده بدر است",
+      "subtitle": "روز طبیعت مبارک",
+      "rule": "jalali",
+      "month": 1,
+      "day": 13,
+      "days": 1,
+      "icon": "forest",
+      "tint": "#7CB342",
+      "effect": "trees",
+      "secondary_tint": "#33691E",
+      "accent_tint": "#FDD835"
     },
     {
       "id": "nowruz",
       "title": "نوروز",
-      "subtitle": "سال نو مبارک؛ سبز و تازه مثل بهار",
-      "start": "01-01",
-      "end": "01-13",
+      "notice": "امروز جشن نوروز است",
+      "subtitle": "سال نو مبارک؛ ماهی و باران، تازگی بهار",
+      "rule": "jalali",
+      "month": 1,
+      "day": 1,
+      "days": 13,
       "icon": "spa",
-      "tint": "#2E7D32"
-    },
-    {
-      "id": "chaharshanbe",
-      "title": "چهارشنبه سوری",
-      "subtitle": "آتش و شادی؛ امن و بی خطر",
-      "start": "03-11",
-      "end": "03-20",
-      "icon": "local_fire_department",
-      "tint": "#EF6C00"
-    },
-    {
-      "id": "sizdah",
-      "title": "سیزده بدر",
-      "subtitle": "روز طبیعت مبارک",
-      "start": "04-01",
-      "end": "04-02",
-      "icon": "forest",
-      "tint": "#558B2F"
+      "tint": "#00838F",
+      "effect": "fish",
+      "secondary_tint": "#1565C0",
+      "accent_tint": "#FFB300"
     },
     {
       "id": "mehregan",
       "title": "مهرگان",
+      "notice": "امروز جشن مهرگان است",
       "subtitle": "جشن مهر و دوستی",
-      "start": "10-08",
-      "end": "10-16",
+      "rule": "jalali",
+      "month": 7,
+      "day": 10,
+      "days": 6,
       "icon": "favorite",
-      "tint": "#AD1457"
+      "tint": "#A67C00",
+      "effect": "leaves",
+      "secondary_tint": "#6D4C41",
+      "accent_tint": "#FFCA28"
     },
     {
       "id": "ramadan",
       "title": "ماه رمضان",
-      "subtitle": "ماه نیکی و آرامش",
-      "start": "01-01",
-      "end": "12-31",
-      "icon": "dark_mode",
-      "tint": "#3949AB",
-      "hijri": true
+      "notice": "امروز آغاز ماه مبارک رمضان است",
+      "subtitle": "ماه مبارک رمضان؛ آرامش، همدلی و مهربانی",
+      "rule": "hijri",
+      "month": 9,
+      "day": 1,
+      "days": 30,
+      "icon": "nightlight",
+      "tint": "#4A148C",
+      "effect": "crescent",
+      "secondary_tint": "#311B92",
+      "accent_tint": "#FFD54F"
     }
   ]
 }

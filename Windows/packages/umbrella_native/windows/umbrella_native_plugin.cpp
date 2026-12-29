@@ -6,6 +6,7 @@
 #include <knownfolders.h>
 #include <shlobj.h>
 
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <string>
@@ -16,8 +17,6 @@
 namespace umbrella {
 namespace {
 
-// SMBIOS enclosure type distinguishes laptops from desktops with a UPS.
-// Unknown or inaccessible firmware is deliberately not treated as a laptop.
 int LaptopChassis() {
   constexpr DWORD kRawSmbios = 0x52534d42;  // 'RSMB'
   const UINT size = GetSystemFirmwareTable(kRawSmbios, 0, nullptr, 0);
@@ -74,6 +73,8 @@ int IntOf(const flutter::EncodableMap& args, const char* key, int fallback) {
   if (iterator == args.end()) return fallback;
   if (const auto* value = std::get_if<int32_t>(&iterator->second)) return *value;
   if (const auto* value64 = std::get_if<int64_t>(&iterator->second)) {
+    if (*value64 > INT32_MAX) return INT32_MAX;
+    if (*value64 < INT32_MIN) return INT32_MIN;
     return static_cast<int>(*value64);
   }
   return fallback;
@@ -122,8 +123,6 @@ void RunOffUiThread(
   }).detach();
 }
 
-/// جریان رویدادهای سینی سیستم؛ بدون وابستگی به کلاس های کمکی نسخه های
-/// مختلف پلاگین، فقط از پایه استاندارد StreamHandler استفاده می کند.
 class TrayStreamHandler
     : public flutter::StreamHandler<flutter::EncodableValue> {
  public:
@@ -265,7 +264,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
   }
   if (method == "powerStatus") {
     RunOffUiThread(reply_guard_, std::move(result), []() {
-      // Cache hardware classification; only the power status is polled.
       static const int laptop = LaptopChassis();
       SYSTEM_POWER_STATUS power = {};
       const bool success = GetSystemPowerStatus(&power) != 0;
@@ -347,6 +345,13 @@ void UmbrellaNativePlugin::HandleMethodCall(
       map[flutter::EncodableValue("fingerprint")] =
           flutter::EncodableValue(adapter + "|" + ip);
       return flutter::EncodableValue(map);
+    });
+    return;
+  }
+  if (method == "foregroundProcess") {
+    RunOffUiThread(reply_guard_, std::move(result), []() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().ForegroundProcessName());
     });
     return;
   }
@@ -546,15 +551,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
         });
     return;
   }
-  if (method == "setSystemProxy") {
-    const std::string host = StringOf(args, "host", "127.0.0.1");
-    const int port = IntOf(args, "port", 0);
-    RunOffUiThread(reply_guard_, std::move(result), [host, port]() {
-      return flutter::EncodableValue(
-          SystemOps::Instance().SetSystemProxy(host, port));
-    });
-    return;
-  }
   if (method == "disableSystemProxy") {
     RunOffUiThread(reply_guard_, std::move(result), []() {
       return flutter::EncodableValue(
@@ -610,22 +606,11 @@ void UmbrellaNativePlugin::HandleMethodCall(
     result->Success(flutter::EncodableValue(data_dir_));
     return;
   }
-  if (method == "openPath") {
-    std::wstring path = ToWide(StringOf(args, "path"));
-    HINSTANCE instance = ShellExecuteW(nullptr, L"open", path.c_str(), nullptr,
-                                       nullptr, SW_SHOWNORMAL);
-    result->Success(flutter::EncodableValue(
-        reinterpret_cast<INT_PTR>(instance) > 32));
-    return;
-  }
   if (method == "trayInit") {
     bool created = tray_.Create([this](const std::string& event) {
       EmitTrayEvent(event);
     });
     if (created) {
-      // The tray must never appear as the generic Windows application icon.
-      // Load our own icon immediately; Dart calls `trayIcon` right after, but
-      // an empty path there must not leave IDI_APPLICATION behind.
       tray_.SetIconFromFile(std::string());
     }
     result->Success(flutter::EncodableValue(created));
@@ -777,6 +762,30 @@ void UmbrellaNativePlugin::HandleMethodCall(
       out[flutter::EncodableValue("message")] =
           flutter::EncodableValue(outcome.message);
       return flutter::EncodableValue(std::move(out));
+    });
+    return;
+  }
+  if (method == "isHttpsCaTrusted") {
+    const std::string sha1_hex = StringOf(args, "sha1Hex");
+    RunOffUiThread(reply_guard_, std::move(result), [sha1_hex]() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().IsHttpsCaTrusted(sha1_hex));
+    });
+    return;
+  }
+  if (method == "installHttpsCa") {
+    const std::string cert_pem = StringOf(args, "certPem");
+    RunOffUiThread(reply_guard_, std::move(result), [cert_pem]() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().InstallHttpsCa(cert_pem));
+    });
+    return;
+  }
+  if (method == "removeHttpsCa") {
+    const std::string sha1_hex = StringOf(args, "sha1Hex");
+    RunOffUiThread(reply_guard_, std::move(result), [sha1_hex]() {
+      return flutter::EncodableValue(
+          SystemOps::Instance().RemoveHttpsCa(sha1_hex));
     });
     return;
   }

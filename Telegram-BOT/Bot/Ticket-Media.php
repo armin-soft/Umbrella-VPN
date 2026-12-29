@@ -3,7 +3,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/Context.php';
 require_once __DIR__ . '/../Core/Telegram/Telegram.php';
 
-/** Stored Telegram file references, never downloads or executes user uploads. */
 final class TicketMedia {
 private const METHODS = ['photo' => 'sendPhoto', 'video' => 'sendVideo', 'animation' => 'sendAnimation', 'document' => 'sendDocument', 'audio' => 'sendAudio', 'voice' => 'sendVoice', 'sticker' => 'sendSticker', 'video_note' => 'sendVideoNote'];
 public static function extract(Context $Context): ?array {
@@ -55,7 +54,6 @@ if (!empty($Message['Photo_File_ID'])) return ['type' => 'photo', 'file_id' => $
 return null;
 }
 
-/** Attachment retrieval checks ownership independently of callback contents. */
 public static function show(Context $Context, int $MessageId): void {
 $Message = Repository::getTicketMessage($MessageId);
 $Ticket = $Message !== null ? Repository::getTicket((int)$Message['Ticket_ID']) : null;

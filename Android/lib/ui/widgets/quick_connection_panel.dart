@@ -12,8 +12,6 @@ import 'common.dart';
 import 'content_control.dart';
 import 'lan_sharing_dialog.dart';
 
-/// تنظیمات اتصال در یک پنل کوتاه و مستقل؛ الگوی SegmentedButton و ListTile
-/// همان ساختار آشنای تنظیمات سریع Hiddify را دنبال می کند.
 class QuickConnectionPanel extends StatelessWidget {
   const QuickConnectionPanel({
     super.key,
@@ -23,17 +21,6 @@ class QuickConnectionPanel extends StatelessWidget {
 
   final bool enabled;
   final VoidCallback? onClose;
-
-  Future<void> _selectServiceMode(
-    SettingsController settings,
-    VpnController vpn,
-    ToastController toasts,
-    InboundServiceMode mode,
-  ) async {
-    if (settings.settings.serviceMode == mode) return;
-    await settings.setServiceMode(mode);
-    if (vpn.status.active) vpn.scheduleLiveReload();
-  }
 
   Future<void> _toggleLanSharing(
     SettingsController settings,
@@ -52,11 +39,7 @@ class QuickConnectionPanel extends StatelessWidget {
     final VpnController vpn = context.read<VpnController>();
     final ToastController toasts = context.read<ToastController>();
     final AppSettings cfg = settings.settings;
-    final InboundServiceMode uiMode = cfg.serviceMode == InboundServiceMode.proxy
-        ? InboundServiceMode.proxy
-        : InboundServiceMode.vpn;
     final Color explanationTone = colors.info;
-    final String explanation = uiMode.description;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
@@ -78,11 +61,11 @@ class QuickConnectionPanel extends StatelessWidget {
                     icon: Icons.tune_rounded,
                     title: 'تنظیمات اتصال',
                     subtitle: auth != null
-                        ? 'حالت سرویس، اشتراک گذاری شبکه محلی و کنترل محتوا'
-                        : 'حالت سرویس و اشتراک گذاری شبکه محلی',
+                        ? 'تونل کامل، اشتراک گذاری شبکه محلی و کنترل محتوا'
+                        : 'تونل کامل و اشتراک گذاری شبکه محلی',
                     trailing: Pill(
-                      label: cfg.serviceMode.shortLabel,
-                      icon: cfg.serviceMode.icon,
+                      label: 'تونل کامل',
+                      icon: Icons.shield_rounded,
                       color: colors.primary,
                       dense: true,
                     ),
@@ -100,86 +83,61 @@ class QuickConnectionPanel extends StatelessWidget {
           ),
           Divider(height: 1, color: colors.border),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppMetrics.space4,
-              AppMetrics.space4,
-              AppMetrics.space4,
-              AppMetrics.space3,
+            padding: const EdgeInsets.all(AppMetrics.space4),
+            child: Container(
+              key: const ValueKey<String>('connection-mode-tun-only'),
+              padding: const EdgeInsets.all(AppMetrics.space3),
+              decoration: BoxDecoration(
+                color: explanationTone.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                border: Border.all(
+                  color: explanationTone.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, color: explanationTone, size: AppMetrics.iconSm),
+                  const SizedBox(width: AppMetrics.space2),
+                  Expanded(
+                    child: Text(
+                      Fa.num('همه ترافیک دستگاه فقط از تونل کامل عبور می کند؛ در صورت آماده نشدن تونل اتصال برقرار نمی شود.'),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.5,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.settings_input_component_rounded,
-                      size: AppMetrics.iconXs,
-                      color: colors.textSecondary,
-                    ),
-                    const SizedBox(width: AppMetrics.space2),
-                    Text(
-                      Fa.num('حالت سرویس'),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: colors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppMetrics.space2),
-                _ServiceModeSegmentedBar(
-                  selected: uiMode,
-                  enabled: enabled,
-                  onSelected: (InboundServiceMode mode) =>
-                      _selectServiceMode(settings, vpn, toasts, mode),
-                ),
-                const SizedBox(height: AppMetrics.space3),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (Widget child, Animation<double> animation) =>
-                      SizeTransition(
-                    sizeFactor: animation,
-                    axisAlignment: -1,
-                    child: FadeTransition(opacity: animation, child: child),
+          ),
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.all(AppMetrics.space4),
+            child: AnchoredSelectField<SelectionMode>(
+              key: const ValueKey<String>('quick-selection-mode'),
+              label: 'پروکسی پیش فرض',
+              leadingIcon: Icons.alt_route_rounded,
+              value: SelectionModeList.visible.contains(cfg.selectionMode)
+                  ? cfg.selectionMode
+                  : SelectionMode.auto,
+              enabled: enabled && !vpn.status.busy,
+              options: <SelectOption<SelectionMode>>[
+                for (final SelectionMode mode in SelectionModeList.visible)
+                  SelectOption<SelectionMode>(
+                    value: mode,
+                    label: mode.label,
+                    subtitle: mode.description,
+                    icon: mode.icon,
                   ),
-                  child: Container(
-                    key: ValueKey<String>(uiMode.name),
-                    padding: const EdgeInsets.all(AppMetrics.space3),
-                    decoration: BoxDecoration(
-                      color: explanationTone.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                      border: Border.all(
-                        color: explanationTone.withValues(alpha: 0.22),
-                      ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Icon(
-                          uiMode.icon,
-                          size: AppMetrics.iconSm,
-                          color: explanationTone,
-                        ),
-                        const SizedBox(width: AppMetrics.space2),
-                        Expanded(
-                          child: Text(
-                            Fa.num(explanation),
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: colors.textPrimary,
-                                  height: 1.5,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
+              onChanged: (SelectionMode picked) async {
+                await settings.setSelectionMode(picked);
+                if (vpn.status.active) {
+                  vpn.scheduleLiveReload();
+                }
+              },
             ),
           ),
           if (cfg.chain.position != ChainPosition.off &&
@@ -237,56 +195,6 @@ class QuickConnectionPanel extends StatelessWidget {
   }
 }
 
-class _ServiceModeSegmentedBar extends StatelessWidget {
-  const _ServiceModeSegmentedBar({
-    required this.selected,
-    required this.enabled,
-    required this.onSelected,
-  });
-
-  final InboundServiceMode selected;
-  final bool enabled;
-  final ValueChanged<InboundServiceMode> onSelected;
-
-  static const List<InboundServiceMode> _modes = <InboundServiceMode>[
-    InboundServiceMode.proxy,
-    InboundServiceMode.vpn,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<InboundServiceMode>(
-      showSelectedIcon: false,
-      segments: <ButtonSegment<InboundServiceMode>>[
-        for (final InboundServiceMode mode in _modes)
-          ButtonSegment<InboundServiceMode>(
-            value: mode,
-            tooltip: Fa.num(mode.description),
-            icon: Icon(mode.icon, size: AppMetrics.iconXs),
-            label: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppMetrics.space2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  Fa.num(mode.shortLabel),
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ),
-      ],
-      selected: <InboundServiceMode>{selected},
-      onSelectionChanged: enabled
-          ? (Set<InboundServiceMode> value) {
-              playUiClick(context);
-              onSelected(value.first);
-            }
-          : null,
-    );
-  }
-}
-
 class _LanSharingRow extends StatelessWidget {
   const _LanSharingRow({
     required this.shared,
@@ -312,7 +220,14 @@ class _LanSharingRow extends StatelessWidget {
         AppMetrics.space3,
         AppMetrics.space2,
       ),
-      child: Material(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 2.0)
+              .toDouble();
+          final bool showQrButton = constraints.maxWidth / scale >= 400;
+          return Material(
         color: colors.surfaceHigh.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
         clipBehavior: Clip.antiAlias,
@@ -343,6 +258,7 @@ class _LanSharingRow extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              if (showQrButton) ...<Widget>[
               Material(
                 color: shared
                     ? colors.primary.withValues(alpha: 0.16)
@@ -373,6 +289,7 @@ class _LanSharingRow extends StatelessWidget {
                   color: colors.border,
                 ),
               ),
+              ],
               Switch.adaptive(
                 key: const ValueKey<String>('quick-lan-switch'),
                 value: shared,
@@ -381,6 +298,8 @@ class _LanSharingRow extends StatelessWidget {
             ],
           ),
         ),
+          );
+        },
       ),
     );
   }

@@ -11,14 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../core/app_config.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
 import 'native.dart';
 
-/// پخش صداهای کوتاه برنامه (اتصال، قطع، خطا و اعلان).
 class SoundService {
   SoundService() {
     for (final AudioPlayer player in <AudioPlayer>[
@@ -93,7 +93,6 @@ class SoundService {
   }
 }
 
-/// مدیریت پنجره بدون قاب پیش فرض ویندوز: کوچک کردن، بزرگ کردن، بستن به سینی.
 class WindowService with WindowListener {
   WindowService(this._native);
 
@@ -110,13 +109,10 @@ class WindowService with WindowListener {
   bool _focused = true;
   VoidCallback? onVisibilityChanged;
 
-  /// آیا پنجره هم اکنون در سینی سیستم پنهان است (مثلا با اجرای خودکار خاموش).
   bool get isHiddenToTray => _hiddenToTray;
   bool get isFocused => _focused;
   bool get isVisible => !_hiddenToTray && !_minimized;
 
-  /// پیش از بستن کامل برنامه (دکمه بستن، خروج از سینی، نصب به روز رسانی یا
-  /// خاموشی ویندوز) صدا زده می شود تا هسته و CLI کامل و بی درنگ متوقف شوند.
   Future<void> Function()? onBeforeQuit;
   Brightness? _appliedBrightness;
 
@@ -125,7 +121,6 @@ class WindowService with WindowListener {
           ? const Color(0xFF07080B)
           : const Color(0xFFF5F6FA);
 
-  /// اندازه اولیه و کمینه را در ناحیه کاری نگه می دارد، حتی در DPI بالا.
   static ({Size initial, Size minimum}) fitWindowToWorkArea(Size desired, Size? workArea) {
     const Size preferredMinimum = Size(800, 480);
     final bool valid = workArea != null && workArea.width.isFinite &&
@@ -169,8 +164,6 @@ class WindowService with WindowListener {
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.hidden,
     );
-    // پیش از نمایش پنجره باید درخواست بستن غیرفعال شود، وگرنه اولین کلیک روی
-    // دکمه بستن، برنامه را کامل می کشد.
     await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.setMinimumSize(fitted.minimum);
@@ -194,7 +187,6 @@ class WindowService with WindowListener {
     _initialized = true;
   }
 
-  /// همگام سازی رنگ پس زمینه و قاب بومی پنجره ویندوز (DWM) با تم روشن و تاریک.
   void syncBrightness(Brightness brightness) {
     if (!_initialized || _appliedBrightness == brightness) {
       return;
@@ -273,8 +265,6 @@ class WindowService with WindowListener {
       return;
     }
     _quitting = true;
-    // اول پنجره و آیکون سینی بی درنگ پنهان و حذف می شوند تا خروج برای کاربر
-    // آنی باشد و هیچ پنجره قفل شده ای روی صفحه نماند.
     try {
       _hiddenToTray = true;
       await windowManager.hide();
@@ -296,7 +286,6 @@ class WindowService with WindowListener {
         ranCleanup = true;
       }
     } catch (_) {
-      // خطای پاک سازی نباید مانع بسته شدن برنامه و هسته شود.
     }
     try {
       await _native.shutdownCores(skipIfClean: ranCleanup).timeout(
@@ -340,7 +329,6 @@ class WindowService with WindowListener {
   }
 }
 
-/// آیکون سینی سیستم و منوی آن.
 class TrayService {
   TrayService(this._native);
 
@@ -349,6 +337,8 @@ class TrayService {
   String? _lastState;
   String? _lastTooltip;
   bool? _lastConnected;
+  DateTime? _lastPromoBalloonAt;
+  String _lastPromoActionUrl = '';
 
   static const Map<String, String> _iconFiles = <String, String>{
     'connected': 'state-connected.ico',
@@ -376,19 +366,15 @@ class TrayService {
     final String exe = Platform.resolvedExecutable;
     final String sep = Platform.pathSeparator;
     final String dir = exe.substring(0, exe.lastIndexOf(sep));
-    // مسیر استاندارد بسته نصب.
     final String bundled = '$dir${sep}data${sep}flutter_assets${sep}assets'
         '${sep}icons${sep}tray$sep$file';
     if (File(bundled).existsSync()) {
       return bundled;
     }
-    // حالت توسعه (`flutter run`): فایل ها کنار پروژه هستند.
     final String local = 'assets${sep}icons${sep}tray$sep$file';
     if (File(local).existsSync()) {
       return local;
     }
-    // اگر هیچ آیکونی پیدا نشد، مسیر خالی یعنی «آیکون داخلی فایل اجرایی»؛
-    // هسته بومی آن وقت آیکون خود برنامه را می گذارد، نه آیکون ویندوز.
     return '';
   }
 
@@ -423,9 +409,9 @@ class TrayService {
     }
   }
 
-  Future<void> balloon(String title, String body, {bool warning = false}) async {
+  Future<bool> balloon(String title, String body, {bool warning = false}) async {
     if (!_initialized) {
-      return;
+      return false;
     }
     final String cleanTitle = AppNotification.summarizeTitle(title, body);
     final String cleanBody =
@@ -435,6 +421,42 @@ class TrayService {
       body: cleanBody,
       warning: warning,
     );
+    return true;
+  }
+
+  Future<void> promoBalloon({
+    required String title,
+    required String body,
+    String actionUrl = '',
+    Uint8List? imageBytes,
+  }) async {
+    if (!_initialized) {
+      return;
+    }
+    _lastPromoBalloonAt = DateTime.now();
+    _lastPromoActionUrl = actionUrl.trim();
+    final String cleanTitle =
+        Fa.num(title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim());
+    final String cleanBody =
+        Fa.num(AppNotification.summarizeBody(body, title: cleanTitle, maxChars: 140));
+    await _native.trayBalloon(
+      title: cleanTitle,
+      body: cleanBody.isEmpty ? cleanTitle : cleanBody,
+      warning: false,
+    );
+  }
+
+  String? consumeRecentPromoActionUrl({
+    Duration window = const Duration(minutes: 10),
+  }) {
+    final DateTime? at = _lastPromoBalloonAt;
+    if (at == null || DateTime.now().difference(at) > window) {
+      return null;
+    }
+    _lastPromoBalloonAt = null;
+    final String url = _lastPromoActionUrl;
+    _lastPromoActionUrl = '';
+    return url;
   }
 
   Future<void> destroy() async {
@@ -449,7 +471,6 @@ class TrayService {
   }
 }
 
-/// بررسی آی پی و موقعیت دستگاه (کشور و شهر) پیش از اتصال.
 class IpService {
   IpService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -459,8 +480,6 @@ class IpService {
 
   GeoInfo get last => _cache;
 
-  /// خواندن آی پی و موقعیت؛ اگر تونل فعال است، درخواست از همان پروکسی محلی
-  /// می رود تا آی پی واقعی به جای آی پی خروجی گزارش نشود.
   Future<GeoInfo> fetch({
     bool force = false,
     String proxy = '',
@@ -471,12 +490,6 @@ class IpService {
         DateTime.now().difference(_cachedAt) < const Duration(minutes: 3)) {
       return _cache;
     }
-    // چند سرویس مستقل: اگر یکی در دسترس نباشد (فیلتر، دی ان اس یا قطعی خود
-    // سرویس)، بعدی امتحان می شود. پیش از این اگر هر سه به دی ان اس ناسالم
-    // می خوردند، آی پی خوانده نمی شد و برنامه به آی پی داخلی برمی گشت.
-    // `ipapi.co` از این شبکه ۴۰۳ می دهد (در گزارش ۱٫۰٫۱۸ دیدیم)، پس اول
-    // `ipwho.is` و `ipify` می آیند: هر دو بدون کلید کار می کنند و از داخل
-    // ایران باز هستند.
     final List<String> endpoints = <String>[
       'https://ipwho.is/',
       'https://api.ip.sb/geoip',
@@ -528,7 +541,6 @@ class IpService {
           final Map<String, dynamic> json = JsonX.asMap(
             jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
           );
-          // ipwho.is هنگام محدودیت نرخ با کد ۲۰۰ و `success: false` جواب می دهد.
           if (json['success'] == false || json['status'] == 'fail') {
             continue;
           }
@@ -537,8 +549,6 @@ class IpService {
           final String timezone = rawTz is Map
               ? JsonX.text(rawTz['id'])
               : JsonX.text(rawTz ?? json['timezone_id']);
-          // api.ipify.org پاسخ تخت `{"ip": "..."}` می دهد و بقیه فیلدها را
-          // ندارد؛ همان آی پی برای نمایش کافی است.
           final GeoInfo geo = GeoInfo.fromJson(<String, dynamic>{
             'ip': json['ip'] ??
                 json['query'] ??
@@ -572,10 +582,6 @@ class IpService {
     } finally {
       temporary?.close();
     }
-    // وقتی درخواست اجباری (`force`) یا از مسیر پروکسی/تونل بوده و هیچ سرویسی
-    // جواب نداده، هرگز کش قبلی (آی پی واقعی پیش از اتصال) برگردانده نمی شود؛
-    // برگرداندن آی پی قبلی در حالت تونل باعث می شد `_verifyTunnel` به اشتباه
-    // تصور کند آی پی عوض نشده و اتصال سالم را قطع کند.
     if (proxy.isNotEmpty || force) {
       return GeoInfo.empty;
     }
@@ -615,8 +621,6 @@ class _DigestCapture implements Sink<Digest> {
   void close() {}
 }
 
-/// بررسی، دانلود درون برنامه ای با تایید SHA-256 و نصب بی وقفه نسخه ویندوز
-/// در دو کانال اصلی (پایدار) و بتا (آزمایشی).
 class UpdateService {
   UpdateService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -696,7 +700,6 @@ class UpdateService {
     return (available: null, releases: const <UpdateInfo>[]);
   }
 
-  /// خواندن فهرست JSON دستی (اگر کسی تنظیم کرده باشد).
   Future<UpdateInfo?> _checkManifest({
     UpdateChannel channel = UpdateChannel.stable,
   }) async {
@@ -726,7 +729,6 @@ class UpdateService {
     }
   }
 
-  /// خواندن فهرست انتشارها از API گیت هاب برای هر دو کانال پایدار و بتا.
   Future<List<UpdateInfo>> _fetchGithubReleases({
     required UpdateChannel channel,
   }) async {
@@ -763,7 +765,6 @@ class UpdateService {
     }
   }
 
-  /// خواندن آخرین انتشار پایدار از API گیت هاب (مسیر پشتیبان کانال اصلی).
   Future<UpdateInfo?> _checkGithubRelease() async {
     _latestReleaseFailed = false;
     try {
@@ -808,7 +809,6 @@ class UpdateService {
     }
   }
 
-  /// تجزیه یک انتشار گیت هاب، تشخیص دقیق بتا / پایدار و استخراج فایل نصبی و SHA-256.
   static UpdateInfo? parseGithubRelease(
     Map<String, dynamic> json, {
     required bool includePreReleases,
@@ -827,8 +827,6 @@ class UpdateService {
         .toList();
     final Map<String, dynamic>? installerAsset = _pickWindowsInstaller(assets);
     if (installerAsset == null && !_isLegacyWindowsReleaseTag(tag)) {
-      // A plain version tag identifies the shared release; without a Windows
-      // installer asset it may only contain Android or macOS packages.
       return null;
     }
     final bool isPreRelease =
@@ -917,7 +915,6 @@ class UpdateService {
         'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
       };
 
-  /// تگ های قدیمی ویندوز برای سازگاری پذیرفته می شوند؛ انتشارهای جدید به فایل exe نیاز دارند.
   static bool _isLegacyWindowsReleaseTag(String tag) {
     final String normalized = tag.trim().toLowerCase();
     return RegExp(
@@ -925,18 +922,15 @@ class UpdateService {
     ).hasMatch(normalized);
   }
 
-  /// `v1.0.39-windows` یا `1.0.39` → `1.0.39`.
   static String _versionOf(String tag) {
     final RegExpMatch? match = RegExp(r'(\d+\.\d+\.\d+)').firstMatch(tag);
     return match?.group(1) ?? '';
   }
 
-  /// مسیر مستقیم فایل نصب در مخزن رسمی انتشار (فقط فایل نصبی).
   static String _installerUrl(String tag, String version) =>
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
       '$tag/UmbrellaVPN-Setup-$version-x64.exe';
 
-  /// اثر انگشت SHA-256 فایل نصب در صورتی که در گیت هاب یا متن انتشار نیامده باشد.
   Future<String> _shaForRelease({
     required String tag,
     required String version,
@@ -961,7 +955,6 @@ class UpdateService {
           return parsed;
         }
       } on Exception {
-        // نشانی بعدی امتحان می شود.
       }
     }
     return '';
@@ -988,7 +981,6 @@ class UpdateService {
     return firstHash;
   }
 
-  /// پذیرش فقط اگر نسخه واقعا تازه تر باشد.
   UpdateInfo? _accept(Map<String, dynamic> json) {
     if (json.isEmpty) {
       return null;
@@ -1056,7 +1048,6 @@ class UpdateService {
       final String name = _safeInstallerName(info);
       final File target = File('${dir.path}${Platform.pathSeparator}$name');
 
-      // اگر فایل معتبر قبلاً کامل دریافت و تایید شده باشد، بی درنگ آماده نصب است.
       if (await target.exists()) {
         if (await _matchesSha256(target, expectedSha256)) {
           final int len = await target.length();
@@ -1074,26 +1065,50 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
+      final int existing =
+          await partFile.exists() ? await partFile.length() : 0;
 
       final http.Request request = http.Request('GET', downloadUri);
       request.headers['User-Agent'] = 'Umbrella-Windows/${AppConfig.version}';
+      if (existing > 0) {
+        request.headers['Range'] = 'bytes=$existing-';
+      }
       final http.StreamedResponse response =
           await _client.send(request).timeout(const Duration(seconds: 30));
+      if (existing > 0 &&
+          (response.statusCode == 200 || response.statusCode == 416)) {
+        await response.stream.drain<void>();
+        await partFile.delete();
+        return await download(
+          info,
+          onProgress: onProgress,
+          isCancelled: isCancelled,
+          targetDir: targetDir,
+        );
+      }
       if (response.statusCode >= 300) {
         return null;
       }
-      final int total = (response.contentLength ?? 0) > 0
-          ? response.contentLength!
-          : info.sizeBytes;
-      final IOSink activeSink = partFile.openWrite();
-      sink = activeSink;
+      final bool resuming = existing > 0 && response.statusCode == 206;
+      final int total = resuming
+          ? (_rangeTotal(response.headers['content-range']) ??
+              existing + (response.contentLength ?? 0))
+          : ((response.contentLength ?? 0) > 0
+              ? response.contentLength!
+              : info.sizeBytes);
       final _DigestCapture capture = _DigestCapture();
       final ByteConversionSink hashSink =
           sha256.startChunkedConversion(capture);
-      int received = 0;
+      if (resuming) {
+        await for (final List<int> chunk in partFile.openRead()) {
+          hashSink.add(chunk);
+        }
+      }
+      final IOSink activeSink = partFile.openWrite(
+        mode: resuming ? FileMode.append : FileMode.write,
+      );
+      sink = activeSink;
+      int received = resuming ? existing : 0;
 
       await for (final List<int> chunk
           in response.stream.timeout(const Duration(seconds: 45))) {
@@ -1121,9 +1136,6 @@ class UpdateService {
       hashSink.close();
 
       if (received <= 0 || (total > 0 && received < total)) {
-        if (await partFile.exists()) {
-          await partFile.delete();
-        }
         return null;
       }
 
@@ -1142,20 +1154,21 @@ class UpdateService {
       final File ready = await partFile.rename(target.path);
       await _pruneOldInstallers(dir, keepName: name);
       return ready;
-    } on Exception {
+    } on Object {
       try {
         await sink?.close();
-      } catch (_) {}
-      try {
-        if (partFile != null && await partFile.exists()) {
-          await partFile.delete();
-        }
-      } catch (_) {}
+      } on Object catch (_) {}
       return null;
     }
   }
 
-  /// نصب خودکار فقط پس از اعتبارسنجی دوبارهٔ همان SHA-256 مورد انتظار.
+  static int? _rangeTotal(String? header) {
+    if (header == null) return null;
+    final int slash = header.lastIndexOf('/');
+    if (slash < 0) return null;
+    return int.tryParse(header.substring(slash + 1).trim());
+  }
+
   Future<bool> install(
     File file,
     NativeBridge native, {
@@ -1205,93 +1218,228 @@ class UpdateService {
           try {
             await entity.delete();
           } on FileSystemException {
-            // فایل قدیمی قفل شده نادیده گرفته می شود.
           }
         }
       }
     } on FileSystemException {
-      // پاک سازی کش موقت اختیاری است.
     }
   }
 }
 
-/// مناسبت های تقویم شمسی و میلادی به همراه مناسبت های قمری.
+enum OccasionEffect {
+  snow,
+  rain,
+  fish,
+  petals,
+  leaves,
+  sparks,
+  trees,
+  crescent,
+  pomegranate;
+
+  static OccasionEffect fromName(String value) {
+    for (final OccasionEffect effect in values) {
+      if (effect.name == value) return effect;
+    }
+    return OccasionEffect.rain;
+  }
+}
+
 class Occasion {
   const Occasion({
     required this.id,
     required this.title,
     required this.subtitle,
+    required this.notice,
     required this.icon,
     required this.tint,
-    required this.startMonth,
-    required this.startDay,
-    required this.endMonth,
-    required this.endDay,
+    required this.rule,
+    required this.month,
+    required this.day,
+    this.year = 0,
+    this.effect = OccasionEffect.rain,
+    this.days = 1,
     this.secondaryTint,
     this.accentTint,
-    this.gregorian = false,
-    this.hijri = false,
   });
 
   final String id;
   final String title;
   final String subtitle;
+  final String notice;
   final String icon;
   final int tint;
   final int? secondaryTint;
   final int? accentTint;
-  final int startMonth;
-  final int startDay;
-  final int endMonth;
-  final int endDay;
-  final bool gregorian;
-  final bool hijri;
+  final String rule;
+  final int month;
+  final int day;
+  final int year;
+  final OccasionEffect effect;
+  final int days;
 
   factory Occasion.fromJson(Map<String, dynamic> json) {
-    final List<int> start = _split(JsonX.text(json['start']));
-    final List<int> end = _split(JsonX.text(json['end']));
+    final String title = JsonX.text(json['title']);
     return Occasion(
       id: JsonX.text(json['id']),
-      title: JsonX.text(json['title']),
+      title: title,
       subtitle: JsonX.text(json['subtitle']),
+      notice: JsonX.text(json['notice'], title),
       icon: JsonX.text(json['icon'], 'auto_awesome'),
       tint: _color(JsonX.text(json['tint'])),
       secondaryTint: _optionalColor(json['secondary_tint']),
       accentTint: _optionalColor(json['accent_tint']),
-      startMonth: start[0],
-      startDay: start[1],
-      endMonth: end[0],
-      endDay: end[1],
-      gregorian: JsonX.text(json['calendar']).toLowerCase() == 'gregorian',
-      hijri: JsonX.boolean(json['hijri']),
+      rule: JsonX.text(json['rule'], 'jalali'),
+      month: JsonX.integer(json['month'], 1),
+      day: JsonX.integer(json['day'], 1),
+      year: JsonX.integer(json['year'], 0),
+      days: JsonX.integer(json['days'], 1).clamp(1, 366).toInt(),
+      effect: OccasionEffect.fromName(JsonX.text(json['effect'], 'rain')),
     );
   }
 
-  static List<int> _split(String value) {
-    final List<String> parts = value.split('-');
-    if (parts.length != 2) {
-      return <int>[1, 1];
+  bool isActiveOn(DateTime now) {
+    for (int back = 0; back < days; back++) {
+      if (occursOn(DateTime(now.year, now.month, now.day - back))) return true;
     }
-    return <int>[int.tryParse(parts[0]) ?? 1, int.tryParse(parts[1]) ?? 1];
+    return false;
+  }
+
+  bool occursOn(DateTime now) {
+    final DateTime date = DateTime(now.year, now.month, now.day);
+    if (rule == 'exact') {
+      return date.year == year && date.month == month && date.day == day;
+    }
+    if (rule == 'gregorian') {
+      return date.month == month && date.day == day;
+    }
+    if (rule == 'chaharshanbe_suri') {
+      return _isChaharshanbeSuriEve(date);
+    }
+    if (rule == 'hijri') {
+      final (int hijriMonth, int hijriDay) = _tabularHijri(date);
+      return hijriMonth == month && hijriDay == day;
+    }
+    final JalaliDate jalali = Fa.jalali(date);
+    return jalali.month == month && jalali.day == day;
+  }
+
+  static (int, int) _tabularHijri(DateTime date) {
+    final int dayNumber = DateTime.utc(date.year, date.month, date.day)
+            .millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay +
+        2440587;
+    int year = (30 * (dayNumber - 1948438)) ~/ 10631 + 1;
+    while (_hijriDayNumber(year, 1, 1) > dayNumber) {
+      year--;
+    }
+    while (_hijriDayNumber(year + 1, 1, 1) <= dayNumber) {
+      year++;
+    }
+    int month = 1;
+    for (int m = 1; m <= 12; m++) {
+      if (_hijriDayNumber(year, m, 1) <= dayNumber) month = m;
+    }
+    return (month, dayNumber - _hijriDayNumber(year, month, 1) + 1);
+  }
+
+  static int _hijriDayNumber(int year, int month, int day) =>
+      day +
+      (59 * (month - 1) + 1) ~/ 2 +
+      (year - 1) * 354 +
+      (3 + 11 * year) ~/ 30 +
+      1948438;
+
+  static bool _isChaharshanbeSuriEve(DateTime date) {
+    if (date.weekday != DateTime.tuesday) return false;
+    final DateTime wednesday = DateTime(date.year, date.month, date.day + 1);
+    final DateTime nextWednesday =
+        DateTime(date.year, date.month, date.day + 8);
+    return Fa.jalali(wednesday).month == 12 &&
+        Fa.jalali(nextWednesday).month == 1;
   }
 
   static int _color(String value) {
     final String hex = value.replaceAll('#', '').replaceAll('0x', '');
     final int? parsed = int.tryParse(hex, radix: 16);
-    if (parsed == null) {
-      return 0xFFE11D2E;
-    }
+    if (parsed == null) return 0xFFE11D2E;
     return 0xFF000000 | parsed;
   }
 
   static int? _optionalColor(Object? value) {
     final String text = JsonX.text(value).trim();
-    if (text.isEmpty) {
-      return null;
-    }
+    if (text.isEmpty) return null;
     final String hex = text.replaceAll('#', '').replaceAll('0x', '');
     final int? parsed = int.tryParse(hex, radix: 16);
     return parsed == null ? null : 0xFF000000 | parsed;
+  }
+}
+
+class ForceUpdateControl {
+  ForceUpdateControl._();
+
+  static final ForceUpdateControl instance = ForceUpdateControl._();
+  static const String _storageKey = 'app.force_update.v1';
+
+  bool _enabled = false;
+  String _minVersion = '';
+
+  bool get enabled => _enabled;
+  String get minVersion => _minVersion;
+
+  bool get requiresUpdate =>
+      _enabled &&
+      _minVersion.isNotEmpty &&
+      UpdateInfo.compareVersions(AppConfig.version, _minVersion) < 0;
+
+  Future<void> load() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_storageKey);
+      if (raw == null || raw.isEmpty) return;
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      _enabled = decoded['enabled'] == true;
+      _minVersion = JsonX.text(decoded['min_version']).trim();
+    } catch (_) {
+    }
+  }
+
+  void apply(Map<String, dynamic> json) {
+    if (json.isEmpty) return;
+    final bool enabled = json['enabled'] == true;
+    final String minVersion = JsonX.text(json['min_version']).trim();
+    if (enabled == _enabled && minVersion == _minVersion) return;
+    _enabled = enabled;
+    _minVersion = minVersion;
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _storageKey,
+        jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
+      );
+    } catch (_) {
+    }
+  }
+}
+
+class OccasionControl {
+  const OccasionControl({required this.enabled, required this.key});
+
+  final bool enabled;
+  final String key;
+
+  static OccasionControl? fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('enabled')) return null;
+    final String key = (json['key'] ?? '').toString().trim();
+    return OccasionControl(
+      enabled: json['enabled'] == true,
+      key: key.isEmpty ? 'auto' : key,
+    );
   }
 }
 
@@ -1299,17 +1447,24 @@ class OccasionService {
   OccasionService._();
 
   static final OccasionService instance = OccasionService._();
+  static const String _shownKey = 'app.occasion.notices.v1';
+  static const int _keepShown = 60;
   List<Occasion> _items = <Occasion>[];
+  OccasionControl? _control;
 
   List<Occasion> get items => _items;
 
+  final ValueNotifier<Occasion?> today = ValueNotifier<Occasion?>(null);
+
+  void publishToday(Occasion? occasion) {
+    if (today.value?.id != occasion?.id) today.value = occasion;
+  }
+
   Future<void> load() async {
-    if (_items.isNotEmpty) {
-      return;
-    }
+    if (_items.isNotEmpty) return;
     try {
       final String raw =
-          await _readAsset('assets/data/occasions.json');
+          await rootBundle.loadString('assets/data/occasions.json');
       final Map<String, dynamic> json = JsonX.asMap(jsonDecode(raw));
       _items = JsonX.asList(json['items'])
           .map((Object? item) => Occasion.fromJson(JsonX.asMap(item)))
@@ -1319,88 +1474,65 @@ class OccasionService {
     }
   }
 
-  Future<String> _readAsset(String path) async {
-    try {
-      return await rootBundle.loadString(path);
-    } on Exception {
-      return '{}';
-    }
+  void applyRemoteControl(Map<String, dynamic> json) {
+    _control = OccasionControl.fromJson(json);
+    publishToday(activeAt(DateTime.now()));
   }
 
   Occasion? get active => activeAt(DateTime.now());
 
-  /// Resolves an occasion using its declared calendar.
-  /// Accepts a date for deterministic checks.
   Occasion? activeAt(DateTime now) {
-    if (_items.isEmpty) {
-      return null;
-    }
-    final List<int> jalaliToday = <int>[
-      Fa.jalali(now).month,
-      Fa.jalali(now).day,
-    ];
-    final List<int> gregorianToday = <int>[now.month, now.day];
-    final int hijriMonth = _hijriMonth(now);
-    for (final Occasion occasion in _items) {
-      if (occasion.hijri) {
-        if (hijriMonth == 9) {
-          return occasion;
+    final OccasionControl? control = _control;
+    if (control != null) {
+      if (!control.enabled) return null;
+      if (control.key != 'auto') {
+        for (final Occasion occasion in _items) {
+          if (occasion.id == control.key) return occasion;
         }
-        continue;
+        return null;
       }
-      final List<int> today = occasion.gregorian ? gregorianToday : jalaliToday;
-      if (_within(today, occasion.startMonth, occasion.startDay,
-          occasion.endMonth, occasion.endDay)) {
-        return occasion;
-      }
+    }
+    for (final Occasion occasion in _items) {
+      if (occasion.isActiveOn(now)) return occasion;
     }
     return null;
   }
 
-  bool _within(List<int> today, int sm, int sd, int em, int ed) {
-    final int value = today[0] * 100 + today[1];
-    final int start = sm * 100 + sd;
-    final int end = em * 100 + ed;
-    if (start <= end) {
-      return value >= start && value <= end;
-    }
-    return value >= start || value <= end;
+  String connectedTitleBar(String plain) {
+    final Occasion? occasion = activeAt(DateTime.now());
+    return occasion == null ? plain : 'متصل (${occasion.title})';
   }
 
-  /// شماره ماه قمری با الگوریتم کویتی (دقت یک روز).
-  static int _hijriMonth(DateTime time) {
-    int l = _julianDay(time) - 1948440 + 10632;
-    final int n = (l - 1) ~/ 10631;
-    l = l - 10631 * n + 354;
-    final int j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) +
-        (l ~/ 5670) * ((43 * l) ~/ 15238);
-    l = l -
-        ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) -
-        (j ~/ 16) * ((15238 * j) ~/ 43) +
-        29;
-    final int month = (24 * l) ~/ 709;
-    return month.clamp(1, 12);
+  static String noticeKey(Occasion occasion, DateTime now) {
+    return '${occasion.id}@${now.year}-${now.month}-${now.day}';
   }
 
-  static int _julianDay(DateTime time) {
-    int year = time.year;
-    int month = time.month;
-    final int day = time.day;
-    if (month < 3) {
-      year -= 1;
-      month += 12;
-    }
-    final int a = year ~/ 100;
-    final int b = 2 - a + a ~/ 4;
-    return (365.25 * (year + 4716)).floor() +
-        (30.6001 * (month + 1)).floor() +
-        day +
-        b -
-        1524;
+  Occasion? dueNotice(DateTime now, Set<String> shown) {
+    final Occasion? today = activeAt(now);
+    if (today == null || shown.contains(noticeKey(today, now))) return null;
+    final OccasionControl? control = _control;
+    final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
+    if (!today.occursOn(now) && !pickedByServer) return null;
+    return today;
+  }
+
+  Future<Occasion?> pendingNotice(DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    return dueNotice(now, shown.toSet());
+  }
+
+  Future<void> markNoticeShown(Occasion occasion, DateTime now) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<String> shown = prefs.getStringList(_shownKey) ?? <String>[];
+    final List<String> next = <String>[...shown, noticeKey(occasion, now)];
+    await prefs.setStringList(
+      _shownKey,
+      next.length > _keepShown ? next.sublist(next.length - _keepShown) : next,
+    );
   }
 }
 
-/// گزارش های برنامه برای صفحه «گزارش ها».
 class AppLogger extends ChangeNotifier {
   AppLogger._();
 
@@ -1459,7 +1591,6 @@ class AppLogger extends ChangeNotifier {
   );
   static final RegExp _inlineSpacesPattern = RegExp(r'[ \t]{2,}');
 
-  /// پاک سازی خودکار اطلاعات محرمانه سرور و لینک اشتراک از تمام گزارش ها.
   static String redact(String input) {
     if (input.isEmpty) {
       return input;
@@ -1511,9 +1642,6 @@ class AppLogger extends ChangeNotifier {
         .join('\n');
   }
 
-  /// تکرارِ بی وقفه یک پیام، گزارش را ناخوانا می کند و کاربر را به این باور
-  /// می برد که برنامه در حال «تلاش بی پایان» است. خط تکراری پشت سر هم فقط
-  /// یک بار می ماند و بعد از آن تعدادش کنار همان خط می آید.
   void add(
     String message, {
     String level = 'info',
@@ -1562,8 +1690,6 @@ class AppLogger extends ChangeNotifier {
   int countOf(String level) =>
       _lines.where((LogLine line) => line.level == level).length;
 
-  /// اطلاعات محیط؛ بدون آن، خروجی خام هسته معلوم نمی کند روی چه سیستمی و با
-  /// چه تنظیماتی رخ داده است.
   Future<String> environmentText() async {
     String dataDir = '';
     try {
@@ -1583,14 +1709,8 @@ class AppLogger extends ChangeNotifier {
     ].join('\n');
   }
 
-  /// نام سیستم عامل به فارسی و خوانا.
-  ///
-  /// پیش از این رشته خام ویندوز چاپ می شد:
-  /// `windows "Windows 10 Pro" 10.0 (Build 26200)` — هم لاتین بود و هم
-  /// اعدادش فارسی نمی شد؛ کاربر خواست همه متن ها و اعداد فارسی باشند.
   static String _systemLabel() {
     final String raw = Platform.operatingSystemVersion;
-    // نسخه ویندوز از همان رشته خوانده می شود؛ اگر نبود، نام ساده می آید.
     final RegExpMatch? build = RegExp(r'\(Build (\d+)\)').firstMatch(raw);
     final String edition = _windowsEdition(raw);
     final String arch =
@@ -1621,7 +1741,6 @@ class AppLogger extends ChangeNotifier {
     return '';
   }
 
-  /// همان اطلاعات محیط، به صورت متن آماده؛ برای جایی که await ممکن نیست.
   String environmentTextSync() => <String>[
         'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
         'سیستم: ${_systemLabel()}',
@@ -1631,7 +1750,6 @@ class AppLogger extends ChangeNotifier {
         'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
       ].join('\n');
 
-  /// متن کامل گزارش ها برای کپی یا ارسال به پشتیبانی.
   String exportText() {
     final StringBuffer buffer = StringBuffer();
     buffer.writeln(
@@ -1644,8 +1762,6 @@ class AppLogger extends ChangeNotifier {
         '${Fa.date(line.time)} ${Fa.clock(line.time)} | ${line.level} | '
         '${line.message}${line.repeat > 1 ? ' (×${Fa.num(line.repeat)})' : ''}',
       );
-      // جزئیات با تورفتگی زیر همان خط می آید تا در فایل هم معلوم باشد مال
-      // کدام خطا است.
       for (final LogDetail detail in line.details) {
         final String text = detail.text.trim();
         if (text.isEmpty) {
@@ -1669,7 +1785,6 @@ class AppLogger extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// متن یک خط با همه جزئیات آن.
   static String lineDetailText(LogLine line) {
     final StringBuffer buffer = StringBuffer()
       ..writeln('${Fa.date(line.time)} — ${Fa.clock(line.time)}')
@@ -1690,7 +1805,6 @@ class AppLogger extends ChangeNotifier {
     return buffer.toString();
   }
 
-  /// ذخیره گزارش در پوشه داده برنامه و برگرداندن مسیر فایل.
   Future<String> saveToFile() async {
     final Directory dir = await getApplicationSupportDirectory();
     final Directory logs = Directory('${dir.path}${Platform.pathSeparator}logs');
@@ -1701,8 +1815,6 @@ class AppLogger extends ChangeNotifier {
         '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
     final File file =
         File('${logs.path}${Platform.pathSeparator}umbrella-$stamp.log');
-    // فایل روی دیسک، کامل ترین نسخه است: محیط سیستم هم بالای آن می آید تا
-    // کاربر فقط همان یک فایل را بفرستد.
     final String env = await environmentText();
     await file.writeAsString('$env\n\n${exportText()}', flush: true);
     return file.path;

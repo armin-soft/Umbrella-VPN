@@ -9,7 +9,6 @@ class SelectionResult {
   final String reason;
 }
 
-/// انتخاب سرور بر اساس حالت های اتصال: خودکار، گردشی، هش پایدار و چسبنده.
 class NodeBalancer {
   NodeBalancer();
 
@@ -18,7 +17,6 @@ class NodeBalancer {
   DateTime? _stickySince;
   final Map<String, DateTime> _failures = <String, DateTime>{};
 
-  /// سروری که همین حالا اتصالش شکست خورده، تا مدتی پیشنهاد نمی شود.
   void markFailed(String nodeId) {
     if (nodeId.isEmpty) {
       return;
@@ -129,7 +127,6 @@ class NodeBalancer {
             reason: 'پینگی اندازه گیری نشد؛ نزدیک ترین گزینه انتخاب شد.',
           );
         }
-        // اگر سرور فعلی نزدیک به بهترین است، برای پایداری عوض نمی شود.
         if (current != null && current.hasPing && current.pingMs <= best.pingMs * 1.2) {
           return SelectionResult(
             node: current,
@@ -165,17 +162,14 @@ class NodeBalancer {
     return measured.first;
   }
 
-  /// امتیاز کمتر بهتر است: پینگ پایین و پایداری بالا.
   double score(VpnNode node) => _score(node);
 
-  /// امتیاز کمتر بهتر است: پینگ پایین و پایداری بالا.
   double _score(VpnNode node) {
     final double stability = node.stability <= 0 ? 0.35 : node.stability;
     final double penalty = 1.6 - stability;
     return node.pingMs * penalty + node.jitterMs * 0.8;
   }
 
-  /// هش پایدار: حلقه ای از گره ها و انتخاب نزدیک ترین نقطه به هش دستگاه.
   VpnNode _consistentHash(List<VpnNode> nodes, String seed) {
     final List<int> ring = nodes
         .map((VpnNode node) => _fnv1a('${node.id}|$seed'))
@@ -202,7 +196,6 @@ class NodeBalancer {
     return hash;
   }
 
-  /// نشان دادن بهترین گزینه بدون تغییر وضعیت انتخاب.
   VpnNode? preview(List<VpnNode> nodes, SelectionMode mode, String seed) {
     final List<VpnNode> usable =
         nodes.where((VpnNode node) => !node.disabled).toList();

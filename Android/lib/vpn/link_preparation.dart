@@ -2,12 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Session-only preparation of already-authorized subscription links. Never
-/// writes back to the subscription, changes credentials, or imports a source.
-/// Resolve endpoint names BEFORE TUN takes over the system resolver: Cronet and
-/// other native transports can otherwise ask Windows DNS through the very proxy
-/// whose address they are trying to discover. Ordinary destination DNS remains
-/// the core's responsibility. No IPs are cached between sessions.
 class LinkPreparation {
   const LinkPreparation._();
 
@@ -24,9 +18,6 @@ class LinkPreparation {
     'muxdown',
   };
 
-  /// `sing-box/protocol/naive` fatally rejects ALPN, uTLS fingerprint,
-  /// insecure, disable_sni, cipher_suites and TLS fragment options and aborts
-  /// the entire core startup if a panel appends them to a `naive://` link.
   static const Set<String> _naiveRejectedTlsKeys = <String>{
     'alpn',
     'fp',
@@ -42,9 +33,6 @@ class LinkPreparation {
     'fgsleep',
   };
 
-  /// Normalizes a single share link for core compatibility without performing
-  /// any DNS lookup (e.g. NaiveProxy forbidden TLS params and split SIP003
-  /// `obfs-local` parameters on Shadowsocks links).
   static String normalizeLink(String link) {
     final _EndpointLink? parsed = _EndpointLink.parse(link);
     if (parsed == null) {
@@ -53,8 +41,6 @@ class LinkPreparation {
     return parsed.render(null);
   }
 
-  /// Canonical endpoint key without `#fragment` so byte-identical entries in a
-  /// subscription do not occupy duplicate probe slots in the core pool.
   static String canonicalTarget(String link) {
     final String trimmed = link.trim();
     if (trimmed.startsWith('vmess://') || trimmed.startsWith('svmess://')) {
@@ -78,7 +64,6 @@ class LinkPreparation {
           })}';
         }
       } on Object {
-        // Fall through to raw comparison.
       }
       return '$scheme://$payload';
     }
@@ -120,8 +105,6 @@ class LinkPreparation {
                   : remaining;
           final List<InternetAddress> result =
               await resolve(host).timeout(lookupLimit);
-          // Prefer IPv4 but allow an IPv6-only endpoint. Ignore unspecified,
-          // loopback and the known filtering response (not a usable endpoint).
           final List<InternetAddress> usable = result
               .where((InternetAddress ip) =>
                   !ip.isLoopback &&
@@ -140,8 +123,6 @@ class LinkPreparation {
             addresses[host] = usable.first.address;
           }
         } on Exception {
-          // Keep the domain and let the core's configured direct resolver try.
-          // Never log a share link, password, UUID, or DNS exception text.
         }
       }
     }
@@ -239,8 +220,6 @@ class _EndpointLink {
             LinkPreparation._key(entry.key): entry.value,
         };
     final String transport = '${values['net'] ?? values['type'] ?? ''}';
-    // Plain gRPC has no share-link authority override in the pinned parser.
-    // Keep its endpoint name rather than silently changing HTTP/2 :authority.
     return transport != 'grpc' || _hasTls(values);
   }
 
@@ -279,7 +258,6 @@ class _EndpointLink {
         return null;
       }
       if (!uri.hasAuthority || uri.host.isEmpty) return null;
-      // Validate percent-encoding now so one malformed link cannot abort the pool.
       uri.queryParameters;
       return _EndpointLink(uri, null, uri.host);
     } on Exception {
@@ -308,9 +286,6 @@ class _EndpointLink {
       return fragment.isEmpty ? encoded : '$encoded#$fragment';
     }
 
-    // Retain raw encoding, duplicate parameters, extra/xmux and credentials.
-    // Remove optional protocol mux (matching mux.enable=false) and normalize
-    // protocol-specific query parameters required by the bundled core.
     final List<String> query =
         uri.query.isEmpty ? <String>[] : uri.query.split('&');
     query.removeWhere(
@@ -350,8 +325,6 @@ class _EndpointLink {
           query.add('sni=${Uri.encodeQueryComponent(host)}');
         }
       }
-      // `ss` and `ssh` do not use TLS SNI or V2Ray transport Host headers;
-      // replacing the endpoint IP preserves their keys/plugins untouched.
     }
 
     String rendered =
@@ -365,9 +338,6 @@ class _EndpointLink {
     return rendered;
   }
 
-  /// Folds split panel query parameters (`plugin=obfs-local&obfs=http&obfs-host=...`)
-  /// into standard SIP002 `plugin=obfs-local;obfs=http;obfs-host=...` so
-  /// `ray2sing` passes the full option string to `sip003.ObfsLocal`.
   void _normalizeShadowsocksPlugin(List<String> query) {
     final Map<String, String> params = <String, String>{
       for (final MapEntry<String, String> entry in uri.queryParameters.entries)
@@ -410,8 +380,6 @@ class _EndpointLink {
   }
 
   void _preserveV2RayNames(Map<String, dynamic> values) {
-    // Match ray2sing's SNI fallback: explicit SNI, first HTTP host, endpoint.
-    // Preserve it before replacing the endpoint by an IP; never weaken TLS.
     if ('${values['sni'] ?? ''}'.trim().isEmpty) {
       final String transportHost =
           '${values['host'] ?? ''}'.split(',').first.trim();
@@ -431,9 +399,6 @@ class _EndpointLink {
     final String authority =
         host.contains(':') ? '[$host]:$port' : '$host:$port';
     if ('${values['host'] ?? ''}'.isEmpty) {
-      // Preserve the pinned core's transport-specific Host fallback, including
-      // ports. XHTTP/HTTPUpgrade over TLS already fall back to preserved SNI;
-      // overriding them with the endpoint would break CDN virtual-host routing.
       if (<String>['ws', 'http', 'h2'].contains(transport) ||
           (transport == 'httpupgrade' && !tls)) {
         values['host'] = authority;

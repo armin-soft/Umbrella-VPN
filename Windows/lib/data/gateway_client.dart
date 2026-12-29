@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -11,28 +12,16 @@ import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 
-/// مسیرهای انتقال درخواست به درگاه آمبرلا برای سازگاری با تمام سامانه های
-/// ویندوز ۱۰ و ۱۱ شصت و چهار بیتی و شرایط شبکه مختلف.
 enum _GatewayTransport {
-  /// WinHTTP + Schannel بومی ویندوز، مستقیم (مخزن گواهی کامل ویندوز + دریافت
-  /// خودکار گواهی ریشه/میانی + گذار سریع از IPv6 معیوب به IPv4).
   winHttpDirect,
 
-  /// کلاینت دارت بدون پروکسی (پشتیبان مستقل از WinHTTP).
   dartDirect,
 
-  /// WinHTTP + Schannel با پروکسی فعال ویندوز (برای شبکه هایی که فقط از طریق
-  /// پروکسی سازمانی یا فیلترشکن فعال به اینترنت دسترسی دارند).
   winHttpProxy,
 
-  /// کلاینت دارت با پروکسی محیطی و سیستمی.
   dartProxy,
 }
 
-/// کلاینت درگاه برنامه روی سرور آمبرلا.
-///
-/// هیچ کلید حساسی در برنامه نیست: پیامک، تایید تلگرام و ساخت حساب همه در
-/// سرور انجام می شود و برنامه فقط شناسه چالش و توکن نشست را می بیند.
 class GatewayClient {
   GatewayClient({
     String? baseUrl,
@@ -66,7 +55,6 @@ class GatewayClient {
 
   String _lastDiagnostic = '';
 
-  /// جزییات فنی آخرین خطای شبکه برای ثبت در گزارش برنامه.
   String get lastDiagnostic => _lastDiagnostic;
 
   String get baseUrl => _baseUrl;
@@ -89,8 +77,6 @@ class GatewayClient {
     return Uri.parse('$base/$route').replace(queryParameters: query);
   }
 
-  /// سرآیندهای استاندارد سازگار با فایروال های وب (ModSecurity / Imunify360 /
-  /// Cloudflare) روی ویندوز ۶۴ بیتی.
   Map<String, String> _buildHeaders({required bool jsonBody, bool formBody = false}) {
     return <String, String>{
       'Accept': 'application/json, text/plain, */*',
@@ -270,9 +256,6 @@ class GatewayClient {
           response = retried;
         }
       }
-      // اگر مسیر فعلی پاسخ خطای غیر JSON برگرداند (مثلا صفحه مسدودسازی
-      // فایروال یا خطای ۵۰۲/۴۰۳/۴۰۰ میزبان میانی)، مسیر بعدی (بدون پروکسی یا
-      // با پروکسی) هم آزموده می شود؛ پاسخ JSON واقعی سرور بلافاصله برمی گردد.
       if (response.statusCode >= 400 &&
           _tryDecodeJsonMap(
             utf8.decode(response.bodyBytes, allowMalformed: true),
@@ -313,8 +296,6 @@ class GatewayClient {
     );
   }
 
-  // Only operation and a bounded error category are recorded: never request
-  // payloads, server messages, challenge codes, tokens, or account details.
   final Map<String, DateTime> _diagnosticTimes = <String, DateTime>{};
 
   void _recordGatewayFailure(String route, Object error) {
@@ -332,8 +313,6 @@ class GatewayClient {
            error.needsLogin ? 'نشست یا مجوز' :
            error.code == 'bad_response' ? 'پاسخ نامعتبر سرور' : 'پاسخ خطای سرور')
         : 'خطای پیش بینی نشده';
-    // Routes are code constants, but restrict them to known identifiers so no
-    // accidental query string or future caller data can enter the log.
     final String operation = RegExp(r'^[a-z_]+/[a-z_-]+$').hasMatch(route)
         ? route : 'unknown';
     final String key = '$operation|$kind';
@@ -454,8 +433,6 @@ class GatewayClient {
     try {
       return JsonX.asMap(jsonDecode(cleaned));
     } on FormatException {
-      // اگر میزبان وب یک خط هشدار قبل از بدنه JSON چاپ کرده باشد، شیء JSON
-      // پایانی را امن استخراج می کنیم.
       final int start = cleaned.indexOf('{');
       final int end = cleaned.lastIndexOf('}');
       if (start >= 0 && end > start) {
@@ -473,8 +450,6 @@ class GatewayClient {
     final String body = utf8.decode(response.bodyBytes, allowMalformed: true);
     final Map<String, dynamic> json = _tryDecodeJsonMap(body);
     if (json.isEmpty) {
-      // پاسخ غیر JSON یعنی آدرس اشتباه است (معمولا صفحه ۴۰۴ میزبان) یا سرور
-      // خطای PHP داده است. نشانی و کد را در پیام می آوریم تا قابل پیگیری باشد.
       final String hint = response.statusCode == 404
           ? 'چنین مسیری روی سرور نیست'
           : 'ساختار پاسخ سرور معتبر نبود';
@@ -555,6 +530,8 @@ class GatewayClient {
       'filter': json['filter'],
       'offers': json['offers'],
       if (json['announcement'] != null) 'announcement': json['announcement'],
+      if (json['promo_announcement'] != null)
+        'promo_announcement': json['promo_announcement'],
     });
   }
 
@@ -581,6 +558,10 @@ class GatewayClient {
     final Map<String, dynamic> json =
         await _get('account/refresh', <String, String>{'token': token});
     final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
+    final Map<String, dynamic> promoMap =
+        JsonX.asMap(json['promo_announcement']);
+    OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
+    ForceUpdateControl.instance.apply(JsonX.asMap(json['force_update']));
     return SessionData(
       token: token,
       uuid: JsonX.text(JsonX.asMap(json['account'])['uuid']),
@@ -589,6 +570,8 @@ class GatewayClient {
       filter: FilterSettings.fromJson(JsonX.asMap(json['filter'])),
       offers: SubscriptionOffers.fromJson(JsonX.asMap(json['offers'])),
       announcement: annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
+      promoAnnouncement:
+          promoMap.isNotEmpty ? PromoAnnouncement.fromJson(promoMap) : null,
     );
   }
 
@@ -614,6 +597,7 @@ class GatewayClient {
         FilterSettings? filter,
         SubscriptionOffers? offers,
         AppAnnouncement? announcement,
+        PromoAnnouncement? promoAnnouncement,
         bool? emergencyEnabled,
         bool? botLinked,
       })> heartbeat({
@@ -624,6 +608,11 @@ class GatewayClient {
     String deviceName = '',
     String platform = '',
     String appVersion = '',
+    String? securityStatus,
+    int? scannedAtMs,
+    int? scannedFiles,
+    int? scannedApps,
+    int? scannedProcesses,
   }) async {
     final Map<String, dynamic> body = <String, dynamic>{
       'token': token,
@@ -632,12 +621,24 @@ class GatewayClient {
       if (platform.isNotEmpty) 'platform': platform,
       if (appVersion.isNotEmpty) 'app_version': appVersion,
       if (activity.isNotEmpty) 'activity': activity,
+      if (securityStatus != null && securityStatus.isNotEmpty)
+        'security_status': securityStatus,
+      if (scannedAtMs != null && scannedAtMs > 0) 'scanned_at_ms': scannedAtMs,
+      if (scannedFiles != null && scannedFiles >= 0)
+        'scanned_files': scannedFiles,
+      if (scannedApps != null && scannedApps >= 0) 'scanned_apps': scannedApps,
+      if (scannedProcesses != null && scannedProcesses >= 0)
+        'scanned_processes': scannedProcesses,
     };
     final Map<String, dynamic> json = await _post('auth/device', body);
     final Map<String, dynamic> accountMap = JsonX.asMap(json['account']);
     final Map<String, dynamic> filterMap = JsonX.asMap(json['filter']);
     final Map<String, dynamic> offersMap = JsonX.asMap(json['offers']);
     final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
+    final Map<String, dynamic> promoMap =
+        JsonX.asMap(json['promo_announcement']);
+    OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
+    ForceUpdateControl.instance.apply(JsonX.asMap(json['force_update']));
     return (
       account: accountMap.isNotEmpty ? Account.fromJson(accountMap) : null,
       filter: filterMap.isNotEmpty ? FilterSettings.fromJson(filterMap) : null,
@@ -646,20 +647,153 @@ class GatewayClient {
       offers:
           offersMap.isNotEmpty ? SubscriptionOffers.fromJson(offersMap) : null,
       announcement: annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
+      promoAnnouncement:
+          promoMap.isNotEmpty ? PromoAnnouncement.fromJson(promoMap) : null,
       botLinked: json.containsKey('bot_linked')
           ? JsonX.boolean(json['bot_linked']) : null,
     );
   }
 
   Future<AppAnnouncement?> fetchAnnouncement() async {
+    final ({AppAnnouncement? announcement, PromoAnnouncement? promoAnnouncement})
+        both = await fetchAnnouncements();
+    return both.announcement;
+  }
+
+  Future<({AppAnnouncement? announcement, PromoAnnouncement? promoAnnouncement})>
+      fetchAnnouncements() async {
     try {
       final Map<String, dynamic> json = await _get('app/announcement');
       final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
-      if (annMap.isEmpty) return null;
-      return AppAnnouncement.fromJson(annMap);
+      final Map<String, dynamic> promoMap =
+          JsonX.asMap(json['promo_announcement']);
+      OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
+      ForceUpdateControl.instance.apply(JsonX.asMap(json['force_update']));
+      return (
+        announcement:
+            annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
+        promoAnnouncement:
+            promoMap.isNotEmpty ? PromoAnnouncement.fromJson(promoMap) : null,
+      );
     } on ApiError {
+      return (announcement: null, promoAnnouncement: null);
+    }
+  }
+
+  static final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
+
+  static void clearPromoImageCacheForTest() => _promoImageCache.clear();
+
+  Uri? resolveMediaUri(String rawUrl) {
+    final String clean = rawUrl.trim();
+    if (clean.isEmpty) return null;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      final Uri? parsed = Uri.tryParse(clean);
+      if (parsed == null || parsed.host.isEmpty) return null;
+      return parsed;
+    }
+    final int qIdx = clean.indexOf('?');
+    final String route = (qIdx >= 0 ? clean.substring(0, qIdx) : clean)
+        .replaceAll(RegExp(r'^/+'), '');
+    if (route.isEmpty) return null;
+    final Map<String, String>? query = qIdx >= 0
+        ? Uri.splitQueryString(clean.substring(qIdx + 1))
+        : null;
+    return _uri(route, query);
+  }
+
+  static bool _looksLikeImageBytes(Uint8List bytes, String contentType) {
+    if (bytes.length < 12 || bytes.length > 4 * 1024 * 1024) {
+      return false;
+    }
+    final String ct = contentType.toLowerCase();
+    if (ct.contains('text/html') || ct.contains('application/json')) {
+      return false;
+    }
+    if (bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return true;
+    }
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return true;
+    }
+    if (bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x38) {
+      return true;
+    }
+    if (bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return true;
+    }
+    return ct.startsWith('image/');
+  }
+
+  Future<Uint8List?> fetchPromoImage(String rawUrl) async {
+    final Uri? uri = resolveMediaUri(rawUrl);
+    if (uri == null) return null;
+    final String key = uri.toString();
+    final Uint8List? cached = _promoImageCache[key];
+    if (cached != null) return cached;
+
+    final Map<String, String> headers = <String, String>{
+      'Accept': 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8',
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) UmbrellaVPN/${AppConfig.version}',
+    };
+
+    try {
+      if (_injectedClient) {
+        final http.Response resp =
+            await _client.get(uri, headers: headers).timeout(_timeout);
+        if (resp.statusCode >= 200 &&
+            resp.statusCode < 300 &&
+            _looksLikeImageBytes(
+              resp.bodyBytes,
+              resp.headers['content-type'] ?? '',
+            )) {
+          if (_promoImageCache.length >= 6) _promoImageCache.clear();
+          _promoImageCache[key] = resp.bodyBytes;
+          return resp.bodyBytes;
+        }
+        return null;
+      }
+
+      final List<String> diagnostics = <String>[];
+      for (final _GatewayTransport transport in _transportOrder()) {
+        final http.Response? resp = await _sendOnTransport(
+          transport: transport,
+          method: 'GET',
+          uri: uri,
+          headers: headers,
+          body: '',
+          diagnostics: diagnostics,
+        );
+        if (resp == null) continue;
+        if (resp.statusCode >= 200 &&
+            resp.statusCode < 300 &&
+            _looksLikeImageBytes(
+              resp.bodyBytes,
+              resp.headers['content-type'] ?? '',
+            )) {
+          if (_promoImageCache.length >= 6) _promoImageCache.clear();
+          _promoImageCache[key] = resp.bodyBytes;
+          return resp.bodyBytes;
+        }
+      }
+    } catch (_) {
       return null;
     }
+    return null;
   }
 
   Future<Map<String, dynamic>> reportSecurityAlert({
@@ -672,6 +806,11 @@ class GatewayClient {
         const <NeutralizedSecurityEvent>[],
     List<String> resolvedKeys = const <String>[],
     bool syncAll = false,
+    String? securityStatus,
+    int? scannedAtMs,
+    int? scannedFiles,
+    int? scannedApps,
+    int? scannedProcesses,
   }) async {
     return _post('app/security-alert', <String, dynamic>{
       'token': token,
@@ -685,6 +824,14 @@ class GatewayClient {
             .toList(),
       if (resolvedKeys.isNotEmpty) 'resolved_keys': resolvedKeys,
       if (syncAll) 'sync_all': true,
+      if (securityStatus != null && securityStatus.isNotEmpty)
+        'security_status': securityStatus,
+      if (scannedAtMs != null && scannedAtMs > 0) 'scanned_at_ms': scannedAtMs,
+      if (scannedFiles != null && scannedFiles >= 0)
+        'scanned_files': scannedFiles,
+      if (scannedApps != null && scannedApps >= 0) 'scanned_apps': scannedApps,
+      if (scannedProcesses != null && scannedProcesses >= 0)
+        'scanned_processes': scannedProcesses,
     });
   }
 
@@ -715,6 +862,26 @@ class GatewayClient {
     return JsonX.text(
       json['message'],
       'مشخصات دستگاه و گزارش خطاها بلافاصله برای پشتیبانی ارسال شد.',
+    );
+  }
+
+  Future<String> sendConnectDiagnostic({
+    String token = '',
+    required String deviceId,
+    required String platform,
+    required String appVersion,
+    required Map<String, dynamic> diagnostic,
+  }) async {
+    final Map<String, dynamic> json = await _post('app/connect-diagnostic', <String, dynamic>{
+      if (token.isNotEmpty) 'token': token,
+      'device_id': deviceId,
+      'platform': platform,
+      'app_version': appVersion,
+      'diagnostic': diagnostic,
+    });
+    return JsonX.text(
+      json['message'],
+      'گزارش تشخیص اتصال برای پشتیبانی ارسال شد.',
     );
   }
 
@@ -819,8 +986,6 @@ class GatewayClient {
     );
   }
 
-  /// دریافت محتوای اشتراک اختصاصی `/sub/` کاربر از طریق درگاه امن ربات؛ برای
-  /// شبکه هایی که دسترسی مستقیم به دامنه پنل اشتراک پیش از اتصال محدود است.
   Future<({String content, String subscriptionUrl, String accountBase})?>
       fetchSubscription(String token) async {
     if (token.trim().isEmpty) {
@@ -862,7 +1027,6 @@ class GatewayClient {
     _proxyClient?.close();
   }
 
-  /// پاک سازی مسیر ذخیره شده برای آزمون واحد.
   static void resetStickyTransportForTest() {
     _stickyTransport = null;
   }

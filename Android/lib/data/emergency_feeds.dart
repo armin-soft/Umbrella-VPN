@@ -1,32 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../data/parsers.dart';
 import '../models/models.dart';
-import '../vpn/umbrella_core.dart';
 
-/// Untrusted, public feeds are kept separate from the subscriber's own nodes.
-/// They never receive the account token or subscription address.
 class EmergencyFeeds {
   const EmergencyFeeds._();
 
-  static const String _upstream = UmbrellaCore.id;
   static const List<String> urls = <String>[
-    'https://raw.githubusercontent.com/$_upstream/$_upstream-app/refs/heads/main/test.configs/warp',
-    'https://raw.githubusercontent.com/patterniha/Free-Configs/refs/heads/main/configs.txt',
-    'https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt',
-    'https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/refs/heads/main/mtn/sub_1.txt',
-    'https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/refs/heads/main/mci/sub_1.txt',
-    'https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/$_upstream/Anonymous_Serverless.jsonc',
+    'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt',
   ];
-  static const int maxBytes = 512 * 1024;
+  static const int maxBytes = 16 * 1024 * 1024;
+  static Future<List<VpnNode>> Function()? loadForFailover;
   static const Duration timeout = Duration(seconds: 15);
 
-  /// Only share-link protocols represented faithfully by the existing parser.
-  /// WARP/Psiphon and serverless JSONC are not silently presented as working.
   static const Set<String> supported = <String>{
     'vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'hy2', 'tuic', 'anytls',
   };
@@ -44,14 +36,15 @@ class EmergencyFeeds {
           (response.contentLength != null && response.contentLength! > maxBytes)) {
         return const EmergencyFeedResult(error: 'دریافت منبع اضطراری ناموفق بود.');
       }
-      final List<int> bytes = <int>[];
+      final BytesBuilder collected = BytesBuilder(copy: false);
       await for (final List<int> chunk in response.stream.timeout(timeout)) {
-        if (bytes.length + chunk.length > maxBytes) {
+        if (collected.length + chunk.length > maxBytes) {
           return const EmergencyFeedResult(error: 'حجم منبع اضطراری بیش از حد مجاز است.');
         }
-        bytes.addAll(chunk);
+        collected.add(chunk);
       }
-      return parse(utf8.decode(bytes, allowMalformed: true), index);
+      final Uint8List bytes = collected.takeBytes();
+      return await Isolate.run(() => parse(utf8.decode(bytes, allowMalformed: true), index));
     } on Object {
       return const EmergencyFeedResult(error: 'منبع اضطراری در دسترس نیست.');
     }
@@ -89,7 +82,6 @@ class EmergencyFeeds {
           !(b[0] == 100 && b[1] >= 64 && b[1] <= 127) &&
           !(b[0] == 169 && b[1] == 254);
     }
-    // Reject unspecified, local unique and IPv4-mapped addresses.
     return value != '::' && (b[0] & 0xfe) != 0xfc &&
         !(b.take(10).every((int x) => x == 0) && b[10] == 0xff && b[11] == 0xff);
   }

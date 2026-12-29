@@ -19,6 +19,9 @@ return self::API_BASE . self::token() . '/' . $Method;
 }
 
 public static function call(string $Method, array $Payload = []): array {
+if (self::token() === '' || preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $Method) !== 1) {
+return ['ok' => false, 'description' => 'bot token or method is not configured'];
+}
 $Response = HttpClient::post(self::url($Method), $Payload);
 
 return $Response['Json'] ?? ['ok' => false];
@@ -52,8 +55,6 @@ if (method_exists('Helper', 'stripZwnj')) {
 $Text = Helper::stripZwnj($Text);
 }
 $Text = str_replace(["\r\n", "\r"], "\n", $Text);
-// همه پیام ها از این نقطه عبور می کنند: حذف نیم فاصله و تبدیل ارقام به فارسی
-// در حالی که کلیدها، لینک ها و نام های کاربری دست نخورده باقی می مانند.
 $Text = Helper::digitsToPersian($Text);
 $Text = static::normalizeStars($Text);
 $Text = static::normalizeLayout($Text);
@@ -75,8 +76,6 @@ $Text = str_replace($Key, $Replacement, $Text);
 
 $Text = static::sanitizeHtml($Text);
 $Text = preg_replace('/&(?!(?:amp|lt|gt|quot|#039);)/', '&amp;', $Text) ?? $Text;
-// Telegram forbids bold entities overlapping code/pre entities. Keep the
-// ordinary prose bold, but render copyable keys and URLs outside bold spans.
 $Text = str_replace(['<b>', '</b>'], '', $Text);
 return self::boldProse($Text);
 }
@@ -98,14 +97,6 @@ $Result .= $CodeDepth > 0 || trim($Part) === '' ? $Part : '<b>' . $Part . '</b>'
 return $Result;
 }
 
-/**
- * Telegram parses messages with parse_mode=HTML, so a stray `<` in anything a
- * user typed (a name, a ticket subject, a rule the panel returned) makes the
- * whole API call fail and the message silently never arrives. md() converts
- * our own markup first; this pass then allows only the tags we generate —
- * <b> <code> <pre> <i> <u> <s> <tg-spoiler> <blockquote> and <a href="http(s)/tg://…"> —
- * and escapes everything else.
- */
 private static function sanitizeHtml(string $Text): string {
 $Text = (string)preg_replace_callback('/<[^>]*>/s', static function (array $M): string {
 $Tag = $M[0];
@@ -127,25 +118,16 @@ $Url = $M2[1];
 $Decoded = html_entity_decode($Url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 if (preg_match('#^(https?://|tg://)#i', $Decoded) && !preg_match('/[\s<>]/', $Decoded)) {
-// md() escaped the URL once already — pass it through as-is.
 return '<a href="' . $Url . '">';
 }
 }
 
 return htmlspecialchars($Tag, ENT_QUOTES, 'UTF-8');
 }, $Text);
-// A lone `<` with no closing `>` left anywhere after it would still break the parse.
 $Text = (string)preg_replace('/<(?![^>]*>)/', '&lt;', $Text);
 return self::balanceTags($Text);
 }
 
-/**
- * Telegram rejects the whole message when a tag is unmatched or nested out of
- * order. Our own md() markup is always balanced, but user input is not:
- * `<b>` with no close, or `</b>` with no open. This pass nests everything
- * properly — inner tags are closed before an outer one closes, stragglers at
- * the end are closed, and a close with no open is escaped.
- */
 private static function balanceTags(string $Text): string {
 $Out = '';
 $Stack = [];
@@ -191,43 +173,23 @@ $Out .= '</' . array_pop($Stack) . '>';
 return $Out;
 }
 
-/**
- * The footer ("…بر روی منوی مورد نظر کلیک کنید") only makes sense when the
- * message actually offers something to pick. Two cases are dropped together
- * with the sentence and its separator:
- *
- *   1. there is no inline keyboard at all, or
- *   2. the keyboard only holds navigation — «بازگشت» and «خانه» — as on the
- *      "send me the user id" screens, where nothing is left to choose.
- */
 private static function trimFooterWithoutKeyboard(string $Text, array $Markup): string {
 if ($Text === '') return $Text;
 if ($Markup !== [] && !self::hasOnlyNavigationButtons($Markup)) return $Text;
 return self::stripFooter($Text);
 }
 
-/**
- * حذف جمله پایانی «👌جهت استفاده …» همراه با خط جداکننده بالای آن (قاعده در Menu).
- */
 private static function stripFooter(string $Text): string {
 if (!class_exists('Menu', false)) return $Text;
 
 return Menu::stripFooter($Text);
 }
 
-/**
- * آیا کیبورد فقط دکمه های ناوبری دارد؟
- *
- * قاعده در Bot/Menu.php است تا آزمون ها هم همان را بسنجند؛ اگر Menu در دسترس
- * نبود (مثلاً اسکریپت مستقل)، محافظه کارانه «خیر» برمی گردد و جمله پایانی
- * دست نخورده می ماند.
- */
 private static function hasOnlyNavigationButtons(array $Markup): bool {
 if (!class_exists('Menu', false)) return false;
 return Menu::isNavigationOnly($Markup);
 }
 
-/** App queue is independent of Telegram availability. Never use for manual text. */
 public static function sendSystemMessage(int $Chat_ID, string $Text, array $Markup = []): array {
 require_once __DIR__ . '/../App/System-Notifications.php';
 SystemNotifications::mirrorChat($Chat_ID, $Text);
@@ -247,10 +209,8 @@ if ($Reply_To !== null) $Payload['reply_to_message_id'] = $Reply_To;
 return self::call('sendMessage', $Payload);
 }
 
-/** تحویل متن بلند با عقب گرد به متن ساده؛ خطای قالب نباید صفحه را بی پاسخ بگذارد. */
 public static function sendReadableMessage(int $ChatId, ?int $MessageId, string $Text, array $Markup = []): bool {
 $Html = self::md(self::trimFooterWithoutKeyboard($Text, $Markup));
-// Keep hyperlink destinations in the plain-text fallback too.
 $FallbackHtml = preg_replace_callback('/<a href="([^"]*)">(.*?)<\/a>/su', static fn(array $M): string => $M[2] . ' (' . $M[1] . ')', $Html) ?? $Html;
 $Plain = html_entity_decode(strip_tags($FallbackHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 if (mb_strlen($Plain) <= 3000) {
@@ -259,7 +219,6 @@ $Result = $MessageId !== null ? self::editMessageText($ChatId, $MessageId, $Text
 if (($Result['ok'] ?? false) === true || str_contains((string)($Result['description'] ?? ''), 'message is not modified')) return true;
 } catch (Throwable) {}
 }
-// قطعه بندی متن ساده، ترجیحاً در پایان خط، بدون حذف هیچ بخشی از متن.
 $Parts = [];
 while (mb_strlen($Plain) > 1800) {
 $Head = mb_substr($Plain, 0, 1800);
@@ -299,6 +258,14 @@ $Payload = [
 
 if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
 return self::call('editMessageText', $Payload);
+}
+
+public static function editMessageReplyMarkup(int $Chat_ID, int $Message_ID, array $Markup): array {
+return self::call('editMessageReplyMarkup', [
+'chat_id' => $Chat_ID,
+'message_id' => $Message_ID,
+'reply_markup' => $Markup,
+]);
 }
 
 public static function deleteMessage(int $Chat_ID, int $Message_ID): array {
@@ -390,24 +357,41 @@ if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
 return self::call('sendPhoto', $Payload);
 }
 
-public static function sendMediaGroup(int $Chat_ID, array $Media, array $Markup = []): array {
-foreach ($Media as $Index => $Item) {
-if (is_array($Item) && isset($Item['caption']) && is_string($Item['caption']) && $Item['caption'] !== '') {
-$Caption = method_exists('Helper', 'repairMojibake') ? Helper::repairMojibake($Item['caption']) : $Item['caption'];
-if (method_exists('Helper', 'stripZwnj')) {
-$Caption = Helper::stripZwnj($Caption);
-}
-$Item['caption'] = Helper::digitsToPersian($Caption);
-$Media[$Index] = $Item;
-}
-}
-$Payload = ['chat_id' => $Chat_ID, 'media' => $Media];
+public static function downloadFile(string $FileId, int $MaxBytes = 4194304): ?array {
+$Token = self::token();
+$CleanId = trim($FileId);
+if ($Token === '' || $CleanId === '' || $MaxBytes <= 0) return null;
 
-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
-return self::call('sendMediaGroup', $Payload);
+$Meta = self::call('getFile', ['file_id' => $CleanId]);
+if (($Meta['ok'] ?? false) !== true || !is_array($Meta['result'] ?? null)) {
+return null;
+}
+
+$FilePath = trim((string)($Meta['result']['file_path'] ?? ''));
+$FileSize = (int)($Meta['result']['file_size'] ?? 0);
+if ($FilePath === '' || str_contains($FilePath, '..') || ($FileSize > 0 && $FileSize > $MaxBytes)) {
+return null;
+}
+
+$Url = 'https://api.telegram.org/file/bot' . $Token . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($FilePath, '/'))));
+$Resp = HttpClient::get($Url, [], 25);
+$Status = (int)($Resp['StatusCode'] ?? 0);
+$Bytes = (string)($Resp['Body'] ?? '');
+if ($Status < 200 || $Status >= 300 || $Bytes === '' || strlen($Bytes) > $MaxBytes) {
+return null;
+}
+
+$Info = @getimagesizefromstring($Bytes);
+$Mime = is_array($Info) ? strtolower((string)($Info['mime'] ?? '')) : '';
+if (!in_array($Mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+return null;
+}
+
+return ['bytes' => $Bytes, 'mime' => $Mime];
 }
 
 public static function sendDocument(int $Chat_ID, string $Document_Path, string $Caption = '', array $Markup = []): array {
+if (!is_file($Document_Path)) return ['ok' => false, 'description' => 'document not found'];
 $Fields = [
 'chat_id' => $Chat_ID,
 'document' => new \CURLFile($Document_Path),
@@ -420,7 +404,6 @@ if (!empty($Markup)) $Fields['reply_markup'] = json_encode($Markup, JSON_UNESCAP
 $Response = HttpClient::postMultipart(self::url('sendDocument'), $Fields);
 return $Response['Json'] ?? ['ok' => false];
 }
-
 
 public static function channelMemberStatus(int $User_ID, string $Channel_Username, ?string $Channel_ID = null): string {
 $Token = self::token();
@@ -484,7 +467,6 @@ if (!isset($Button['callback_data']) && !isset($Button['url']) && !isset($Button
 if (isset($Button['callback_data'])) {
 $Data = (string)$Button['callback_data'];
 
-// تلگرام callback_data بیشتر از ۶۴ بایت را رد می کند و کل پیام ناموفق می شود.
 if ($Data === '') continue;
 
 if (strlen($Data) > 64) {
@@ -499,7 +481,6 @@ $Raw_Button_Text = Helper::stripZwnj($Raw_Button_Text);
 }
 $Text = Helper::digitsToPersian($Raw_Button_Text);
 
-// متن دکمه حداکثر ۶۴ کاراکتر است.
 if (mb_strlen($Text) > 64) $Text = mb_substr($Text, 0, 61) . '…';
 
 $Button['text'] = $Text;

@@ -23,7 +23,6 @@ public static function planName(string $Plan_Key): string {
 return self::PLANS[$Plan_Key][0] ?? '';
 }
 
-
 public static function processDue(int $Days_Before = 3): int {
 $Threshold = time() + ($Days_Before * 86400);
 $Rows = Database::getInstance()->fetchAll(
@@ -77,7 +76,6 @@ if ($Balance < $Final_Price) {
 $User_Now = Repository::getUser($User_ID);
 $User_Chat_ID = (int)($User_Now['Chat_ID'] ?? 0);
 
-// حداکثر یک اعلان تمدید در شبانه روز برای هر کاربر (مشترک با یادآور انقضا).
 if ($User_Chat_ID > 0 && Repository::claimDailyNotice('renewal_tg', $User_ID)) {
 TelegramClient::sendSystemMessage(
 $User_Chat_ID,
@@ -110,6 +108,7 @@ $Payload = [
 'start_date' => $Today,
 'package_days' => $Days,
 'usage_limit_GB' => self::PLAN_GB,
+'current_usage_GB' => 0,
 'is_active' => true,
 'enable' => true,
 'last_reset_time' => $Today,
@@ -135,6 +134,10 @@ $Renew_Fields = [
 'Channel_Client_Disabled_At' => null,
 ];
 $Json = $Response['Json'] ?? null;
+$Resolved_Uuid = is_array($Json) && !empty($Json['uuid']) ? trim((string)$Json['uuid']) : $Client_ID;
+if (class_exists('Common') && method_exists('Common', 'recordSubscriptionTiming')) {
+Common::recordSubscriptionTiming($Resolved_Uuid, $Now->getTimestamp(), $Days, $Today);
+}
 if (is_array($Json)) {
 foreach ([
 'ed25519_private_key' => 'ED_25519_Private_Key',
@@ -149,19 +152,26 @@ $Renew_Fields[$Db_Key] = trim((string)$Json[$Api_Key]);
 }
 }
 Repository::updateUser($User_ID, $Renew_Fields);
+if (method_exists('Repository', 'addSubscriptionLog')) {
+Repository::addSubscriptionLog($User_ID, 'renew', $Plan_Name, $Days, (float)self::PLAN_GB, $Resolved_Uuid, 'auto_renew');
+}
 
 $User_Now = Repository::getUser($User_ID);
 $Full_Name = (string)($User_Now['Full_Name'] ?? '');
 
+$Expire_Display = method_exists(Helper::class, 'formatExpirationDateTime')
+? Helper::formatExpirationDateTime($New_Expire->getTimestamp())
+: Helper::formatExpirationShort($New_Expire->getTimestamp());
+
 TelegramClient::sendSystemMessage(
-(int)($User_Now['Chat_ID'] ?? 0),
+(int)(($User_Now['Chat_ID'] ?? 0) ?: $User_ID),
 Helper::frame('کاربر', $Full_Name, 'تمدید خودکار', $User_ID)
 . "✨*تمدید خودکار اشتراک با موفقیت انجام شد.*\n"
 . "├─📦پلن: {$Plan_Name}\n"
 . "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
 . "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
 . "├─💵موجودی کیف پول: " . Helper::formatCurrency((float)(Repository::getBalance($User_ID))) . "\n"
-. "└─📅تاریخ انقضای جدید: " . Helper::formatExpirationShort($New_Expire->getTimestamp())
+. "└─📅تاریخ انقضای جدید: " . $Expire_Display
 . Helper::userFooter(),
 TelegramClient::inlineKeyboard([Common::mainButton()])
 );
@@ -169,14 +179,17 @@ TelegramClient::inlineKeyboard([Common::mainButton()])
 try {
 $Admin_User = Repository::getUser(Environment::getAdminUserId());
 $Admin_Name = trim((string)($Admin_User['Full_Name'] ?? '')) ?: (trim((string)($Admin_User['First_Name'] ?? '')) ?: 'مدیر');
+$Renew_Username = ltrim(trim((string)($User_Now['Username'] ?? '')), '@');
+$Renew_Username = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Renew_Username) === 1 ? $Renew_Username : '';
 $Admin_Text = Helper::adminGreetingNamed($Admin_Name, 'تمدید خودکار', Environment::getAdminUserId())
 . "💰✅تمدید خودکار انجام شد.\n"
-. "├─👤کاربر: " . Helper::mention($Full_Name, $User_ID) . "\n"
-. "├─🆔آیدی: `" . Helper::toPersian((string)$User_ID) . "`\n"
+. "├─👤کاربر: " . Helper::mention($Full_Name, $User_ID, $Renew_Username) . "\n"
+. "├─🆔آیدی: `" . (int)$User_ID . "`\n"
+. ($Renew_Username !== '' ? "├─🏷نام کاربری: @{$Renew_Username}\n" : '')
 . "├─📦پلن: {$Plan_Name}\n"
 . "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
 . "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
-. "└─📅انقضای جدید: " . Helper::formatExpirationShort($New_Expire->getTimestamp())
+. "└─📅انقضای جدید: " . $Expire_Display
 . Helper::adminFooter();
 
 TelegramClient::sendSystemMessage(Environment::getAdminUserId(), $Admin_Text, TelegramClient::inlineKeyboard([

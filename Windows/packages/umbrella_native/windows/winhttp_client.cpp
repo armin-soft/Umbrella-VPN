@@ -38,7 +38,7 @@ namespace {
 
 constexpr size_t kMaxResponseBytes = 8 * 1024 * 1024;
 constexpr wchar_t kDefaultUserAgent[] =
-    L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) UmbrellaVPN/1.0.1";
+    L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) UmbrellaVPN/1.1.0-beta.1";
 
 std::wstring Utf8ToWide(const std::string& input) {
   if (input.empty()) return std::wstring();
@@ -249,21 +249,32 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   }
 
   std::wstring user_agent = kDefaultUserAgent;
-  std::wstring extra_headers;
+  std::vector<std::wstring> extra_headers;
   for (const auto& kv : spec.headers) {
-    const std::string clean_key = SanitizeHeaderToken(kv.first);
+    std::string clean_key = SanitizeHeaderToken(kv.first);
+    while (!clean_key.empty() &&
+           (clean_key.front() == ' ' || clean_key.front() == '\t')) {
+      clean_key.erase(clean_key.begin());
+    }
+    while (!clean_key.empty() &&
+           (clean_key.back() == ' ' || clean_key.back() == '\t')) {
+      clean_key.pop_back();
+    }
     const std::string clean_val = SanitizeHeaderToken(kv.second);
-    if (clean_key.empty()) continue;
+    if (clean_key.empty() || clean_key.find(':') != std::string::npos) continue;
     if (AsciiLower(clean_key) == "user-agent") {
       if (!clean_val.empty()) {
         user_agent = Utf8ToWide(clean_val);
       }
       continue;
     }
-    extra_headers.append(Utf8ToWide(clean_key));
-    extra_headers.append(L": ");
-    extra_headers.append(Utf8ToWide(clean_val));
-    extra_headers.append(L"\r\n");
+    if (clean_val.empty()) continue;
+    std::wstring header = Utf8ToWide(clean_key);
+    const std::wstring value = Utf8ToWide(clean_val);
+    if (header.empty() || value.empty()) continue;
+    header.append(L": ");
+    header.append(value);
+    extra_headers.push_back(std::move(header));
   }
 
   bool need_manual_ie_proxy = false;
@@ -292,8 +303,6 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   const int send_ms = std::min(total_ms, 12000);
   WinHttpSetTimeouts(session, resolve_ms, connect_ms, send_ms, total_ms);
 
-  // Prefer TLS 1.2 + TLS 1.3; gracefully fall back to TLS 1.2 on older 64-bit
-  // Windows 10 releases whose Schannel stack predates TLS 1.3.
   DWORD tls_protocols =
       WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
   if (!WinHttpSetOption(session, WINHTTP_OPTION_SECURE_PROTOCOLS,
@@ -303,7 +312,6 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
                      sizeof(tls12_only));
   }
 
-  // Happy Eyeballs: fall back rapidly to IPv4 when ISP IPv6 routing is broken.
   BOOL ipv6_fast_fallback = TRUE;
   WinHttpSetOption(session, WINHTTP_OPTION_IPV6_FAST_FALLBACK,
                    &ipv6_fast_fallback, sizeof(ipv6_fast_fallback));
@@ -341,17 +349,15 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy,
                    sizeof(redirect_policy));
 
-  // If the system has WinHttpAutoProxySvc disabled, still honor the user's
-  // active Windows Internet Settings proxy when proxy mode was requested.
   if (spec.use_system_proxy) {
     ApplyCurrentUserProxyFallback(session, request, wide_url,
                                   need_manual_ie_proxy);
   }
 
-  if (!extra_headers.empty()) {
+  for (const std::wstring& header : extra_headers) {
     WinHttpAddRequestHeaders(
-        request, extra_headers.c_str(),
-        static_cast<DWORD>(extra_headers.size()),
+        request, header.c_str(),
+        static_cast<DWORD>(header.size()),
         WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
   }
 

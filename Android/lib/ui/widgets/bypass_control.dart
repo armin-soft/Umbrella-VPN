@@ -8,7 +8,6 @@ import '../../state/auth_controller.dart';
 import '../../state/toast_controller.dart';
 import 'common.dart';
 
-/// Domains routed directly, synchronized with the account's Telegram settings.
 class BypassControlCard extends StatefulWidget {
   const BypassControlCard({super.key});
   @override

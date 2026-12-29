@@ -15,6 +15,7 @@ import 'core/storage.dart';
 import 'core/utils.dart';
 import 'models/models.dart';
 import 'platform/app_crash_store.dart';
+import 'platform/support_auto_reporter.dart';
 import 'platform/native.dart';
 import 'platform/services.dart';
 import 'state/auth_controller.dart';
@@ -29,7 +30,6 @@ import 'vpn/clash_api.dart';
 import 'vpn/cores.dart';
 import 'vpn/vpn_controller.dart';
 
-/// نقطه شروع نسخه اندروید: آماده سازی انبار داده، هسته بومی، سرویس ها و کنترلرها.
 Future<void> main(List<String> arguments) async {
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -61,6 +61,13 @@ Future<void> main(List<String> arguments) async {
     };
 
     await LocalStore.instance.init();
+    AppConfig.restoreCoreClashSecret(
+      LocalStore.instance.read('core.clash.secret'),
+    );
+    await LocalStore.instance.write(
+      'core.clash.secret',
+      AppConfig.coreClashSecret,
+    );
     try {
       final Directory supportDir = await getApplicationSupportDirectory();
       final List<String> previousCrashes =
@@ -79,7 +86,6 @@ Future<void> main(List<String> arguments) async {
         );
       }
     } on Object {
-      // ادامه اجرا حتی در صورت محدودیت دسترسی به پوشه گزارش های سقوط.
     }
 
     final NativeBridge native = NativeBridge();
@@ -156,6 +162,7 @@ Future<void> main(List<String> arguments) async {
       auth: auth,
       isVpnActive: () => vpn.status.active,
     );
+    auth.securityStateProvider = security.buildSecurityStatePayload;
 
     vpn = VpnController(
       native: native,
@@ -179,15 +186,13 @@ Future<void> main(List<String> arguments) async {
       },
       accessGuard: () => auth.account.canConnect ? '' : auth.account.accessReason,
       securityGuard: () async {
-        if (settings.settings.tunMode && native.available) {
+        if (native.available) {
           await native.closeConflictingVpns();
         }
         final SecurityScanResult scan = await security.ensureCleanBeforeConnect();
-        final List<SecurityThreat> blocking = settings.settings.tunMode
-            ? scan.threats
-                .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
-                .toList()
-            : scan.threats;
+        final List<SecurityThreat> blocking = scan.threats
+            .where((SecurityThreat t) => t.key != 'vpn:active_other_tunnel')
+            .toList();
         if (blocking.isEmpty) {
           return '';
         }
@@ -229,9 +234,13 @@ Future<void> main(List<String> arguments) async {
         event.name,
       );
     };
+    SafeUrlLauncher.activeFilterProvider = () => auth.filter;
     SafeUrlLauncher.onThreatBlocked = (MaliciousLinkMatch hit) {
       unawaited(security.recordBlockedExternalUrl(hit));
       toasts.error(hit.title, hit.detail);
+    };
+    SafeUrlLauncher.onContentBlocked = (MaliciousLinkMatch hit) {
+      toasts.warning(hit.title, hit.detail);
     };
     vpn.onNetworkConnectionsObserved = (List<CoreActivitySample> samples) =>
         security.inspectLiveConnections(
@@ -326,7 +335,16 @@ Future<void> main(List<String> arguments) async {
       native,
       service: UpdateService(preferredAbi: deviceAbi),
     );
+    window.onVisibilityChanged = () {
+      final bool visible = window.isVisible;
+      motion.setAppVisible(visible);
+      vpn.setAppVisible(visible);
+      auth.setAppVisible(visible);
+    };
     await OccasionService.instance.load();
+    await ForceUpdateControl.instance.load();
+
+    SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);
 
     runApp(
       MultiProvider(

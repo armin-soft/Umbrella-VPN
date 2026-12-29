@@ -42,7 +42,6 @@ class SubscriptionSource {
   final SubscriptionFormat format;
   final String icon;
 
-  /// اشتراک شخصی کاربر که سرور می دهد؛ هیچ نشانی از کاربر گرفته نمی شود.
   final bool personal;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -147,8 +146,6 @@ extension NodeProtocolX on NodeProtocol {
   bool get isObfuscated => this == NodeProtocol.amnezia;
 }
 
-/// یک گره اتصال (سرور) که از یکی از اشتراک ها خوانده شده است.
-/// نام کشور به کد پرچم؛ برای استخراج پرچم از نام سرور.
 const Map<String, String> countryAliases = <String, String>{
   'canada': 'ca',
   'montreal': 'ca',
@@ -184,10 +181,6 @@ const Map<String, String> countryAliases = <String, String>{
   'سوئد': 'se',
   'ایران': 'ir',
   'کانادا': 'ca',
-  // نام هایی که در اشتراک های فارسی واقعا دیده می شوند. نام سرور در گزارش
-  // های کاربر «سرور آمبرلا (خودکار) tls_h2 grpc CDN vless» بود؛ هیچ کدام از
-  // این واژه ها کشور نیست، پس پرچم هم پیدا نمی شد و کاربر می پرسید «چرا
-  // پرچم کشورها را نمایش نمی دهد».
   'انگلیس': 'gb',
   'بریتانیا': 'gb',
   'فرانکفورت': 'de',
@@ -255,7 +248,6 @@ const Map<String, String> countryAliases = <String, String>{
   'بنگلادش': 'bd',
   'سریلانکا': 'lk',
   'نپال': 'np',
-  // نام های انگلیسی رایج در نام سرور.
   'united kingdom': 'gb',
   'england': 'gb',
   'switzerland': 'ch',
@@ -382,13 +374,6 @@ class VpnNode {
 
   bool get hasPing => pingMs > 0;
 
-  /// پرچم کشور این سرور از پارامترها، نام یا منطقه زمانی آن استخراج می شود؛
-  /// اگر پیدا نشد، رشته خالی برمی گردد و برنامه پرچم نشان نمی دهد.
-  ///
-  /// **گزارش ۱٫۰۱۸:** نام سرورهای اشتراک «سرور آمبرلا (خودکار) tls_h2 grpc
-  /// CDN vless» است؛ هیچ نام کشوری در آن نیست، پس پرچم هم پیدا نمی شد. حالا
-  /// پس از پارامترها و نام، منطقه زمانی گره (`timezone` مثل `Europe/Berlin`)
-  /// هم خوانده می شود که در بیشتر اشتراک ها هست.
   String get flagCode {
     final String fromParams = JsonX.text(
       params['countryCode'] ??
@@ -406,7 +391,6 @@ class VpnNode {
         return entry.value;
       }
     }
-    // میزبان سرور: `de1.example.com` یا `germany.example.com`.
     final String hostText = host.toLowerCase();
     for (final MapEntry<String, String> entry
         in countryAliases.entries) {
@@ -414,7 +398,6 @@ class VpnNode {
         return entry.value;
       }
     }
-    // منطقه زمانی گره، مثل `Europe/Berlin` یا `Asia/Tehran`.
     final String zone = JsonX.text(
       params['timezone'] ?? params['time_zone'] ?? params['tz'],
     ).toLowerCase();
@@ -436,7 +419,6 @@ class VpnNode {
     return '';
   }
 
-  /// شهرهای رایج در منطقه زمانی که نامشان در [countryAliases] نیست.
   static const Map<String, String> _timezoneCities = <String, String>{
   'berlin': 'de',
   'amsterdam': 'nl',
@@ -603,7 +585,6 @@ class VpnNode {
   }
 }
 
-/// پروفایل و مصرف کاربر، همان شکلی که پنل برمی گرداند.
 class Account {
   const Account({
     this.panelId = 0,
@@ -633,6 +614,7 @@ class Account {
     this.channelStatus = 'member',
     this.channelGraceRemainingSeconds = 0,
     this.channelDisabled = false,
+    this.nightlyReportEnabled = true,
   });
 
   final int panelId;
@@ -662,6 +644,7 @@ class Account {
   final String channelStatus;
   final int channelGraceRemainingSeconds;
   final bool channelDisabled;
+  final bool nightlyReportEnabled;
 
   Account copyWith({
     int? panelId,
@@ -692,6 +675,7 @@ class Account {
     String? channelStatus,
     int? channelGraceRemainingSeconds,
     bool? channelDisabled,
+    bool? nightlyReportEnabled,
   }) {
     return Account(
       panelId: panelId ?? this.panelId,
@@ -722,16 +706,14 @@ class Account {
       channelGraceRemainingSeconds:
           channelGraceRemainingSeconds ?? this.channelGraceRemainingSeconds,
       channelDisabled: channelDisabled ?? this.channelDisabled,
+      nightlyReportEnabled: nightlyReportEnabled ?? this.nightlyReportEnabled,
     );
   }
 
-  /// سقف حجم بسته به گیگابایت (همان عدد پنل).
   double get totalGb => usageLimitGb;
 
-  /// بسته بدون سقف حجم.
   bool get unlimited => usageLimitGb <= 0;
 
-  /// مصرف از سقف گذشته است.
   bool get overLimit => usageLimitGb > 0 && currentUsageGb > usageLimitGb;
 
   double get remainingGb {
@@ -753,8 +735,6 @@ class Account {
     return (100 - usagePercent).clamp(0, 100);
   }
 
-  /// تاریخ انقضای موثر: اگر سرور تاریخ صریح نداده باشد، دقیقاً از
-  /// `start_date + package_days` در تقویم رسمی تهران محاسبه می شود.
   DateTime? get effectiveExpiryDate {
     if (expiryDate != null) {
       return expiryDate;
@@ -773,7 +753,6 @@ class Account {
     return null;
   }
 
-  /// زمان دقیق باقی مانده تا پایان اعتبار اشتراک.
   Duration remainingDuration([DateTime? now]) {
     final DateTime? end = effectiveExpiryDate;
     if (end == null) {
@@ -783,7 +762,6 @@ class Account {
     return diff.isNegative ? Duration.zero : diff;
   }
 
-  /// زمان دقیق سپری شده از تاریخ شروع اشتراک.
   Duration elapsedDuration([DateTime? now]) {
     if (startDate == null) {
       return Duration.zero;
@@ -805,8 +783,6 @@ class Account {
     return rem.inHours ~/ 24;
   }
 
-  /// مانند ربات، تمدید را سه روز مانده به پایان، پس از انقضا یا با اتمام حجم
-  /// برجسته می کند. مرز ۷۲ ساعت دقیق و شامل لحظهٔ برابری با زمان فعلی است.
   bool renewalDueAt([DateTime? now]) {
     if (quotaFinished) {
       return true;
@@ -824,7 +800,6 @@ class Account {
 
   int daysElapsedAt([DateTime? now]) => elapsedDuration(now).inDays;
 
-  /// درصد زمان سپری شده از کل دوره بسته (۰ تا ۱۰۰).
   double timeElapsedPercent([DateTime? now]) {
     final DateTime? end = effectiveExpiryDate;
     if (startDate == null || end == null) {
@@ -839,7 +814,6 @@ class Account {
     return ((usedSeconds / totalSeconds) * 100).clamp(0, 100);
   }
 
-  /// درصد اعتبار زمانی باقی مانده از کل دوره بسته (۰ تا ۱۰۰).
   double timeRemainingPercent([DateTime? now]) {
     if (effectiveExpiryDate == null) {
       return 100;
@@ -850,7 +824,6 @@ class Account {
     return (100 - timeElapsedPercent(now)).clamp(0, 100);
   }
 
-  /// میانگین مصرف روزانه بر حسب گیگابایت از تاریخ شروع بسته.
   double dailyAverageGb([DateTime? now]) {
     if (currentUsageGb <= 0 || startDate == null) {
       return 0;
@@ -867,12 +840,11 @@ class Account {
     if (end == null) {
       return false;
     }
-    return end.toUtc().isBefore((now ?? DateTime.now()).toUtc());
+    return !end.toUtc().isAfter((now ?? DateTime.now()).toUtc());
   }
 
   bool get expired => isExpiredAt();
 
-  /// آیا حساب طی ۵ دقیقه اخیر در پنل آنلاین گزارش شده است؟
   bool isOnlineRecently([DateTime? now]) {
     if (lastOnline == null) {
       return false;
@@ -887,7 +859,6 @@ class Account {
     return RegExp(r'^(?:\+?98|0)?9\d{9}$').hasMatch(digits);
   }
 
-  /// شماره همراه موثر کاربر (از فیلد phone یا comment پنل).
   String get effectivePhone {
     if (phone.trim().isNotEmpty) {
       return phone.trim();
@@ -908,10 +879,12 @@ class Account {
     return 'کاربر آمبرلا';
   }
 
-  /// نوع سرویس بر اساس اطلاعات پنل، کاملاً فارسی.
   String get planLabel {
     if (comment.trim().isNotEmpty && !_looksLikePhone(comment)) {
       return Fa.num(comment.trim());
+    }
+    if (packageDays == 1) {
+      return 'بسته ${Fa.packageTitleFa(packageDays)}';
     }
     if (packageDays > 0) {
       return 'بسته ${Fa.num(packageDays)} روزه';
@@ -922,10 +895,8 @@ class Account {
     return 'اشتراک استاندارد';
   }
 
-  /// عنوان کامل فارسی مدت بسته (مثلاً «یک ساله (۳۶۵ روز)»).
   String get packageDurationLabel => Fa.packageTitleFa(packageDays);
 
-  /// برچسب کاملاً فارسی حالت بازنشانی حجم در پنل.
   String get modeLabelFa {
     switch (mode.trim().toLowerCase()) {
       case 'no_reset':
@@ -945,7 +916,6 @@ class Account {
     }
   }
 
-  /// برچسب کاملاً فارسی زبان حساب کاربری در پنل.
   String get langLabelFa {
     switch (lang.trim().toLowerCase()) {
       case 'fa':
@@ -966,7 +936,6 @@ class Account {
     }
   }
 
-  /// وضعیت خلاصه و کاملاً فارسی اشتراک.
   String get statusLabelFa {
     if (!enable) {
       return 'مسدود شده';
@@ -983,18 +952,13 @@ class Account {
     return 'فعال و مجاز';
   }
 
-  /// نشان می دهد حساب سالم است: فعال، منقضی نشده و غیرفعال نشده.
   bool get healthy => enable && !expired && !quotaFinished;
 
-  /// حجم بسته تمام شده است.
   bool get quotaFinished => usageLimitGb > 0 && currentUsageGb >= usageLimitGb;
 
-  /// اجازه اتصال به سرورها. اگر حساب منقضی، غیرفعال، مسدود یا حجمش تمام شده
-  /// باشد، اتصال ممنوع است و برنامه باید همین را به کاربر بگوید.
   bool get canConnect =>
       enable && isActive && !expired && !quotaFinished && !channelDisabled;
 
-  /// دلیل بسته بودن دسترسی، به فارسی؛ اگر دسترسی باز باشد رشته خالی است.
   String get accessReason {
     if (channelDisabled || channelStatus == 'disabled') {
       return 'عضویت شما در کانال اطلاع رسانی تایید نشد و اتصال موقتا متوقف شده است؛ پس از عضویت در کانال دوباره وصل شوید.';
@@ -1042,6 +1006,7 @@ class Account {
         'channel_status': channelStatus,
         'channel_grace_remaining_seconds': channelGraceRemainingSeconds,
         'channel_disabled': channelDisabled,
+        'nightly_report_enabled': nightlyReportEnabled,
       };
 
   factory Account.fromJson(Map<String, dynamic> json) {
@@ -1079,6 +1044,8 @@ class Account {
       channelGraceRemainingSeconds:
           JsonX.integer(json['channel_grace_remaining_seconds']),
       channelDisabled: JsonX.boolean(json['channel_disabled']),
+      nightlyReportEnabled:
+          JsonX.boolean(json['nightly_report_enabled'], fallback: true),
     );
   }
 
@@ -1102,7 +1069,6 @@ class FilterSettings {
     this.personalCustomDomains,
   });
 
-  /// Effective policy returned by the gateway, including administrator rules.
   final bool enabled;
   final bool bypassIran;
   final List<String> bypassDomains;
@@ -1111,13 +1077,10 @@ class FilterSettings {
   final String updatedBy;
   final String updatedAt;
 
-  /// Read-only policy metadata lets the app protect global rules from edits.
   final bool globalEnabled;
   final List<String> globalCategories;
   final List<String> globalCustomDomains;
 
-  /// Last personal snapshot. The gateway uses it to separate edits from the
-  /// effective (personal + global) view without copying global rules per user.
   final bool? personalEnabled;
   final List<String>? personalCategories;
   final List<String>? personalCustomDomains;
@@ -1131,25 +1094,24 @@ class FilterSettings {
         globalCustomDomains.contains(normalized);
   }
 
-  /// حداکثر تعداد دامنه های سفارشی برای هر حساب (همگام با ربات تلگرام).
   static const int maxCustomDomains = 200;
 
-  /// دسته های رسمی کنترل محتوا؛ دقیقاً یکسان با ربات تلگرام (`BOT_CATEGORIES`).
   static const Map<String, String> categoryLabels = <String, String>{
     'adult': 'محتوای بزرگسال',
     'gambling': 'شرط بندی',
-    'ads': 'تبلیغات',
+    'ads': 'تبلیغات و ردیاب ها',
   };
 
   static const Map<String, String> categorySubtitles = <String, String>{
     'adult': 'مسدودسازی دامنه ها و سایت های بزرگسال',
     'gambling': 'مسدودسازی سایت های قمار و شرط بندی',
-    'ads': 'حذف تبلیغات مزاحم و ردیاب ها',
+    'ads': 'مسدودسازی تبلیغات و ردیاب ها؛ همگام با ربات تلگرام',
   };
 
-  /// دامنه های زیرساخت خود آمبرلا که مسدودسازی آن ها همگام سازی فیلتر را قفل می کند.
   static Set<String> get _protectedSuffixes {
     final Set<String> out = <String>{
+      'umbrella.ir',
+      'umbrella-server.ir',
       'umbrella-vpn.ir',
       'armin-soft.ir',
       'arminsoft.ir',
@@ -1162,11 +1124,9 @@ class FilterSettings {
     return out;
   }
 
-  /// دسته های فعال مطابق با چهار دسته ربات تلگرام.
   List<String> get activeBotCategories =>
       categoryLabels.keys.where(categories.contains).toList(growable: false);
 
-  /// نرمال سازی دامنه یا پسوند دامنه (مانند `example.com`، `https://www.site.org/a`، `*.ads.net` یا پونی کد).
   static String? normalizeDomainSuffix(String input) {
     String value = Fa.toEn(input).trim();
     if (value.isEmpty) {
@@ -1253,7 +1213,6 @@ class FilterSettings {
     return value;
   }
 
-  /// تجزیه یک یا چند دامنه/لینک جداشده با فاصله، خط جدید یا ویرگول فارسی/لاتین.
   static ({List<String> valid, List<String> invalid}) parseDomainInputs(
     String raw,
   ) {
@@ -1310,7 +1269,6 @@ class FilterSettings {
     return false;
   }
 
-  /// نرمال سازی ورودی های مسیر مستقیم (دامنه، نشانی وب، IP عمومی یا CIDR).
   static String? normalizeBypassTarget(String input) {
     String value = Fa.toEn(input).trim();
     if (value.isEmpty) return null;
@@ -1349,7 +1307,6 @@ class FilterSettings {
     return normalizeDomainSuffix(input);
   }
 
-  /// تجزیه یک یا چند دامنه، لینک، IP یا CIDR برای فهرست مسیر مستقیم.
   static ({List<String> valid, List<String> invalid}) parseBypassInputs(
     String raw,
   ) {
@@ -1389,7 +1346,6 @@ class FilterSettings {
 
   bool get hasActiveRules => enabled && hasConfiguredRules;
 
-  /// افزودن یک یا چند دامنه سفارشی و روشن کردن خودکار کنترل محتوا.
   ({
     FilterSettings settings,
     List<String> added,
@@ -1434,7 +1390,6 @@ class FilterSettings {
     );
   }
 
-  /// حذف یک دامنه سفارشی؛ اگر هیچ دسته و دامنه ای باقی نماند فیلتر خاموش می شود.
   FilterSettings removeCustomDomain(String domain) {
     final String target = normalizeDomainSuffix(domain) ?? domain.trim().toLowerCase();
     final List<String> next = normalizedCustomDomains
@@ -1449,7 +1404,6 @@ class FilterSettings {
     );
   }
 
-  /// حذف یکجای همه دامنه های سفارشی با حفظ وضعیت دسته های فعال.
   FilterSettings clearCustomDomains() {
     if (normalizedCustomDomains.isEmpty) {
       return this;
@@ -1463,6 +1417,7 @@ class FilterSettings {
   String get sourceLabel => switch (updatedBy.trim().toLowerCase()) {
         'bot' || 'telegram' => 'ربات تلگرام',
         'app' || 'windows' => 'برنامه ویندوز',
+        'android' => 'برنامه اندروید',
         'global' => 'مدیریت سراسری',
         _ => 'همگام با ربات',
       };
@@ -1491,7 +1446,6 @@ class FilterSettings {
       (personalCustomDomains ?? const <String>[]).join('\u0000') ==
           (other.personalCustomDomains ?? const <String>[]).join('\u0000');
 
-  /// تغییر وضعیت یک دسته دقیقاً مشابه دکمه های کنترل محتوا در ربات تلگرام.
   FilterSettings toggleCategory(String key) {
     if (!categoryLabels.containsKey(key)) {
       return this;
@@ -1624,7 +1578,6 @@ class FilterSettings {
   static const FilterSettings empty = FilterSettings();
 }
 
-/// پلن پولی که از تعرفه زنده ربات تلگرام دریافت شده است.
 class SubscriptionPlan {
   const SubscriptionPlan({
     required this.month,
@@ -1647,7 +1600,6 @@ class SubscriptionPlan {
       );
 }
 
-/// تعرفه و محدوده زنده اشتراک دلخواه ربات.
 class CustomSubscriptionTerms {
   const CustomSubscriptionTerms({required this.dayRate, required this.minDays,
     required this.maxDays, required this.minGb, required this.maxGb});
@@ -1669,12 +1621,11 @@ class CustomSubscriptionTerms {
       minGb > 0 && maxGb >= minGb;
 }
 
-/// وضعیت اشتراک رایگان خوش آمدگویی و اشتراک نوروزی (همگام با ربات تلگرام).
 class SubscriptionOffers {
   const SubscriptionOffers({
     this.freeAvailable = false,
     this.freeClaimed = false,
-    this.freeGb = 1,
+    this.freeGb = 3,
     this.freeDays = 1,
     this.nowruzMenuEnabled = false,
     this.nowruzAvailable = false,
@@ -1727,7 +1678,7 @@ class SubscriptionOffers {
     return SubscriptionOffers(
       freeAvailable: JsonX.boolean(json['free_available']),
       freeClaimed: JsonX.boolean(json['free_claimed']),
-      freeGb: JsonX.integer(json['free_gb'], 1),
+      freeGb: JsonX.integer(json['free_gb'], 3),
       freeDays: JsonX.integer(json['free_days'], 1),
       nowruzMenuEnabled: JsonX.boolean(json['nowruz_menu_enabled']),
       nowruzAvailable: JsonX.boolean(json['nowruz_available']),
@@ -1749,6 +1700,7 @@ class SessionData {
     required this.filter,
     this.offers = SubscriptionOffers.empty,
     this.announcement,
+    this.promoAnnouncement,
     this.signedInAt,
   });
 
@@ -1759,9 +1711,9 @@ class SessionData {
   final FilterSettings filter;
   final SubscriptionOffers offers;
   final AppAnnouncement? announcement;
+  final PromoAnnouncement? promoAnnouncement;
   final DateTime? signedInAt;
 
-  /// کلید پایدار مالک نشست برای تفکیک تاریخچه اعلان ها بین حساب های متفاوت.
   String get ownerKey {
     final String acc = account.uuid.trim();
     if (acc.isNotEmpty) {
@@ -1775,6 +1727,7 @@ class SessionData {
     FilterSettings? filter,
     SubscriptionOffers? offers,
     AppAnnouncement? announcement,
+    PromoAnnouncement? promoAnnouncement,
   }) {
     return SessionData(
       token: token,
@@ -1784,6 +1737,7 @@ class SessionData {
       filter: filter ?? this.filter,
       offers: offers ?? this.offers,
       announcement: announcement ?? this.announcement,
+      promoAnnouncement: promoAnnouncement ?? this.promoAnnouncement,
       signedInAt: signedInAt,
     );
   }
@@ -1796,11 +1750,15 @@ class SessionData {
         'filter': filter.toJson(),
         'offers': offers.toJson(),
         if (announcement != null) 'announcement': announcement!.toJson(),
+        if (promoAnnouncement != null)
+          'promo_announcement': promoAnnouncement!.toJson(),
         'signed_in_at': signedInAt?.toIso8601String(),
       };
 
   factory SessionData.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> annMap = JsonX.asMap(json['announcement']);
+    final Map<String, dynamic> promoMap =
+        JsonX.asMap(json['promo_announcement']);
     return SessionData(
       token: JsonX.text(json['token']),
       uuid: JsonX.text(json['uuid']),
@@ -1810,12 +1768,13 @@ class SessionData {
       offers: SubscriptionOffers.fromJson(JsonX.asMap(json['offers'])),
       announcement:
           annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
+      promoAnnouncement:
+          promoMap.isNotEmpty ? PromoAnnouncement.fromJson(promoMap) : null,
       signedInAt: JsonX.dateTime(json['signed_in_at']),
     );
   }
 }
 
-/// اعلان پویای داخل برنامه (مدیریت شده از پنل ادمین ربات تلگرام).
 class AppAnnouncement {
   const AppAnnouncement({
     this.enabled = true,
@@ -1928,7 +1887,157 @@ class AppAnnouncement {
   }
 }
 
-/// مشخصات یک برنامه نصب شده یا در حال اجرا روی دستگاه کاربر (برای انتخاب در قوانین مسیریابی).
+class PromoAnnouncement {
+  const PromoAnnouncement({
+    this.enabled = false,
+    this.version = 1,
+    this.title = defaultTitle,
+    this.body = '',
+    this.imageUrl = '',
+    this.buttonText = defaultButtonText,
+    this.buttonUrl = '',
+    this.intervalHours = 24,
+    this.startsAt = 0,
+    this.updatedAt = 0,
+    this.id = '',
+    this.items = const <PromoAnnouncement>[],
+  });
+
+  final bool enabled;
+  final int version;
+  final String title;
+  final String body;
+  final String imageUrl;
+  final String buttonText;
+  final String buttonUrl;
+  final int intervalHours;
+  final int startsAt;
+  final int updatedAt;
+  final String id;
+  final List<PromoAnnouncement> items;
+
+  static const String stateKeyPrefix = 'app.promo_announcement.state.v1';
+  static const String defaultTitle = 'پیشنهاد ویژه آمبرلا';
+  static const String defaultButtonText = 'مشاهده جزئیات';
+
+  static const PromoAnnouncement empty = PromoAnnouncement();
+
+  bool get hasImage => imageUrl.trim().isNotEmpty;
+  bool get hasButton =>
+      buttonText.trim().isNotEmpty && buttonUrl.trim().isNotEmpty;
+  bool get hasLink => buttonUrl.trim().isNotEmpty;
+  bool get hasContent =>
+      body.trim().isNotEmpty || hasImage || title.trim() != defaultTitle;
+  bool get isActive => enabled && hasContent;
+
+  String get stateKey => id.isEmpty ? stateKeyPrefix : '$stateKeyPrefix.$id';
+
+  List<PromoAnnouncement> get queue {
+    if (items.isEmpty) {
+      return isActive ? <PromoAnnouncement>[this] : const <PromoAnnouncement>[];
+    }
+    return items
+        .where((PromoAnnouncement item) => item.isActive)
+        .toList(growable: false);
+  }
+
+  bool isScheduledInFutureAt(DateTime now) =>
+      startsAt > 0 && now.toUtc().millisecondsSinceEpoch < startsAt * 1000;
+
+  bool get isScheduledInFuture => isScheduledInFutureAt(DateTime.now());
+
+  bool get isTelegramLink {
+    final String lower = buttonUrl.trim().toLowerCase();
+    return lower.contains('t.me/') ||
+        lower.contains('telegram.me/') ||
+        lower.startsWith('tg://');
+  }
+
+  String get displaySubtitleHandle {
+    final Uri? parsed = Uri.tryParse(buttonUrl.trim());
+    if (parsed == null) return '';
+    if ((parsed.host == 't.me' || parsed.host == 'telegram.me') &&
+        parsed.pathSegments.isNotEmpty &&
+        !parsed.pathSegments.first.startsWith('+')) {
+      return '@${parsed.pathSegments.first}';
+    }
+    if (parsed.host.isNotEmpty) {
+      return parsed.host;
+    }
+    return '';
+  }
+
+  bool sameContentAs(PromoAnnouncement other) =>
+      enabled == other.enabled &&
+      version == other.version &&
+      title == other.title &&
+      body == other.body &&
+      imageUrl == other.imageUrl &&
+      buttonText == other.buttonText &&
+      buttonUrl == other.buttonUrl &&
+      intervalHours == other.intervalHours &&
+      startsAt == other.startsAt &&
+      id == other.id &&
+      _sameItems(other.items);
+
+  bool _sameItems(List<PromoAnnouncement> other) {
+    if (items.length != other.length) return false;
+    for (int i = 0; i < items.length; i++) {
+      if (items[i].id != other[i].id || !items[i].sameContentAs(other[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'enabled': enabled,
+        'version': version,
+        'title': title,
+        'body': body,
+        'image_url': imageUrl,
+        'button_text': buttonText,
+        'button_url': buttonUrl,
+        'interval_hours': intervalHours,
+        'starts_at': startsAt,
+        'updated_at': updatedAt,
+        'id': id,
+        'items': items
+            .map((PromoAnnouncement item) => item.toJson())
+            .toList(growable: false),
+      };
+
+  factory PromoAnnouncement.fromJson(Map<String, dynamic> json) {
+    if (json.isEmpty) return empty;
+    final String title = JsonX.text(json['title'], defaultTitle).trim();
+    final String body = JsonX.text(json['body']).trim();
+    final String imageUrl = JsonX.text(json['image_url']).trim();
+    final String buttonText =
+        JsonX.text(json['button_text'], defaultButtonText).trim();
+    final String buttonUrl = JsonX.text(json['button_url']).trim();
+    final int version = JsonX.integer(json['version'], 1);
+    final int interval = JsonX.integer(json['interval_hours'], 24);
+    return PromoAnnouncement(
+      enabled:
+          json.containsKey('enabled') ? JsonX.boolean(json['enabled']) : false,
+      version: version < 1 ? 1 : version,
+      title: title.isEmpty ? defaultTitle : title,
+      body: body,
+      imageUrl: imageUrl,
+      buttonText: buttonText.isEmpty ? defaultButtonText : buttonText,
+      buttonUrl: buttonUrl,
+      intervalHours: interval < 0 ? 0 : (interval > 8760 ? 8760 : interval),
+      startsAt: JsonX.integer(json['starts_at']),
+      updatedAt: JsonX.integer(json['updated_at']),
+      id: JsonX.text(json['id']).trim(),
+      items: JsonX.asList(json['items'])
+          .whereType<Map>()
+          .map((Map item) => PromoAnnouncement.fromJson(JsonX.asMap(item)))
+          .toList(growable: false),
+    );
+  }
+}
+
 class InstalledAppInfo {
   const InstalledAppInfo({
     required this.name,
@@ -1955,7 +2064,6 @@ class InstalledAppInfo {
       );
 }
 
-/// یک تهدید امنیتی یا وی پی ان ناسازگار کشف شده روی دستگاه کاربر.
 class SecurityThreat {
   const SecurityThreat({
     required this.key,
@@ -2069,7 +2177,6 @@ class SecurityThreat {
       );
 }
 
-/// رویداد تهدیدی که به صورت خودکار توسط سپر امنیتی حذف یا مسدود شده است.
 class NeutralizedSecurityEvent {
   const NeutralizedSecurityEvent({
     required this.key,
@@ -2156,7 +2263,7 @@ class SecurityScanResult {
   factory SecurityScanResult.fromJson(Map<String, dynamic> map) {
     final List<SecurityThreat> items = JsonX.asList(map['threats'])
         .map((Object? item) => SecurityThreat.fromJson(JsonX.asMap(item)))
-        .where((SecurityThreat t) => t.key.isNotEmpty)
+        .where((SecurityThreat t) => t.key.isNotEmpty || t.name.isNotEmpty)
         .toList();
     return SecurityScanResult(
       clean: items.isEmpty && JsonX.boolean(map['clean'], fallback: true),
@@ -2200,6 +2307,7 @@ class AppNotification {
     required this.body,
     required this.level,
     required this.sentAt,
+    this.fullBody = '',
     this.read = false,
     this.delivered,
   });
@@ -2207,22 +2315,20 @@ class AppNotification {
   final int id;
   final String title;
   final String body;
+  final String fullBody;
   final String level;
   final DateTime? sentAt;
   final bool read;
 
-  /// وضعیت تحویل قبلی در سرور؛ وقتی `true` است یعنی اعلان مربوط به گذشته بوده
-  /// و برای نمایش تاریخچه برگردانده شده است (نباید دوباره صدا یا بالون بدهد).
   final bool? delivered;
 
-  /// عنوان کوتاه و تمیز برای نمایش در لیست و اعلان ویندوز.
   String get compactTitle => summarizeTitle(title, body);
 
-  /// متن کوتاه، مفید و بدون شلوغی (از جمله خلاصه سازی گزارش شبانه).
   String get compactBody => summarizeBody(body, title: title, maxChars: 160);
 
-  /// متن فشرده ویژه بالون اعلان ویندوز.
   String get balloonBody => summarizeBody(body, title: title, maxChars: 105);
+
+  String get historyBody => fullBody.trim().isNotEmpty ? fullBody : body;
 
   static String summarizeTitle(String rawTitle, [String rawBody = '']) {
     String clean = Fa.num(
@@ -2273,7 +2379,6 @@ class AppNotification {
       return '';
     }
 
-    // خلاصه سازی دقیق گزارش های شبانه کامل تلگرام به یک خط کوتاه ویژه ویندوز.
     if (title.contains('گزارش شبانه') || normalized.contains('گزارش شبانه')) {
       final String? total =
           _extractField(normalized, r'سهمیه\s*کل:\s*([^\n]+)');
@@ -2379,6 +2484,7 @@ class AppNotification {
   AppNotification copyWith({
     String? title,
     String? body,
+    String? fullBody,
     String? level,
     DateTime? sentAt,
     bool? read,
@@ -2388,6 +2494,7 @@ class AppNotification {
         id: id,
         title: title ?? this.title,
         body: body ?? this.body,
+        fullBody: fullBody ?? this.fullBody,
         level: level ?? this.level,
         sentAt: sentAt ?? this.sentAt,
         read: read ?? this.read,
@@ -2398,6 +2505,7 @@ class AppNotification {
         'id': id,
         'title': title,
         'body': body,
+        'full_body': fullBody,
         'level': level,
         'sent_at': sentAt?.toIso8601String(),
         'read': read,
@@ -2410,6 +2518,7 @@ class AppNotification {
       id: JsonX.integer(json['id']),
       title: JsonX.text(json['title']),
       body: JsonX.text(json['body']),
+      fullBody: JsonX.text(json['full_body'], JsonX.text(json['body'])),
       level: JsonX.text(json['level'], 'info'),
       sentAt: JsonX.dateTime(json['sent_at']),
       read: JsonX.boolean(json['read']),
@@ -2466,13 +2575,10 @@ class GeoInfo {
       'PL' => 'لهستان',
       'SG' => 'سنگاپور',
       'JP' => 'ژاپن',
-      // کشور ناشناخته رشته خالی می دهد، نه «نامشخص»؛ وگرنه خط تاریخ و موقعیت
-      // در صفحه اتصال به «نامشخص، نامشخص» تبدیل می شد.
       _ => '',
     };
   }
 
-  /// برچسب موقعیت برای نمایش؛ اگر هیچ کدام معلوم نباشد یک رشته خالی.
   String get flagEmojiFreeLabel {
     final List<String> parts = <String>[
       if (countryLabel.isNotEmpty) countryLabel,
@@ -2481,7 +2587,6 @@ class GeoInfo {
     return parts.join('، ');
   }
 
-  /// کد دوحرفی کشور برای نمایش پرچم (کوچک، مثلا ca).
   String get flagCode {
     final String code = countryCode.trim().toLowerCase();
     if (code.length == 2) {
@@ -2546,64 +2651,8 @@ class GeoInfo {
   static const GeoInfo empty = GeoInfo();
 }
 
-/// حالت اتصال که کاربر انتخاب می کند.
-///
-/// هسته یکی است (موتور هسته)؛ انتخاب کاربر فقط تعیین می کند ترافیک چطور از
-/// هسته رد شود. حالت «خودکار» اول تونل کامل را امتحان می کند و اگر نشد پروکسی
-/// سیستمی.
-enum CorePreference { auto, tun, systemProxy }
-
-extension CorePreferenceX on CorePreference {
-  String get faName {
-    switch (this) {
-      case CorePreference.auto:
-        return 'خودکار';
-      case CorePreference.tun:
-        return 'تونل کامل';
-      case CorePreference.systemProxy:
-        return 'پروکسی سیستمی';
-    }
-  }
-
-  String get description {
-    switch (this) {
-      case CorePreference.auto:
-        return 'اول تونل کامل، اگر نشد پروکسی سیستمی';
-      case CorePreference.tun:
-        return 'تمام ترافیک ویندوز از کارت شبکه مجازی هسته رد می شود';
-      case CorePreference.systemProxy:
-        return 'پروکسی ویندوز روی پورت محلی هسته تنظیم می شود';
-    }
-  }
-
-  /// آیکون ساده حالت؛ در رابط کاربری به جای تصویر لوگو استفاده می شود.
-  IconData get icon {
-    switch (this) {
-      case CorePreference.auto:
-        return Icons.auto_awesome_rounded;
-      case CorePreference.tun:
-        return Icons.shield_rounded;
-      case CorePreference.systemProxy:
-        return Icons.lan_rounded;
-    }
-  }
-
-  /// همه حالت ها با همین نسخه کار می کنند.
-  bool get available => true;
-
-  /// تونل کامل به دسترسی مدیر نیاز دارد؛ بدون آن پروکسی سیستمی می آید.
-  bool get prefersTun => this == CorePreference.tun || this == CorePreference.auto;
-}
-
 enum SelectionMode { auto, roundRobin, consistentHash, stickySession, manual }
 
-/// حالت هایی که در منوی برنامه نشان داده می شوند.
-///
-/// `manual` عمدا اینجا نیست: کاربر خواست «انتخاب دستی» از رابط حذف شود،
-/// چون فهرست بلند سرورها در صفحه اتصال جای درستی ندارد و انتخاب خودکار
-/// بهترین گره را می گیرد. مقدار `manual` در مدل می ماند تا تنظیم ذخیره شده
-/// کاربران قبلی بی خطا خوانده شود؛ فقط در منو دیده نمی شود و اگر کسی از
-/// نسخه قبل آن را داشته باشد، به `auto` برمی گردد.
 extension SelectionModeList on SelectionMode {
   static const List<SelectionMode> visible = <SelectionMode>[
     SelectionMode.auto,
@@ -2720,24 +2769,16 @@ extension TunStackX on TunStack {
   }
 }
 
-/// Values accepted by the pinned core log parser.
 class CoreLogLevel {
   const CoreLogLevel._();
-  /// پیش فرض هم راستا با Hiddify (`warn`) تا تولید صدها خط لاگ پایش هنگام
-  /// شروع اتصال سربار اضافه ایجاد نکند.
   static const String defaultLevel = 'warn';
   static const List<String> values = <String>['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'panic'];
   static String normalize(String value) => values.contains(value) ? value : defaultLevel;
 }
 
-/// Resolver presets only; these are DNS endpoints, never subscription sources.
 class NetworkDns {
   const NetworkDns._();
-  /// پیش فرض دی ان اس راه دور هم راستا با Hiddify (`tcp://8.8.8.8`): روی
-  /// پروکسی های CDN/HTTPUpgrade/XHTTP بسته UDP معطل تایم اوت می شود ولی TCP
-  /// بی درنگ پاسخ می دهد و گروه دی ان اس هسته خودش UDP/TLS پشتیبان را هم دارد.
   static const String defaultRemote = 'tcp://8.8.8.8';
-  /// پیش فرض دی ان اس مستقیم هم راستا با Hiddify (`1.1.1.1` / `udp://1.1.1.1`).
   static const String defaultDirect = '1.1.1.1';
   static const String fallback = defaultDirect;
   static const Map<String, String> presets = <String, String>{
@@ -2777,7 +2818,6 @@ class NetworkDns {
     }
   }
 
-  /// آیکون دقیق هر سرور دی ان اس بر اساس شیوه اتصال (رمزنگاری، سریع یا پایدار).
   static IconData iconFor(String key) {
     final String lower = key.trim().toLowerCase();
     if (lower.startsWith('https://')) {
@@ -2805,11 +2845,10 @@ class NetworkDns {
 
 class AppSettings {
   const AppSettings({
-    this.theme = ThemePreference.dark,
+    this.theme = ThemePreference.system,
     this.autoConnect = false,
     this.killSwitch = false,
     this.freeCorePorts = true,
-    this.tunMode = true,
     this.startWithWindows = false,
     this.minimizeToTray = true,
     this.closeToTray = true,
@@ -2817,8 +2856,6 @@ class AppSettings {
     this.notificationsEnabled = true,
     this.batteryOptimization = true,
     this.selectionMode = SelectionMode.auto,
-    this.corePreference = CorePreference.auto,
-    this.serviceMode = InboundServiceMode.vpn,
     this.autoFailover = true,
     this.stickyMinutes = 30,
     this.tunStack = TunStack.auto,
@@ -2840,7 +2877,8 @@ class AppSettings {
     this.enableFakeDns = false,
     this.routingRegion = RoutingRegion.other,
     this.bypassLan = false,
-    this.blockAds = false,
+    this.httpsAdFilter = false,
+    this.httpsAdFilterMode = 'smart',
     this.resolveDestination = false,
     this.blockQuic = false,
     this.tlsTricks = const TlsTricksSettings(),
@@ -2858,7 +2896,6 @@ class AppSettings {
     this.pingIntervalSeconds = 120,
     this.turboMode = false,
     this.logLevel = CoreLogLevel.defaultLevel,
-    this.modeChoiceExplicit = false,
     this.showCli = false,
   });
 
@@ -2866,16 +2903,8 @@ class AppSettings {
   final bool autoConnect;
   final bool killSwitch;
 
-  /// آزادسازی خودکار پورت های ثابت هسته (۱۷۰۷۸ و ۱۶۷۵۶) پیش از اتصال.
-  ///
-  /// اگر برنامه دیگری — مثل نسخه دیگری از همین هسته — این پورت ها را گرفته
-  /// باشد، هسته اصلا بالا نمی آید و هیچ اتصالی ممکن نیست. با روشن بودن این
-  /// تنظیم، آمبرلا خودش همان برنامه را می بندد. فقط هسته های شناخته شده
-  /// فیلترشکن بسته می شوند، نه هر برنامه ای.
   final bool freeCorePorts;
 
-  /// تونل کامل با کارت شبکه مجازی به جای پروکسی سیستمی.
-  final bool tunMode;
   final bool startWithWindows;
   final bool minimizeToTray;
   final bool closeToTray;
@@ -2884,11 +2913,6 @@ class AppSettings {
   final bool batteryOptimization;
   final SelectionMode selectionMode;
 
-  /// هسته انتخابی کاربر؛ خودکار یعنی زنجیره پیش فرض.
-  final CorePreference corePreference;
-
-  /// حالت سرویس ورودی هسته (`پروکسی` / `پروکسی سیستم` / `VPN`).
-  final InboundServiceMode serviceMode;
   final bool autoFailover;
   final int stickyMinutes;
   final TunStack tunStack;
@@ -2902,8 +2926,6 @@ class AppSettings {
   final bool allowConnectionFromLan;
   final int lanSharingPort;
   final String lanSharingPassword;
-  // Legacy persisted value. The pinned core always routes remote DNS through
-  // the selected proxy; it exposes no boolean for changing that behavior.
   final bool dnsOverTunnel;
   final String remoteDns;
   final String directDns;
@@ -2912,7 +2934,8 @@ class AppSettings {
   final bool enableFakeDns;
   final RoutingRegion routingRegion;
   final bool bypassLan;
-  final bool blockAds;
+  final bool httpsAdFilter;
+  final String httpsAdFilterMode;
   final bool resolveDestination;
   final bool blockQuic;
   final TlsTricksSettings tlsTricks;
@@ -2925,18 +2948,12 @@ class AppSettings {
   final String lastName;
   final String phone;
   final String lastNodeId;
-  /// فیلتر منطقه ای اتصال؛ all یعنی همه کشورها و unknown یعنی بدون کشور مشخص.
   final String serverRegionCode;
   final String gatewayBase;
   final int pingIntervalSeconds;
   final bool turboMode;
   final String logLevel;
 
-  /// کاربر خودش حالت اتصال (تونل یا پروکسی) را انتخاب کرده است؟ تا وقتی
-  /// انتخاب نکرده، پیش فرض برنامه (تونل کامل) اعمال می شود.
-  final bool modeChoiceExplicit;
-
-  /// پنجره Umbrella CLI هنگام اتصال باز شود.
   final bool showCli;
 
   AppSettings copyWith({
@@ -2944,7 +2961,6 @@ class AppSettings {
     bool? autoConnect,
     bool? killSwitch,
     bool? freeCorePorts,
-    bool? tunMode,
     bool? startWithWindows,
     bool? minimizeToTray,
     bool? closeToTray,
@@ -2952,8 +2968,6 @@ class AppSettings {
     bool? notificationsEnabled,
     bool? batteryOptimization,
     SelectionMode? selectionMode,
-    CorePreference? corePreference,
-    InboundServiceMode? serviceMode,
     bool? autoFailover,
     int? stickyMinutes,
     TunStack? tunStack,
@@ -2975,7 +2989,8 @@ class AppSettings {
     bool? enableFakeDns,
     RoutingRegion? routingRegion,
     bool? bypassLan,
-    bool? blockAds,
+    bool? httpsAdFilter,
+    String? httpsAdFilterMode,
     bool? resolveDestination,
     bool? blockQuic,
     TlsTricksSettings? tlsTricks,
@@ -2993,7 +3008,6 @@ class AppSettings {
     int? pingIntervalSeconds,
     bool? turboMode,
     String? logLevel,
-    bool? modeChoiceExplicit,
     bool? showCli,
   }) {
     final Ipv6RouteMode nextIpv6Mode = ipv6RouteMode ??
@@ -3008,7 +3022,6 @@ class AppSettings {
       autoConnect: autoConnect ?? this.autoConnect,
       killSwitch: killSwitch ?? this.killSwitch,
       freeCorePorts: freeCorePorts ?? this.freeCorePorts,
-      tunMode: tunMode ?? this.tunMode,
       startWithWindows: startWithWindows ?? this.startWithWindows,
       minimizeToTray: minimizeToTray ?? this.minimizeToTray,
       closeToTray: closeToTray ?? this.closeToTray,
@@ -3016,8 +3029,6 @@ class AppSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       batteryOptimization: batteryOptimization ?? this.batteryOptimization,
       selectionMode: selectionMode ?? this.selectionMode,
-      corePreference: corePreference ?? this.corePreference,
-      serviceMode: serviceMode ?? this.serviceMode,
       autoFailover: autoFailover ?? this.autoFailover,
       stickyMinutes: stickyMinutes ?? this.stickyMinutes,
       tunStack: tunStack ?? this.tunStack,
@@ -3040,7 +3051,9 @@ class AppSettings {
       enableFakeDns: enableFakeDns ?? this.enableFakeDns,
       routingRegion: routingRegion ?? this.routingRegion,
       bypassLan: bypassLan ?? this.bypassLan,
-      blockAds: blockAds ?? this.blockAds,
+      httpsAdFilter: httpsAdFilter ?? this.httpsAdFilter,
+      httpsAdFilterMode:
+          normalizeHttpsAdFilterMode(httpsAdFilterMode ?? this.httpsAdFilterMode),
       resolveDestination: resolveDestination ?? this.resolveDestination,
       blockQuic: blockQuic ?? this.blockQuic,
       tlsTricks: tlsTricks ?? this.tlsTricks,
@@ -3058,19 +3071,26 @@ class AppSettings {
       pingIntervalSeconds: pingIntervalSeconds ?? this.pingIntervalSeconds,
       turboMode: turboMode ?? this.turboMode,
       logLevel: logLevel ?? this.logLevel,
-      modeChoiceExplicit: modeChoiceExplicit ?? this.modeChoiceExplicit,
       showCli: showCli ?? this.showCli,
     );
   }
 
   static const int currentCoreDefaultsVersion = 1;
+  static const int currentTunnelOnlyVersion = 1;
+
+  bool get tunMode => true;
+
+  static String normalizeHttpsAdFilterMode(String raw) =>
+      raw.trim().toLowerCase() == 'broad' ? 'broad' : 'smart';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'theme': theme.name,
+        'themeDefaultVersion': 2,
         'autoConnect': autoConnect,
         'killSwitch': killSwitch,
         'freeCorePorts': freeCorePorts,
-        'tunMode': tunMode,
+        'tunMode': true,
+        'connectionModeVersion': currentTunnelOnlyVersion,
         'startWithWindows': startWithWindows,
         'minimizeToTray': minimizeToTray,
         'closeToTray': closeToTray,
@@ -3078,8 +3098,6 @@ class AppSettings {
         'notificationsEnabled': notificationsEnabled,
         'batteryOptimization': batteryOptimization,
         'selectionMode': selectionMode.name,
-        'corePreference': corePreference.name,
-        'serviceMode': serviceMode.name,
         'autoFailover': autoFailover,
         'stickyMinutes': stickyMinutes,
         'tunStack': tunStack.name,
@@ -3101,7 +3119,8 @@ class AppSettings {
         'enableFakeDns': enableFakeDns,
         'routingRegion': routingRegion.name,
         'bypassLan': bypassLan,
-        'blockAds': blockAds,
+        'httpsAdFilter': httpsAdFilter,
+        'httpsAdFilterMode': httpsAdFilterMode,
         'resolveDestination': resolveDestination,
         'blockQuic': blockQuic,
         'tlsTricks': tlsTricks.toJson(),
@@ -3119,17 +3138,12 @@ class AppSettings {
         'pingIntervalSeconds': pingIntervalSeconds,
         'turboMode': turboMode,
         'logLevel': logLevel,
-        'modeChoiceExplicit': modeChoiceExplicit,
         'showCli': showCli,
         'cliPreferenceVersion': 1,
         'autoConnectPreferenceVersion': currentAutoConnectPreferenceVersion,
         'coreDefaultsVersion': currentCoreDefaultsVersion,
       };
 
-  /// اگر تنظیم ذخیره شده `manual` باشد، به `auto` برمی گردد.
-  ///
-  /// حالت دستی از منو حذف شده، پس نگه داشتن آن یعنی کاربر گزینه ای می دید
-  /// که دیگر نمی تواند عوضش کند.
   static SelectionMode _withoutManual(SelectionMode mode) =>
       SelectionModeList.visible.contains(mode) ? mode : SelectionMode.auto;
 
@@ -3144,18 +3158,6 @@ class AppSettings {
       return fallback;
     }
 
-    final CorePreference parsedCorePref =
-        pick(CorePreference.values, json['corePreference'], CorePreference.auto);
-    final bool parsedTunMode = JsonX.boolean(json['tunMode'], fallback: true);
-    final InboundServiceMode fallbackServiceMode =
-        parsedCorePref == CorePreference.systemProxy || !parsedTunMode
-            ? InboundServiceMode.systemProxy
-            : InboundServiceMode.vpn;
-    final InboundServiceMode parsedServiceMode = pick(
-      InboundServiceMode.values,
-      json['serviceMode'],
-      fallbackServiceMode,
-    );
     final bool parsedBlockIpv6 =
         JsonX.boolean(json['blockIpv6'], fallback: true);
     final Ipv6RouteMode parsedIpv6Mode = json['ipv6RouteMode'] != null
@@ -3179,15 +3181,14 @@ class AppSettings {
         LanSharing.isValidPassword(rawSecret) ? rawSecret : '';
 
     return AppSettings(
-      theme: pick(ThemePreference.values, json['theme'], ThemePreference.dark),
-      // بازنشانی یک باره اتصال خودکار ذخیره شده از نسخه های پیشین به حالت خاموش؛
-      // اگر کاربر در تنظیمات به صورت دستی روشنش کند، انتخابش ذخیره می ماند.
+      theme: json['themeDefaultVersion'] == 2
+          ? pick(ThemePreference.values, json['theme'], ThemePreference.system)
+          : ThemePreference.system,
       autoConnect: json['autoConnectPreferenceVersion'] ==
               currentAutoConnectPreferenceVersion &&
           JsonX.boolean(json['autoConnect']),
       killSwitch: JsonX.boolean(json['killSwitch'], fallback: false),
       freeCorePorts: JsonX.boolean(json['freeCorePorts'], fallback: true),
-      tunMode: parsedTunMode,
       startWithWindows: JsonX.boolean(json['startWithWindows']),
       minimizeToTray: JsonX.boolean(json['minimizeToTray'], fallback: true),
       closeToTray: JsonX.boolean(json['closeToTray'], fallback: true),
@@ -3196,14 +3197,9 @@ class AppSettings {
           JsonX.boolean(json['notificationsEnabled'], fallback: true),
       batteryOptimization: JsonX.boolean(json['batteryOptimization'], fallback: true),
       selectionMode:
-          // `manual` دیگر در رابط نیست؛ اگر در تنظیمات قدیمی مانده باشد،
-          // به خودکار برمی گردد تا کاربر گزینه ای نبیند که نمی تواند
-          // عوضش کند.
           _withoutManual(
             pick(SelectionMode.values, json['selectionMode'], SelectionMode.auto),
           ),
-      corePreference: parsedCorePref,
-      serviceMode: parsedServiceMode,
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
@@ -3243,7 +3239,9 @@ class AppSettings {
         RoutingRegion.other,
       ),
       bypassLan: JsonX.boolean(json['bypassLan']),
-      blockAds: JsonX.boolean(json['blockAds']),
+      httpsAdFilter: JsonX.boolean(json['httpsAdFilter'], fallback: false),
+      httpsAdFilterMode:
+          normalizeHttpsAdFilterMode(JsonX.text(json['httpsAdFilterMode'])),
       resolveDestination: JsonX.boolean(json['resolveDestination']),
       blockQuic: JsonX.boolean(json['blockQuic']),
       tlsTricks: TlsTricksSettings.fromJson(JsonX.asMap(json['tlsTricks'])),
@@ -3269,14 +3267,10 @@ class AppSettings {
           : CoreLogLevel.normalize(
               JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel),
             ),
-      modeChoiceExplicit: JsonX.boolean(json['modeChoiceExplicit']),
-      // Reset the old default-on console once. New explicit choices persist.
       showCli: json['cliPreferenceVersion'] == 1 && JsonX.boolean(json['showCli']),
     );
   }
 
-  /// نسخه تنظیم اتصال خودکار؛ مقدار قدیمی پیش از ۱٫۰٫۰ یک بار به حالت خاموش
-  /// بازمی گردد تا برنامه هنگام باز شدن بدون خواست صریح کاربر وصل نشود.
   static const int currentAutoConnectPreferenceVersion = 1;
 
   String get fullName => '$firstName $lastName'.trim();
@@ -3307,7 +3301,6 @@ class CoreInfo {
   final String inside;
   final bool requiredCore;
 
-  /// آیا این هسته همراه نسخه نصب عرضه می شود؟ اگر نه، نبودنش خطا نیست.
   final bool bundledCore;
   final String sha256;
 
@@ -3433,7 +3426,6 @@ class DeviceProfile {
 
   String get deviceName => hostname.isNotEmpty ? hostname : 'رایانه ویندوز';
 
-  /// معماری پردازنده کاملاً به فارسی.
   String get archLabelFa {
     switch (arch.trim().toLowerCase()) {
       case 'x64':
@@ -3451,7 +3443,6 @@ class DeviceProfile {
     }
   }
 
-  /// ویرایش ویندوز کاملاً به فارسی.
   String get osEditionLabelFa {
     final String low = '${osEdition.toLowerCase()} ${os.toLowerCase()}';
     if (low.contains('enterprise')) {
@@ -3472,7 +3463,6 @@ class DeviceProfile {
     return '';
   }
 
-  /// شماره ساخت ویندوز استخراج شده از اطلاعات بومی یا متن سیستم عامل.
   int get resolvedOsBuild {
     if (osBuild > 0) {
       return osBuild;
@@ -3485,7 +3475,6 @@ class DeviceProfile {
     return 0;
   }
 
-  /// نگارش سالانه ویندوز کاملاً به فارسی (مثلاً 24H2 → نگارش ۲۴ نیمه دوم).
   String get osVersionLabelFa {
     final String raw = osDisplayVersion.trim().toUpperCase();
     if (raw.isEmpty) {
@@ -3513,7 +3502,6 @@ class DeviceProfile {
     return 'نگارش ${Fa.num(digits)}';
   }
 
-  /// عنوان کوتاه فارسی سیستم عامل و ویرایش (بدون شماره ساخت).
   String get osTitleFa {
     final int build = resolvedOsBuild;
     final String base;
@@ -3528,7 +3516,6 @@ class DeviceProfile {
     return edition.isEmpty ? base : '$base $edition';
   }
 
-  /// نام کامل و کاملاً فارسی سیستم عامل ویندوز با شماره ساخت.
   String get osLabelFa {
     final int build = resolvedOsBuild;
     final String title = osTitleFa;
@@ -3538,13 +3525,11 @@ class DeviceProfile {
     return title;
   }
 
-  /// نوع دستگاه به فارسی (رایانه همراه یا رایانه شخصی).
   String get formFactorFa =>
       hasBattery ? 'رایانه همراه ویندوز' : 'رایانه شخصی ویندوز';
 
   String get platformLabel => '$osLabelFa • $archLabelFa';
 
-  /// نام و مشخصات پردازنده کاملاً به فارسی با ارقام فارسی.
   String get cpuLabelFa {
     final String raw = cpu.trim();
     if (raw.isEmpty) {
@@ -3658,7 +3643,6 @@ class DeviceProfile {
     return ((usedMb / diskTotalMb) * 100).clamp(0, 100);
   }
 
-  /// وضوح نمایشگر اصلی به فارسی.
   String get screenLabelFa {
     if (screenWidth <= 0 || screenHeight <= 0) {
       return 'شناسایی نشده';
@@ -3666,7 +3650,6 @@ class DeviceProfile {
     return '${Fa.grouped(screenWidth)} در ${Fa.grouped(screenHeight)} پیکسل';
   }
 
-  /// وضعیت منبع تغذیه و باتری سیستم به فارسی.
   String get powerLabelFa {
     if (!hasBattery) {
       return 'برق مستقیم شهری';
@@ -3681,7 +3664,6 @@ class DeviceProfile {
   Duration get uptimeDuration =>
       uptimeSeconds > 0 ? Duration(seconds: uptimeSeconds) : Duration.zero;
 
-  /// زمان دقیق روشن شدن سیستم بر اساس مدت کارکرد ویندوز.
   DateTime? estimatedBootTime([DateTime? now]) {
     if (uptimeSeconds <= 0) {
       return null;
@@ -3689,7 +3671,6 @@ class DeviceProfile {
     return (now ?? DateTime.now()).toUtc().subtract(uptimeDuration);
   }
 
-  /// نوع کارت شبکه فعال سیستم کاملاً به فارسی.
   String get adapterLabelFa {
     final String low = adapterName.trim().toLowerCase();
     if (low.isEmpty) {
@@ -3806,7 +3787,6 @@ class DeviceProfile {
   static const DeviceProfile empty = DeviceProfile();
 }
 
-/// کانال دریافت به روز رسانی: نسخه اصلی پایدار یا نسخه بتا (آزمایشی).
 enum UpdateChannel { stable, beta }
 
 extension UpdateChannelX on UpdateChannel {
@@ -3884,8 +3864,6 @@ class UpdateInfo {
     );
   }
 
-  /// تشخیص برچسب پیش انتشار (مانند `v1.0.40-beta.1`، `v1.0.40-rc.1`، `1.0.40.dev`).
-  /// پسوند پلتفرمی `-windows` به تنهایی پیش انتشار محسوب نمی شود.
   static bool isPreReleaseTag(String raw) {
     final String clean = raw
         .trim()
@@ -3896,7 +3874,6 @@ class UpdateInfo {
         .hasMatch(clean);
   }
 
-  /// استخراج نسخه تمیز (با حفظ شناسه بتا در صورت وجود).
   static String normalizeVersion(String raw) {
     final String stripped = raw
         .trim()
@@ -3909,7 +3886,6 @@ class UpdateInfo {
     return match?.group(1) ?? stripped;
   }
 
-  /// مقایسه کامل نسخه پایدار و بتا (مثلا `1.0.40 > 1.0.40-beta.2 > 1.0.40-beta.1 > 1.0.39`).
   static int compareVersions(String a, String b) {
     final ({List<int> core, String preLabel, int preNum}) pa = _parseSemver(a);
     final ({List<int> core, String preLabel, int preNum}) pb = _parseSemver(b);
@@ -3955,42 +3931,47 @@ class UpdateInfo {
     );
   }
 
-  bool get isNewer => compareVersions(version, AppConfig.version) > 0;
+  bool get isNewer =>
+      compareVersions(version, AppConfig.installedVersion) > 0;
 
   bool get isCurrentVersion =>
-      compareVersions(version, AppConfig.version) == 0;
+      compareVersions(version, AppConfig.installedVersion) == 0;
 
-  /// یادداشت های انتشار پاک سازی شده برای نمایش خوانا داخل برنامه.
   List<String> get changelogItems {
     if (notes.trim().isEmpty) {
       return const <String>[];
     }
     final List<String> out = <String>[];
     for (final String raw in notes.replaceAll('\r\n', '\n').split('\n')) {
-      String line = raw
-          .replaceAll('\u200c', ' ')
-          .replaceFirst(RegExp(r'^\s*#{1,6}\s*'), '')
-          .replaceFirst(RegExp(r'^\s*[-*•]\s*'), '')
-          .replaceAll('**', '')
-          .replaceAll('`', '')
-          .replaceAll(RegExp(r'https?://\S+'), '')
-          .replaceAll(RegExp(r'\s{2,}'), ' ')
-          .trim();
-      if (line.isEmpty || RegExp(r'^[-=_]{3,}$').hasMatch(line)) {
-        continue;
-      }
-      if (line.toLowerCase().startsWith('full changelog')) {
-        continue;
-      }
-      if (RegExp(
-        r'^(?:sha[-_ ]?256\s*[:=]\s*)?[0-9a-fA-F]{64}(?:\s+\S+)?$',
-        caseSensitive: false,
-      ).hasMatch(line)) {
-        continue;
-      }
-      out.add(line);
-      if (out.length >= 8) {
-        break;
+      final List<String> segments = raw.contains('•') || raw.contains('·')
+          ? raw.split(RegExp(r'\s*[•·]\s*'))
+          : <String>[raw];
+      for (final String seg in segments) {
+        String line = seg
+            .replaceAll('\u200c', ' ')
+            .replaceFirst(RegExp(r'^\s*#{1,6}\s*'), '')
+            .replaceFirst(RegExp(r'^\s*[-*•]\s*'), '')
+            .replaceAll('**', '')
+            .replaceAll('`', '')
+            .replaceAll(RegExp(r'https?://\S+'), '')
+            .replaceAll(RegExp(r'\s{2,}'), ' ')
+            .trim();
+        if (line.isEmpty || RegExp(r'^[-=_]{3,}$').hasMatch(line)) {
+          continue;
+        }
+        if (line.toLowerCase().startsWith('full changelog')) {
+          continue;
+        }
+        if (RegExp(
+          r'^(?:sha[-_ ]?256\s*[:=]\s*)?[0-9a-fA-F]{64}(?:\s+\S+)?$',
+          caseSensitive: false,
+        ).hasMatch(line)) {
+          continue;
+        }
+        out.add(line);
+        if (out.length >= 40) {
+          return out;
+        }
       }
     }
     return out;
@@ -4138,26 +4119,6 @@ class SignInStatus {
   }
 }
 
-class PingSample {
-  const PingSample({
-    required this.nodeId,
-    required this.pingMs,
-    required this.jitterMs,
-    required this.ok,
-    required this.at,
-  });
-
-  final String nodeId;
-  final int pingMs;
-  final int jitterMs;
-  final bool ok;
-  final DateTime at;
-}
-
-/// نام فارسی کشورها برای نمایش کنار پرچم.
-///
-/// در `models` است، نه در ویجت ها، چون هم رابط کاربری و هم کنترلر اتصال
-/// (برای متن اعلان ویندوز) به آن نیاز دارند.
 String countryNameFa(String code) {
   final String key = code.trim().toLowerCase();
   if (key.isEmpty) {

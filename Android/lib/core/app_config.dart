@@ -1,16 +1,23 @@
+import 'dart:math' as math;
+
 import '../models/models.dart';
 import 'persian.dart';
 
-/// تنظیمات ثابت برنامه اندروید آمبرلا: نسخه، آدرس سرویس ها و منابع مجاز.
 class AppConfig {
   const AppConfig._();
 
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
-  static const String version = '1.0.1';
-  static const int buildNumber = 2;
+  static const String version = '1.1.0';
+  static const int buildNumber = 20;
+  static const String preRelease = String.fromEnvironment(
+    'UMBRELLA_PRERELEASE',
+    defaultValue: 'beta.1',
+  );
+  static String get installedVersion =>
+      preRelease.isEmpty ? version : '$version-$preRelease';
 
-  static String get versionLabel => version;
+  static String get versionLabel => installedVersion;
   static String get versionPhrase => Fa.num('نسخه ${version.split('.').join('٫')}');
 
   static const String company = 'آرمین سافت';
@@ -29,7 +36,6 @@ class AppConfig {
     defaultValue: 'UmbrellaVPN_BOT',
   );
 
-  /// درگاه برنامه (همان AppGateway ربات تلگرام).
   static const String gatewayBase = String.fromEnvironment(
     'UMBRELLA_GATEWAY',
     defaultValue:
@@ -73,6 +79,18 @@ class AppConfig {
   static const String allReleasesPageUrl =
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases';
 
+  static String directAndroidDownloadUrl([String targetVersion = version]) {
+    final String clean =
+        targetVersion.trim().isEmpty ? version : targetVersion.trim();
+    return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-$clean-universal.apk';
+  }
+
+  static String directWindowsDownloadUrl([String targetVersion = version]) {
+    final String clean =
+        targetVersion.trim().isEmpty ? version : targetVersion.trim();
+    return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-Setup-$clean-x64.exe';
+  }
+
   static const String tunAdapterHint = 'tun0';
   static const String tunAddress = '172.19.0.1/28';
   static const String tunAddress6 = 'fdfe:dcba:9876::1/126';
@@ -85,14 +103,34 @@ class AppConfig {
     'http://connectivitycheck.gstatic.com/generate_204',
     'http://captive.apple.com/hotspot-detect.html',
     'http://captive.apple.com/generate_204',
-    'http://cp.cloudflare.com/',
   ];
 
   static const int httpPortUmbrella = 12334;
   static const int coreGrpcPort = 17078;
   static const int coreUtilityGrpcPort = 17079;
   static const int coreClashPort = 16756;
-  static const String coreClashSecret = 'umbrella-local-16756';
+  static String? _coreClashSecret;
+
+  static String get coreClashSecret {
+    final String? existing = _coreClashSecret;
+    if (existing != null && existing.isNotEmpty) {
+      return existing;
+    }
+    final math.Random rng = math.Random.secure();
+    final String generated = List<int>.generate(
+      32,
+      (_) => rng.nextInt(256),
+    ).map((int b) => b.toRadixString(16).padLeft(2, '0')).join();
+    _coreClashSecret = generated;
+    return generated;
+  }
+
+  static void restoreCoreClashSecret(String? stored) {
+    final String clean = (stored ?? '').trim();
+    if (clean.length >= 32) {
+      _coreClashSecret = clean;
+    }
+  }
   static const String coreSettingsFile = 'umbrella-settings.json';
   static const String androidPackageId = 'ir.umbrella.vpn';
 

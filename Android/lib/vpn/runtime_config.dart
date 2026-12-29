@@ -2,29 +2,9 @@ import 'dart:io';
 
 import '../core/malicious_link_guard.dart';
 import '../models/advanced_network.dart';
+import 'https_ad_filter_proxy.dart';
 import 'umbrella_core.dart';
 
-/// Finalize the pinned core's `build` output for `srun`, matching official
-/// Hiddify (`hiddify-app` + `hiddify-core v5.9.15`) startup semantics AND
-/// patching upstream `builder.go` / `outbound.go` gaps so every setting in
-/// Umbrella Windows takes real effect on the live tunnel:
-///
-/// * Leaf proxy outbounds use `lazy: true` (`adapter/outbound/h_lazy.go`) so
-///   box startup instantiates zero transports upfront and unloads idle ones.
-/// * Standard subscriptions (`<= autoKeepTopThreshold` proxies) run with
-///   `keep_top` disabled (matching Hiddify's default `keep-top: -1`), allowing
-///   `cycleOrder` to probe every proxy immediately without batch-stage stalls.
-/// * Very large subscriptions (`> autoKeepTopThreshold` proxies) automatically
-///   enable quick staged `keep_top` to keep memory and socket usage bounded.
-/// * Enables `route.find_process = true` whenever per-app process rules exist
-///   (`builder.go` hardcodes `FindProcess: false`).
-/// * Preserves `bypass-lan` (`ip_is_private -> direct §hide§`) when custom
-///   `route-rule` entries (content control or per-app routes) are present.
-/// * Wires `resolve-destination` (`{"action": "resolve"}` route rule) which is
-///   commented out in upstream `builder.go`.
-/// * Wires `tls-tricks.enable-padding` + `padding-size` with a fixed uTLS
-///   ClientHello spec (disabled behind `if false` in upstream `outbound.go`).
-/// * Ensures explicit `ttl` on `sticky-sessions` load-balancer outbounds.
 class RuntimeConfig {
   const RuntimeConfig._();
   static const Set<String> lazyTypes = <String>{
@@ -33,7 +13,6 @@ class RuntimeConfig {
     'snell', 'trusttunnel', 'sudoku',
   };
 
-  // Client endpoints supported by upstream 5.9.15's LazyProxyTags.
   static const Set<String> lazyEndpointTypes = <String>{
     'wireguard', 'awg', 'openvpn-client', 'openconnect', 'masque-client', 'warp',
   };
@@ -52,8 +31,6 @@ class RuntimeConfig {
     'ws', 'grpc', 'httpupgrade', 'xhttp', 'http',
   };
 
-  /// Fixed uTLS ClientHello fingerprints supported by `utls.UTLSIdToSpec` for
-  /// ClientHello extension padding (`common/tls/utls_client.go:326`).
   static const Set<String> _fixedUtlsFingerprints = <String>{
     'chrome', 'firefox', 'safari', 'ios', 'android', 'edge', '360', 'qq',
   };
@@ -64,9 +41,9 @@ class RuntimeConfig {
 
   static const String directOutboundTag = 'direct §hide§';
   static const String blockPageOutboundTag = 'umbrella-block-page';
+  static const String httpsFilterOutboundTag = 'umbrella-https-filter';
+  static const String httpsFilterEgressInboundTag = 'umbrella-egress-in';
 
-  /// Profiles up to this size behave identically to Hiddify's default
-  /// `keep-top = -1` (immediate full-pool `cycleOrder` without batch gating).
   static const int autoKeepTopThreshold = 128;
   static const int keepTopCount = 8;
   static const int keepTopBatch = 32;
@@ -79,6 +56,10 @@ class RuntimeConfig {
     Map<String, dynamic>? coreSettings,
     int stickyMinutes = 15,
     int? blockPagePort,
+    int? httpsFilterPort,
+    int? httpsFilterEgressPort,
+    String? httpsFilterSecret,
+    bool httpsFilterBroadMode = false,
     bool preserveLogOutput = false,
     bool hotReloadCompat = false,
     Map<String, String>? localRuleSetPaths,
@@ -100,16 +81,12 @@ class RuntimeConfig {
     }
     final Map<String, dynamic>? monitoring =
         rawMonitoring is Map<String, dynamic> ? rawMonitoring : null;
-    // `sing-box CheckHotReload` only allows modifying `experimental.monitoring.keep_top`
-    // (`withoutKeepTop`), rejecting changes to workers/debounce_window/url_test_timeout.
     if (!hotReloadCompat && monitoring != null) {
       monitoring['workers'] = monitoringWorkers;
       monitoring['debounce_window'] = '200ms';
       monitoring['url_test_timeout'] = '4s';
     }
 
-    // No dashboard download on the connection path. Clash API remains loopback.
-    // Modifying `experimental.clash_api` fails live HotReload, so skip when hot-reloading.
     if (!hotReloadCompat) {
       final Map<String, dynamic>? clash =
           experimental['clash_api'] as Map<String, dynamic>?;
@@ -124,15 +101,10 @@ class RuntimeConfig {
       }
     }
 
-    // The controller captures stdout; do not let two writers truncate one log.
     if (!preserveLogOutput && !hotReloadCompat) {
       (config['log'] as Map<String, dynamic>?)?.remove('output');
     }
 
-    // ارتقای خودکار فیلدهای منسوخ شده `sing-box 1.14+` که هسته `v5.9.11` هنوز
-    // به شکل قدیمی تولید می کند (`download_detour` روی `rule_set`، `store_rdrc`،
-    // `independent_cache`، `rule_set_ip_cidr_accept_empty` و `strategy` روی
-    // قوانین DNS) تا اجرای `srun` روی هیچ تنظیمی با خطای `FATAL` متوقف نشود.
     _migrateSingBox114Deprecations(
       config,
       experimental,
@@ -186,11 +158,6 @@ class RuntimeConfig {
           InternetAddress.tryParse('${outbound['server']}') == null) {
         continue;
       }
-      // XHTTP reuses the upload dialer for its separate download endpoint.
-      // For an IP upload that dialer has NO resolver, hence the immediate
-      // "domain not resolved" (not a DNS timeout). A direct outbound always
-      // constructs a resolving dialer. Preserve endpoint/TLS/Host/path and
-      // the upload's dial options; never override an explicit/chain detour.
       String dlTag = 'umbrella-xhttp-download-${extra.length}';
       while (outbounds.any((dynamic item) => item['tag'] == dlTag) ||
           extra.any((Map<String, dynamic> item) => item['tag'] == dlTag)) {
@@ -223,7 +190,6 @@ class RuntimeConfig {
         final String type = '${item['type'] ?? ''}';
         final String tag = '${item['tag'] ?? ''}';
         if (!profileTags.contains(tag) || _isChainHop(tag) || !lazyEndpointTypes.contains(type)) continue;
-        // Listening WireGuard/AWG/WARP endpoints serve peers and must not sleep.
         final dynamic listenPort = item['listen_port'];
         if (const <String>{'wireguard', 'awg', 'warp'}.contains(type) &&
             listenPort != null && listenPort != 0) continue;
@@ -245,10 +211,8 @@ class RuntimeConfig {
     } else {
       monitoring?.remove('keep_top');
     }
-    // Download detours are looked up when a transport is constructed.
     outbounds.insertAll(0, extra);
 
-    // Patch route configuration (process matching, LAN bypass, destination resolve).
     _finalizeRoute(
       config,
       outbounds,
@@ -267,6 +231,7 @@ class RuntimeConfig {
       outbounds,
       blockPagePort: blockPagePort,
     );
+    _excludeGoogleAdsConsoleFromAdRules(config);
     _configureOfflineIranBypass(
       config,
       outbounds,
@@ -274,13 +239,17 @@ class RuntimeConfig {
       localRuleSetPaths: localRuleSetPaths,
       localDataDir: localDataDir,
     );
+    _configureHttpsFilterRouting(
+      config,
+      outbounds,
+      httpsFilterPort: httpsFilterPort,
+      httpsFilterEgressPort: httpsFilterEgressPort,
+      httpsFilterSecret: httpsFilterSecret,
+      httpsFilterBroadMode: httpsFilterBroadMode,
+      hotReloadCompat: hotReloadCompat,
+    );
   }
 
-  /// A domain-named WireGuard peer must be resolved before the tunnel can
-  /// carry the remote DNS traffic. Without an explicit resolver, the core can
-  /// route that lookup to dns-remote-group via the very endpoint being opened.
-  /// Use the existing direct DNS group only for our own direct profile. Never
-  /// override a custom resolver or bypass a configured chain/detour.
   static void _configureDirectWireGuardResolver(
     Map<String, dynamic> config,
     Set<String> profileTags,
@@ -326,10 +295,6 @@ class RuntimeConfig {
       return;
     }
 
-    // 1. Enable socket-to-process lookup whenever any rule matches a process or
-    //    when Clash API is active so opened applications/sites can be observed.
-    //    During live HotReload on Android (`hiddify-sing-box`), `route.find_process`
-    //    is non-reloadable and already enabled unconditionally by `route/router.go`.
     if (!hotReloadCompat) {
       final bool needsFindProcess = rawRules.any((dynamic item) {
         if (item is! Map) return false;
@@ -345,7 +310,6 @@ class RuntimeConfig {
       }
     }
 
-    // 2. Preserve `bypass-lan` when `route-rule` suppressed upstream BypassLAN.
     final bool bypassLan = coreSettings?['bypass-lan'] == true;
     if (bypassLan) {
       final bool hasPrivateBypass = rawRules.any(
@@ -361,7 +325,6 @@ class RuntimeConfig {
       }
     }
 
-    // 3. Enforce `resolve-destination` (commented out in upstream builder.go).
     final bool resolveDestination = coreSettings?['resolve-destination'] == true;
     if (resolveDestination) {
       final bool alreadyHasResolve = rawRules.any(
@@ -385,8 +348,6 @@ class RuntimeConfig {
     }
   }
 
-  /// Inserts `ip_is_private -> direct` right before regional direct rules (and
-  /// after `sniff`, `hijack-dns`, content-filter blocks, and per-app rules).
   static int _bypassLanInsertIndex(List<dynamic> rules, String directTag) {
     for (int i = 0; i < rules.length; i++) {
       final dynamic item = rules[i];
@@ -399,7 +360,6 @@ class RuntimeConfig {
         return i;
       }
     }
-    // Otherwise place before protocol=quic reject or at the end of route rules.
     for (int i = rules.length - 1; i >= 0; i--) {
       final dynamic item = rules[i];
       if (item is Map &&
@@ -411,10 +371,6 @@ class RuntimeConfig {
     return rules.length;
   }
 
-  /// Inserts `{"action": "resolve"}` after `sniff`, `hijack-dns`, DNS-inbound
-  /// rules, and domain/process-level reject rules so blocked sites drop with
-  /// zero DNS traffic, while all allowed traffic has its destination resolved
-  /// before IP rules (`ip_is_private`, `geoip-*`) and outbound dialing.
   static int _resolveInsertIndex(List<dynamic> rules) {
     int index = 0;
     while (index < rules.length) {
@@ -443,6 +399,209 @@ class RuntimeConfig {
       break;
     }
     return index;
+  }
+
+  static void _excludeGoogleAdsConsoleFromAdRules(
+    Map<String, dynamic> config,
+  ) {
+    const Set<String> routeActionKeys = <String>{
+      'action',
+      'outbound',
+      'method',
+      'no_drop',
+      'server',
+      'timeout',
+      'strategy',
+      'disable_cache',
+      'disable_optimistic_cache',
+      'rewrite_ttl',
+      'client_subnet',
+      'remove_client_subnet',
+      'override_address',
+      'override_port',
+      'override_tunnel_destination',
+      'network_strategy',
+      'fallback_delay',
+      'udp_disable_domain_unmapping',
+      'udp_connect',
+      'udp_timeout',
+      'tls_fragment',
+      'tls_fragment_fallback_delay',
+      'tls_record_fragment',
+      'tls_spoof',
+      'tls_spoof_method',
+    };
+    const Set<String> dnsActionKeys = <String>{
+      'action',
+      'server',
+      'speculative',
+      'tag',
+      'timeout',
+      'strategy',
+      'disable_cache',
+      'disable_optimistic_cache',
+      'rewrite_ttl',
+      'client_subnet',
+      'remove_client_subnet',
+      'bypass_if_failed',
+      'ipv6_by_outbound',
+      'method',
+      'no_drop',
+      'rcode',
+      'answer',
+      'ns',
+      'extra',
+      'race',
+    };
+    const Set<String> structuralKeys = <String>{
+      'type',
+      'mode',
+      'rules',
+      'name',
+      'list_order',
+      'enabled',
+    };
+
+    bool isAdRuleSet(String name) {
+      final String normalized = name
+          .trim()
+          .toLowerCase()
+          .replaceAll('\\', '/');
+      return normalized == 'filter-ads' ||
+          normalized == 'filter-ads.srs' ||
+          normalized.endsWith('/filter-ads.srs') ||
+          normalized == 'filter-youtube-ads' ||
+          normalized == 'filter-youtube-ads.srs' ||
+          normalized.endsWith('/filter-youtube-ads.srs') ||
+          normalized.contains('geosite-category-ads-all') ||
+          normalized.contains('adblock');
+    }
+
+    final Set<String> adRuleSetTags = <String>{};
+    final Object? rawRouteForSets = config['route'];
+    final Object? rawRuleSets = rawRouteForSets is Map
+        ? rawRouteForSets['rule_set']
+        : null;
+    if (rawRuleSets is List) {
+      for (final dynamic item in rawRuleSets) {
+        if (item is! Map) continue;
+        final String tag = '${item['tag'] ?? ''}'.trim();
+        final String source = '${item['path'] ?? item['url'] ?? ''}'
+            .trim()
+            .toLowerCase()
+            .replaceAll('\\', '/');
+        if (tag.isNotEmpty &&
+            (isAdRuleSet(tag) || isAdRuleSet(source))) {
+          adRuleSetTags.add(tag.toLowerCase());
+        }
+      }
+    }
+
+    bool isAdRuleSetReference(String name) =>
+        isAdRuleSet(name) || adRuleSetTags.contains(name.trim().toLowerCase());
+
+    Object ruleSetValue(List<String> names, Object? original) =>
+        original is String && names.length == 1 ? names.single : names;
+
+    Map<String, dynamic> withGoogleAdsExclusion(
+      Map<String, dynamic> raw,
+      List<String> adRuleSets, {
+      required bool dns,
+    }) {
+      final Set<String> actionKeys = dns ? dnsActionKeys : routeActionKeys;
+      final Map<String, dynamic> match = <String, dynamic>{};
+      final Map<String, dynamic> action = <String, dynamic>{};
+      for (final MapEntry<String, dynamic> entry in raw.entries) {
+        if (structuralKeys.contains(entry.key)) continue;
+        if (actionKeys.contains(entry.key)) {
+          action[entry.key] = entry.value;
+        } else {
+          match[entry.key] = entry.value;
+        }
+      }
+      if (adRuleSets.isNotEmpty) {
+        match['rule_set'] = ruleSetValue(adRuleSets, raw['rule_set']);
+      }
+      return <String, dynamic>{
+        'type': 'logical',
+        'mode': 'and',
+        'rules': <Map<String, dynamic>>[
+          match,
+          <String, dynamic>{
+            'domain_suffix': <String>['ads.google.com'],
+            'invert': true,
+          },
+        ],
+        ...action,
+      };
+    }
+
+    void patchRules(List<dynamic>? rules, {required bool dns}) {
+      if (rules == null) return;
+      for (int i = 0; i < rules.length; i++) {
+        final dynamic value = rules[i];
+        if (value is! Map<String, dynamic> || value['type'] == 'logical') {
+          continue;
+        }
+        final String name = '${value['name'] ?? ''}'.trim().toLowerCase();
+        final bool namedAdRule =
+            name == 'umbrella-block-ads' || name == 'umbrella-filter-ads';
+        final List<String> ruleSets = _stringValues(value['rule_set']);
+        final List<String> adRuleSets = ruleSets
+            .where(isAdRuleSetReference)
+            .toList(growable: false);
+        final bool blocks = dns
+            ? value['action'] == 'reject' || value['server'] == 'dns-block'
+            : value['action'] == 'reject' ||
+                value['outbound'] == 'block' ||
+                value['outbound'] == blockPageOutboundTag;
+        if (!blocks) continue;
+
+        if (ruleSets.isNotEmpty) {
+          if (adRuleSets.isEmpty) continue;
+          final List<String> otherRuleSets = ruleSets
+              .where((String name) => !isAdRuleSetReference(name))
+              .toList(growable: false);
+          if (otherRuleSets.isNotEmpty) {
+            final Map<String, dynamic> unaffected =
+                Map<String, dynamic>.from(value)
+                  ..['rule_set'] = ruleSetValue(otherRuleSets, value['rule_set']);
+            rules[i] = unaffected;
+            rules.insert(
+              i + 1,
+              withGoogleAdsExclusion(value, adRuleSets, dns: dns),
+            );
+            i++;
+          } else {
+            rules[i] = withGoogleAdsExclusion(value, adRuleSets, dns: dns);
+          }
+          continue;
+        }
+
+        if (namedAdRule) {
+          rules[i] = withGoogleAdsExclusion(
+            value,
+            const <String>[],
+            dns: dns,
+          );
+        }
+      }
+    }
+
+    final Object? rawRoute = config['route'];
+    if (rawRoute is Map<String, dynamic>) {
+      patchRules(
+        rawRoute['rules'] is List ? rawRoute['rules'] as List<dynamic> : null,
+        dns: false,
+      );
+    }
+    final Object? rawDns = config['dns'];
+    if (rawDns is Map<String, dynamic>) {
+      patchRules(
+        rawDns['rules'] is List ? rawDns['rules'] as List<dynamic> : null,
+        dns: true,
+      );
+    }
   }
 
   static void _configureContentBlockRouting(
@@ -492,7 +651,13 @@ class RuntimeConfig {
 
       final bool hasTrojanRule = rewrittenRules.any((dynamic item) {
         if (item is! Map) return false;
-        if (item['outbound'] != blockPageOutboundTag) return false;
+        if (hasBlockPage) {
+          if (item['outbound'] != blockPageOutboundTag) return false;
+        } else {
+          if (item['action'] != 'reject' && item['outbound'] != 'block') {
+            return false;
+          }
+        }
         return _containsString(item['domain_suffix'], 'grabify.link');
       });
 
@@ -508,20 +673,34 @@ class RuntimeConfig {
       final List<dynamic> promotedBlocks = <dynamic>[];
       final List<dynamic> suffix = <dynamic>[];
 
-      if (hasBlockPage && !hasTrojanRule) {
-        promotedBlocks.addAll(<Map<String, dynamic>>[
-          <String, dynamic>{
-            'domain_suffix':
-                MaliciousLinkGuard.knownMaliciousDomains.toList(growable: false),
-            'action': 'route',
-            'outbound': blockPageOutboundTag,
-          },
-          <String, dynamic>{
-            'domain_keyword': MaliciousLinkGuard.phishingPhrases,
-            'action': 'route',
-            'outbound': blockPageOutboundTag,
-          },
-        ]);
+      if (!hasTrojanRule) {
+        if (hasBlockPage) {
+          promotedBlocks.addAll(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'domain_suffix': MaliciousLinkGuard.knownMaliciousDomains
+                  .toList(growable: false),
+              'action': 'route',
+              'outbound': blockPageOutboundTag,
+            },
+            <String, dynamic>{
+              'domain_keyword': MaliciousLinkGuard.phishingPhrases,
+              'action': 'route',
+              'outbound': blockPageOutboundTag,
+            },
+          ]);
+        } else {
+          promotedBlocks.addAll(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'domain_suffix': MaliciousLinkGuard.knownMaliciousDomains
+                  .toList(growable: false),
+              'action': 'reject',
+            },
+            <String, dynamic>{
+              'domain_keyword': MaliciousLinkGuard.phishingPhrases,
+              'action': 'reject',
+            },
+          ]);
+        }
       }
 
       for (int i = 0; i < rewrittenRules.length; i++) {
@@ -542,10 +721,6 @@ class RuntimeConfig {
       ];
     }
 
-    // در حالت TUN با صفحه مسدودی فعال، قوانین DNS مربوط به دسته های صفحه دار
-    // (غیر از تبلیغات) را اجازه می دهیم به لایه route برسند تا مرورگر به جای
-    // خطای DNS به صفحه مدرن آمبرلا هدایت شود. قوانین تبلیغات (ads) همچنان در
-    // DNS مسدود می مانند و قوانین چندفیلدی DNS نیز به قواعد OR مستقل شکسته می شوند.
     final Object? rawDns = config['dns'];
     if (rawDns is Map<String, dynamic> && rawDns['rules'] is List) {
       final List<dynamic> dnsRules = rawDns['rules'] as List<dynamic>;
@@ -567,6 +742,29 @@ class RuntimeConfig {
         }
         rewrittenDns.addAll(_expandDnsBlockRule(item));
       }
+      if (!hasBlockPage) {
+        final bool hasTrojanDnsRule = rewrittenDns.any((dynamic item) {
+          if (item is! Map) return false;
+          final bool isRejectDns = item['action'] == 'reject' ||
+              item['server'] == 'dns-block' ||
+              item['outbound'] == 'block';
+          return isRejectDns &&
+              _containsString(item['domain_suffix'], 'grabify.link');
+        });
+        if (!hasTrojanDnsRule) {
+          rewrittenDns.insertAll(0, <Map<String, dynamic>>[
+            <String, dynamic>{
+              'domain_suffix': MaliciousLinkGuard.knownMaliciousDomains
+                  .toList(growable: false),
+              'action': 'reject',
+            },
+            <String, dynamic>{
+              'domain_keyword': MaliciousLinkGuard.phishingPhrases,
+              'action': 'reject',
+            },
+          ]);
+        }
+      }
       rawDns['rules'] = rewrittenDns;
     }
   }
@@ -578,6 +776,7 @@ class RuntimeConfig {
       'domain_suffix',
       'domain',
       'domain_keyword',
+      'domain_regex',
       'rule_set',
     ];
     final List<String> presentKeys = matchKeys
@@ -600,6 +799,7 @@ class RuntimeConfig {
       ..remove('domain')
       ..remove('domain_suffix')
       ..remove('domain_keyword')
+      ..remove('domain_regex')
       ..remove('rule_set');
     return presentKeys
         .map(
@@ -619,6 +819,7 @@ class RuntimeConfig {
       'domain_suffix',
       'domain',
       'domain_keyword',
+      'domain_regex',
       'rule_set',
     ];
     final List<String> presentKeys = matchKeys
@@ -656,6 +857,7 @@ class RuntimeConfig {
       ..remove('domain')
       ..remove('domain_suffix')
       ..remove('domain_keyword')
+      ..remove('domain_regex')
       ..remove('rule_set');
     applyTarget(base);
 
@@ -696,6 +898,7 @@ class RuntimeConfig {
     return _nonEmptyRuleField(item['domain']) ||
         _nonEmptyRuleField(item['domain_suffix']) ||
         _nonEmptyRuleField(item['domain_keyword']) ||
+        _nonEmptyRuleField(item['domain_regex']) ||
         _nonEmptyRuleField(item['rule_set']);
   }
 
@@ -731,6 +934,26 @@ class RuntimeConfig {
       }
     }
 
+    final List<String> regexes = _stringValues(rule['domain_regex']);
+    if (regexes.isNotEmpty) {
+      final String joined = regexes.join(' ').toLowerCase();
+      if (joined.contains('shahvani') ||
+          joined.contains('tak-?porn') ||
+          joined.contains('loti') ||
+          joined.contains('tak-?bet') ||
+          joined.contains('hazarat') ||
+          joined.contains('pishbini') ||
+          joined.contains('pornhub')) {
+        return true;
+      }
+      if (joined.contains('adservice') ||
+          joined.contains('adtrafficquality') ||
+          joined.contains('doubleclick') ||
+          joined.contains('yektanet')) {
+        return false;
+      }
+    }
+
     final List<String> domains = <String>[
       ..._stringValues(rule['domain']),
       ..._stringValues(rule['domain_suffix']),
@@ -747,17 +970,21 @@ class RuntimeConfig {
       }
     }
 
-    // دامنه های سفارشی کاربر (`custom`) نه پسوندهای صرفاً تبلیغاتی دارند و نه rule_set تبلیغاتی.
     const Set<String> knownAdMarkers = <String>{
       'doubleclick.net',
       'googlesyndication.com',
       'googleadservices.com',
       'google-analytics.com',
       'adservice.google.com',
+      'adtrafficquality.google',
+      'ads.youtube.com',
+      'raykaad.com',
+      'adnegah.com',
       'adnxs.com',
       'taboola.com',
       'outbrain.com',
       'criteo.com',
+      'use-application-dns.net',
     };
     final bool looksLikeAdRule = domains.any(
       (String d) => knownAdMarkers.contains(d.trim().toLowerCase()),
@@ -865,8 +1092,6 @@ class RuntimeConfig {
     final dynamic transport = outbound['transport'];
     final String transportType =
         transport is Map ? '${transport['type'] ?? ''}' : '';
-    // Plain TCP (`transport == null`) and all TCP-based V2Ray transports
-    // support TLS ClientHello tricks; QUIC uses standard TLS without uTLS.
     if (transportType.isNotEmpty &&
         !_tlsTrickTransports.contains(transportType)) {
       return;
@@ -904,8 +1129,6 @@ class RuntimeConfig {
       tricks['padding_mode'] = 'random';
       tricks['padding_size'] = padding.size;
 
-      // `h_tls_tricks.go` applies ClientHello extension padding on fixed uTLS
-      // specs; ensure uTLS is enabled with a concrete browser fingerprint.
       final Map<String, dynamic> utls = rawTls['utls'] is Map
           ? Map<String, dynamic>.from(rawTls['utls'] as Map)
           : <String, dynamic>{};
@@ -921,13 +1144,6 @@ class RuntimeConfig {
     }
   }
 
-  /// مهاجرت فیلدهای منسوخ در `sing-box 1.14/1.15` به معادل استاندارد جدید:
-  /// - `route.rule_set[*].download_detour` -> `http_client: { detour: <tag> }`
-  /// - `experimental.cache_file.store_rdrc` -> حذف (در 1.14+ خودکار است)
-  /// - `dns.independent_cache` -> حذف (در 1.14+ کش هر سرور DNS ذاتاً مستقل است)
-  /// - `dns.rules[*].strategy` -> تبدیل `ipv4_only`/`ipv6_only` به قانون پیش از آن
-  ///   با `query_type: [AAAA|A]` و `action: predefined, rcode: NOERROR` و حذف فیلد
-  /// - `dns.rules[*].rule_set_ip_cidr_accept_empty` و `geoip-*` در DNS -> پاک سازی
   static void _migrateSingBox114Deprecations(
     Map<String, dynamic> config,
     Map<String, dynamic> experimental, {
@@ -1152,7 +1368,6 @@ class RuntimeConfig {
     Map<String, dynamic>? coreSettings, {
     required Map<String, String> localPaths,
   }) {
-    if (localPaths.isEmpty) return;
     final Object? rawRoute = config['route'];
     if (rawRoute is! Map<String, dynamic>) return;
 
@@ -1187,6 +1402,7 @@ class RuntimeConfig {
     }
 
     final Set<String> requestedFilterTags = <String>{};
+    final Set<String> requestedRegexCategories = <String>{};
     final Object? routeRule = coreSettings?['route-rule'];
     if (routeRule is Map && routeRule['rules'] is List) {
       for (final dynamic rawRule in routeRule['rules'] as List<dynamic>) {
@@ -1194,6 +1410,9 @@ class RuntimeConfig {
         final String name = '${rawRule['name'] ?? ''}'.trim().toLowerCase();
         if (name.startsWith('umbrella-filter-')) {
           final String category = name.substring('umbrella-filter-'.length);
+          if (UmbrellaCore.regexesForCategory(category).isNotEmpty) {
+            requestedRegexCategories.add(category);
+          }
           final List<String>? mapped = _filterCategoryLocalTags[category];
           if (mapped != null) {
             for (final String tag in mapped) {
@@ -1203,6 +1422,7 @@ class RuntimeConfig {
             }
           }
         } else if (name == 'umbrella-block-ads') {
+          requestedRegexCategories.add('ads');
           for (final String tag in const <String>[
             'filter-ads',
             'filter-youtube-ads',
@@ -1239,6 +1459,7 @@ class RuntimeConfig {
       }
     }
     if (coreSettings?['block-ads'] == true) {
+      requestedRegexCategories.add('ads');
       for (final String tag in const <String>[
         'filter-ads',
         'filter-youtube-ads',
@@ -1248,7 +1469,17 @@ class RuntimeConfig {
         }
       }
     }
-    if (requestedFilterTags.isEmpty) {
+    if (requestedFilterTags.contains('filter-adult')) {
+      requestedRegexCategories.add('adult');
+    }
+    if (requestedFilterTags.contains('filter-gambling')) {
+      requestedRegexCategories.add('gambling');
+    }
+    if (requestedFilterTags.contains('filter-ads') ||
+        requestedFilterTags.contains('filter-youtube-ads')) {
+      requestedRegexCategories.add('ads');
+    }
+    if (requestedFilterTags.isEmpty && requestedRegexCategories.isEmpty) {
       if (ruleSets.isNotEmpty) {
         rawRoute['rule_set'] = ruleSets;
       }
@@ -1263,6 +1494,25 @@ class RuntimeConfig {
         rawDns is Map<String, dynamic> && rawDns['rules'] is List
             ? rawDns['rules'] as List<dynamic>
             : null;
+
+    int dnsInsertIndex() {
+      if (dnsRules == null) return 0;
+      final int idx = dnsRules.indexWhere((dynamic r) {
+        if (r is! Map) return false;
+        final String srv = '${r['server'] ?? ''}';
+        return srv == 'dns-fake' || srv == 'dns-remote-group';
+      });
+      return idx < 0 ? dnsRules.length : idx;
+    }
+
+    bool hasAllRegexes(List<dynamic> rules, List<String> expected) {
+      final Set<String> wanted = expected.toSet();
+      return rules.any((dynamic r) {
+        if (r is! Map) return false;
+        final List<String> present = _stringValues(r['domain_regex']);
+        return present.isNotEmpty && wanted.every(present.contains);
+      });
+    }
 
     for (final String tag in requestedFilterTags) {
       final String? path = localPaths[tag];
@@ -1292,17 +1542,41 @@ class RuntimeConfig {
           (dynamic r) => r is Map && _containsString(r['rule_set'], finalTag),
         );
         if (!hasDnsRule) {
-          int insertAt = dnsRules.indexWhere((dynamic r) {
-            if (r is! Map) return false;
-            final String srv = '${r['server'] ?? ''}';
-            return srv == 'dns-fake' || srv == 'dns-remote-group';
-          });
-          if (insertAt < 0) insertAt = dnsRules.length;
-          dnsRules.insert(insertAt, <String, dynamic>{
+          dnsRules.insert(dnsInsertIndex(), <String, dynamic>{
             'rule_set': <String>[finalTag],
             'action': 'reject',
           });
         }
+      }
+    }
+
+    for (final String category in requestedRegexCategories) {
+      final List<String> regexes = UmbrellaCore.regexesForCategory(category);
+      if (regexes.isEmpty) continue;
+      if (!hasAllRegexes(routeRules, regexes)) {
+        routeRules.add(<String, dynamic>{
+          'domain_regex': regexes,
+          'action': 'reject',
+        });
+      }
+      if (dnsRules != null && !hasAllRegexes(dnsRules, regexes)) {
+        dnsRules.insert(dnsInsertIndex(), <String, dynamic>{
+          'domain_regex': regexes,
+          'action': 'reject',
+        });
+      }
+    }
+
+    if (dnsRules != null) {
+      final bool hasCanaryReject = dnsRules.any(
+        (dynamic r) =>
+            r is Map && _containsString(r['domain'], 'use-application-dns.net'),
+      );
+      if (!hasCanaryReject) {
+        dnsRules.insert(dnsInsertIndex(), <String, dynamic>{
+          'domain': <String>['use-application-dns.net'],
+          'action': 'reject',
+        });
       }
     }
 
@@ -1653,6 +1927,199 @@ class RuntimeConfig {
     if (value is int) return value == needle;
     if (value is List) return value.any((Object? item) => item == needle);
     return false;
+  }
+
+  static void _configureHttpsFilterRouting(
+    Map<String, dynamic> config,
+    List<dynamic> outbounds, {
+    int? httpsFilterPort,
+    int? httpsFilterEgressPort,
+    String? httpsFilterSecret,
+    bool httpsFilterBroadMode = false,
+    bool hotReloadCompat = false,
+  }) {
+    final bool hasFilterPort = httpsFilterPort != null &&
+        httpsFilterPort > 0 &&
+        httpsFilterPort <= 65535;
+    if (!hasFilterPort) {
+      return;
+    }
+
+    final Object? rawInbounds = config['inbounds'];
+    final List<dynamic> inbounds =
+        rawInbounds is List<dynamic> ? rawInbounds : <dynamic>[];
+    if (rawInbounds == null) {
+      config['inbounds'] = inbounds;
+    }
+
+    final bool hasValidEgressPort = httpsFilterEgressPort != null &&
+        httpsFilterEgressPort > 0 &&
+        httpsFilterEgressPort <= 65535;
+    if (!hotReloadCompat && hasValidEgressPort) {
+      final Map<String, dynamic> egressInbound = <String, dynamic>{
+        'type': 'socks',
+        'tag': httpsFilterEgressInboundTag,
+        'listen': '127.0.0.1',
+        'listen_port': httpsFilterEgressPort,
+        if (httpsFilterSecret != null && httpsFilterSecret.isNotEmpty)
+          'users': <Map<String, String>>[
+            <String, String>{
+              'username': 'umbrella',
+              'password': httpsFilterSecret,
+            },
+          ],
+      };
+      final int existingIdx = inbounds.indexWhere(
+        (dynamic item) =>
+            item is Map && item['tag'] == httpsFilterEgressInboundTag,
+      );
+      if (existingIdx >= 0) {
+        inbounds[existingIdx] = egressInbound;
+      } else {
+        inbounds.add(egressInbound);
+      }
+    }
+
+    final bool hasEgressInbound = inbounds.any(
+      (dynamic item) =>
+          item is Map && item['tag'] == httpsFilterEgressInboundTag,
+    );
+    final List<String> allClientInbounds = <String>[
+      for (final dynamic item in inbounds)
+        if (item is Map &&
+            '${item['tag'] ?? ''}'.trim().isNotEmpty &&
+            item['tag'] != httpsFilterEgressInboundTag)
+          '${item['tag']}'.trim(),
+    ];
+
+    List<String> effectiveClientInbounds;
+    if (hasEgressInbound) {
+      effectiveClientInbounds = allClientInbounds;
+    } else if (hotReloadCompat &&
+        allClientInbounds.contains('tun-in') &&
+        allClientInbounds.contains('mixed-in')) {
+      effectiveClientInbounds = <String>['tun-in'];
+    } else {
+      return;
+    }
+
+    if (effectiveClientInbounds.isEmpty) {
+      return;
+    }
+
+    final int existingOutboundIdx = outbounds.indexWhere(
+      (dynamic item) => item is Map && item['tag'] == httpsFilterOutboundTag,
+    );
+    final Map<String, dynamic> filterOutbound = <String, dynamic>{
+      'type': 'http',
+      'tag': httpsFilterOutboundTag,
+      'server': '127.0.0.1',
+      'server_port': httpsFilterPort,
+    };
+    if (existingOutboundIdx >= 0) {
+      outbounds[existingOutboundIdx] = filterOutbound;
+    } else {
+      outbounds.add(filterOutbound);
+    }
+
+    final Object? rawRoute = config['route'];
+    if (rawRoute is! Map<String, dynamic> || rawRoute['rules'] is! List) {
+      return;
+    }
+    final List<dynamic> rawRules = rawRoute['rules'] as List<dynamic>;
+
+    rawRules.removeWhere((dynamic item) {
+      if (item is! Map) return false;
+      if (item['outbound'] == httpsFilterOutboundTag) return true;
+      if (item['action'] == 'reject' &&
+          _containsString(item['protocol'], 'quic') &&
+          item['inbound'] is List &&
+          _nonEmptyRuleField(item['domain_suffix'])) {
+        return true;
+      }
+      if (item['type'] == 'logical' &&
+          item['action'] == 'reject' &&
+          item['rules'] is List &&
+          (item['rules'] as List).any(
+            (dynamic sub) =>
+                sub is Map && _containsString(sub['protocol'], 'quic'),
+          ) &&
+          (item['rules'] as List).any(
+            (dynamic sub) => sub is Map && sub['invert'] == true,
+          )) {
+        return true;
+      }
+      return false;
+    });
+
+    int insertAt = 0;
+    for (int i = 0; i < rawRules.length; i++) {
+      final dynamic item = rawRules[i];
+      if (item is! Map) {
+        insertAt = i + 1;
+        continue;
+      }
+      final bool isPreOrResolve =
+          _isPreRouteRule(item) || item['action'] == 'resolve';
+      final bool isBlock = item['action'] == 'reject' ||
+          item['outbound'] == 'block' ||
+          item['outbound'] == blockPageOutboundTag;
+      if (isPreOrResolve || isBlock) {
+        insertAt = i + 1;
+      } else {
+        break;
+      }
+    }
+
+    final List<Map<String, dynamic>> httpsRules = httpsFilterBroadMode
+        ? <Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'logical',
+              'mode': 'and',
+              'rules': <Map<String, dynamic>>[
+                <String, dynamic>{'inbound': effectiveClientInbounds},
+                <String, dynamic>{'protocol': <String>['quic']},
+                <String, dynamic>{
+                  'domain_suffix': HttpsAdFilterProxy.neverInterceptSuffixes,
+                  'invert': true,
+                },
+              ],
+              'action': 'reject',
+            },
+            <String, dynamic>{
+              'type': 'logical',
+              'mode': 'and',
+              'rules': <Map<String, dynamic>>[
+                <String, dynamic>{'inbound': effectiveClientInbounds},
+                <String, dynamic>{'network': <String>['tcp']},
+                <String, dynamic>{'port': <int>[443]},
+                <String, dynamic>{
+                  'domain_suffix': HttpsAdFilterProxy.neverInterceptSuffixes,
+                  'invert': true,
+                },
+              ],
+              'action': 'route',
+              'outbound': httpsFilterOutboundTag,
+            },
+          ]
+        : <Map<String, dynamic>>[
+            <String, dynamic>{
+              'inbound': effectiveClientInbounds,
+              'protocol': <String>['quic'],
+              'domain_suffix': HttpsAdFilterProxy.smartTargetDomains,
+              'action': 'reject',
+            },
+            <String, dynamic>{
+              'inbound': effectiveClientInbounds,
+              'network': <String>['tcp'],
+              'port': <int>[443],
+              'domain_suffix': HttpsAdFilterProxy.smartTargetDomains,
+              'action': 'route',
+              'outbound': httpsFilterOutboundTag,
+            },
+          ];
+
+    rawRules.insertAll(insertAt, httpsRules);
   }
 }
 

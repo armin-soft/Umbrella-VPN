@@ -2,7 +2,6 @@ package ir.umbrella.vpn
 
 import android.content.Context
 import android.content.Intent
-import ir.umbrella.vpn.bg.ProxyService
 import ir.umbrella.vpn.bg.VPNService
 import ir.umbrella.vpn.constant.PerAppProxyMode
 import ir.umbrella.vpn.constant.ServiceMode
@@ -55,9 +54,15 @@ object Settings {
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
 
-    var serviceMode: String
-        get() = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
-        set(value) = prefs.edit().putString("service_mode", value).apply()
+    fun enforceTunOnly(): Boolean {
+        val previousMode = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
+        val previousProxy = prefs.getBoolean("system_proxy_enabled", false)
+        prefs.edit()
+            .putString("service_mode", ServiceMode.VPN)
+            .putBoolean("system_proxy_enabled", false)
+            .apply()
+        return previousMode != ServiceMode.VPN || previousProxy
+    }
 
     var grpcServicePort: Int
         get() = prefs.getInt("grpc_service_port", DEFAULT_SERVICE_GRPC_PORT)
@@ -84,8 +89,8 @@ object Settings {
         set(value) = prefs.edit().putBoolean("dynamic_notification", value).apply()
 
     var systemProxyEnabled: Boolean
-        get() = prefs.getBoolean("system_proxy_enabled", false)
-        set(value) = prefs.edit().putBoolean("system_proxy_enabled", value).apply()
+        get() = false
+        set(value) = prefs.edit().putBoolean("system_proxy_enabled", false).apply()
 
     var perAppProxyMode: String
         get() = prefs.getString("per_app_proxy_mode", PerAppProxyMode.OFF) ?: PerAppProxyMode.OFF
@@ -102,6 +107,26 @@ object Settings {
         get() = decodePackages(prefs.getString("per_app_exclude_packages", "") ?: "")
         set(value) = prefs.edit().putString("per_app_exclude_packages", encodePackages(value)).apply()
 
+    var bgGatewayBase: String
+        get() = prefs.getString("bg_gateway_base", "") ?: ""
+        set(value) = prefs.edit().putString("bg_gateway_base", value.trim()).apply()
+
+    var bgAuthToken: String
+        get() = prefs.getString("bg_auth_token", "") ?: ""
+        set(value) = prefs.edit().putString("bg_auth_token", value.trim()).apply()
+
+    var bgDeviceId: String
+        get() = prefs.getString("bg_device_id", "") ?: ""
+        set(value) = prefs.edit().putString("bg_device_id", value.trim()).apply()
+
+    var bgAppVersion: String
+        get() = prefs.getString("bg_app_version", "") ?: ""
+        set(value) = prefs.edit().putString("bg_app_version", value.trim()).apply()
+
+    var pendingBgSecurityEventsJson: String
+        get() = prefs.getString("pending_bg_security_events_json", "") ?: ""
+        set(value) = prefs.edit().putString("pending_bg_security_events_json", value).apply()
+
     val perAppProxyList: List<String>
         get() = if (perAppProxyMode == PerAppProxyMode.INCLUDE) {
             perAppIncludePackages
@@ -109,8 +134,7 @@ object Settings {
             perAppExcludePackages
         }
 
-    fun serviceClass(): Class<*> =
-        if (serviceMode == ServiceMode.PROXY) ProxyService::class.java else VPNService::class.java
+    fun serviceClass(): Class<*> = VPNService::class.java
 
     fun serviceIntent(context: Context): Intent = Intent(context, serviceClass())
 

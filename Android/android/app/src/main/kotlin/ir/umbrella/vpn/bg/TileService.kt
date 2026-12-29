@@ -9,7 +9,6 @@ import androidx.annotation.RequiresApi
 import ir.umbrella.vpn.MainActivity
 import ir.umbrella.vpn.Settings
 import ir.umbrella.vpn.constant.Alert
-import ir.umbrella.vpn.constant.ServiceMode
 import ir.umbrella.vpn.constant.Status
 
 @RequiresApi(Build.VERSION_CODES.N)
@@ -31,11 +30,12 @@ class TileService : AndroidTileService(), ServiceConnection.Callback {
         super.onClick()
         when (connection.status) {
             Status.Stopped -> {
+                Settings.enforceTunOnly()
                 if (Settings.activeConfigPath.isBlank()) {
                     openMainActivity()
                     return
                 }
-                if (Settings.serviceMode == ServiceMode.VPN && VpnService.prepare(this) != null) {
+                if (VpnService.prepare(this) != null) {
                     openMainActivity()
                     return
                 }

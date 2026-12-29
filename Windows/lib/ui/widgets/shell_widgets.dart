@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
 import '../../core/persian.dart';
 import '../../core/theme.dart';
+import '../../platform/services.dart';
+import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import 'common.dart';
+import 'security_shield_dialog.dart';
 
-/// اعلان های شناور بالای وسط صفحه با رنگ و آیکون مناسب.
 class ToastOverlay extends StatelessWidget {
   const ToastOverlay({super.key, required this.controller});
 
@@ -21,20 +25,27 @@ class ToastOverlay extends StatelessWidget {
         final List<ToastMessage> items = controller.items;
         return Positioned(
           top: AppMetrics.space4,
-          left: 0,
-          right: 0,
+          left: AppMetrics.space4,
+          right: AppMetrics.space4,
           child: IgnorePointer(
             ignoring: items.isEmpty,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (final ToastMessage item in items)
-                  _ToastCard(
-                    key: ValueKey<int>(item.id),
-                    message: item,
-                    onClose: () => controller.dismiss(item.id),
-                  ),
-              ],
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final ToastMessage item in items)
+                      _ToastCard(
+                        key: ValueKey<int>(item.id),
+                        message: item,
+                        onClose: () => controller.dismiss(item.id),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -167,11 +178,6 @@ class _ToastCard extends StatelessWidget {
   }
 }
 
-/// نوار بالای پنجره: لوگو، وضعیت و دکمه های کوچک کردن، بزرگ کردن و بستن.
-///
-/// پنجره ویندوز بدون قاب پیش فرض ساخته می شود، پس این نوار روی همه صفحه ها —
-/// از جمله صفحه ورود و معرفی — باید وجود داشته باشد تا کاربر بتواند پنجره را
-/// جابه جا، کوچک یا بسته کند.
 class TitleBar extends StatelessWidget {
   const TitleBar({
     super.key,
@@ -182,6 +188,7 @@ class TitleBar extends StatelessWidget {
     this.status,
     this.unread = 0,
     this.onNotifications,
+    this.onShare,
     this.onToggleTheme,
     this.darkTheme = true,
   });
@@ -193,8 +200,8 @@ class TitleBar extends StatelessWidget {
   final VoidCallback onClose;
   final int unread;
   final VoidCallback? onNotifications;
+  final VoidCallback? onShare;
 
-  /// تغییر تم روشن و تاریک از نوار بالای پنجره (نه از تنظیمات).
   final VoidCallback? onToggleTheme;
   final bool darkTheme;
 
@@ -205,8 +212,10 @@ class TitleBar extends StatelessWidget {
     final Color tone =
         current == null ? colors.primary : VpnVisuals.color(context, current);
 
-    // چیدمان خواسته شده: وضعیت اتصال **وسط** نوار، و اعلان و تم در **سمت
-    // چپ** آن. دکمه های پنجره در لبه راست می مانند (چیدمان راست چین).
+    final double windowWidth = MediaQuery.sizeOf(context).width;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    final bool showAppName = windowWidth >= AppMetrics.breakpointCompact &&
+        !(textScale > 1.5 && windowWidth < AppMetrics.breakpointColumns);
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(
@@ -215,12 +224,10 @@ class TitleBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          // ── راست: دکمه های پنجره ───────────────────────────────────
           _WindowButton(icon: Icons.close_rounded, onTap: onClose, danger: true),
           _WindowButton(icon: Icons.crop_square_rounded, onTap: onMaximize),
           _WindowButton(icon: Icons.remove_rounded, onTap: onMinimize),
 
-          // وضعیت اتصال در مرکز می ماند؛ نام برنامه در لبه چپ است.
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -243,14 +250,13 @@ class TitleBar extends StatelessWidget {
                           ),
                           const SizedBox(width: AppMetrics.space2),
                           Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                Fa.num(current.label),
-                                maxLines: 1,
-                                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: tone),
-                              ),
+                            child: Text(
+                              Fa.num(current == VpnStatus.connected
+                                  ? OccasionService.instance.connectedTitleBar(current.label)
+                                  : current.label),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: tone),
                             ),
                           ),
                         ],
@@ -259,7 +265,16 @@ class TitleBar extends StatelessWidget {
             ),
           ),
 
-          // ── چپ: اعلان و تم ────────────────────────────────────────
+          if (onShare != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
+              child: _HeaderIconButton(
+                key: const ValueKey<String>('titlebar-share-button'),
+                icon: Icons.share_rounded,
+                tooltip: 'اشتراک گذاری',
+                onTap: onShare!,
+              ),
+            ),
           if (onNotifications != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
@@ -271,6 +286,7 @@ class TitleBar extends StatelessWidget {
                 onTap: onNotifications!,
               ),
             ),
+          const _SecurityHeaderButton(),
           if (onToggleTheme != null)
             Padding(
               padding: const EdgeInsets.only(
@@ -308,8 +324,10 @@ class TitleBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppMetrics.space2),
-                  Text(Fa.num(AppConfig.appName), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary)),
+                  if (showAppName) ...<Widget>[
+                    const SizedBox(width: AppMetrics.space2),
+                    Text(Fa.num(AppConfig.appName), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary)),
+                  ],
                 ],
               ),
             ),
@@ -320,9 +338,32 @@ class TitleBar extends StatelessWidget {
   }
 }
 
-/// دکمه گرد و مدرن نوار بالا (اعلان و تم) با عدد نشان.
+class _SecurityHeaderButton extends StatelessWidget {
+  const _SecurityHeaderButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final SecurityScannerController? security =
+        context.maybeWatch<SecurityScannerController>();
+    if (security == null) {
+      return const SizedBox.shrink();
+    }
+    final int threats = security.threats.length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
+      child: _HeaderIconButton(
+        icon: threats > 0 ? Icons.gpp_maybe_rounded : Icons.shield_rounded,
+        tooltip: security.shortBadgeLabel,
+        badge: threats,
+        onTap: () => unawaited(SecurityShieldDialog.show(context)),
+      ),
+    );
+  }
+}
+
 class _HeaderIconButton extends StatefulWidget {
   const _HeaderIconButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -363,7 +404,13 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Container(
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppMetrics.controlHeightSmall,
+                  minHeight: AppMetrics.controlHeightSmall,
+                ),
+                child: Center(
+                  child: Container(
                 width: AppMetrics.iconButton,
                 height: AppMetrics.iconButton,
                 decoration: BoxDecoration(
@@ -379,6 +426,8 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                       : widget.icon,
                   size: AppMetrics.iconSm,
                   color: hasBadge ? colors.primary : colors.textSecondary,
+                ),
+                  ),
                 ),
               ),
               if (hasBadge)
@@ -475,7 +524,6 @@ class NavDestination {
   final IconData activeIcon;
 }
 
-/// نوار کنار (سمت راست) با فهرست بخش ها.
 class SideNav extends StatelessWidget {
   const SideNav({
     super.key,
@@ -484,6 +532,7 @@ class SideNav extends StatelessWidget {
     required this.onSelect,
     required this.status,
     this.onStatusTap,
+    this.onShare,
     this.updateAvailable = false,
   });
 
@@ -492,6 +541,7 @@ class SideNav extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VpnStatus status;
   final VoidCallback? onStatusTap;
+  final VoidCallback? onShare;
   final bool updateAvailable;
 
   @override
@@ -499,8 +549,6 @@ class SideNav extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        // ریسپانسیو: در پنجره باریک نوار کناری جمع و جور می شود و متن منوها در
-        // Tooltip می آید؛ در پنجره متوسط و پهن نام هر منو خوانا و مرتب می نشیند.
         final double windowWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
@@ -538,6 +586,23 @@ class SideNav extends StatelessWidget {
                               i == destinations.length - 1,
                           onTap: () => onSelect(i),
                         ),
+                      if (onShare != null) ...<Widget>[
+                        Divider(
+                          height: AppMetrics.space4,
+                          color: colors.border.withValues(alpha: 0.5),
+                        ),
+                        _NavItem(
+                          key: const ValueKey<String>('sidenav-share-button'),
+                          destination: const NavDestination(
+                            label: 'اشتراک گذاری',
+                            icon: Icons.share_outlined,
+                            activeIcon: Icons.share_rounded,
+                          ),
+                          selected: false,
+                          compact: compact,
+                          onTap: onShare!,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -616,7 +681,7 @@ class SideNav extends StatelessWidget {
                             customBorder: const CircleBorder(),
                             onTap: withUiClick(context, onStatusTap),
                             child: Padding(
-                              padding: const EdgeInsets.all(AppMetrics.space2),
+                              padding: const EdgeInsets.all(AppMetrics.space4),
                               child: Container(
                                 width: AppMetrics.space3,
                                 height: AppMetrics.space3,
@@ -630,14 +695,14 @@ class SideNav extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppMetrics.space3),
-                    // پایین منوی کناری فقط شماره نسخه می آید، به شکل ساده
-                    // `1.0.18` — بدون کلمه «نسخه» و بدون نام سازنده.
-                    if (compact)
+                    if (compact &&
+                        MediaQuery.textScalerOf(context).scale(1) <= 1.3)
                       Center(
                         child: Tooltip(
                           message: Fa.num(AppConfig.versionLabel),
                           child: Text(
                             Fa.num(AppConfig.versionLabel),
+                            textAlign: TextAlign.center,
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
@@ -681,6 +746,7 @@ class SideNav extends StatelessWidget {
 
 class _NavItem extends StatefulWidget {
   const _NavItem({
+    super.key,
     required this.destination,
     required this.selected,
     required this.onTap,
@@ -692,10 +758,8 @@ class _NavItem extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// در پنجره باریک فقط آیکون نشان داده می شود و متن در Tooltip می آید.
   final bool compact;
   final bool showDot;
-
 
   @override
   State<_NavItem> createState() => _NavItemState();

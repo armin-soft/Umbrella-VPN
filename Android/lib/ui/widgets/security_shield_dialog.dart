@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/persian.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
+import '../../state/security_allowlist.dart';
 import '../../state/security_controller.dart';
 import '../../state/toast_controller.dart';
 import 'common.dart';
 
-/// لوگوی رسمی سپر امنیتی آمبرلا (هم سبک با سایر لوگوهای برند).
 class SecurityShieldLogo extends StatelessWidget {
   const SecurityShieldLogo({
     super.key,
@@ -56,7 +58,6 @@ class SecurityShieldLogo extends StatelessWidget {
   }
 }
 
-/// نشان همیشه فعال وضعیت سپر امنیتی آمبرلا در نوار بالای صفحات اتصال و تنظیمات.
 class SecurityStatusBadge extends StatelessWidget {
   const SecurityStatusBadge({super.key, this.dense = false});
 
@@ -92,7 +93,14 @@ class SecurityStatusBadge extends StatelessWidget {
             playUiClick(context);
             unawaited(SecurityShieldDialog.show(context));
           },
-          child: Ink(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppMetrics.minTouchTarget,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Ink(
             padding: EdgeInsets.symmetric(
               horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
               vertical: AppMetrics.space1,
@@ -121,22 +129,21 @@ class SecurityStatusBadge extends StatelessWidget {
                   ),
                 SizedBox(width: dense ? AppMetrics.space1 : AppMetrics.space2),
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      security.shortBadgeLabel,
-                      style: TextStyle(
-                        fontSize: dense
-                            ? AppMetrics.fontCaption
-                            : AppMetrics.fontSmall,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
+                  child: Text(
+                    security.shortBadgeLabel,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: dense
+                          ? AppMetrics.fontCaption
+                          : AppMetrics.fontSmall,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
                     ),
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           ),
         ),
@@ -145,7 +152,6 @@ class SecurityStatusBadge extends StatelessWidget {
   }
 }
 
-/// پنجره مدیریت سپر امنیتی همیشه فعال اندروید، حفاظت خودکار از لینک ها و حذف فایل ها/اپ های مخرب.
 class SecurityShieldDialog extends StatelessWidget {
   const SecurityShieldDialog({super.key});
 
@@ -162,6 +168,60 @@ class SecurityShieldDialog extends StatelessWidget {
     } finally {
       _isOpen = false;
     }
+  }
+
+  static Future<void> _showAllowlist(
+    BuildContext context,
+    SecurityAllowlist allowlist,
+  ) {
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final UmbrellaColors colors = dialogContext.colors;
+        return Dialog(
+          backgroundColor: colors.surface,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: AppMetrics.space4,
+            vertical: AppMetrics.space5,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
+            side: BorderSide(color: colors.border),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: AppMetrics.dialogMaxWidth,
+              maxHeight: math.min(
+                AppMetrics.dialogMaxHeight,
+                MediaQuery.sizeOf(dialogContext).height * 0.9,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppMetrics.space4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: _AllowlistSection(allowlist: allowlist),
+                    ),
+                  ),
+                  const SizedBox(height: AppMetrics.space3),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('بستن'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -189,9 +249,12 @@ class SecurityShieldDialog extends StatelessWidget {
         ),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
+        constraints: BoxConstraints(
           maxWidth: AppMetrics.dialogMaxWidth,
-          maxHeight: AppMetrics.dialogMaxHeight,
+          maxHeight: math.min(
+            AppMetrics.dialogMaxHeight,
+            MediaQuery.sizeOf(context).height * 0.9,
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppMetrics.space4),
@@ -222,7 +285,7 @@ class SecurityShieldDialog extends StatelessWidget {
                         Text(
                           danger
                               ? 'برای امنیت اتصال، اجرای هم زمان بدافزارها و فیلترشکن های ناسازگار مسدود است.'
-                              : 'دستگاه در برابر بدافزارها (JumpJump)، فایل های آلوده و فیلترشکن های ناسازگار ایمن است.',
+                              : 'دستگاه در برابر بدافزارها، فایل های آلوده و فیلترشکن های ناسازگار ایمن است.',
                           style: TextStyle(
                             fontSize: AppMetrics.fontSmall,
                             color: colors.textSecondary,
@@ -238,6 +301,11 @@ class SecurityShieldDialog extends StatelessWidget {
                   ),
                 ],
               ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
               const SizedBox(height: AppMetrics.space3),
               Wrap(
                 spacing: AppMetrics.space2,
@@ -277,11 +345,31 @@ class SecurityShieldDialog extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: AppMetrics.space3),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
+                      if (security != null) ...<Widget>[
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: AnimatedBuilder(
+                          animation: security.allowlist,
+                          builder: (BuildContext context, Widget? child) {
+                            final int count = security.allowlist.paths.length;
+                            return OutlinedButton.icon(
+                              key: const ValueKey<String>('security-allowlist-button'),
+                              icon: const Icon(
+                                Icons.shield_outlined,
+                                size: AppMetrics.iconSm,
+                              ),
+                              label: Text(
+                                count == 0
+                                    ? 'معاف از اسکن'
+                                    : 'معاف از اسکن ($count)',
+                              ),
+                              onPressed: () => _showAllowlist(context, security.allowlist),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppMetrics.space2),
+                      ],
                       if (danger) ...<Widget>[
                         for (final SecurityThreat item in report.threats) ...<Widget>[
                           _ThreatCard(
@@ -342,6 +430,9 @@ class SecurityShieldDialog extends StatelessWidget {
                       if (!report.storageAccessGranted && security != null) ...<Widget>[
                         const SizedBox(height: AppMetrics.space2),
                         Container(
+                          key: const ValueKey<String>(
+                            'security-storage-access-card',
+                          ),
                           padding: const EdgeInsets.all(AppMetrics.space3),
                           decoration: BoxDecoration(
                             color: colors.primarySoft,
@@ -353,11 +444,33 @@ class SecurityShieldDialog extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.admin_panel_settings_rounded,
+                                    size: AppMetrics.iconMd,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: AppMetrics.space2),
+                                  Expanded(
+                                    child: Text(
+                                      'مجوز دسترسی کامل مدیریت فایل',
+                                      style: TextStyle(
+                                        fontSize: AppMetrics.fontSmall,
+                                        fontWeight: FontWeight.w800,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppMetrics.space1),
                               Text(
-                                'برای اسکن و حذف خودکار تصاویر و فایل های دانلودی عمومی اندروید، مجوز دسترسی فایل لازم است.',
+                                'برای اسکن کامل حافظه و پاکسازی خودکار فایل های دانلودی و تصاویر آلوده، دسترسی کامل مدیریت فایل را در تنظیمات اندروید تایید کنید. تمام بررسی ها کاملاً محلی و با رعایت سپر امنیتی گوگل پلی انجام شده و هیچ فایلی به سرور ارسال نمی شود.',
                                 style: TextStyle(
                                   fontSize: AppMetrics.fontCaption,
-                                  color: colors.textPrimary,
+                                  color: colors.textSecondary,
+                                  height: 1.5,
                                 ),
                               ),
                               const SizedBox(height: AppMetrics.space2),
@@ -368,12 +481,61 @@ class SecurityShieldDialog extends StatelessWidget {
                                     'security-storage-access-button',
                                   ),
                                   icon: const Icon(
-                                    Icons.folder_shared_rounded,
+                                    Icons.folder_open_rounded,
                                     size: AppMetrics.iconSm,
                                   ),
-                                  label: const Text('فعال سازی اسکن دانلود و تصاویر'),
+                                  label: const Text('دسترسی کامل مدیریت فایل'),
                                   onPressed: () =>
                                       unawaited(security.requestStorageScanAccess()),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (report.storageAccessGranted && security != null) ...<Widget>[
+                        const SizedBox(height: AppMetrics.space2),
+                        Container(
+                          key: const ValueKey<String>(
+                            'security-storage-access-active-card',
+                          ),
+                          padding: const EdgeInsets.all(AppMetrics.space3),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceHigh,
+                            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                            border: Border.all(
+                              color: colors.success.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Icon(
+                                Icons.verified_user_rounded,
+                                size: AppMetrics.iconMd,
+                                color: colors.success,
+                              ),
+                              const SizedBox(width: AppMetrics.space2),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      'دسترسی کامل مدیریت فایل فعال است',
+                                      style: TextStyle(
+                                        fontSize: AppMetrics.fontSmall,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppMetrics.space1),
+                                    Text(
+                                      'اسکن عمیق و پاکسازی خودکار فایل های دانلودی با رعایت سپر امنیتی گوگل پلی و بدون ارسال فایل به سرور فعال است.',
+                                      style: TextStyle(
+                                        fontSize: AppMetrics.fontCaption,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -482,7 +644,7 @@ class SecurityShieldDialog extends StatelessWidget {
                                 } else {
                                   toasts.warning(
                                     'نیاز به تایید حذف',
-                                    security.lastMessage,
+                                    Fa.num(security.lastMessage),
                                   );
                                 }
                               }
@@ -530,6 +692,7 @@ class _ThreatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(
                 item.isConflictingVpn
@@ -540,39 +703,46 @@ class _ThreatCard extends StatelessWidget {
               ),
               const SizedBox(width: AppMetrics.space2),
               Expanded(
-                child: Text(
-                  item.name,
-                  style: TextStyle(
-                    fontSize: AppMetrics.fontBody,
-                    fontWeight: FontWeight.w800,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppMetrics.space2),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppMetrics.space2,
-                  vertical: AppMetrics.space1,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.danger.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
-                ),
-                child: Text(
-                  item.categoryLabelFa,
-                  style: TextStyle(
-                    fontSize: AppMetrics.fontCaption,
-                    fontWeight: FontWeight.w700,
-                    color: colors.danger,
-                  ),
+                child: Wrap(
+                  spacing: AppMetrics.space2,
+                  runSpacing: AppMetrics.space1,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      Fa.num(item.name),
+                      style: TextStyle(
+                        fontSize: AppMetrics.fontBody,
+                        fontWeight: FontWeight.w800,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppMetrics.space2,
+                        vertical: AppMetrics.space1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.danger.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                      ),
+                      child: Text(
+                        item.categoryLabelFa,
+                        style: TextStyle(
+                          fontSize: AppMetrics.fontCaption,
+                          fontWeight: FontWeight.w700,
+                          color: colors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppMetrics.space2),
           Text(
-            item.detail,
+            Fa.num(item.detail),
             style: TextStyle(
               fontSize: AppMetrics.fontSmall,
               color: colors.textSecondary,
@@ -615,11 +785,11 @@ class _ThreatCard extends StatelessWidget {
                           await security!.remediateThreat(item);
                       if (toasts != null) {
                         if (res.ok) {
-                          toasts!.success('تهدید برطرف شد', res.message);
+                          toasts!.success('تهدید برطرف شد', Fa.num(res.message));
                         } else {
                           toasts!.warning(
                             'تکمیل حذف در سیستم عامل',
-                            res.message,
+                            Fa.num(res.message),
                           );
                         }
                       }
@@ -651,6 +821,7 @@ class _NeutralizedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(
                 event.action == 'blocked_connection'
@@ -661,31 +832,39 @@ class _NeutralizedCard extends StatelessWidget {
               ),
               const SizedBox(width: AppMetrics.space2),
               Expanded(
-                child: Text(
-                  event.name,
-                  style: TextStyle(
-                    fontSize: AppMetrics.fontSmall,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppMetrics.space2,
-                  vertical: AppMetrics.space1,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.success.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
-                ),
-                child: Text(
-                  event.actionLabelFa,
-                  style: TextStyle(
-                    fontSize: AppMetrics.fontCaption,
-                    fontWeight: FontWeight.w700,
-                    color: colors.success,
-                  ),
+                child: Wrap(
+                  spacing: AppMetrics.space2,
+                  runSpacing: AppMetrics.space1,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      Fa.num(event.name),
+                      style: TextStyle(
+                        fontSize: AppMetrics.fontSmall,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppMetrics.space2,
+                        vertical: AppMetrics.space1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.success.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                      ),
+                      child: Text(
+                        event.actionLabelFa,
+                        style: TextStyle(
+                          fontSize: AppMetrics.fontCaption,
+                          fontWeight: FontWeight.w700,
+                          color: colors.success,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -745,6 +924,161 @@ class _StatChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AllowlistSection extends StatelessWidget {
+  const _AllowlistSection({required this.allowlist});
+
+  final SecurityAllowlist allowlist;
+
+  static String _nameOf(String path) {
+    final List<String> parts = path
+        .split(RegExp(r'[\\/]'))
+        .where((String s) => s.isNotEmpty)
+        .toList(growable: false);
+    return parts.isEmpty ? path : parts.last;
+  }
+
+  static bool _looksLikeFile(String path) => _nameOf(path).contains('.');
+
+  Future<void> _addFiles(ToastController? toasts) async {
+    try {
+      final List<PlatformFile> picked = await FilePicker.pickFiles(
+        dialogTitle: 'انتخاب فایل برای معاف از اسکن سپر امنیتی',
+      );
+      if (picked.isEmpty) return;
+      int added = 0;
+      for (final String? path in picked.map((PlatformFile file) => file.path)) {
+        if (path != null && path.isNotEmpty && await allowlist.add(path)) {
+          added++;
+        }
+      }
+      if (added > 0) {
+        toasts?.success('معاف شد', '$added فایل از اسکن سپر امنیتی معاف شد.');
+      } else {
+        toasts?.info('تغییری نشد', 'این فایل ها از قبل معاف بوده اند.');
+      }
+    } catch (_) {
+      toasts?.warning('انتخاب فایل ناموفق بود', 'دسترسی فایل را بررسی کنید.');
+    }
+  }
+
+  Future<void> _addFolder(ToastController? toasts) async {
+    try {
+      final String? dir = await FilePicker.getDirectoryPath(
+        dialogTitle: 'انتخاب پوشه برای معاف از اسکن سپر امنیتی',
+      );
+      if (dir == null || dir.isEmpty) return;
+      final bool added = await allowlist.add(dir);
+      if (added) {
+        toasts?.success('پوشه معاف شد', '${_nameOf(dir)} از اسکن معاف شد.');
+      } else {
+        toasts?.info('تغییری نشد', 'این پوشه از قبل معاف است.');
+      }
+    } catch (_) {
+      toasts?.warning('انتخاب پوشه ناموفق بود', 'دسترسی پوشه را بررسی کنید.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final UmbrellaColors colors = context.colors;
+    final ToastController? toasts = context.maybeRead<ToastController>();
+    return AnimatedBuilder(
+      animation: allowlist,
+      builder: (BuildContext context, Widget? child) {
+        final List<String> items = allowlist.paths;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'مسیرهای معاف از اسکن',
+              style: TextStyle(
+                fontSize: AppMetrics.fontSmall,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppMetrics.space1),
+            Text(
+              'فایل یا پوشه ای که اینجا باشد، سپر امنیتی آن را اسکن و حذف نمی کند. '
+              'فقط مواردی که خودتان انتخاب کنید معاف می شوند.',
+              style: TextStyle(
+                fontSize: AppMetrics.fontSmall,
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppMetrics.space2),
+            Wrap(
+              spacing: AppMetrics.space2,
+              runSpacing: AppMetrics.space2,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('security-allow-file-button'),
+                  icon: const Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: AppMetrics.iconSm,
+                  ),
+                  label: const Text('افزودن فایل'),
+                  onPressed: () => _addFiles(toasts),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey<String>('security-allow-folder-button'),
+                  icon: const Icon(
+                    Icons.folder_open_rounded,
+                    size: AppMetrics.iconSm,
+                  ),
+                  label: const Text('افزودن پوشه'),
+                  onPressed: () => _addFolder(toasts),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppMetrics.space2),
+            if (items.isEmpty)
+              Text(
+                'هنوز موردی معاف نشده است.',
+                style: TextStyle(
+                  fontSize: AppMetrics.fontSmall,
+                  color: colors.textSecondary,
+                ),
+              )
+            else
+              for (final String path in items) ...<Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      _looksLikeFile(path)
+                          ? Icons.insert_drive_file_outlined
+                          : Icons.folder_outlined,
+                      size: AppMetrics.iconSm,
+                      color: colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppMetrics.space2),
+                    Expanded(
+                      child: Tooltip(
+                        message: path,
+                        child: Text(
+                          _nameOf(path),
+                          style: TextStyle(
+                            fontSize: AppMetrics.fontSmall,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'حذف از معاف ها',
+                      icon: const Icon(Icons.close_rounded, size: AppMetrics.iconSm),
+                      onPressed: () => allowlist.remove(path),
+                    ),
+                  ],
+                ),
+              ],
+          ],
+        );
+      },
     );
   }
 }

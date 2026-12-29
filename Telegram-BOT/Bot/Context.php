@@ -35,7 +35,7 @@ $Update,
 (int)($Chat['id'] ?? $From['id'] ?? 0),
 (string)($From['first_name'] ?? ''),
 true,
-isset($Callback['data']) ? (string)$Callback['data'] : null,
+isset($Callback['data']) && is_string($Callback['data']) ? $Callback['data'] : null,
 isset($Callback['id']) ? (string)$Callback['id'] : null,
 isset($Callback['message']['message_id']) ? (int)$Callback['message']['message_id'] : null,
 null,
@@ -47,7 +47,7 @@ $Chat = $Message['chat'] ?? [];
 $From = $Message['from'] ?? $Chat;
 $Photo = null;
 
-if (isset($Message['photo']) && is_array($Message['photo'])) {
+if (isset($Message['photo']) && is_array($Message['photo']) && $Message['photo'] !== []) {
 $PhotoArray = $Message['photo'];
 $Last = $PhotoArray[count($PhotoArray) - 1];
 
@@ -65,7 +65,7 @@ false,
 null,
 null,
 isset($Message['message_id']) ? (int)$Message['message_id'] : null,
-isset($Message['text']) ? (string)$Message['text'] : null,
+isset($Message['text']) && is_string($Message['text']) ? $Message['text'] : null,
 $Photo,
 isset($Message['caption']) ? (string)$Message['caption'] : null,
 Username: (string)($From['username'] ?? ''),
@@ -73,10 +73,11 @@ Username: (string)($From['username'] ?? ''),
 }
 
 public function isAdmin(): bool {
-$EnvAdmin = Environment::getAdminUserId();
-$DbAdmin = (int)Repository::getSetting('Administrator', (string)$EnvAdmin);
-return in_array($this->ChatId, [$EnvAdmin, $DbAdmin], true)
-|| in_array($this->UserId, [$EnvAdmin, $DbAdmin], true);
+$Admins = array_filter([
+Environment::getAdminUserId(),
+(int)Repository::getSetting('Administrator', '0'),
+], static fn(int $Id): bool => $Id > 0);
+return $this->UserId > 0 && in_array($this->UserId, $Admins, true);
 }
 
 public function saveUser(): void {
@@ -86,10 +87,9 @@ $Fields = [
 'Chat_ID' => $this->ChatId,
 ];
 
+if ($this->Username !== null) {
 $Username = ltrim(trim((string)$this->Username), '@');
-
-if (preg_match('/^[A-Za-z][A-Za-z0-9_]{3,63}$/', $Username) === 1) {
-$Fields['Username'] = $Username;
+$Fields['Username'] = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Username) === 1 ? $Username : null;
 }
 
 Repository::updateUser($this->UserId, $Fields);
@@ -101,8 +101,5 @@ $Display = $Full !== '' ? $Full : $this->FirstName;
 return $Display !== '' ? $Display : 'کاربر';
 }
 
-public function profileEmoji(): string {
-return '👤';
-}
 }
 ?>

@@ -6,12 +6,7 @@ import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../platform/services.dart';
 import '../../vpn/vpn_controller.dart';
-import 'common.dart';
 
-/// نشان اپراتور تلفن همراه با لوگوی رسمی خودش (همراه اول، ایرانسل، رایتل).
-///
-/// لوگوها همراه برنامه نصب می شوند و از اینترنت گرفته نمی شوند؛ اگر فایل لوگو
-/// نبود، همان نشان دایره ای رنگی به عنوان جایگزین نمایش داده می شود.
 class OperatorBadge extends StatelessWidget {
   const OperatorBadge({
     super.key,
@@ -61,14 +56,17 @@ class OperatorBadge extends StatelessWidget {
         mark,
         if (!compact) ...<Widget>[
           const SizedBox(width: AppMetrics.space2),
-          Text(
-            Fa.num(operator.label),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: operator == MobileOperator.unknown
-                      ? colors.textSecondary
-                      : colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
+          Flexible(
+            child: Text(
+              Fa.num(operator.label),
+              softWrap: true,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: operator == MobileOperator.unknown
+                        ? colors.textSecondary
+                        : colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
         ],
       ],
@@ -76,7 +74,6 @@ class OperatorBadge extends StatelessWidget {
   }
 }
 
-/// نشان جایگزین وقتی لوگوی اپراتور در دسترس نیست.
 class _FallbackMark extends StatelessWidget {
   const _FallbackMark({required this.operator, required this.compact});
 
@@ -127,7 +124,6 @@ class StateChip {
   final VpnStatus status;
 }
 
-/// گالری لوگوهای وضعیت اتصال با نام فارسی هر وضعیت.
 class StateGallery extends StatelessWidget {
   const StateGallery({super.key, required this.current, this.compact = false});
 
@@ -220,334 +216,6 @@ class StateGallery extends StatelessWidget {
   }
 }
 
-/// بنر مناسبت فعال (یلدا، نوروز، چهارشنبه سوری و ...).
-class OccasionBanner extends StatelessWidget {
-  const OccasionBanner({super.key, required this.occasion, this.enabled = true});
-
-  final Occasion? occasion;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    if (occasion == null || !enabled) {
-      return const SizedBox.shrink();
-    }
-    final Occasion item = occasion!;
-    final UmbrellaColors colors = context.colors;
-    final Color tint = Color(item.tint);
-    final Color secondaryTint = Color(item.secondaryTint ?? item.tint);
-    final Color accentTint = Color(item.accentTint ?? item.tint);
-    final bool isChristmas = item.id == 'christmas';
-    final List<Color> gradientColors = isChristmas
-        ? <Color>[
-            tint.withValues(alpha: 0.19),
-            secondaryTint.withValues(alpha: 0.07),
-            colors.surface,
-          ]
-        : <Color>[tint.withValues(alpha: 0.22), colors.surface];
-    return Stack(
-      children: <Widget>[
-        GlassCard(
-          padding: const EdgeInsets.all(AppMetrics.space5),
-          radius: AppMetrics.radiusXl,
-          borderColor: accentTint.withValues(alpha: isChristmas ? 0.56 : 0.45),
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: gradientColors,
-          ),
-          child: Row(
-            children: <Widget>[
-              if (isChristmas)
-                _ChristmasTreeMark(
-                  foliage: tint,
-                  red: secondaryTint,
-                  gold: accentTint,
-                )
-              else
-                IconSquare(
-                  icon: _iconFor(item),
-                  color: tint,
-                  size: AppMetrics.iconBoxLg,
-                ),
-              const SizedBox(width: AppMetrics.space4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      Fa.num(item.title),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
-                    ),
-                    const SizedBox(height: AppMetrics.space1),
-                    Text(
-                      Fa.num(item.subtitle),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              Pill(
-                label: 'مناسبت',
-                icon: isChristmas
-                    ? Icons.star_rounded
-                    : Icons.auto_awesome_rounded,
-                color: isChristmas ? accentTint : tint,
-                dense: true,
-              ),
-            ],
-          ),
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(
-              painter: isChristmas
-                  ? _ChristmasPainter(red: secondaryTint, gold: accentTint)
-                  : _SparklePainter(color: tint),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  IconData _iconFor(Occasion item) {
-    switch (item.icon) {
-      case 'nightlight':
-        return Icons.nightlight_round;
-      case 'spa':
-        return Icons.spa_rounded;
-      case 'local_fire_department':
-        return Icons.local_fire_department_rounded;
-      case 'forest':
-        return Icons.forest_rounded;
-      case 'favorite':
-        return Icons.favorite_rounded;
-      case 'dark_mode':
-        return Icons.dark_mode_rounded;
-      default:
-        return Icons.auto_awesome_rounded;
-    }
-  }
-}
-
-class _ChristmasTreeMark extends StatelessWidget {
-  const _ChristmasTreeMark({
-    required this.foliage,
-    required this.red,
-    required this.gold,
-  });
-
-  final Color foliage;
-  final Color red;
-  final Color gold;
-
-  @override
-  Widget build(BuildContext context) {
-    final double size = AppMetrics.iconBoxLg;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: foliage.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        border: Border.all(color: gold.withValues(alpha: 0.38)),
-      ),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _PineTreePainter(foliage: foliage, red: red, gold: gold),
-      ),
-    );
-  }
-}
-
-class _PineTreePainter extends CustomPainter {
-  const _PineTreePainter({
-    required this.foliage,
-    required this.red,
-    required this.gold,
-  });
-
-  final Color foliage;
-  final Color red;
-  final Color gold;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double width = size.width;
-    final double height = size.height;
-    final double center = width / 2;
-    final Path tree = Path()
-      ..moveTo(center, height * 0.18)
-      ..lineTo(width * 0.70, height * 0.48)
-      ..lineTo(width * 0.61, height * 0.48)
-      ..lineTo(width * 0.82, height * 0.73)
-      ..lineTo(width * 0.18, height * 0.73)
-      ..lineTo(width * 0.39, height * 0.48)
-      ..lineTo(width * 0.30, height * 0.48)
-      ..close();
-    canvas.drawPath(tree, Paint()..color = foliage);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(
-          width * 0.45,
-          height * 0.71,
-          width * 0.55,
-          height * 0.88,
-        ),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = gold,
-    );
-    canvas.drawCircle(
-      Offset(width * 0.40, height * 0.59),
-      2.2,
-      Paint()..color = red,
-    );
-    canvas.drawCircle(
-      Offset(width * 0.61, height * 0.62),
-      2.2,
-      Paint()..color = gold,
-    );
-    canvas.drawCircle(
-      Offset(width * 0.50, height * 0.43),
-      2.0,
-      Paint()..color = red,
-    );
-    _drawStar(canvas, Offset(center, height * 0.14), width * 0.085);
-  }
-
-  void _drawStar(Canvas canvas, Offset center, double radius) {
-    final Path star = Path();
-    for (int point = 0; point < 10; point++) {
-      final double angle = -math.pi / 2 + point * math.pi / 5;
-      final double pointRadius = point.isEven ? radius : radius * 0.46;
-      final Offset position = center + Offset(
-        math.cos(angle) * pointRadius,
-        math.sin(angle) * pointRadius,
-      );
-      if (point == 0) {
-        star.moveTo(position.dx, position.dy);
-      } else {
-        star.lineTo(position.dx, position.dy);
-      }
-    }
-    star.close();
-    canvas.drawPath(star, Paint()..color = gold);
-  }
-
-  @override
-  bool shouldRepaint(covariant _PineTreePainter old) =>
-      old.foliage != foliage || old.red != red || old.gold != gold;
-}
-
-class _SparklePainter extends CustomPainter {
-  _SparklePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final math.Random random = math.Random(7);
-    final Paint paint = Paint()..color = color.withValues(alpha: 0.35);
-    for (int i = 0; i < 14; i++) {
-      final double x = random.nextDouble() * size.width;
-      final double y = random.nextDouble() * size.height;
-      final double radius = 0.8 + random.nextDouble() * 1.8;
-      paint.color = color.withValues(alpha: 0.10 + random.nextDouble() * 0.25);
-      canvas.drawCircle(Offset(x, y), radius, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SparklePainter old) => old.color != color;
-}
-
-/// Subtle snowflakes, baubles and a star give Christmas its own ornamentation.
-class _ChristmasPainter extends CustomPainter {
-  _ChristmasPainter({required this.red, required this.gold});
-
-  final Color red;
-  final Color gold;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint snow = Paint()
-      ..color = const Color(0xFFB3E5FC).withValues(alpha: 0.42)
-      ..strokeWidth = 1.1
-      ..strokeCap = StrokeCap.round;
-    _drawSnowflake(
-      canvas,
-      Offset(size.width * 0.08, size.height * 0.28),
-      4,
-      snow,
-    );
-    _drawSnowflake(
-      canvas,
-      Offset(size.width * 0.92, size.height * 0.76),
-      3.5,
-      snow,
-    );
-    _drawBauble(canvas, Offset(size.width * 0.08, size.height * 0.76), red);
-    _drawBauble(canvas, Offset(size.width * 0.92, size.height * 0.25), gold);
-    _drawStar(canvas, Offset(size.width * 0.84, size.height * 0.16), 4.2);
-  }
-
-  void _drawSnowflake(Canvas canvas, Offset center, double radius, Paint paint) {
-    for (int arm = 0; arm < 3; arm++) {
-      final double angle = arm * math.pi / 3;
-      final Offset delta = Offset(
-        math.cos(angle) * radius,
-        math.sin(angle) * radius,
-      );
-      canvas.drawLine(center - delta, center + delta, paint);
-    }
-  }
-
-  void _drawBauble(Canvas canvas, Offset center, Color color) {
-    canvas.drawCircle(
-      center,
-      2.8,
-      Paint()..color = color.withValues(alpha: 0.48),
-    );
-    canvas.drawLine(
-      Offset(center.dx, center.dy - 4.2),
-      Offset(center.dx, center.dy - 2.5),
-      Paint()
-        ..color = gold.withValues(alpha: 0.58)
-        ..strokeWidth = 0.8,
-    );
-  }
-
-  void _drawStar(Canvas canvas, Offset center, double radius) {
-    final Path path = Path();
-    for (int point = 0; point < 10; point++) {
-      final double angle = -math.pi / 2 + point * math.pi / 5;
-      final double pointRadius = point.isEven ? radius : radius * 0.46;
-      final Offset position = center + Offset(
-        math.cos(angle) * pointRadius,
-        math.sin(angle) * pointRadius,
-      );
-      if (point == 0) {
-        path.moveTo(position.dx, position.dy);
-      } else {
-        path.lineTo(position.dx, position.dy);
-      }
-    }
-    path.close();
-    canvas.drawPath(path, Paint()..color = gold.withValues(alpha: 0.5));
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChristmasPainter old) =>
-      old.red != red || old.gold != gold;
-}
-
-/// نشان کوچک لوگو و نام برنامه.
 class BrandMark extends StatelessWidget {
   const BrandMark({
     super.key,
@@ -581,7 +249,8 @@ class BrandMark extends StatelessWidget {
         ),
         if (showTitle) ...<Widget>[
           const SizedBox(width: AppMetrics.space3),
-          Column(
+          Flexible(
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -599,8 +268,446 @@ class BrandMark extends StatelessWidget {
               ),
             ],
           ),
+          ),
         ],
       ],
     );
+  }
+}
+
+class OccasionEffectLayer extends StatefulWidget {
+  const OccasionEffectLayer({super.key, required this.occasion});
+
+  final Occasion occasion;
+
+  @override
+  State<OccasionEffectLayer> createState() => _OccasionEffectLayerState();
+}
+
+class _OccasionEffectLayerState extends State<OccasionEffectLayer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progress = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 60),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _progress.stop();
+    } else if (!_progress.isAnimating) {
+      _progress.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return const SizedBox.shrink();
+    }
+    final Occasion occasion = widget.occasion;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _OccasionEffectPainter(
+            progress: _progress,
+            effect: occasion.effect,
+            colors: _occasionColors(occasion.effect, dark),
+            seed: occasion.id.length * 97 + occasion.month * 31 + occasion.day,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+List<Color> _occasionColors(OccasionEffect effect, bool dark) {
+  switch (effect) {
+    case OccasionEffect.snow:
+      return dark
+          ? const <Color>[Colors.white]
+          : const <Color>[Color(0xFF5B7083)];
+    case OccasionEffect.rain:
+      return dark
+          ? const <Color>[Color(0xFFB3E5FC)]
+          : const <Color>[Color(0xFF1565C0)];
+    case OccasionEffect.sparks:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF7043)]
+          : const <Color>[Color(0xFFE65100), Color(0xFFC62828)];
+    case OccasionEffect.fish:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFB3E5FC)]
+          : const <Color>[Color(0xFFE65100), Color(0xFF1565C0)];
+    case OccasionEffect.petals:
+      return dark
+          ? const <Color>[Color(0xFFF8BBD0), Color(0xFFFFFFFF)]
+          : const <Color>[Color(0xFFD81B60), Color(0xFFF48FB1)];
+    case OccasionEffect.leaves:
+      return dark
+          ? const <Color>[Color(0xFFFFB74D), Color(0xFFFF8A65)]
+          : const <Color>[Color(0xFFBF360C), Color(0xFF8D6E63)];
+    case OccasionEffect.pomegranate:
+      return dark
+          ? const <Color>[Color(0xFFFF8A80), Color(0xFFEF5350)]
+          : const <Color>[Color(0xFFB71C1C), Color(0xFF880E4F)];
+    case OccasionEffect.trees:
+      return dark
+          ? const <Color>[Color(0xFFA5D6A7), Color(0xFF81C784)]
+          : const <Color>[Color(0xFF2E7D32), Color(0xFF558B2F)];
+    case OccasionEffect.crescent:
+      return dark
+          ? const <Color>[Color(0xFFFFE082), Color(0xFFFFD54F)]
+          : const <Color>[Color(0xFFB8860B), Color(0xFFD4A017)];
+  }
+}
+
+class _OccasionEffectPainter extends CustomPainter {
+  _OccasionEffectPainter({
+    required this.progress,
+    required this.effect,
+    required this.colors,
+    required this.seed,
+  }) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final OccasionEffect effect;
+  final List<Color> colors;
+  final int seed;
+
+  int get _count {
+    switch (effect) {
+      case OccasionEffect.pomegranate:
+        return 10;
+      case OccasionEffect.trees:
+      case OccasionEffect.crescent:
+        return 12;
+      default:
+        return 26;
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || colors.isEmpty) return;
+    final double t = progress.value;
+    final math.Random random = math.Random(seed);
+    final bool rising = effect == OccasionEffect.sparks;
+    final int count = _count;
+    for (int i = 0; i < count; i++) {
+      final double startX = random.nextDouble();
+      final double phase = random.nextDouble();
+      final int falls = 1 + random.nextInt(2);
+      final double scale = 4.5 + random.nextDouble() * 3.5;
+      final double opacity = 0.75 + random.nextDouble() * 0.25;
+      final double sway = (random.nextDouble() - 0.5) * 0.06;
+      final double spin = random.nextDouble() * math.pi * 2;
+      final double fall = (phase + falls * t) % 1.0;
+      final double travel = size.height + 40;
+      final double y = rising
+          ? size.height + 20 - fall * travel
+          : fall * travel - 20;
+      final double x = startX * size.width +
+          math.sin((phase + t) * 2 * math.pi) * size.width * sway;
+      final Color color = colors[i % colors.length].withValues(alpha: opacity);
+      final double angle = spin + (phase + t) * math.pi;
+      _paintSymbol(canvas, Offset(x, y), scale, color, angle);
+    }
+  }
+
+  void _paintSymbol(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    switch (effect) {
+      case OccasionEffect.snow:
+        _paintSnowflake(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.sparks:
+        _paintFlame(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.petals:
+        _paintBlossom(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.leaves:
+        _paintLeaf(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.trees:
+        _paintTree(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.crescent:
+        _paintCrescent(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.pomegranate:
+        _paintPomegranate(canvas, center, scale, color, angle);
+        break;
+      case OccasionEffect.rain:
+        _paintRaindrop(canvas, center, scale, color);
+        break;
+      case OccasionEffect.fish:
+        _paintGoldfish(canvas, center, scale, color, angle);
+        break;
+    }
+  }
+
+  void _paintGoldfish(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(math.sin(angle) * 0.35);
+    final double w = scale * 2.6;
+    final double h = scale * 1.5;
+    final Paint body = Paint()..color = color;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: w, height: h),
+      body,
+    );
+    final Path tail = Path()
+      ..moveTo(-w * 0.42, 0)
+      ..lineTo(-w * 0.85, -h * 0.72)
+      ..lineTo(-w * 0.85, h * 0.72)
+      ..close();
+    canvas.drawPath(tail, body);
+    canvas.drawCircle(
+      Offset(w * 0.22, -h * 0.12),
+      scale * 0.16,
+      Paint()..color = const Color(0xFF1B1B1B),
+    );
+    canvas.restore();
+  }
+
+  void _paintSnowflake(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.1;
+    final Paint pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    for (int k = 0; k < 6; k++) {
+      canvas.rotate(math.pi / 3);
+      canvas.drawLine(Offset.zero, Offset(0, -r), pen);
+      canvas.drawLine(Offset(0, -r * 0.55), Offset(-r * 0.3, -r * 0.8), pen);
+      canvas.drawLine(Offset(0, -r * 0.55), Offset(r * 0.3, -r * 0.8), pen);
+    }
+    canvas.restore();
+  }
+
+  void _paintFlame(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double h = scale * 2.2;
+    final double w = scale * 0.9;
+    final Path outer = Path()
+      ..moveTo(0, -h)
+      ..quadraticBezierTo(w * 1.2, -h * 0.2, w * 0.6, h * 0.5)
+      ..quadraticBezierTo(0, h * 0.9, -w * 0.6, h * 0.5)
+      ..quadraticBezierTo(-w * 1.2, -h * 0.2, 0, -h)
+      ..close();
+    final Path inner = Path()
+      ..moveTo(0, -h * 0.45)
+      ..quadraticBezierTo(w * 0.55, h * 0.05, w * 0.3, h * 0.5)
+      ..quadraticBezierTo(0, h * 0.7, -w * 0.3, h * 0.5)
+      ..quadraticBezierTo(-w * 0.55, h * 0.05, 0, -h * 0.45)
+      ..close();
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.25);
+    canvas.drawPath(outer, Paint()..color = color);
+    canvas.drawPath(inner, Paint()..color = const Color(0xFFFFF59D));
+    canvas.restore();
+  }
+
+  void _paintBlossom(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.1;
+    final Paint petal = Paint()..color = color;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    for (int k = 0; k < 5; k++) {
+      canvas.save();
+      canvas.rotate(k * 2 * math.pi / 5);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(0, -r * 0.5),
+          width: r * 0.8,
+          height: r,
+        ),
+        petal,
+      );
+      canvas.restore();
+    }
+    canvas.drawCircle(Offset.zero, r * 0.22, Paint()..color = const Color(0xFFFFF59D));
+    canvas.restore();
+  }
+
+  void _paintLeaf(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.2;
+    final Path leaf = Path()
+      ..moveTo(0, -r)
+      ..quadraticBezierTo(r * 0.75, -r * 0.2, 0, r)
+      ..quadraticBezierTo(-r * 0.75, -r * 0.2, 0, -r)
+      ..close();
+    final Paint vein = Paint()
+      ..color = const Color(0x80000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    canvas.drawPath(leaf, Paint()..color = color);
+    canvas.drawLine(Offset(0, -r * 0.9), Offset(0, r * 0.85), vein);
+    for (final double side in <double>[-1, 1]) {
+      canvas.drawLine(Offset(0, -r * 0.2), Offset(side * r * 0.45, -r * 0.55), vein);
+      canvas.drawLine(Offset(0, r * 0.25), Offset(side * r * 0.4, -r * 0.05), vein);
+    }
+    canvas.restore();
+  }
+
+  void _paintTree(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.2;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.15);
+    canvas.drawRect(
+      Rect.fromLTWH(-r * 0.12, r * 0.2, r * 0.24, r * 0.9),
+      Paint()..color = const Color(0xFF6D4C41),
+    );
+    final Paint crown = Paint()..color = color;
+    canvas.drawCircle(Offset(0, -r * 0.2), r * 0.62, crown);
+    canvas.drawCircle(Offset(-r * 0.36, r * 0.02), r * 0.42, crown);
+    canvas.drawCircle(Offset(r * 0.36, r * 0.02), r * 0.42, crown);
+    canvas.restore();
+  }
+
+  void _paintCrescent(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.3;
+    final Path full = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: r));
+    final Path cut = Path()
+      ..addOval(Rect.fromCircle(center: Offset(r * 0.5, -r * 0.2), radius: r * 0.85));
+    final Path moon = Path.combine(PathOperation.difference, full, cut);
+    final Path star = Path();
+    for (int k = 0; k < 10; k++) {
+      final double rad = k.isEven ? r * 0.38 : r * 0.16;
+      final double a = -math.pi / 2 + k * math.pi / 5;
+      final Offset p = Offset(
+        r * 1.15 + math.cos(a) * rad,
+        -r * 0.95 + math.sin(a) * rad,
+      );
+      if (k == 0) {
+        star.moveTo(p.dx, p.dy);
+      } else {
+        star.lineTo(p.dx, p.dy);
+      }
+    }
+    star.close();
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.12);
+    canvas.drawPath(moon, Paint()..color = color);
+    canvas.drawPath(star, Paint()..color = color);
+    canvas.restore();
+  }
+
+  void _paintPomegranate(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    Color color,
+    double angle,
+  ) {
+    final double r = scale * 1.25;
+    final Paint body = Paint()..color = color;
+    final Paint edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..color = const Color(0xFF4A0010).withValues(alpha: 0.85);
+    final Paint glint = Paint()..color = Colors.white.withValues(alpha: 0.6);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle * 0.2);
+    canvas.drawCircle(Offset.zero, r, body);
+    canvas.drawCircle(Offset.zero, r, edge);
+    canvas.drawCircle(Offset(-r * 0.35, -r * 0.35), r * 0.25, glint);
+    final Path crown = Path()
+      ..moveTo(-r * 0.45, -r * 0.8)
+      ..lineTo(-r * 0.2, -r * 1.35)
+      ..lineTo(0, -r * 0.95)
+      ..lineTo(r * 0.2, -r * 1.35)
+      ..lineTo(r * 0.45, -r * 0.8)
+      ..close();
+    canvas.drawPath(crown, body);
+    canvas.drawPath(crown, edge);
+    canvas.restore();
+  }
+
+  void _paintRaindrop(Canvas canvas, Offset center, double scale, Color color) {
+    final double length = 10 + scale * 0.8;
+    final Paint line = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(center, center + Offset(-length * 0.25, length), line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _OccasionEffectPainter oldDelegate) {
+    return oldDelegate.effect != effect ||
+        oldDelegate.colors != colors ||
+        oldDelegate.seed != seed;
   }
 }

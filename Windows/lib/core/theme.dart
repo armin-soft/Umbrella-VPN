@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// رنگ های برند، برداشته شده از آیکون برنامه: قرمز آتشین، زغالی و دود.
+class OccasionSkin {
+  const OccasionSkin({
+    required this.primary,
+    required this.secondary,
+    required this.accent,
+  });
+
+  final Color primary;
+  final Color secondary;
+  final Color accent;
+}
+
 class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
   const UmbrellaColors({
     required this.background,
@@ -169,21 +180,9 @@ extension UmbrellaThemeX on BuildContext {
       );
 }
 
-/// مقیاس یکدست اندازه های رابط کاربری.
-///
-/// پیش از این هر صفحه و هر ویجت عدد خودش را می نوشت: فاصله های ۱۰ و ۱۲ و ۱۴،
-/// گوشه های ۱۱ و ۱۴ و ۱۵، دکمه های ۴۸ و ۵۲ و ۵۴، کارت های ۲۰ و ۲۴ و ۲۸. در
-/// نتیجه منوها و بخش ها «یکسان» به نظر نمی رسیدند و هر بار که صفحه ای اضافه می
-/// شد یک عدد تازه می آمد. حالا همه اندازه ها از همین یک مقیاس می آیند؛ صفحه ها
-/// و ویجت ها فقط درجه مقیاس را انتخاب می کنند و عدد نمی نویسند.
-///
-/// مقیاس فاصله پایه ۴ پیکسل است (۴، ۸، ۱۲، ۱۶، ۲۰، ۲۴، ۲۸، ۳۲، ۴۰، ۴۸) و
-/// مقیاس گوشه هم ۶ تا ۳۰ پیکسل است. عددی که بین دو درجه است نباید نوشته شود؛
-/// به نزدیک ترین درجه گرد می شود.
 class AppMetrics {
   const AppMetrics._();
 
-  /// ── فاصله (پایه ۴ پیکسل) ──────────────────────────────────────────
   static const double space1 = 4;
   static const double space2 = 8;
   static const double space3 = 12;
@@ -195,13 +194,10 @@ class AppMetrics {
   static const double space9 = 40;
   static const double space10 = 48;
 
-  /// حاشیه داخلی صفحه (فاصله از لبه پنجره تا محتوا).
   static const EdgeInsets pagePadding = EdgeInsets.all(space6);
 
-  /// حاشیه داخلی کارت ها.
   static const EdgeInsets cardPadding = EdgeInsets.all(space5);
 
-  /// ── گردی گوشه ها ─────────────────────────────────────────────────
   static const double radiusXs = 6;
   static const double radiusSm = 8;
   static const double radiusMd = 12;
@@ -211,13 +207,8 @@ class AppMetrics {
   static const double radiusXxl = 24;
   static const double radiusHuge = 30;
 
-  /// گوشه ی کپسول (قرص) برای چیپ و نشان های کوچک.
   static const double radiusPill = 999;
 
-  /// ── اندازه متن ────────────────────────────────────────────────────
-  ///
-  /// متن های اصلی از `textTheme` می آیند؛ این مقادیر برای متن های کوچکِ
-  /// اندازه اشتباه (نشان، عدد شمارنده، برچسب ریز) هستند.
   static const double fontMicro = 10;
   static const double fontCaption = 11;
   static const double fontSmall = 12;
@@ -227,83 +218,59 @@ class AppMetrics {
   static const double fontDisplay = 28;
   static const double fontHero = 40;
 
-  /// ── اندازه آیکون ──────────────────────────────────────────────────
   static const double iconXs = 14;
   static const double iconSm = 16;
   static const double iconMd = 20;
   static const double iconLg = 24;
   static const double iconXl = 32;
 
-  /// اندازه جعبه مربعی دور آیکون (`IconSquare`).
   static const double iconBoxSm = 32;
   static const double iconBoxMd = 36;
   static const double iconBoxLg = 40;
   static const double iconBoxXl = 48;
   static const double iconBoxHero = 56;
 
-  /// ── قد کنترل ها ───────────────────────────────────────────────────
-  ///
-  /// دکمه اصلی ۵۲، دکمه کوچک ۴۴ و دکمه ی بزرگ (دکمه اتصال) ۵۶ پیکسل است —
-  /// روی ویندوز کمی بلندتر از حداقل لمسی ۴۴ پیکسل تا با تورفتگی ۲۰ پیکسل در
-  /// کارت ها جاری باشد.
   static const double controlHeight = 52;
   static const double controlHeightSmall = 44;
   static const double controlHeightLarge = 56;
 
-  /// دکمه آیکونی مربعی (نسخه ۴۰ در ۴۰ پیکسل).
   static const double iconButton = 40;
 
-  /// بیشینه پهنای دکمه ها تا در پنجره پهن بی اندازه کشیده نشوند.
   static const double buttonMaxWidth = 240;
   static const double controlMaxWidth = 420;
 
-  /// خانه منو در نوار کناری.
   static const double navItemHeight = 44;
 
-  /// ── نوار بالای پنجره ──────────────────────────────────────────────
   static const double titleBarHeight = 54;
   static const double windowButtonWidth = 48;
 
-  /// ── نوار کناری ───────────────────────────────────────────────────
-  ///
-  /// عرض نوار از عرض منطقی پنجره تعیین می شود؛ روی لپ تاپ کوچک
-  /// و DPI بالا حالت فشرده فضای بیشتری برای محتوای صفحه باقی می گذارد.
   static const double navWidthCompact = 72;
   static const double navWidthMedium = 188;
   static const double navWidthWide = 236;
 
-  /// مرزهای نوار کناری، بر حسب **عرض پنجره**.
   static const double breakpointNav = 1200;
   static const double breakpointNavWide = 1440;
 
-  /// ── مرزهای ریسپانسیو (عرض محتوا) ──────────────────────────────────
   static const double breakpointCompact = 560;
   static const double breakpointGrid = 720;
   static const double breakpointColumns = 820;
 
-  /// حداکثر پهنای محتوا تا در پنجره های بسیار پهن خط متن بی اندازه بلند
-  /// نشود و چیدمان منو ها در وسط بماند.
   static const double maxContentWidth = 1180;
 
-  /// حداکثر پهنای گفت و گو ها.
   static const double dialogMaxWidth = 560;
   static const double dialogMaxHeight = 620;
   static const double qrDialogWidth = 372;
   static const double qrCodeSize = 200;
 
-  /// ابعاد گفت و گوی عضویت در کانال تلگرام.
   static const double telegramDialogWidth = 360;
   static const double telegramHeaderHeight = 188;
   static const double telegramAvatarSize = 84;
 
-  /// کمینه پهنای نشان عددی (شمارنده اعلان ها).
   static const double badgeMinWidth = 14;
 
-  /// اندازه لوگوی برنامه در صفحه های معرفی، ورود و درباره.
   static const double logoMd = 64;
   static const double logoLg = 80;
 
-  /// اندازه پرچم کشورها.
   static const double flagWidth = 32;
   static const double flagWidthSmall = 28;
 }
@@ -357,9 +324,47 @@ class AppTheme {
     ),
   );
 
-  static ThemeData dark() => _darkCache;
+  static ThemeData dark({OccasionSkin? skin}) =>
+      skin == null ? _darkCache : _skinned(skin, Brightness.dark);
 
-  static ThemeData light() => _lightCache;
+  static ThemeData light({OccasionSkin? skin}) =>
+      skin == null ? _lightCache : _skinned(skin, Brightness.light);
+
+  static ThemeData _skinned(OccasionSkin skin, Brightness brightness) {
+    final bool dark = brightness == Brightness.dark;
+    final UmbrellaColors base = dark ? UmbrellaColors.dark : UmbrellaColors.light;
+    final Color primary = dark
+        ? Color.lerp(skin.primary, Colors.white, 0.18)!
+        : skin.primary;
+    final Color secondary = dark
+        ? Color.lerp(skin.secondary, Colors.white, 0.12)!
+        : skin.secondary;
+    final Color accent = dark
+        ? Color.lerp(skin.accent, Colors.white, 0.08)!
+        : skin.accent;
+    final Color soft = dark
+        ? Color.lerp(base.background, primary, 0.22)!
+        : Color.lerp(Colors.white, primary, 0.1)!;
+    final Color deep = Color.lerp(primary, Colors.black, dark ? 0.35 : 0.25)!;
+    final UmbrellaColors palette = base.copyWith(
+      primary: primary,
+      primarySoft: soft,
+      primaryDeep: deep,
+    );
+    final ColorScheme scheme =
+        (dark ? _darkCache : _lightCache).colorScheme.copyWith(
+      primary: primary,
+      onPrimary: _onSkinColor(primary),
+      secondary: secondary,
+      onSecondary: _onSkinColor(secondary),
+      tertiary: accent,
+      onTertiary: _onSkinColor(accent),
+    );
+    return _base(palette: palette, brightness: brightness, scheme: scheme);
+  }
+
+  static Color _onSkinColor(Color color) =>
+      color.computeLuminance() > 0.4 ? const Color(0xFF10131C) : Colors.white;
 
   static ThemeData _base({
     required UmbrellaColors palette,
@@ -388,9 +393,6 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: fontFamily,
-      // فونت وزیرمتن نمادهای یونیکد (مثل نشانگرها و علامت های ریاضی) را
-      // ندارد؛ بدون فونت جانشین، ویندوز آن ها را مربع یا خط تیره نشان می
-      // داد. Segoe UI Symbol همیشه روی ویندوز هست.
       fontFamilyFallback: const <String>[
         'Segoe UI',
         'Segoe UI Symbol',
@@ -727,29 +729,43 @@ class AppTheme {
   }
 }
 
-/// تصاویر وضعیت اتصال، همان لوگوهای پوشه Image.
 class BrandAssets {
   const BrandAssets._();
 
   static const String logo = 'assets/images/logo.png';
   static const String iconRound = 'assets/icons/icon_round.png';
 
-  static const String connected = 'assets/images/Connected.png';
-  static const String connecting = 'assets/images/Connecting.png';
-  static const String disconnected = 'assets/images/Disconnected.png';
-  static const String failed = 'assets/images/Failed.png';
-  static const String paused = 'assets/images/Paused.png';
-  static const String reconnecting = 'assets/images/Reconnecting.png';
-  static const String switching = 'assets/images/Switching-Server.png';
-  static const String killSwitch = 'assets/images/Kill-Switch.png';
-  static const String maxProtection = 'assets/images/Max-Protection.png';
-  static const String noInternet = 'assets/images/No-Internet.png';
-  static const String turbo = 'assets/images/Turbo-Speed.png';
-  static const String weakSignal = 'assets/images/Weak-Signal.png';
+  static const String connected = 'assets/images/Connected.gif';
+  static const String connecting = 'assets/images/Connecting.gif';
+  static const String disconnected = 'assets/images/Disconnected.gif';
+  static const String failed = 'assets/images/Failed.gif';
+  static const String paused = 'assets/images/Paused.gif';
+  static const String reconnecting = 'assets/images/Reconnecting.gif';
+  static const String switching = 'assets/images/Switching-Server.gif';
+  static const String killSwitch = 'assets/images/Kill-Switch.gif';
+  static const String noInternet = 'assets/images/No-Internet.gif';
+  static const String turbo = 'assets/images/Turbo-Speed.gif';
+  static const String weakSignal = 'assets/images/Weak-Signal.gif';
   static const String securityShield = 'assets/images/Security-Shield.png';
   static const String securityAlert = 'assets/images/Security-Alert.png';
 
-  static const List<String> all = <String>[
+  static const Set<String> occasionGifIds = <String>{
+    'yalda',
+    'christmas',
+    'chaharshanbe_suri',
+    'nowruz',
+    'sizdah_bedar',
+    'mehregan',
+    'ramadan',
+  };
+
+  static String forOccasion(String base, String? occasionId) {
+    if (occasionId == null || !occasionGifIds.contains(occasionId)) return base;
+    final String stem = base.substring(base.lastIndexOf('/') + 1, base.lastIndexOf('.'));
+    return 'assets/images/$stem-$occasionId.gif';
+  }
+
+  static const List<String> connectionStates = <String>[
     connected,
     connecting,
     disconnected,
@@ -758,10 +774,13 @@ class BrandAssets {
     reconnecting,
     switching,
     killSwitch,
-    maxProtection,
     noInternet,
     turbo,
     weakSignal,
+  ];
+
+  static const List<String> all = <String>[
+    ...connectionStates,
     securityShield,
     securityAlert,
   ];

@@ -4,9 +4,7 @@ require_once __DIR__ . '/../Storage/Repository.php';
 require_once __DIR__ . '/../Telegram/Telegram.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
-/** System events only. Manual messaging keeps its explicitly chosen transports. */
 final class SystemNotifications {
-/** Telegram IDs that currently own the administrator account. */
 private static function administratorIds(): array {
 $Ids = [];
 $Env_Admin = 0;
@@ -31,8 +29,6 @@ $User = Repository::getUser($UserId);
 $Uuid = trim((string)($User['Client_ID'] ?? ''));
 if ($Uuid === '_') $Uuid = '';
 $Rows = $Db->fetchAll('SELECT `Device_ID` FROM `App_Devices` WHERE `Is_Trusted` = 1 AND (`Telegram_ID` = ? OR ((`Telegram_ID` IS NULL OR `Telegram_ID` = 0) AND `User_UUID` = ? AND ? != \'\'))', [$UserId, $Uuid, $Uuid]);
-// Store full, un-shortened text so Telegram Bot views (including AppLink::notifications)
-// always show the complete message; summarization runs exclusively in formatForWindowsApp().
 $Body = html_entity_decode(strip_tags(TelegramClient::md($Body)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 $RawTitle = mb_substr(self::stripEmojis(trim(strip_tags($Title))), 0, 190);
 if (method_exists('Helper', 'stripZwnj')) $RawTitle = Helper::stripZwnj($RawTitle);
@@ -40,6 +36,9 @@ if (method_exists('Helper', 'digitsToPersian')) $RawTitle = Helper::digitsToPers
 $Title = $RawTitle;
 if (method_exists('Helper', 'stripZwnj')) $Body = Helper::stripZwnj($Body);
 if (method_exists('Helper', 'digitsToPersian')) $Body = Helper::digitsToPersian($Body);
+if ($Level === 'info' && $Title === 'اعلان سیستمی آمبرلا') {
+$Level = self::inferLevel($Body);
+}
 $Body = mb_substr(self::stripEmojis($Body), 0, 12000);
 if (trim($Body) === '') return 0;
 if ($Event === '') {
@@ -74,12 +73,6 @@ self::queue((int)$Rows[0]['Telegram_ID'], 'اعلان سیستمی آمبرلا'
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][System-App-Notice] recipient lookup failed: ' . $Error->getMessage()); }
 }
 
-/**
- * Formats a stored full notification exclusively for the Windows client API
- * (`/app/notifications`), keeping Telegram Bot messages and DB rows un-summarized.
- *
- * @return array{title: string, body: string, level: string}
- */
 public static function formatForWindowsApp(string $Title, string $Body, string $Level = 'info', int $Max = 160): array {
 $RawBodyForLevel = trim($Body);
 $CleanTitle = self::stripEmojis(preg_replace('/\s+/u', ' ', str_replace("\u{200C}", ' ', trim($Title))) ?? trim($Title));
@@ -97,6 +90,7 @@ if (str_contains($CleanTitle, 'گزارش شبانه') || str_contains($Normaliz
 return [
 'title' => 'گزارش شبانه',
 'body' => self::compactNightlyReport($NormalizedBody, $Max),
+'full_body' => $NormalizedBody,
 'level' => $FinalLevel,
 ];
 }
@@ -110,6 +104,12 @@ $FinalLevel = self::inferLevel($RawBodyForLevel);
 $CleanTitle = 'تمدید اشتراک';
 } elseif ($CleanTitle === 'انقضای اشتراک') {
 $CleanTitle = 'پایان اشتراک';
+} elseif (str_contains($CleanTitle, 'اتمام حجم')) {
+$CleanTitle = 'اتمام حجم اشتراک';
+$FinalLevel = 'warning';
+} elseif (str_contains($CleanTitle, 'نزدیک به پایان')) {
+$CleanTitle = 'هشدار پایان اشتراک';
+$FinalLevel = 'warning';
 } elseif ($CleanTitle === 'فعالسازی پس از عضویت کانال') {
 $CleanTitle = 'اشتراک فعال شد';
 } elseif ($CleanTitle === 'قطع به دلیل عضویت کانال') {
@@ -125,11 +125,11 @@ $CleanTitle = rtrim(mb_substr($CleanTitle, 0, 59)) . '…';
 return [
 'title' => $CleanTitle,
 'body' => self::compact($NormalizedBody, $Max),
+'full_body' => $NormalizedBody,
 'level' => $FinalLevel,
 ];
 }
 
-/** Extracts a crisp single-line summary from a full Telegram nightly usage report. */
 public static function compactNightlyReport(string $Normalized, int $Max = 160): string {
 $Total = self::extractField($Normalized, '/سهمیه\s*کل:\s*([^\n]+)/u');
 $Used = self::extractField($Normalized, '/(?:مصرف\s*شده|مصرف\s*کل(?:\s*تا\s*امشب)?):\s*([^\n]+)/u');
@@ -162,7 +162,6 @@ return mb_strlen($Summary) > $Max ? rtrim(mb_substr($Summary, 0, $Max - 1)) . '�
 return self::compact($Normalized, $Max);
 }
 
-/** Condenses multi-line notifications into crisp, informative Windows app alerts. */
 public static function compact(string $Text, int $Max = 160): string {
 $Raw = str_replace(["\u{200C}", "\r\n", "\r", '*', '`'], [' ', "\n", "\n", '', ''], trim($Text));
 if ($Raw === '') return '';
@@ -193,7 +192,6 @@ $Joined = rtrim(mb_substr($Joined, 0, $Max - 1)) . '…';
 return $Joined;
 }
 
-/** حذف کامل اموجی ها و نمادهای تزئینی برای اعلان های برنامه (بدون اختلال در حروف فارسی و اعداد). */
 public static function stripEmojis(string $Text): string {
 $Cleaned = preg_replace(
 '/[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE00}-\x{FE0F}\x{1F1E6}-\x{1F1FF}]/u',
@@ -215,6 +213,7 @@ private static function inferTitle(string $Plain): string {
 if (str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'تمدید شد')) return 'اشتراک تمدید شد';
 if (str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'فعال شد')) return 'اشتراک فعال شد';
 if (str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'تمدید نشد')) return 'خطا در فعال سازی';
+if (str_contains($Plain, 'حجم اشتراک') && (str_contains($Plain, 'پایان رسید') || str_contains($Plain, 'اتمام'))) return 'اتمام حجم اشتراک';
 if (str_contains($Plain, 'کیف پول') && str_contains($Plain, 'شارژ')) return 'شارژ کیف پول';
 if (str_contains($Plain, 'کیف پول') && str_contains($Plain, 'کسر')) return 'برداشت از کیف پول';
 if (str_contains($Plain, 'تیکت') || str_contains($Plain, 'پشتیبانی')) return 'پشتیبانی';
@@ -223,7 +222,7 @@ return 'اعلان سیستم';
 }
 
 private static function inferLevel(string $Plain): string {
-if (str_contains($Plain, '❌') || str_contains($Plain, '⚠️') || str_contains($Plain, '⛔') || str_contains($Plain, 'فعال نشد')) return 'warning';
+if (str_contains($Plain, '❌') || str_contains($Plain, '⚠️') || str_contains($Plain, '⛔') || str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'به پایان رسید') || str_contains($Plain, 'به اتمام رسید')) return 'warning';
 if (str_contains($Plain, '✅') || str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'شارژ شد')) return 'success';
 return 'info';
 }

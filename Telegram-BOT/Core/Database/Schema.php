@@ -7,7 +7,12 @@ require_once __DIR__ . '/Schema-App.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
 final class Schema {
+private static bool $Ensured = false;
+
 public static function ensureInstalled(): void {
+if (self::$Ensured) return;
+self::$Ensured = true;
+
 try {
 $Database = Database::getInstance();
 $Count = (int)$Database->scalar(
@@ -65,6 +70,7 @@ $Migrations = [
 ['table' => 'User_Sessions', 'column' => 'Pending_Custom_Plan', 'definition' => 'TEXT NULL'],
 ['table' => 'User_Sessions', 'column' => 'Pending_Topup', 'definition' => 'DECIMAL(18,0) NULL'],
 ['table' => 'User_Sessions', 'column' => 'Broadcast_Mode', 'definition' => 'VARCHAR(20) NULL'],
+['table' => 'User_Sessions', 'column' => 'Idle_Notify_Mode', 'definition' => 'VARCHAR(20) NULL'],
 ['table' => 'User_Sessions', 'column' => 'Idle_Notify_Users', 'definition' => 'TEXT NULL'],
 ['table' => 'User_Sessions', 'column' => 'Temp_Ticket_ID', 'definition' => 'BIGINT NULL'],
 ['table' => 'User_Sessions', 'column' => 'Ticket_Subject', 'definition' => 'VARCHAR(255) NULL'],
@@ -87,8 +93,6 @@ $Migrations = [
 ['table' => 'Subscription_Logs', 'column' => 'Actor_ID', 'definition' => 'BIGINT NULL'],
 ];
 
-// همه ستون ها با یک پرس وجو خوانده می شوند تا هر آپدیت تلگرام چند ده
-// پرس وجوی اضافه به information_schema نزند.
 $Existing = [];
 
 try {
@@ -121,8 +125,6 @@ error_log("[Umbrella-Bot][Schema-Migration] Failed to add column {$Table}.{$Colu
 }
 }
 
-self::upgradeSmsTemplates();
-// The desktop app's tables: additive only, so an existing install is safe.
 AppSchema::ensureInstalled();
 self::migrateTicketCategoryEnum();
 self::migrateSessionTicketColumns();
@@ -247,39 +249,6 @@ return null;
 }
 }
 
-private static function upgradeSmsTemplates(): void {
-$Database = Database::getInstance();
-$Templates = [
-'activate' => "{full_name} گرامی اشتراک {plan} شما با موفقیت فعال گردید.\n⏳مدت اعتبار: {remaining}\n\nسرور آمبرلا",
-'renew' => "{full_name} گرامی اشتراک {plan} شما با موفقیت تمدید گردید.\n⏳مدت اعتبار: {remaining}\n\nسرور آمبرلا",
-'client_activate' => "{full_name} گرامی کلاینت شما در سرور فعال گردید.\n\nسرور آمبرلا",
-'client_deactivate' => "{full_name} گرامی کلاینت شما در سرور غیرفعال گردید.\nعلت: {reason}\n\nسرور آمبرلا",
-'channel_leave_warning' => "{full_name} گرامی، شما از کانال اطلاع رسانی خارج شده اید.\n⏳مهلت باقیمانده: {remaining}\nدر غیر این صورت کلاینت شما قطع می گردد.\nلطفا از طریق ربات عضو کانال اطلاع رسانی شوید.\n\nسرور آمبرلا",
-'channel_disabled' => "{full_name} گرامی، مهلت عضویت شما در کانال به اتمام رسید.\nکلاینت شما به دلیل عدم عضویت قطع گردید.\nبرای اتصال مجدد از طریق ربات عضو کانال اطلاع رسانی شوید.\n\nسرور آمبرلا",
-'expire_warn_3' => "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا",
-'expire_warn_2' => "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا",
-'expire_warn_1' => "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا",
-'expire_today' => "{full_name} گرامی اشتراک {plan} شما امروز ({remaining} دیگر) به اتمام می رسد.\n\nسرور آمبرلا",
-'expired' => "{full_name} گرامی اشتراک {plan} شما به اتمام رسید.\nاتصال شما از سرور قطع گردید.\n\nسرور آمبرلا",
-'topup_success' => "{full_name} گرامی کیف پول شما به مبلغ {amount} تومان شارژ شد.\nموجودی فعلی: {balance} تومان\n\nسرور آمبرلا",
-'idle_notify' => "{full_name} گرامی از آخرین اتصال شما به سرور بیش از {days} روز گذشته است.\nاشتراک شما همچنان فعال است.\n\nسرور آمبرلا",
-'nowruz' => "{full_name} گرامی سال نو را به شما تبریک می گوییم.\n\nسرور آمبرلا",
-];
-
-try {
-foreach ($Templates as $Code => $Template) {
-$Stored = $Database->scalar('SELECT `Template` FROM `SMS_Templates` WHERE `Code` = ? LIMIT 1', [$Code]);
-
-if (!is_string($Stored) || $Stored === '' || $Stored === $Template) continue;
-$Database->execute('UPDATE `SMS_Templates` SET `Template` = ? WHERE `Code` = ?', [$Template, $Code]);
-}
-}
-
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Schema-Migration] SMS template upgrade failed: ' . $Error->getMessage());
-}
-}
-
 private static function ensureTables(): void {
 $Database = Database::getInstance();
 $Tables = [
@@ -327,35 +296,6 @@ KEY `IDX_Tickets_Priority` (`Priority`)
 `Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 PRIMARY KEY (`ID`),
 KEY `IDX_Ticket_Messages_Ticket_ID` (`Ticket_ID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Ratings' => "CREATE TABLE IF NOT EXISTS `Ratings` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`User_ID` BIGINT NOT NULL,
-`Subscription_Log_ID` BIGINT UNSIGNED NULL,
-`Stars` TINYINT UNSIGNED NOT NULL,
-`Comment` TEXT NULL,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-KEY `IDX_Ratings_User_ID` (`User_ID`),
-KEY `IDX_Ratings_Stars` (`Stars`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Payment_Queue' => "CREATE TABLE IF NOT EXISTS `Payment_Queue` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`User_ID` BIGINT NOT NULL,
-`Authority` VARCHAR(100) NOT NULL,
-`Amount` DECIMAL(18,0) NOT NULL,
-`Type` VARCHAR(30) NOT NULL,
-`Status` ENUM('pending','verified','failed','expired') NOT NULL DEFAULT 'pending',
-`Attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
-`Last_Attempt_At` TIMESTAMP NULL,
-`Verified_At` TIMESTAMP NULL,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-UNIQUE KEY `UQ_Payment_Queue_Authority` (`Authority`),
-KEY `IDX_Payment_Queue_Status` (`Status`),
-KEY `IDX_Payment_Queue_Created_At` (`Created_At`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
 'SMS_Templates' => "CREATE TABLE IF NOT EXISTS `SMS_Templates` (
@@ -436,6 +376,7 @@ $Defaults = [
 ['expire_warn_1', 'هشدار ۱ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
 ['expire_today', 'هشدار روز انقضا', "{full_name} گرامی اشتراک {plan} شما امروز ({remaining} دیگر) به اتمام می رسد.\n\nسرور آمبرلا"],
 ['expired', 'انقضای اشتراک', "{full_name} گرامی اشتراک {plan} شما به اتمام رسید.\nاتصال شما از سرور قطع گردید.\n\nسرور آمبرلا"],
+['exhausted', 'اتمام حجم اشتراک', "{full_name} گرامی حجم اشتراک {plan} ({limit}) شما به پایان رسید. برای ادامه، اشتراک خود را تمدید کنید.\n\nسرور آمبرلا"],
 ['topup_success', 'شارژ کیف پول', "{full_name} گرامی کیف پول شما به مبلغ {amount} تومان شارژ شد.\nموجودی فعلی: {balance} تومان\n\nسرور آمبرلا"],
 ['idle_notify', 'عدم استفاده از سرور', "{full_name} گرامی از آخرین اتصال شما به سرور بیش از {days} روز گذشته است.\nاشتراک شما همچنان فعال است.\n\nسرور آمبرلا"],
 ['nowruz', 'تبریک نوروز', "{full_name} گرامی سال نو را به شما تبریک می گوییم.\n\nسرور آمبرلا"],
@@ -491,10 +432,6 @@ return '🔴خاموش';
 return '🟢روشن';
 }
 
-/**
- * تعمیر یک باره کدگذاری utf8mb4 و پاکسازی تمام رشته های به هم ریخته قدیمی
- * (از جمله مقدار پیش فرض ستون SMS_Logs.Status و کلید Robot_Status در Settings).
- */
 private static function migrateUtf8AndMojibake(): void {
 if ((string)self::safeSetting('Utf8_Mojibake_Migration_v1') === '1') return;
 

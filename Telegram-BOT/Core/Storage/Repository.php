@@ -24,7 +24,7 @@ private const USER_COLUMNS = [
 'Last_Login_At', 'Auto_Renew_Plan', 'Username',
 ];
 
-private const SESSION_COLUMNS = ['Flow', 'Temp_UID', 'Temp_Ticket_ID', 'Ticket_Subject', 'Ticket_Description', 'Ticket_Media_JSON', 'Ticket_Category', 'Ticket_Priority', 'Custom_Days', 'Custom_GB', 'Template_Code', 'Pending_Plan', 'Pending_Payment', 'Pending_Custom_Plan', 'Pending_Topup', 'Broadcast_Mode', 'Idle_Notify_Users', 'Is_In_Support'];
+private const SESSION_COLUMNS = ['Flow', 'Temp_UID', 'Temp_Ticket_ID', 'Ticket_Subject', 'Ticket_Description', 'Ticket_Media_JSON', 'Ticket_Category', 'Ticket_Priority', 'Custom_Days', 'Custom_GB', 'Template_Code', 'Pending_Plan', 'Pending_Payment', 'Pending_Custom_Plan', 'Pending_Topup', 'Broadcast_Mode', 'Idle_Notify_Mode', 'Idle_Notify_Users', 'Is_In_Support'];
 public const CLIENT_CONDITION = "`Client_ID` IS NOT NULL AND `Client_ID` != '' AND `Client_ID` != '_'";
 
 public static function createUserIfMissing(int $User_Id): void {
@@ -52,18 +52,13 @@ $Candidates = self::phoneVariants($Phone);
 if ($Candidates === []) return [];
 $Placeholders = implode(',', array_fill(0, count($Candidates), '?'));
 $Row = Database::getInstance()->fetch(
-'SELECT `Telegram_ID`, `Full_Name`, `Phone` FROM `Users` WHERE `Phone` IN (' . $Placeholders . ') AND `Telegram_ID` <> ? LIMIT 1',
+'SELECT `Telegram_ID`, `Full_Name`, `Phone`, `Is_Blocked`, `Client_ID` FROM `Users` WHERE `Phone` IN (' . $Placeholders . ') AND `Telegram_ID` <> ? LIMIT 1',
 [...$Candidates, $Exclude_User_ID]
 );
 
 return $Row === null ? [] : $Row;
 }
 
-/**
- * The stored form of a number is not guaranteed — rows may hold the national
- * (`09…`), international (`+98…`/`0098…`) or bare form, with any separators —
- * so every common spelling is matched in one query.
- */
 private static function phoneVariants(string $Phone): array {
 $Local = \Helper::normalizePhone($Phone);
 
@@ -249,7 +244,7 @@ array_combine(['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'], ['0'
 }
 
 private static function localPhoneDigits(string $Text): string {
-$Digits = (string)preg_replace('/[^0-9]/', '', $Text);
+$Digits = (string)preg_replace('/[^0-9]/', '', self::latinDigits($Text));
 
 if ($Digits === '') {
 return '';
@@ -269,7 +264,6 @@ $Digits = '0' . $Digits;
 
 return (bool)preg_match('/^09\d{9}$/', $Digits) ? $Digits : '';
 }
-
 
 public static function updateUser(int $User_ID, array $Fields): void {
 $Set = [];
@@ -296,10 +290,32 @@ $Params
 );
 }
 
-/**
- * Writes a datetime column with the database clock (NOW()) instead of PHP's,
- * so every timestamp in the table shares one clock and day buckets stay exact.
- */
+public static function clearUsersByClientId(string $Client_ID, array $Fields): void {
+$Client_ID = trim($Client_ID);
+if ($Client_ID === '' || $Client_ID === '_') {
+return;
+}
+
+$Set = [];
+$Params = [];
+foreach ($Fields as $Column => $Value) {
+if (!in_array($Column, self::USER_COLUMNS, true)) {
+continue;
+}
+$Set[] = "`$Column` = ?";
+$Params[] = $Value;
+}
+if ($Set === []) {
+return;
+}
+
+$Params[] = $Client_ID;
+Database::getInstance()->execute(
+'UPDATE `Users` SET ' . implode(', ', $Set) . ' WHERE TRIM(`Client_ID`) = ?',
+$Params
+);
+}
+
 public static function touchUserTime(int $User_ID, string $Column): void {
 if (!in_array($Column, ['Registered_At', 'Profile_Updated_At'], true)) return;
 Database::getInstance()->execute('UPDATE `Users` SET `' . $Column . '` = NOW() WHERE `Telegram_ID` = ?', [$User_ID]);
@@ -330,7 +346,7 @@ $Offset = max(0, (int)$Offset);
 
 try {
 $Rows = Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `Full_Name`, `First_Name`, `Phone`, `Blocked_At` FROM `Users`
+'SELECT `Telegram_ID`, `Full_Name`, `First_Name`, `Username`, `Phone`, `Blocked_At` FROM `Users`
 WHERE `Is_Blocked` = 1 ORDER BY `Telegram_ID` ASC
 LIMIT ' . $Limit . ' OFFSET ' . $Offset
 );
@@ -397,7 +413,6 @@ $Params
 );
 }
 
-
 public static function getBalance(int $User_ID): float {
 return (float)(Database::getInstance()->scalar(
 'SELECT `Balance` FROM `Users` WHERE `Telegram_ID` = ? LIMIT 1',
@@ -406,6 +421,7 @@ return (float)(Database::getInstance()->scalar(
 }
 
 public static function addMoney(int $User_ID, float $Amount, string $Description = 'شارژ اعتبار توسط مدیریت', string $Source = 'admin'): void {
+if ($User_ID <= 0 || !is_finite($Amount) || $Amount <= 0) return;
 $Before = self::getBalance($User_ID);
 Database::getInstance()->execute(
 'UPDATE `Users` SET `Balance` = `Balance` + ? WHERE `Telegram_ID` = ?',
@@ -434,6 +450,7 @@ self::addTransaction($User_ID, 'payment_success', (string)$Amount, (string)$Bala
 }
 
 public static function removeMoney(int $User_ID, float $Amount, string $Description = 'کسر اعتبار توسط مدیریت', string $Source = 'admin'): bool {
+if ($User_ID <= 0 || !is_finite($Amount) || $Amount <= 0) return false;
 $Before = self::getBalance($User_ID);
 $Affected = Database::getInstance()->execute(
 'UPDATE `Users` SET `Balance` = `Balance` - ?
@@ -460,7 +477,6 @@ return (int)(Database::getInstance()->scalar(
 public static function allUserIds(): array {
 return array_column(Database::getInstance()->fetchAll('SELECT `Telegram_ID` FROM `Users`'), 'Telegram_ID');
 }
-
 
 public static function totalUsers(): int {
 return (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users`');
@@ -507,21 +523,16 @@ ON DUPLICATE KEY UPDATE `Value` = VALUES(`Value`)',
 
 private static function isOpaqueSettingKey(string $Key): bool {
 return $Key === 'App_Gateway_Secret'
+|| $Key === 'App_Promo_List'
 || str_ends_with($Key, '_Secret')
 || str_ends_with($Key, '_Token')
 || str_starts_with($Key, 'DailyNotice_');
 }
 
-
 public static function tehranToday(): string {
 return (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
 }
 
-/**
- * قفل اتمی حداکثر یک بار در روز (بر اساس تاریخ تهران) برای هر اعلان خودکار.
- * با INSERT IGNORE روی کلید اصلی Settings ثبت می شود تا حتی در اجرای هم زمان
- * چند وبهوک یا خطای تایم اوت شبکه، هیچ اعلان خودکاری در یک روز تکرار نشود.
- */
 public static function claimDailyNotice(string $Category, int|string $Target, ?string $Day = null): bool {
 $Category = trim($Category);
 $Target_Key = trim((string)$Target);
@@ -534,6 +545,10 @@ $Day_Key = ($Day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($Day)) ===
 ? trim($Day)
 : self::tehranToday();
 $Key = 'DailyNotice_' . $Day_Key . '_' . hash('sha256', $Category . ':' . $Target_Key);
+
+if ((string)self::getSetting($Key, '') !== '') {
+return false;
+}
 
 try {
 return Database::getInstance()->execute(
@@ -548,9 +563,6 @@ return false;
 }
 }
 
-/**
- * قفل اتمی یک بار برای هر رویداد یکتا (مانند هشدار یک مرز انقضای مشخص).
- */
 public static function claimOnceNotice(string $Key, string $Value = '1'): bool {
 $Key = trim($Key);
 
@@ -619,8 +631,6 @@ VALUES (?, ?, ?, ?, NOW())',
 );
 }
 
-
-
 public static function operatorDistribution(): array {
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Phone`, COUNT(*) AS `Count` FROM `Users` WHERE `Phone` IS NOT NULL AND `Phone` != '' GROUP BY `Phone`"
@@ -635,9 +645,6 @@ $Result[$Operator] = ($Result[$Operator] ?? 0) + (int)$Row['Count'];
 
 return $Result;
 }
-
-
-
 
 public static function subscriptionDistribution(): array {
 $Rows = Database::getInstance()->fetchAll(
@@ -691,8 +698,6 @@ return [
 ];
 }
 
-
-
 public static function addTransaction(int $User_ID, string $Type, string $Amount, string $Balance_Before, string $Balance_After, ?string $Description = null, string $Source = 'admin'): void {
 Database::getInstance()->execute(
 'INSERT INTO `Transactions` (`User_ID`, `Type`, `Amount`, `Balance_Before`, `Balance_After`, `Description`, `Source`) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -701,7 +706,8 @@ Database::getInstance()->execute(
 }
 
 public static function getTransactions(int $User_ID, int $Page = 1, int $Limit = 5): array {
-$Offset = ($Page - 1) * $Limit;
+$Limit = max(1, min(100, $Limit));
+$Offset = max(0, $Page - 1) * $Limit;
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Type`, `Amount`, `Balance_Before`, `Balance_After`, `Description`, `Source`, `Created_At`
 FROM `Transactions`
@@ -736,7 +742,8 @@ Database::getInstance()->execute(
 }
 
 public static function getSubscriptionLogs(int $User_ID, int $Page = 1, int $Limit = 5): array {
-$Offset = ($Page - 1) * $Limit;
+$Limit = max(1, min(100, $Limit));
+$Offset = max(0, $Page - 1) * $Limit;
 $Rows = Database::getInstance()->fetchAll(
 "SELECT `Action`, `Plan_Name`, `Days`, `Usage_GB`, `Server_Response`, `Source`, `Actor_ID`, `Created_At`
 FROM `Subscription_Logs`
@@ -763,8 +770,6 @@ return [
 public static function countSubscriptionLogs(int $User_ID): int {
 return (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Subscription_Logs` WHERE `User_ID` = ?', [$User_ID]);
 }
-
-
 
 public static function globalStatistics(): array {
 $Total_Users = self::totalUsers();
@@ -876,7 +881,6 @@ Database::getInstance()->execute(
 );
 }
 
-
 public static function createTicket(int $User_ID, string $Subject, string $Category, string $Priority = 'medium'): int {
 Database::getInstance()->execute(
 'INSERT INTO `Tickets` (`User_ID`, `Subject`, `Category`, `Priority`) VALUES (?, ?, ?, ?)',
@@ -934,24 +938,6 @@ Database::getInstance()->execute(
 );
 }
 
-
-
-
-public static function pendingPayments(int $Limit = 50): array {
-return Database::getInstance()->fetchAll(
-'SELECT * FROM `Payment_Queue` WHERE `Status` = \'pending\' ORDER BY `ID` ASC LIMIT ' . max(1, $Limit)
-);
-}
-
-public static function markPaymentStatus(string $Authority, string $Status): void {
-Database::getInstance()->execute(
-'UPDATE `Payment_Queue` SET `Status` = ?, `Verified_At` = NOW() WHERE `Authority` = ?',
-[$Status, $Authority]
-);
-}
-
-/** Archive and clear one known-credit order atomically. A late payment is
- * credited to the shared wallet, never used to activate a cancelled plan. */
 public static function archivePendingPayment(int $User_ID, string $ExpectedHash): bool {
 return Database::getInstance()->transaction(static function ($Db) use ($User_ID, $ExpectedHash): bool {
 $Row = $Db->fetch('SELECT * FROM `User_Sessions` WHERE `Telegram_ID` = ? FOR UPDATE', [$User_ID]);
@@ -961,7 +947,6 @@ if (!hash_equals(hash('sha256', $Pending), $ExpectedHash)) throw new RuntimeExce
 $Parts = array_pad(explode('|', $Pending, 3), 3, '');
 $Amount = (float)$Parts[1];
 $Credit = (float)($Row['Pending_Topup'] ?? 0);
-// Legacy plan orders do not preserve the fee/credit amount. Never guess it.
 if (!Zarinpal::validAuthority($Parts[2]) || !is_finite($Amount) || $Amount <= 0 || !is_finite($Credit) || $Credit <= 0 || $Credit > $Amount) {
 throw new RuntimeException('payment_cannot_cancel_safely');
 }
@@ -984,7 +969,6 @@ public static function touchCancelledPayment(int $User_ID, string $Authority): v
 Database::getInstance()->execute("UPDATE `App_Cancelled_Payments` SET `Checked_At` = NOW() WHERE `Telegram_ID` = ? AND `Authority` = ? AND `Status` = 'pending'", [$User_ID, $Authority]);
 }
 
-/** Claim receipt and credit together; retries and concurrent callbacks cannot double-credit. */
 public static function settleCancelledPayment(int $User_ID, string $Authority, string $Reference): bool {
 if (!preg_match('/^[1-9][0-9]*$/D', $Reference)) throw new InvalidArgumentException('Invalid receipt');
 return Database::getInstance()->transaction(static function ($Db) use ($User_ID, $Authority, $Reference): bool {
@@ -1000,7 +984,6 @@ return true;
 });
 }
 
-/** Commit receipt, wallet credit and claim together; database failures keep the order retryable. */
 public static function settleGatewayFunds(int $User_ID, array $Snapshot, float $Amount, string $Reference, float $Credit): bool {
 $Pending = (string)($Snapshot['Pending_Payment'] ?? '');
 if ($User_ID <= 0 || $Pending === '' || !is_finite($Amount) || $Amount <= 0
@@ -1021,7 +1004,6 @@ return true;
 });
 }
 
-/** سفارش پرداخت را به صورت اتمی تصاحب می کند؛ فقط یک مسیر تسویه می کند. */
 public static function claimPendingPayment(int $User_ID, string $Pending): bool {
 if ($User_ID <= 0 || $Pending === '') return false;
 
@@ -1031,7 +1013,6 @@ return Database::getInstance()->execute(
 )->rowCount() > 0;
 }
 
-/** کاربرانی که سفارش درگاه بازی دارند و چند دقیقه از آن گذشته است. */
 public static function sessionsAwaitingPayment(int $Limit = 15): array {
 return Database::getInstance()->fetchAll(
 "SELECT `Telegram_ID` FROM `User_Sessions`
@@ -1056,17 +1037,12 @@ $Template = (string)$Row['Template'];
 return method_exists('Helper', 'repairMojibake') ? Helper::repairMojibake($Template) : $Template;
 }
 
-
-
 public static function addNotification(?int $User_ID, string $Type, string $Title, ?string $Message = null): void {
 Database::getInstance()->execute(
 'INSERT INTO `Notifications` (`User_ID`, `Type`, `Title`, `Message`) VALUES (?, ?, ?, ?)',
 [$User_ID, $Type, $Title, $Message]
 );
 }
-
-
-
 
 public static function tryCronLock(string $Job_Name, int $Ttl_Seconds = 3600): bool {
 try {
@@ -1105,35 +1081,6 @@ Database::getInstance()->execute('DELETE FROM `Cron_Lock` WHERE `Job_Name` = ?',
 
 catch (Throwable) {
 }
-}
-
-public static function getLeaderboard(string $Type, int $Limit = 0): array {
-$Sql_Limit = ($Limit > 0) ? (' LIMIT ' . $Limit) : '';
-
-if ($Type === 'usage') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Username`, `Client_ID`, `Subscription`, `Client_Status`,
-`Used_Usage_GB` AS `Value`, `Total_Usage_GB`, `Remaining_Usage_GB`, `Percent_Usage`,
-`Expiration_Time_Stamp`, `Last_Online`
-FROM `Users`
-WHERE ' . self::CLIENT_CONDITION . '
-ORDER BY `Used_Usage_GB` DESC, `Total_Usage_GB` DESC' . $Sql_Limit
-);
-}
-
-if ($Type === 'recharge') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Total_Recharge` AS `Value` FROM `Users` WHERE `Total_Recharge` > 0 ORDER BY `Total_Recharge` DESC' . $Sql_Limit
-);
-}
-
-if ($Type === 'duration') {
-return Database::getInstance()->fetchAll(
-'SELECT `Telegram_ID`, `First_Name`, `Full_Name`, `Registered_At` AS `Value` FROM `Users` WHERE `Registered_At` IS NOT NULL ORDER BY `Registered_At` ASC' . $Sql_Limit
-);
-}
-
-return [];
 }
 
 public static function serverClientsStats(): array {
@@ -1175,11 +1122,6 @@ public static function revenueCondition(): string {
 return "`Type` IN ('payment_success', 'topup')";
 }
 
-/**
- * Difference between the database clock (NOW()) and PHP's clock, cached for
- * the request. Every "today" filter is expressed in the database clock, so
- * day buckets stay correct even when MySQL and PHP run in different zones.
- */
 private static function dbClockSkew(): int {
 static $Skew = null;
 
@@ -1197,21 +1139,18 @@ $Skew = $Db_Now > 0 ? $Db_Now - time() : 0;
 return $Skew;
 }
 
-/** Start of today in Tehran, expressed in the database clock. */
 private static function tehranDayStart(int $Days_Back = 0): int {
 return (new DateTimeImmutable('today', new DateTimeZone('Asia/Tehran')))->getTimestamp()
 - ($Days_Back * 86400)
 + self::dbClockSkew();
 }
 
-/** SQL literal for a moment of the database clock. */
 private static function dbMoment(int $Timestamp): string {
 return 'FROM_UNIXTIME(' . $Timestamp . ')';
 }
 
-
 public static function addUserTotals(int $User_ID, float $Recharge = 0.0, float $Spent = 0.0): void {
-if ($User_ID <= 0 || ($Recharge === 0.0 && $Spent === 0.0)) return;
+if ($User_ID <= 0 || !is_finite($Recharge) || !is_finite($Spent) || $Recharge < 0 || $Spent < 0 || ($Recharge === 0.0 && $Spent === 0.0)) return;
 
 Database::getInstance()->execute(
 'UPDATE `Users` SET `Total_Recharge` = `Total_Recharge` + ?, `Total_Spent` = `Total_Spent` + ? WHERE `Telegram_ID` = ?',
@@ -1247,10 +1186,6 @@ error_log('[Umbrella-Bot][Usage-Snapshot] rotate failed: ' . $Error->getMessage(
 }
 }
 
-/**
- * A client created after the daily rotation would otherwise be missing from
- * today's usage snapshot, so the daily report silently skipped its traffic.
- */
 public static function seedUsageSnapshot(int $User_ID): void {
 if ($User_ID <= 0) return;
 $Today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format('Y-m-d');
@@ -1322,7 +1257,7 @@ $Date = (new DateTimeImmutable('now', new DateTimeZone('Asia/Tehran')))->format(
 
 try {
 $Rows = Database::getInstance()->fetchAll(
-'SELECT S.`User_ID` AS `User_ID`, COALESCE(NULLIF(U.`Full_Name`, ""), NULLIF(U.`First_Name`, ""), "کاربر") AS `Full_Name`, (S.`Last_Used_GB` - S.`Start_Used_GB`) AS `Gain`
+'SELECT S.`User_ID` AS `User_ID`, COALESCE(NULLIF(U.`Full_Name`, ""), NULLIF(U.`First_Name`, ""), "کاربر") AS `Full_Name`, U.`Username` AS `Username`, (S.`Last_Used_GB` - S.`Start_Used_GB`) AS `Gain`
 FROM `Usage_Snapshots` AS S
 INNER JOIN `Users` AS U ON U.`Telegram_ID` = S.`User_ID`
 WHERE S.`Snapshot_Date` = ? AND (S.`Last_Used_GB` - S.`Start_Used_GB`) > 0
@@ -1349,6 +1284,7 @@ $Clean[] = [
 'User_ID' => (int)($Row['User_ID'] ?? 0),
 'Full_Name' => trim((string)($Row['Full_Name'] ?? '')) ?: 'کاربر',
 'First_Name' => '',
+'Username' => trim((string)($Row['Username'] ?? '')),
 'Gain' => round($Gain, 3),
 ];
 }
@@ -1400,7 +1336,6 @@ $Result[(string)$Row['Day']] = (float)$Row['Used'];
 
 return $Result;
 }
-
 
 }
 ?>

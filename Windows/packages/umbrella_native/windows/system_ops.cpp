@@ -1,16 +1,18 @@
 #include "system_ops.h"
 #include "winhttp_client.h"
 
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <ipifcons.h>
+#include <netioapi.h>
 #include <ras.h>
 #include <raserror.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
 #include <wininet.h>
+#include <wincrypt.h>
 #include <winsvc.h>
 #include <winver.h>
-#include <ws2tcpip.h>
 #include <icmpapi.h>
 
 #include <algorithm>
@@ -18,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <cwctype>
 #include <sstream>
 #include <unordered_map>
@@ -26,6 +29,7 @@
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "wininet.lib")
+#pragma comment(lib, "crypt32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "version.lib")
@@ -62,8 +66,23 @@ std::wstring ToWide(const std::string& value) {
 
 std::string Quote(const std::string& value) {
   std::string out = "\"";
-  out += value;
-  out += "\"";
+  size_t backslashes = 0;
+  for (char ch : value) {
+    if (ch == '\\') {
+      ++backslashes;
+      continue;
+    }
+    if (ch == '"') {
+      out.append(backslashes * 2 + 1, '\\');
+      out.push_back('"');
+    } else {
+      out.append(backslashes, '\\');
+      out.push_back(ch);
+    }
+    backslashes = 0;
+  }
+  out.append(backslashes * 2, '\\');
+  out.push_back('"');
   return out;
 }
 
@@ -82,7 +101,11 @@ bool ReadRegistryString(HKEY root, const std::wstring& path,
   if (status != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) {
     return false;
   }
-  *out = buffer;
+  const size_t max_chars =
+      std::min<size_t>(size / sizeof(wchar_t), sizeof(buffer) / sizeof(wchar_t));
+  const size_t actual_chars =
+      static_cast<size_t>(std::find(buffer, buffer + max_chars, L'\0') - buffer);
+  out->assign(buffer, actual_chars);
   return true;
 }
 
@@ -134,7 +157,7 @@ bool DeleteRegistryValue(HKEY root, const std::wstring& path,
 std::wstring ExePathW() {
   wchar_t buffer[MAX_PATH * 2] = {0};
   DWORD size = GetModuleFileNameW(nullptr, buffer, MAX_PATH * 2);
-  if (size == 0) return std::wstring();
+  if (size == 0 || size >= MAX_PATH * 2) return std::wstring();
   return std::wstring(buffer, size);
 }
 
@@ -371,8 +394,6 @@ BOOL CALLBACK CloseUmbrellaCliWindowsProc(HWND hwnd, LPARAM /*param*/) {
   wchar_t cls[64] = {0};
   const int cls_len = GetClassNameW(hwnd, cls, 63);
   if (cls_len <= 0) return TRUE;
-  // Filter to console hosts first (kernel-local check) so we never touch
-  // hundreds of unrelated or unresponsive desktop windows during exit.
   if (wcscmp(cls, L"ConsoleWindowClass") != 0 &&
       wcscmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") != 0 &&
       wcscmp(cls, L"PseudoConsoleWindow") != 0) {
@@ -424,14 +445,6 @@ bool SystemOps::RunElevated(const std::string& exe, const std::string& args) {
   if (slash != std::wstring::npos && slash > 0) {
     work_dir = file.substr(0, slash);
   }
-  if (!is_core && !file.empty()) {
-    const std::wstring motw = file + L":Zone.Identifier";
-    DeleteFileW(motw.c_str());
-  }
-
-  // When launching an external installer from an already-elevated process,
-  // spawn it detached and outside our job/tree so quitting the app (or setup
-  // closing UmbrellaVPN.exe) never aborts the installer mid-flight.
   if (!is_core && IsElevated() && !file.empty()) {
     std::wstring cmdline = L"\"" + file + L"\"";
     if (!parameters.empty()) {
@@ -525,7 +538,6 @@ std::string SystemOps::LocalIpv4() {
       if (unicast->Address.lpSockaddr->sa_family != AF_INET) continue;
       auto* ipv4 =
           reinterpret_cast<sockaddr_in*>(unicast->Address.lpSockaddr);
-      // Skip the local TUN subnet (172.19.0.0/28) so physical LAN IP wins.
       if ((ntohl(ipv4->sin_addr.s_addr) & 0xFFFFFFF0u) == 0xAC130000u) {
         continue;
       }
@@ -599,18 +611,44 @@ std::string SystemOps::DefaultAdapterMac() {
   }
   if (addresses == nullptr) return std::string();
 
+  std::string fallback_mac;
   for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
     if (adapter->OperStatus != IfOperStatusUp) continue;
-    if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
+    if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK ||
+        adapter->IfType == IF_TYPE_TUNNEL) continue;
     if (adapter->PhysicalAddressLength < 6) continue;
     char text[32] = {0};
     snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
              adapter->PhysicalAddress[0], adapter->PhysicalAddress[1],
              adapter->PhysicalAddress[2], adapter->PhysicalAddress[3],
              adapter->PhysicalAddress[4], adapter->PhysicalAddress[5]);
-    return std::string(text);
+    bool has_physical_ipv4 = false;
+    for (auto* unicast = adapter->FirstUnicastAddress; unicast != nullptr;
+         unicast = unicast->Next) {
+      if (unicast->Address.lpSockaddr == nullptr) continue;
+      if (unicast->Address.lpSockaddr->sa_family != AF_INET) continue;
+      auto* ipv4 =
+          reinterpret_cast<sockaddr_in*>(unicast->Address.lpSockaddr);
+      if ((ntohl(ipv4->sin_addr.s_addr) & 0xFFFFFFF0u) == 0xAC130000u) {
+        continue;
+      }
+      char ip_text[INET_ADDRSTRLEN] = {0};
+      if (inet_ntop(AF_INET, &ipv4->sin_addr, ip_text, sizeof(ip_text)) ==
+          nullptr) {
+        continue;
+      }
+      if (strncmp(ip_text, "169.254.", 8) == 0) continue;
+      has_physical_ipv4 = true;
+      break;
+    }
+    if (has_physical_ipv4) {
+      return std::string(text);
+    }
+    if (fallback_mac.empty()) {
+      fallback_mac = std::string(text);
+    }
   }
-  return std::string();
+  return fallback_mac;
 }
 
 DeviceInfo SystemOps::CollectDeviceInfo() {
@@ -754,6 +792,7 @@ bool SystemOps::Resolves(const std::string& host) {
 }
 
 int SystemOps::PingHost(const std::string& host, int timeout_ms) {
+  timeout_ms = std::clamp(timeout_ms, 50, 30000);
   WSADATA data;
   if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
   addrinfo hints = {0};
@@ -787,6 +826,8 @@ int SystemOps::PingHost(const std::string& host, int timeout_ms) {
 }
 
 int SystemOps::TcpPing(const std::string& host, int port, int timeout_ms) {
+  if (port <= 0 || port > 65535) return -1;
+  timeout_ms = std::clamp(timeout_ms, 50, 30000);
   WSADATA data;
   if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
   addrinfo hints = {0};
@@ -844,7 +885,10 @@ bool SystemOps::RunAndWait(const std::wstring& command_line) {
                       CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
     return false;
   }
-  WaitForSingleObject(process.hProcess, 15000);
+  if (WaitForSingleObject(process.hProcess, 15000) == WAIT_TIMEOUT) {
+    TerminateProcess(process.hProcess, 1);
+    WaitForSingleObject(process.hProcess, 2000);
+  }
   DWORD exit_code = 1;
   GetExitCodeProcess(process.hProcess, &exit_code);
   CloseHandle(process.hThread);
@@ -856,6 +900,10 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
                      const std::string& work_dir, bool hidden,
                      const std::string& log_path) {
   last_spawn_error_ = 0;
+  if (exe.empty()) {
+    last_spawn_error_ = ERROR_INVALID_PARAMETER;
+    return -1;
+  }
   std::wstring wexe = ToWide(exe);
   std::wstring wargs = ToWide(args);
   std::wstring command_line = ToWide(Quote(exe));
@@ -868,7 +916,6 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
   startup.dwFlags = STARTF_USESHOWWINDOW;
   startup.wShowWindow = hidden ? SW_HIDE : SW_SHOWNORMAL;
 
-  // خروجی و خطای هسته در یک فایل ثبت می شود تا اگر اجرا نشد، دلیلش خوانده شود.
   HANDLE log = INVALID_HANDLE_VALUE;
   if (!log_path.empty()) {
     SECURITY_ATTRIBUTES security = {0};
@@ -897,7 +944,10 @@ int SystemOps::Spawn(const std::string& exe, const std::string& args,
   PROCESS_INFORMATION process = {0};
   std::wstring wdir = ToWide(work_dir);
   std::wstring buffer = command_line;
-  DWORD flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
+  DWORD flags = CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
+  if (hidden) {
+    flags |= CREATE_NO_WINDOW;
+  }
   BOOL started = CreateProcessW(
       wexe.empty() ? nullptr : wexe.c_str(), buffer.data(), nullptr, nullptr,
       log != INVALID_HANDLE_VALUE ? TRUE : FALSE, flags, nullptr,
@@ -990,7 +1040,6 @@ int SystemOps::KillOwnedCoreTreeSinglePass() {
   }
   CloseHandle(snapshot);
 
-  // Expand all descendant processes from the same snapshot in O(N).
   for (size_t i = 0; i < queue.size(); ++i) {
     auto it = children.find(queue[i]);
     if (it == children.end()) continue;
@@ -1024,8 +1073,6 @@ void SystemOps::NotifyProxySettingsChangedFast() {
   list.pOptions = &option;
   InternetSetOptionW(nullptr, INTERNET_OPTION_PER_CONNECTION_OPTION, &list,
                      sizeof(list));
-  // Non-blocking broadcast notifies browsers and WinINet listeners immediately
-  // without stalling for seconds when any third-party window is hung.
   SendNotifyMessageW(
       HWND_BROADCAST, WM_SETTINGCHANGE, 0,
       reinterpret_cast<LPARAM>(
@@ -1139,8 +1186,6 @@ bool SystemOps::KillPid(int pid) {
     return false;
   }
   const DWORD target = static_cast<DWORD>(pid);
-  // Also terminate any direct child processes (e.g. CLI host -> UmbrellaCli.exe)
-  // so detached console sessions never outlive the parent request.
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snapshot != INVALID_HANDLE_VALUE) {
     PROCESSENTRY32W entry = {0};
@@ -1178,20 +1223,27 @@ int SystemOps::KillByName(const std::string& exe_name) {
 
 std::vector<int> SystemOps::PidsHoldingPort(int port) {
   std::vector<int> pids;
+  if (port <= 0 || port > 65535) return pids;
   PMIB_TCPTABLE_OWNER_PID table = nullptr;
   DWORD size = 0;
-  // اولین فراخوانی اندازه را می دهد و شکست می خورد؛ این خطا طبیعی است.
-  GetExtendedTcpTable(nullptr, &size, FALSE, AF_INET,
-                      TCP_TABLE_OWNER_PID_LISTENER, 0);
-  if (size == 0) return pids;
-  table = static_cast<PMIB_TCPTABLE_OWNER_PID>(malloc(size));
-  if (table == nullptr) return pids;
-  const DWORD result = GetExtendedTcpTable(table, &size, FALSE, AF_INET,
-                                           TCP_TABLE_OWNER_PID_LISTENER, 0);
+  DWORD result = ERROR_INSUFFICIENT_BUFFER;
+  for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER;
+       ++attempt) {
+    GetExtendedTcpTable(nullptr, &size, FALSE, AF_INET,
+                        TCP_TABLE_OWNER_PID_LISTENER, 0);
+    if (size == 0) {
+      free(table);
+      return pids;
+    }
+    free(table);
+    table = static_cast<PMIB_TCPTABLE_OWNER_PID>(malloc(size));
+    if (table == nullptr) return pids;
+    result = GetExtendedTcpTable(table, &size, FALSE, AF_INET,
+                                 TCP_TABLE_OWNER_PID_LISTENER, 0);
+  }
   if (result == ERROR_SUCCESS) {
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
       const MIB_TCPROW_OWNER_PID& row = table->table[i];
-      // پورت در ساختار شبکه به ترتیب بایت است.
       const int local = ntohs(static_cast<u_short>(row.dwLocalPort));
       if (local != port) continue;
       const int pid = static_cast<int>(row.dwOwningPid);
@@ -1206,6 +1258,7 @@ std::vector<int> SystemOps::PidsHoldingPort(int port) {
 }
 
 std::string SystemOps::ProcessNameOf(int pid) {
+  if (pid <= 0) return std::string();
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                static_cast<DWORD>(pid));
   if (process == nullptr) return std::string();
@@ -1223,7 +1276,16 @@ std::string SystemOps::ProcessNameOf(int pid) {
   return name;
 }
 
+std::string SystemOps::ForegroundProcessName() {
+  const HWND foreground = GetForegroundWindow();
+  if (foreground == nullptr) return std::string();
+  DWORD pid = 0;
+  GetWindowThreadProcessId(foreground, &pid);
+  return pid > 0 ? ProcessNameOf(static_cast<int>(pid)) : std::string();
+}
+
 std::string SystemOps::ProcessPathOf(int pid) {
+  if (pid <= 0) return std::string();
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                static_cast<DWORD>(pid));
   if (process == nullptr) return std::string();
@@ -1285,7 +1347,6 @@ int SystemOps::TerminateForeignVpns(
     const std::vector<int>& exclude_pids) {
   int closed = 0;
 
-  // 1. Stop conflicting third-party VPN Windows services when permitted.
   static const wchar_t* kForeignServices[] = {
       L"CloudflareWARP",
       L"OpenVPNService",
@@ -1327,7 +1388,6 @@ int SystemOps::TerminateForeignVpns(
     CloseServiceHandle(scm);
   }
 
-  // 2. Disconnect any active Windows built-in RAS/IKEv2/L2TP/PPTP/SSTP VPN tunnel.
   HMODULE ras_mod = LoadLibraryW(L"rasapi32.dll");
   if (ras_mod != nullptr) {
     using RasEnumFn = DWORD(WINAPI*)(LPRASCONNW, LPDWORD, LPDWORD);
@@ -1361,7 +1421,6 @@ int SystemOps::TerminateForeignVpns(
     FreeLibrary(ras_mod);
   }
 
-  // 3. Terminate every running foreign VPN GUI, daemon, and core tree outside Umbrella dirs.
   std::unordered_set<std::string> targets;
   targets.reserve(sizeof(kForeignCores) / sizeof(kForeignCores[0]));
   for (const char* core : kForeignCores) {
@@ -1431,7 +1490,6 @@ int SystemOps::TerminateForeignVpns(
     }
   }
 
-  // 4. Clear any leftover system HTTP proxy enabled by another VPN.
   if (SystemProxyEnabled() && DisableSystemProxy()) {
     ++closed;
   }
@@ -1472,58 +1530,34 @@ bool SystemOps::DisableSystemProxy() {
                        &enabled_size) == ERROR_SUCCESS &&
       enabled_type == REG_DWORD && enabled != 0;
   DWORD zero = 0;
-  RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
-                 reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
-  // The bypass list was written by us when the tunnel came up.
+  const LSTATUS disable_status = RegSetValueExW(
+      key, L"ProxyEnable", 0, REG_DWORD,
+      reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
   const bool had_override =
       RegDeleteValueW(key, L"ProxyOverride") == ERROR_SUCCESS;
   RegCloseKey(key);
 
+  if (disable_status != ERROR_SUCCESS) {
+    return false;
+  }
   if (was_enabled || had_override) {
     NotifyProxySettingsChangedFast();
   }
   return true;
 }
 
-bool SystemOps::SetSystemProxy(const std::string& host, int port) {
-  shutdown_clean_.store(false, std::memory_order_release);
-  std::wstring entry = ToWide(host + ":" + std::to_string(port));
-  HKEY key = nullptr;
-  if (RegOpenKeyExW(HKEY_CURRENT_USER,
-                    L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet "
-                    L"Settings",
-                    0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) {
-    return false;
-  }
-  DWORD one = 1;
-  RegSetValueExW(key, L"ProxyEnable", 0, REG_DWORD,
-                 reinterpret_cast<const BYTE*>(&one), sizeof(one));
-  RegSetValueExW(key, L"ProxyServer", 0, REG_SZ,
-                 reinterpret_cast<const BYTE*>(entry.c_str()),
-                 static_cast<DWORD>((entry.size() + 1) * sizeof(wchar_t)));
-  // Loopback and the local network must never go through the tunnel proxy,
-  // otherwise the app cannot reach its own core.
-  const std::wstring bypass = L"<local>;127.0.0.1;localhost;::1";
-  RegSetValueExW(key, L"ProxyOverride", 0, REG_SZ,
-                 reinterpret_cast<const BYTE*>(bypass.c_str()),
-                 static_cast<DWORD>((bypass.size() + 1) * sizeof(wchar_t)));
-  RegCloseKey(key);
-  InternetSetOptionW(nullptr, INTERNET_OPTION_SETTINGS_CHANGED, nullptr, 0);
-  InternetSetOptionW(nullptr, INTERNET_OPTION_REFRESH, nullptr, 0);
-  return true;
-}
-
 bool SystemOps::FlushDns() {
-  return RunAndWait(L"ipconfig /flushdns");
+  wchar_t sys_dir[MAX_PATH] = {0};
+  const UINT sys_len = GetSystemDirectoryW(sys_dir, MAX_PATH);
+  if (sys_len == 0 || sys_len >= MAX_PATH) return false;
+  return RunAndWait(L"\"" + std::wstring(sys_dir, sys_len) +
+                    L"\\ipconfig.exe\" /flushdns");
 }
 
 TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   TunnelStats stats;
   ULONG flags = GAA_FLAG_INCLUDE_ALL_INTERFACES | GAA_FLAG_SKIP_ANYCAST |
                 GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-  // The first size is only a guess: with a VPN, Hyper-V and a few adapters the
-  // table easily passes 32 KB, and the call then fails with
-  // ERROR_BUFFER_OVERFLOW and reports nothing. Ask for the size it needs.
   ULONG size = 16384;
   std::vector<BYTE> buffer;
   auto* addresses = static_cast<IP_ADAPTER_ADDRESSES*>(nullptr);
@@ -1538,10 +1572,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   }
   if (addresses == nullptr) return stats;
 
-  // The TUN of the engine carries two addresses: 172.19.0.1/28 and
-  // fdfe:dcba:9876::1/126 (v2/config/builder.go). Either one identifies it,
-  // whichever the adapter kept. The address comes first because it is the
-  // engine's own; a name can also belong to an adapter an older install left.
   IP_ADAPTER_ADDRESSES* fallback = nullptr;
   for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
     for (auto* uni = adapter->FirstUnicastAddress; uni != nullptr;
@@ -1556,7 +1586,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
       } else if (uni->Address.lpSockaddr->sa_family == AF_INET6) {
         auto* sa6 = reinterpret_cast<sockaddr_in6*>(uni->Address.lpSockaddr);
         const BYTE* b = sa6->sin6_addr.s6_addr;
-        // fdfe:dcba:9876::/126
         if (b[0] == 0xfd && b[1] == 0xfe && b[2] == 0xdc && b[3] == 0xba &&
             b[4] == 0x98 && b[5] == 0x76 && (b[15] & 0xFC) == 0x00) {
           fallback = adapter;
@@ -1567,9 +1596,6 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
     if (fallback == adapter) break;
   }
 
-  // The tunnel address decides; the name hint is only a last resort (a TUN the
-  // engine named after itself, still coming up). A name alone is not enough:
-  // an adapter an older install left behind must not pass for the live tunnel.
   IP_ADAPTER_ADDRESSES* chosen = fallback;
   if (chosen == nullptr && !adapter_hint.empty()) {
     for (auto* adapter = addresses; adapter != nullptr; adapter = adapter->Next) {
@@ -1582,8 +1608,18 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
   }
   if (chosen == nullptr) return stats;
 
-  // GetIfEntry is available on every supported Windows version, unlike the
-  // netioapi helpers whose declarations depend on the SDK version.
+#if defined(_WIN32_WINNT) && (_WIN32_WINNT >= 0x0600) && defined(IF_MAX_STRING_SIZE)
+  MIB_IF_ROW2 row2 = {};
+  row2.InterfaceLuid = chosen->Luid;
+  row2.InterfaceIndex = chosen->IfIndex;
+  if (GetIfEntry2(&row2) == NO_ERROR) {
+    stats.rx_bytes = row2.InOctets;
+    stats.tx_bytes = row2.OutOctets;
+    stats.available = true;
+    stats.adapter = ToUtf8(chosen->FriendlyName);
+    return stats;
+  }
+#endif
   MIB_IFROW row = {};
   row.dwIndex = chosen->IfIndex;
   if (GetIfEntry(&row) != NO_ERROR) return stats;
@@ -1675,19 +1711,26 @@ std::map<std::string, std::string> SystemOps::ResolveProcessLabels(
     std::string desc = query_field(L"FileDescription");
     std::string prod = query_field(L"ProductName");
     const std::string desc_low = ToLowerAscii(desc);
-    if (!desc.empty() && desc_low != "application" &&
-        desc_low != "launcher" && desc_low != "setup" &&
-        desc_low.find(".exe") == std::string::npos) {
+    const bool generic_desc =
+        desc_low.empty() || desc_low == "application" ||
+        desc_low == "launcher" || desc_low == "setup" ||
+        desc_low == "electron" || desc_low == "nwjs" ||
+        desc_low == "flutter" || desc_low == "winstore.app" ||
+        desc_low == "microsoft.windowsstore" ||
+        desc_low.find(".exe") != std::string::npos;
+    if (!generic_desc) {
       return desc;
     }
     const std::string prod_low = ToLowerAscii(prod);
     if (!prod.empty() &&
+        prod_low != "electron" &&
+        prod_low != "winstore.app" &&
         !(prod_low.find("windows") != std::string::npos &&
           prod_low.find("operating system") != std::string::npos) &&
         prod_low.find(".exe") == std::string::npos) {
       return prod;
     }
-    return !desc.empty() ? desc : prod;
+    return std::string();
   };
 
   std::unordered_map<std::string, std::wstring> running_paths;
@@ -1714,20 +1757,89 @@ std::map<std::string, std::string> SystemOps::ResolveProcessLabels(
     CloseHandle(snap);
   }
 
+  auto is_ignored_windows_process = [](const std::string& exe_key,
+                                       const std::wstring& exe_path,
+                                       const std::string& label_utf8) -> bool {
+    static const char* const kAllowedSystemUtils[] = {
+        "explorer.exe", "notepad.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+        "wt.exe", "windowsterminal.exe", "mstsc.exe", "winstore.app.exe",
+        "calc.exe", "mspaint.exe", "snippingtool.exe",
+    };
+    for (const char* allowed : kAllowedSystemUtils) {
+      if (exe_key == allowed) return false;
+    }
+
+    const std::string path_low = ToLowerAscii(ToUtf8(exe_path));
+    if (!path_low.empty()) {
+      const std::string normalized_path = [&]() {
+        std::string s = path_low;
+        for (char& ch : s) {
+          if (ch == '/') ch = '\\';
+        }
+        return s;
+      }();
+      static const char* const kIgnoredPathSegments[] = {
+          "\\windows\\system32\\",
+          "\\windows\\syswow64\\",
+          "\\windows\\systemapps\\",
+          "\\windows\\servicing\\",
+          "\\windows\\winsxs\\",
+          "\\windows defender\\",
+          "\\microsoft\\edgewebview\\",
+          "\\webview2\\",
+          "\\microsoft\\edgeupdate\\",
+          "\\google\\update\\",
+          "\\sing-box\\",
+      };
+      for (const char* seg : kIgnoredPathSegments) {
+        if (normalized_path.find(seg) != std::string::npos) {
+          return true;
+        }
+      }
+    }
+
+    const std::string lbl_low = ToLowerAscii(label_utf8);
+    if (!lbl_low.empty()) {
+      static const char* const kIgnoredLabels[] = {
+          "webview2",
+          "telemetry",
+          "crashpad",
+          "crash handler",
+          "software reporter",
+          "host process for windows",
+          "windows service host",
+          "background task host",
+          "microsoft edge update",
+          "google update",
+          "umbrella vpn",
+      };
+      for (const char* pat : kIgnoredLabels) {
+        if (lbl_low.find(pat) != std::string::npos) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   for (const std::string& raw : names) {
     if (raw.empty()) continue;
+    const std::string exe_key = ToLowerAscii(ExtractFileName(raw));
     std::wstring path;
     if (raw.find('\\') != std::string::npos || raw.find('/') != std::string::npos) {
       path = ToWide(raw);
     }
     if (path.empty()) {
-      const std::string key = ToLowerAscii(ExtractFileName(raw));
-      auto it = running_paths.find(key);
+      auto it = running_paths.find(exe_key);
       if (it != running_paths.end()) {
         path = it->second;
       }
     }
     std::string label = read_pe_label(path);
+    if (is_ignored_windows_process(exe_key, path, label)) {
+      result[raw] = "__UMBRELLA_IGNORE_PROCESS__";
+      continue;
+    }
     if (!label.empty()) {
       result[raw] = label;
     }
@@ -1751,6 +1863,144 @@ int64_t SystemOps::ProcessCpuTimeMicros() {
   u.LowPart = user_time.dwLowDateTime;
   u.HighPart = user_time.dwHighDateTime;
   return static_cast<int64_t>((k.QuadPart + u.QuadPart) / 10ULL);
+}
+
+namespace {
+
+bool DecodeHexSha1(const std::string& hex, std::vector<BYTE>* out_bytes) {
+  std::string cleaned;
+  cleaned.reserve(40);
+  for (char c : hex) {
+    if (std::isxdigit(static_cast<unsigned char>(c))) {
+      cleaned.push_back(c);
+    }
+  }
+  if (cleaned.size() != 40) return false;
+  out_bytes->resize(20);
+  for (size_t i = 0; i < 20; ++i) {
+    auto nib = [](char ch) -> int {
+      if (ch >= '0' && ch <= '9') return ch - '0';
+      if (ch >= 'a' && ch <= 'f') return 10 + (ch - 'a');
+      if (ch >= 'A' && ch <= 'F') return 10 + (ch - 'A');
+      return 0;
+    };
+    (*out_bytes)[i] = static_cast<BYTE>((nib(cleaned[i * 2]) << 4) |
+                                        nib(cleaned[i * 2 + 1]));
+  }
+  return true;
+}
+
+bool FindCertInRootStore(DWORD store_location, const std::vector<BYTE>& sha1_bytes) {
+  HCERTSTORE store = CertOpenStore(
+      CERT_STORE_PROV_SYSTEM_W, 0, 0,
+      store_location | CERT_STORE_OPEN_EXISTING_FLAG | CERT_STORE_READONLY_FLAG,
+      L"Root");
+  if (!store) return false;
+  CRYPT_HASH_BLOB blob = {};
+  blob.cbData = static_cast<DWORD>(sha1_bytes.size());
+  blob.pbData = const_cast<BYTE*>(sha1_bytes.data());
+  PCCERT_CONTEXT found = CertFindCertificateInStore(
+      store, X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, CERT_FIND_SHA1_HASH,
+      &blob, nullptr);
+  const bool exists = found != nullptr;
+  if (found) CertFreeCertificateContext(found);
+  CertCloseStore(store, 0);
+  return exists;
+}
+
+bool DeleteCertFromRootStore(DWORD store_location,
+                             const std::vector<BYTE>& sha1_bytes) {
+  HCERTSTORE store = CertOpenStore(
+      CERT_STORE_PROV_SYSTEM_W, 0, 0,
+      store_location | CERT_STORE_OPEN_EXISTING_FLAG, L"Root");
+  if (!store) return false;
+  bool removed = false;
+  CRYPT_HASH_BLOB blob = {};
+  blob.cbData = static_cast<DWORD>(sha1_bytes.size());
+  blob.pbData = const_cast<BYTE*>(sha1_bytes.data());
+  while (true) {
+    PCCERT_CONTEXT found = CertFindCertificateInStore(
+        store, X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, CERT_FIND_SHA1_HASH,
+        &blob, nullptr);
+    if (!found) break;
+    if (CertDeleteCertificateFromStore(found)) {
+      removed = true;
+    } else {
+      break;
+    }
+  }
+  CertCloseStore(store, 0);
+  return removed;
+}
+
+}  // namespace
+
+bool SystemOps::IsHttpsCaTrusted(const std::string& sha1_hex) {
+  std::vector<BYTE> sha1_bytes;
+  if (!DecodeHexSha1(sha1_hex, &sha1_bytes)) return false;
+  if (FindCertInRootStore(CERT_SYSTEM_STORE_CURRENT_USER, sha1_bytes)) {
+    return true;
+  }
+  return FindCertInRootStore(CERT_SYSTEM_STORE_LOCAL_MACHINE, sha1_bytes);
+}
+
+bool SystemOps::InstallHttpsCa(const std::string& cert_pem) {
+  if (cert_pem.empty()) return false;
+  DWORD der_len = 0;
+  if (!CryptStringToBinaryA(cert_pem.c_str(),
+                            static_cast<DWORD>(cert_pem.size()),
+                            CRYPT_STRING_BASE64HEADER, nullptr, &der_len,
+                            nullptr, nullptr) ||
+      der_len == 0) {
+    return false;
+  }
+  std::vector<BYTE> der(der_len);
+  if (!CryptStringToBinaryA(cert_pem.c_str(),
+                            static_cast<DWORD>(cert_pem.size()),
+                            CRYPT_STRING_BASE64HEADER, der.data(), &der_len,
+                            nullptr, nullptr)) {
+    return false;
+  }
+  PCCERT_CONTEXT cert = CertCreateCertificateContext(
+      X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, der.data(), der_len);
+  if (!cert) return false;
+
+  BYTE hash[20] = {};
+  DWORD hash_len = sizeof(hash);
+  if (CertGetCertificateContextProperty(cert, CERT_SHA1_HASH_PROP_ID, hash,
+                                        &hash_len) &&
+      hash_len == 20) {
+    std::vector<BYTE> sha1_vec(hash, hash + 20);
+    if (FindCertInRootStore(CERT_SYSTEM_STORE_CURRENT_USER, sha1_vec) ||
+        FindCertInRootStore(CERT_SYSTEM_STORE_LOCAL_MACHINE, sha1_vec)) {
+      CertFreeCertificateContext(cert);
+      return true;
+    }
+  }
+
+  HCERTSTORE store = CertOpenStore(
+      CERT_STORE_PROV_SYSTEM_W, 0, 0, CERT_SYSTEM_STORE_CURRENT_USER, L"Root");
+  if (!store) {
+    CertFreeCertificateContext(cert);
+    return false;
+  }
+  const BOOL added = CertAddCertificateContextToStore(
+      store, cert, CERT_STORE_ADD_REPLACE_EXISTING, nullptr);
+  CertCloseStore(store, 0);
+  CertFreeCertificateContext(cert);
+  return added == TRUE;
+}
+
+bool SystemOps::RemoveHttpsCa(const std::string& sha1_hex) {
+  std::vector<BYTE> sha1_bytes;
+  if (!DecodeHexSha1(sha1_hex, &sha1_bytes)) return false;
+  bool any = DeleteCertFromRootStore(CERT_SYSTEM_STORE_CURRENT_USER, sha1_bytes);
+  if (IsElevated()) {
+    if (DeleteCertFromRootStore(CERT_SYSTEM_STORE_LOCAL_MACHINE, sha1_bytes)) {
+      any = true;
+    }
+  }
+  return any;
 }
 
 }  // namespace umbrella

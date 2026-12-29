@@ -10,6 +10,7 @@ require_once __DIR__ . '/../Core/App/Account-Revocation.php';
 require_once __DIR__ . '/../Core/Support/Helper.php';
 require_once __DIR__ . '/../Core/Support/Bot-Config.php';
 require_once __DIR__ . '/../Core/Storage/Repository.php';
+require_once __DIR__ . '/../Core/App/System-Notifications.php';
 require_once __DIR__ . '/../Core/SMS/IPPanel.php';
 require_once __DIR__ . '/../Config/Environment.php';
 
@@ -158,22 +159,216 @@ $User['Client_Status'] = ($Is_Active && $Is_Enabled)
 return $User;
 }
 
-/** Convert the panel's start date and package length into the authoritative expiry fields. */
-public static function subscriptionFieldsFromServer(array $Row): array {
+private static function parseTehranExactDateTime(string $Raw, DateTimeZone $Zone): ?DateTimeImmutable {
+$Clean = trim($Raw);
+if ($Clean === '' || str_starts_with($Clean, '0000-00-00') || str_starts_with($Clean, '0001-01-01')) {
+return null;
+}
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $Clean) === 1) {
+return null;
+}
+$HasExplicitTz = str_contains($Clean, 'Z')
+|| str_contains($Clean, 'z')
+|| preg_match('/[+-]\d{2}:?\d{2}$/', $Clean) === 1;
+try {
+$Parsed = $HasExplicitTz
+? new DateTimeImmutable($Clean)
+: new DateTimeImmutable($Clean, $Zone);
+$Tehran = $Parsed->setTimezone($Zone);
+if (!$HasExplicitTz && $Tehran->format('H:i:s') === '00:00:00') {
+return null;
+}
+return $Tehran;
+} catch (Throwable) {
+return null;
+}
+}
+
+public static function recordSubscriptionTiming(string $Uuid, int $Started_At, int $Days, string $Start_Date_Override = ''): array {
+$Uuid = trim($Uuid);
+if ($Uuid === '' || $Uuid === '_' || $Started_At <= 0 || $Days <= 0) {
+return [];
+}
+try {
+$Zone = new DateTimeZone('Asia/Tehran');
+$Start = (new DateTimeImmutable('@' . $Started_At))->setTimezone($Zone);
+$End = $Start->modify('+' . $Days . ' days');
+if (!$End instanceof DateTimeImmutable) {
+return [];
+}
+$Start_Date = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($Start_Date_Override)) === 1
+? trim($Start_Date_Override)
+: $Start->format('Y-m-d');
+$Record = [
+'uuid' => $Uuid,
+'start_date' => $Start_Date,
+'package_days' => $Days,
+'started_at' => $Start->getTimestamp(),
+'expires_at' => $End->getTimestamp(),
+];
+if (class_exists('Repository') && method_exists('Repository', 'setSetting')) {
+Repository::setSetting('Sub_Timing_' . $Uuid, json_encode($Record, JSON_UNESCAPED_SLASHES) ?: '{}');
+}
+return $Record;
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Sub-Timing] record failed: ' . $Error->getMessage());
+return [];
+}
+}
+
+public static function resolveServerSubscriptionTiming(array $Row, ?array $Local_User = null): array {
 $Start_Raw = trim((string)($Row['start_date'] ?? ''));
 $Start_Date = substr($Start_Raw, 0, 10);
 $Days = (int)($Row['package_days'] ?? 0);
-if ($Start_Raw === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $Start_Date) !== 1 || $Days <= 0) return [];
+$Uuid = trim((string)($Row['uuid'] ?? ''));
+$Exp_Raw = trim((string)($Row['expiry_date'] ?? ($Row['expire_date'] ?? ($Row['end_date'] ?? ''))));
 
 try {
 $Zone = new DateTimeZone('Asia/Tehran');
-$Start = DateTimeImmutable::createFromFormat('!Y-m-d', $Start_Date, $Zone);
-$Date_Errors = DateTimeImmutable::getLastErrors();
-if (!$Start instanceof DateTimeImmutable || (is_array($Date_Errors) && ($Date_Errors['warning_count'] > 0 || $Date_Errors['error_count'] > 0))) return [];
-$End = $Start->modify('+' . $Days . ' days');
+$Start_Exact = self::parseTehranExactDateTime($Start_Raw, $Zone);
+$Exp_Exact = self::parseTehranExactDateTime($Exp_Raw, $Zone);
+
+if ($Start_Exact instanceof DateTimeImmutable && ($Days > 0 || $Exp_Exact instanceof DateTimeImmutable)) {
+$End = $Exp_Exact instanceof DateTimeImmutable
+? $Exp_Exact
+: $Start_Exact->modify('+' . $Days . ' days');
 if (!$End instanceof DateTimeImmutable) return [];
 return [
-'Package_Duration' => $Days,
+'start_date' => $Start_Exact->format('Y-m-d'),
+'package_days' => max(0, $Days),
+'started_at' => $Start_Exact->getTimestamp(),
+'expires_at' => $End->getTimestamp(),
+'exact' => true,
+];
+}
+
+if ($Exp_Exact instanceof DateTimeImmutable) {
+$Start_Dt = $Days > 0 ? $Exp_Exact->modify('-' . $Days . ' days') : $Exp_Exact;
+if (!$Start_Dt instanceof DateTimeImmutable) return [];
+return [
+'start_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $Start_Date) === 1 ? $Start_Date : $Start_Dt->format('Y-m-d'),
+'package_days' => max(0, $Days),
+'started_at' => $Start_Dt->getTimestamp(),
+'expires_at' => $Exp_Exact->getTimestamp(),
+'exact' => true,
+];
+}
+
+if ($Start_Raw === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $Start_Date) !== 1 || $Days <= 0) {
+return [];
+}
+
+$Midnight_Start = DateTimeImmutable::createFromFormat('!Y-m-d', $Start_Date, $Zone);
+$Date_Errors = DateTimeImmutable::getLastErrors();
+if (!$Midnight_Start instanceof DateTimeImmutable || (is_array($Date_Errors) && ($Date_Errors['warning_count'] > 0 || $Date_Errors['error_count'] > 0))) {
+return [];
+}
+
+if ($Uuid !== '' && class_exists('Repository') && method_exists('Repository', 'getSetting')) {
+$Raw_Saved = trim((string)Repository::getSetting('Sub_Timing_' . $Uuid, ''));
+if ($Raw_Saved !== '') {
+$Saved = json_decode($Raw_Saved, true);
+if (is_array($Saved) && (string)($Saved['start_date'] ?? '') === $Start_Date) {
+$Saved_Start = (int)($Saved['started_at'] ?? 0);
+$Saved_Exp = (int)($Saved['expires_at'] ?? 0);
+$Saved_Days = (int)($Saved['package_days'] ?? 0);
+if ($Saved_Start > 0) {
+$Start_Dt = (new DateTimeImmutable('@' . $Saved_Start))->setTimezone($Zone);
+if ($Saved_Days === $Days && $Saved_Exp > $Saved_Start) {
+$End_Dt = (new DateTimeImmutable('@' . $Saved_Exp))->setTimezone($Zone);
+} else {
+$End_Dt = $Start_Dt->modify('+' . $Days . ' days');
+if ($End_Dt instanceof DateTimeImmutable) {
+self::recordSubscriptionTiming($Uuid, $Start_Dt->getTimestamp(), $Days, $Start_Date);
+}
+}
+if ($End_Dt instanceof DateTimeImmutable) {
+return [
+'start_date' => $Start_Date,
+'package_days' => $Days,
+'started_at' => $Start_Dt->getTimestamp(),
+'expires_at' => $End_Dt->getTimestamp(),
+'exact' => true,
+];
+}
+}
+}
+}
+}
+
+$Candidate_User = $Local_User;
+if ($Candidate_User === null && $Uuid !== '' && class_exists('Repository') && method_exists('Repository', 'getUserByClientId')) {
+$Candidate_User = Repository::getUserByClientId($Uuid);
+}
+$Existing_Exp = is_array($Candidate_User) ? (int)($Candidate_User['Expiration_Time_Stamp'] ?? 0) : 0;
+if ($Existing_Exp > 0) {
+$Expected_End_Date = $Midnight_Start->modify('+' . $Days . ' days');
+$Candidate_End = (new DateTimeImmutable('@' . $Existing_Exp))->setTimezone($Zone);
+if (
+$Expected_End_Date instanceof DateTimeImmutable
+&& $Candidate_End->format('Y-m-d') === $Expected_End_Date->format('Y-m-d')
+&& $Candidate_End->format('H:i:s') !== '00:00:00'
+) {
+$Recovered_Start = $Candidate_End->modify('-' . $Days . ' days');
+if ($Recovered_Start instanceof DateTimeImmutable) {
+if ($Uuid !== '') {
+self::recordSubscriptionTiming($Uuid, $Recovered_Start->getTimestamp(), $Days, $Start_Date);
+}
+return [
+'start_date' => $Start_Date,
+'package_days' => $Days,
+'started_at' => $Recovered_Start->getTimestamp(),
+'expires_at' => $Candidate_End->getTimestamp(),
+'exact' => true,
+];
+}
+}
+}
+
+$Now_Tehran = new DateTimeImmutable('now', $Zone);
+if ($Start_Date === $Now_Tehran->format('Y-m-d')) {
+$End_Now = $Now_Tehran->modify('+' . $Days . ' days');
+if ($End_Now instanceof DateTimeImmutable) {
+if ($Uuid !== '') {
+self::recordSubscriptionTiming($Uuid, $Now_Tehran->getTimestamp(), $Days, $Start_Date);
+}
+return [
+'start_date' => $Start_Date,
+'package_days' => $Days,
+'started_at' => $Now_Tehran->getTimestamp(),
+'expires_at' => $End_Now->getTimestamp(),
+'exact' => true,
+];
+}
+}
+
+$End = $Midnight_Start->modify('+' . $Days . ' days');
+if (!$End instanceof DateTimeImmutable) return [];
+return [
+'start_date' => $Start_Date,
+'package_days' => $Days,
+'started_at' => $Midnight_Start->getTimestamp(),
+'expires_at' => $End->getTimestamp(),
+'exact' => false,
+];
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Subscription-Sync] ' . $Error->getMessage());
+return [];
+}
+}
+
+public static function subscriptionFieldsFromServer(array $Row, ?array $Local_User = null): array {
+$Timing = self::resolveServerSubscriptionTiming($Row, $Local_User);
+if ($Timing === [] || (int)($Timing['package_days'] ?? 0) <= 0) {
+return [];
+}
+
+try {
+$Zone = new DateTimeZone('Asia/Tehran');
+$Start = (new DateTimeImmutable('@' . (int)$Timing['started_at']))->setTimezone($Zone);
+$End = (new DateTimeImmutable('@' . (int)$Timing['expires_at']))->setTimezone($Zone);
+return [
+'Package_Duration' => (int)$Timing['package_days'],
 'Package_Start_Date' => Helper::gregorianToJalali($Start->format('Y-m-d')),
 'Expiration_Date' => Helper::gregorianToJalali($End->format('Y-m-d')),
 'Expiration_Time_Stamp' => $End->getTimestamp(),
@@ -185,7 +380,77 @@ return [];
 }
 }
 
-/** Fetch the current panel record and synchronize profile, status, quota, keys, and dates. */
+    private static function notifySubscriptionChanges(array $User, array $Fields): void {
+        try {
+            $User_ID = (int)($User['Telegram_ID'] ?? 0);
+            if ($User_ID <= 0) return;
+            $Prev_Total = (float)($User['Total_Usage_GB'] ?? 0);
+            $Prev_Expiry = (int)($User['Expiration_Time_Stamp'] ?? 0);
+            if ($Prev_Total <= 0 && $Prev_Expiry <= 0) return;
+
+            $Lines = [];
+            if (array_key_exists('Total_Usage_GB', $Fields)) {
+                $New_Total = (float)$Fields['Total_Usage_GB'];
+                if ($New_Total - $Prev_Total >= 0.01) {
+                    $Lines[] = '📦حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل: *' . self::gbText($New_Total) . '*';
+                } elseif ($Prev_Total - $New_Total >= 0.01) {
+                    $Lines[] = '📦حجم کل اشتراک شما به *' . self::gbText($New_Total) . '* کاهش یافت.';
+                }
+            }
+            if (array_key_exists('Used_Usage_GB', $Fields)) {
+                $Prev_Used = (float)($User['Used_Usage_GB'] ?? 0);
+                $New_Used = (float)$Fields['Used_Usage_GB'];
+                if ($Prev_Used - $New_Used >= 0.5) {
+                    $Left = max(0.0, (float)($Fields['Remaining_Usage_GB'] ?? 0));
+                    $Lines[] = '♻️مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: *' . self::gbText($Left) . '*';
+                }
+            }
+            if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
+                $New_Expiry = (int)$Fields['Expiration_Time_Stamp'];
+                if ($Prev_Expiry > 0 && $New_Expiry > 0 && $New_Expiry - $Prev_Expiry >= 60) {
+                    $Lines[] = '📅مدت اشتراک شما تمدید شد؛ پایان اعتبار جدید: *' . self::expiryText($New_Expiry) . '*';
+                } elseif ($Prev_Expiry > 0 && $New_Expiry > 0 && $Prev_Expiry - $New_Expiry >= 60) {
+                    $Lines[] = '📅پایان اعتبار اشتراک شما به *' . self::expiryText($New_Expiry) . '* تغییر کرد.';
+                }
+            }
+            if ($Lines === []) return;
+
+            $Plan = trim((string)($User['Subscription'] ?? ''));
+            $Heading = $Plan !== ''
+                ? '🔔اشتراک ' . htmlspecialchars($Plan, ENT_QUOTES, 'UTF-8') . ' شما تغییر کرد.'
+                : '🔔اشتراک شما تغییر کرد.';
+            $Name = trim((string)($User['Full_Name'] ?? ''));
+
+            $Queued = SystemNotifications::queue($User_ID, 'تغییر اشتراک', implode("\n", $Lines), 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
+            if ($Queued === 0) {
+                error_log('[Umbrella-Bot][Subscription-Change] app notice not queued (no trusted app device) | User=' . $User_ID);
+            }
+
+            $Chat_ID = (int)($User['Chat_ID'] ?? 0);
+            if ($Chat_ID > 0) {
+                TelegramClient::sendMessage(
+                    $Chat_ID,
+                    Helper::frame('کاربر', $Name, 'تغییر اشتراک', $User_ID)
+                    . $Heading . "\n"
+                    . '➖➖➖➖➖➖➖➖➖' . "\n"
+                    . implode("\n", $Lines)
+                    . Helper::userFooter()
+                );
+            }
+        } catch (Throwable $Error) {
+            error_log('[Umbrella-Bot][Subscription-Change] ' . $Error->getMessage());
+        }
+    }
+
+    private static function gbText(float $Value): string {
+        $Text = rtrim(rtrim(number_format($Value, 2, '.', ''), '0'), '.');
+        return Helper::toPersian($Text === '' ? '0' : $Text) . ' گیگابایت';
+    }
+
+    private static function expiryText(int $Timestamp): string {
+        return Helper::formatExpirationDateTime($Timestamp);
+    }
+
 public static function syncSubscriptionFromServer(array $User, ?array $Server_Row = null): array {
 $User_ID = (int)($User['Telegram_ID'] ?? 0);
 $Client = trim((string)($User['Client_ID'] ?? ''));
@@ -275,7 +540,7 @@ if ($Discovered || trim((string)($User['Client_ID'] ?? '')) !== $Client) {
 $Fields['Client_ID'] = $Client;
 }
 
-$Date_Fields = self::subscriptionFieldsFromServer($Server_Row);
+$Date_Fields = self::subscriptionFieldsFromServer($Server_Row, $User);
 if ($Date_Fields !== []) {
 $Fields = array_merge($Fields, $Date_Fields);
 }
@@ -399,6 +664,8 @@ $Fields['Free_Plan_Claimed'] = 1;
 try { Repository::setSetting('App_Free_Claimed_' . $Client, '1'); } catch (Throwable) {}
 }
 
+self::notifySubscriptionChanges($User, $Fields);
+
 $Changed = [];
 foreach ($Fields as $Key => $Value) {
 if (self::fieldChanged($User[$Key] ?? null, $Value)) $Changed[$Key] = $Value;
@@ -429,7 +696,6 @@ public static function greet(Context $Context, string $Section = 'منوی خد�
 return Helper::userGreeting($Context, $Section);
 }
 
-
 public static function robotOff(Context $Context, string $Section = 'منوی خدمات ربات'): void {
 $Channel_Url = BotConfig::getChannelUrl();
 
@@ -459,17 +725,10 @@ public static function offlineText(Context $Context, string $Section = 'منوی
 return Helper::userGreeting($Context, $Section) . "🪫📴با عرض پوزش ربات در دسترس نمی باشد.\n\n⚠️علت:🤖🔴ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter();
 }
 
-/**
- * دکمه خانه کاربر.
- *
- * منوها از Menu::userHome() استفاده می کنند؛ این تابع برای فراخوان های قدیمی
- * باقی مانده و همان دکمه را برمی گرداند.
- */
 public static function mainButton(): array {
 return Menu::userHome();
 }
 
-/** یک دکمه دلخواه؛ برای دکمه هایی که برچسبشان ثابت نیست. */
 public static function backTo(string $Label, string $Call): array {
 return [Menu::button($Label, $Call)];
 }

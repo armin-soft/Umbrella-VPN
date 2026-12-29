@@ -21,7 +21,7 @@ private const ROUTES = [
 'user_wallet_menu' => [UserFlow::class, 'walletMenu'],
 'user_account_menu' => [UserFlow::class, 'accountMenu'],
 'user_device_menu' => [UserFlow::class, 'deviceMenu'],
-// سازگاری با پیام های قدیمی؛ دسته امنیت دیگر نمایش داده نمی شود.
+'user_security_shield' => [UserFlow::class, 'securityShieldMenu'],
 'user_security_menu' => [UserFlow::class, 'accountMenu'],
 'user_stats_menu' => [UserFlow::class, 'statsMenu'],
 'app_download_menu' => [UserFlow::class, 'appDownloadMenu'],
@@ -32,7 +32,6 @@ private const ROUTES = [
 'گزارش مصرف' => [UserFlow::class, 'usageAnalytics'],
 'ویرایش و ثبت پروفایل' => [ProfileFlow::class, 'begin'],
 'ویرایش پروفایل' => [ProfileFlow::class, 'begin'],
-// سازگاری با پیام های قدیمی؛ بخش «اشتراک من» حذف شده است.
 'اشتراک من' => [UserFlow::class, 'subscriptionsMenu'],
 'اشتراک رایگان اول' => [SubscriptionFlow::class, 'freePlan'],
 'اشتراک نوروزی اول' => [SubscriptionFlow::class, 'nowruzPlan'],
@@ -58,6 +57,18 @@ private const ROUTES = [
 'admin_ann_reset' => [AdminFlow::class, 'appAnnouncementReset'],
 'admin_ann_schedule' => [AdminFlow::class, 'appAnnouncementScheduleMenu'],
 'admin_ann_start_now' => [AdminFlow::class, 'appAnnouncementStartNow'],
+'admin_promo_announcement' => [AdminFlow::class, 'promoAnnouncementMenu'],
+'admin_promo_toggle' => [AdminFlow::class, 'promoAnnouncementToggle'],
+'admin_promo_republish' => [AdminFlow::class, 'promoAnnouncementRepublish'],
+'admin_promo_reset' => [AdminFlow::class, 'promoAnnouncementReset'],
+'admin_promo_schedule' => [AdminFlow::class, 'promoAnnouncementScheduleMenu'],
+'admin_promo_start_now' => [AdminFlow::class, 'promoAnnouncementStartNow'],
+'admin_promo_clear_image' => [AdminFlow::class, 'promoAnnouncementClearImage'],
+'admin_promo_preview' => [AdminFlow::class, 'promoAnnouncementPreview'],
+'admin_promo_editor' => [AdminFlow::class, 'promoAnnouncementEditorMenu'],
+'admin_promo_new' => [AdminFlow::class, 'promoAnnouncementNew'],
+'admin_promo_delete_ask' => [AdminFlow::class, 'promoAnnouncementDeleteAsk'],
+'admin_promo_delete' => [AdminFlow::class, 'promoAnnouncementDelete'],
 'آمار کلی' => [AdminFlow::class, 'globalStats'],
 'تنظیمات' => [AdminFlow::class, 'menu'],
 'اعتبار حساب کاربری' => [AdminFlow::class, 'creditMenu'],
@@ -94,7 +105,9 @@ $Is_Start = $Callback === 'start' || $Callback === '/start'
 || mb_strtolower($Callback) === 'start'
 || $Text === '/start' || mb_strtolower($Text) === 'start'
 || preg_match('/^\/start(?:@\w+)? app_[a-f0-9]{32}$/D', $Text) === 1
-|| $Callback === 'بررسی عضویت کانال';
+|| $Callback === 'بررسی عضویت کانال'
+|| str_starts_with($Callback, 'app_approve:')
+|| str_starts_with($Callback, 'app_deny:');
 
 if (!$Is_Start && !UserFlow::checkChannelMembershipCached($Context->UserId)) {
 self::channelGuard($Context);
@@ -149,14 +162,20 @@ $Client_ID = (string)($User['Client_ID'] ?? '');
 $Has_Client = $Client_ID !== '' && $Client_ID !== '_';
 $Markup = TelegramClient::inlineKeyboard([
 [['text' => '📢عضویت در کانال', 'url' => $Channel_Url]],
-[['text' => '✅بررسی مجدد عضویت', 'callback_data' => 'بررسی عضویت کانال']],
 ]);
+if (class_exists('ChannelMembership') && method_exists('ChannelMembership', 'markPendingJoin')) {
+ChannelMembership::markPendingJoin(
+$Context->UserId,
+$Context->ChatId,
+($Context->IsCallback && $Context->MessageId !== null) ? $Context->MessageId : null
+);
+}
 
 if (!$Has_Client) {
 $Text = $Greeting . Helper::noticeBlock(
 '📢جهت استفاده از امکانات ربات باید عضو کانال شوید.',
 '⚠️علت:🚫عدم عضویت در کانال اطلاع رسانی',
-'ℹ️پس از عضویت، دسترسی شما به ربات فعال می شود.'
+'✨پس از عضویت در کانال، ربات به صورت خودکار عضویت شما را بررسی و دسترسی را فعال می کند.'
 ) . Helper::userFooter();
 }
 
@@ -181,7 +200,7 @@ $Text = $Greeting . Helper::noticeBlock(
 '⛔️شما از کانال اطلاع رسانی خارج شده اید.',
 "⚠️علت:🚫عدم عضویت در کانال اطلاع رسانی\n"
 . "⏳مهلت باقیمانده: *{$Remaining_Label}*\n"
-. 'ℹ️پس از عضویت مجدد، دسترسی شما به ربات فعال می شود؛ در غیر این صورت کلاینت شما به طور خودکار قطع خواهد شد.'
+. '✨پس از عضویت مجدد، ربات خودش به صورت خودکار دسترسی شما را فعال می کند؛ در غیر این صورت کلاینت شما به طور خودکار قطع خواهد شد.'
 ) . Helper::userFooter();
 }
 
@@ -287,9 +306,6 @@ AppBotLink::confirm($Context, $Match[1]);
 return;
 }
 
-// ── device confirmation from the app ─────────────────────────────────────
-// Handled before the channel guard and the menus: a sign-in waiting for an
-// answer must always be answerable, whatever state the bot is in.
 if (str_starts_with($Data, 'app_approve:') || str_starts_with($Data, 'app_deny:')) {
 self::answerAppChallenge($Context, $Data);
 return;
@@ -315,7 +331,7 @@ SubscriptionFlow::payPlan($Context);
 return;
 }
 
-match($Data) {
+$Matched = match($Data) {
 'ایجاد کلاینت' => SubscriptionFlow::retryCreation($Context),
 'بررسی پرداخت' => SubscriptionFlow::verifyPayment($Context),
 'پرداخت کسری کیف پول' => SubscriptionFlow::payTopup($Context),
@@ -333,6 +349,8 @@ match($Data) {
 'تایید حذف کاربر' => AdminFlow::deleteUserConfirm($Context),
 'بروز رسانی داده های کاربران اول' => AdminFlow::askUpdateUserData($Context),
 'admin_users_auto_sync' => AdminFlow::autoUpdateAllUsers($Context),
+'admin_db_full_sync' => AdminFlow::askFullServerSync($Context),
+'admin_db_full_sync_go' => AdminFlow::runFullServerSync($Context),
 'admin_users_single_sync' => AdminFlow::askSingleUserData($Context),
 'ارسال پیامک همگانی اول' => AdminFlow::broadcastMenu($Context),
 'پیام همگانی' => AdminFlow::broadcastMenu($Context),
@@ -379,16 +397,19 @@ match($Data) {
 'حساب آمبرلا' => AppFlow::menu($Context),
 'برنامه آمبرلا' => AppFlow::menu($Context),
 'app_menu' => AppFlow::menu($Context),
-// Legacy shortcut: the removed information/photo screen is never reopened.
 'app_device_info' => UserFlow::deviceMenu($Context),
 'app_filter' => AppFlow::filterMenu($Context),
 'app_2fa' => AppFlow::twoStepMenu($Context),
 'app_2fa_on' => AppFlow::setTwoStep($Context, true),
 'app_2fa_off' => AppFlow::setTwoStep($Context, false),
+'admin_2fa_menu' => AdminFlow::twoStepMenu($Context),
+'admin_2fa_on' => AdminFlow::setTwoStep($Context, true),
+'admin_2fa_off' => AdminFlow::setTwoStep($Context, false),
 'app_devices' => AppFlow::devices($Context),
-'app_notifications' => UserFlow::accountMenu($Context),
+'app_notifications' => AppFlow::notifications($Context),
 'nightly_report_on' => UserFlow::setNightlyReport($Context, true),
 'nightly_report_off' => UserFlow::setNightlyReport($Context, false),
+'nightly_message_toggle' => UserFlow::toggleNightlyReportFromMessage($Context),
 'app_bypass' => AppFlow::bypassMenu($Context),
 'app_bypass_add' => AppFlow::bypassDomainsStart($Context),
 'app_bypass_iran' => AppFlow::bypassIran($Context),
@@ -399,10 +420,14 @@ match($Data) {
 'app_push_start' => AdminFlow::broadcastMenu($Context),
 'device_limit_menu' => AdminFlow::deviceLimitMenu($Context),
 'admin_devices_delete_all_menu' => AdminFlow::deleteAllDevicesMenu($Context),
-'تنظیمات ربات' => AdminFlow::configMenu($Context),
-'emergency_toggle' => AdminFlow::toggleEmergencyConfig($Context),
-'nowruz_menu_toggle' => AdminFlow::toggleNowruzMenu($Context),
-'emergency_url_start' => AdminFlow::configMenu($Context), // old inline keyboards
+'تنظیمات ربات' => AdminFlow::serverConfig($Context),
+'occasion_menu' => AdminFlow::occasionMenu($Context),
+'occasion_toggle' => AdminFlow::toggleOccasion($Context),
+'occasion_test_toggle' => AdminFlow::toggleOccasionTest($Context),
+'force_update_menu' => AdminFlow::forceUpdateMenu($Context),
+'force_update_toggle' => AdminFlow::toggleForceUpdate($Context),
+'force_update_latest' => AdminFlow::setForceUpdateLatest($Context),
+'emergency_url_start' => AdminFlow::serverConfig($Context), // old inline keyboards
 'cfg_pricing' => AdminFlow::pricingMenu($Context),
 'cfg_links' => AdminFlow::linksMenu($Context),
 'notify_all_start' => AdminFlow::broadcastMenu($Context),
@@ -425,7 +450,7 @@ match($Data) {
 'منوی تمدید خودکار' => UserFlow::autoRenewMenu($Context),
 'auto_renew_off' => UserFlow::disableAutoRenew($Context),
 'تغییرات نسخه' => UserFlow::changes($Context),
-default => null,
+default => '__unmatched__',
 };
 
 if (str_starts_with($Data, 'auto_renew_on_')) {
@@ -523,6 +548,21 @@ AdminFlow::appAnnouncementSetInterval($Context, max(0, (int)substr($Data, strlen
 return;
 }
 
+if (str_starts_with($Data, 'admin_promo_select:')) {
+AdminFlow::promoAnnouncementSelect($Context, substr($Data, strlen('admin_promo_select:')));
+return;
+}
+
+if (str_starts_with($Data, 'admin_promo_edit:')) {
+AdminFlow::promoAnnouncementEditStart($Context, substr($Data, strlen('admin_promo_edit:')));
+return;
+}
+
+if (str_starts_with($Data, 'admin_promo_interval:')) {
+AdminFlow::promoAnnouncementSetInterval($Context, max(0, (int)substr($Data, strlen('admin_promo_interval:'))));
+return;
+}
+
 if (str_starts_with($Data, 'admin_gfilter_toggle:')) {
 AdminFlow::globalContentFilterToggle($Context, substr($Data, strlen('admin_gfilter_toggle:')));
 return;
@@ -565,6 +605,14 @@ AppFlow::filterDomainDelete($Context, $Match[1], (int)$Match[2]);
 return;
 }
 
+if (str_starts_with($Data, 'user_security_shield:')) {
+$Rest = substr($Data, strlen('user_security_shield:'));
+if (preg_match('/^[0-9]+$/D', $Rest) === 1) {
+UserFlow::securityShieldMenu($Context, (int)$Rest);
+}
+return;
+}
+
 if (preg_match('/^admin_device_delete:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::deleteDevicesPrompt($Context, (int)$Match[1], (int)$Match[2]); return;
 }
@@ -583,10 +631,83 @@ AdminFlow::accountUsers($Context, (int)$Match[1]); return;
 if (preg_match('/^admin_user_view:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::accountUserView($Context, (int)$Match[1], (int)$Match[2]); return;
 }
+if (preg_match('/^admin_uapp:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppSettingsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uaf_menu:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterMenu($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_uaf_toggle:([1-9][0-9]*):([a-z]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterToggle($Context, (int)$Match[1], $Match[2]); return;
+}
+if (preg_match('/^admin_uafd:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_add:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsStart($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_uafd_del:([1-9][0-9]*):([a-f0-9]{12}):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainDelete($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^admin_uafd_clear:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsClearAsk($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_uafd_clear_ok:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppFilterDomainsClearConfirm($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_ubp:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_iran:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassToggleIran($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_add:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassDomainsStart($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_ubp_del:([1-9][0-9]*):([a-f0-9]{12}):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassDomainDelete($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^admin_ubp_clear:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassClearAsk($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_ubp_clear_ok:([1-9][0-9]*)$/D', $Data, $Match)) {
+AdminFlow::userAppBypassClearConfirm($Context, (int)$Match[1]); return;
+}
+if (preg_match('/^admin_u2fa:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppTwoStepToggle($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udev:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppDevicesMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udev_page:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userAppDevicesMenu($Context, (int)$Match[1], (int)$Match[2]); return;
+}
+if (preg_match('/^admin_udu:([1-9][0-9]*):([A-Za-z0-9_-]+):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::toggleUserAppDevice($Context, (int)$Match[1], $Match[2], (int)$Match[3]); return;
+}
+if (preg_match('/^occasion_pick:([a-z_]+)$/D', $Data, $Match)) {
+AdminFlow::pickOccasion($Context, $Match[1]); return;
+}
 if (preg_match('/^admin_user_monitor_page:([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::userMonitorList($Context, (int)$Match[1]); return;
 }
-if (preg_match('/^admin_monitor_view:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|app|screen):([0-9]+)$/D', $Data, $Match)) {
+if (str_starts_with($Data, 'admin_monitor_html:')) {
+$Scope = substr($Data, strlen('admin_monitor_html:'));
+AdminFlow::userMonitorExportHtml($Context, $Scope); return;
+}
+if (preg_match('/^admin_monitor_view:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|software|mobile|app|screen):([0-9]+)$/D', $Data, $Match)) {
+AdminFlow::userMonitorView($Context, $Match[1], (int)$Match[2], $Match[3], (int)$Match[4]); return;
+}
+if (preg_match('/^admin_monitor_tab:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|software|mobile|app|screen)$/D', $Data, $Match)) {
+AdminFlow::userMonitorView($Context, $Match[1], (int)$Match[2], $Match[3], 0); return;
+}
+if (preg_match('/^admin_monitor_refresh:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|software|mobile|app|screen):([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::userMonitorView($Context, $Match[1], (int)$Match[2], $Match[3], (int)$Match[4]); return;
 }
 if (preg_match('/^admin_monitor_clrall:([0-9]+)$/D', $Data, $Match)) {
@@ -595,10 +716,10 @@ AdminFlow::userMonitorClearAllAsk($Context, (int)$Match[1]); return;
 if (preg_match('/^admin_monitor_clrall_ok:([0-9]+)$/D', $Data, $Match)) {
 AdminFlow::userMonitorClearAllConfirm($Context, (int)$Match[1]); return;
 }
-if (preg_match('/^admin_monitor_clr:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|app|screen)$/D', $Data, $Match)) {
+if (preg_match('/^admin_monitor_clr:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|software|mobile|app|screen)$/D', $Data, $Match)) {
 AdminFlow::userMonitorClearUserAsk($Context, $Match[1], (int)$Match[2], $Match[3]); return;
 }
-if (preg_match('/^admin_monitor_clrok:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|app|screen)$/D', $Data, $Match)) {
+if (preg_match('/^admin_monitor_clrok:(t:[1-9][0-9]*|d:[1-9][0-9]*):([0-9]+):(all|site|software|mobile|app|screen)$/D', $Data, $Match)) {
 AdminFlow::userMonitorClearUserConfirm($Context, $Match[1], (int)$Match[2], $Match[3]); return;
 }
 
@@ -662,8 +783,6 @@ AppFlow::notificationView($Context, (int)($Parts[1] ?? 0), (int)($Parts[2] ?? 0)
 return;
 }
 
-// Old messages may still carry these callbacks. Clear any pending upload and
-// return to the remaining device controls without reading/sending an image.
 if (str_starts_with($Data, 'app_device_card:')
 || str_starts_with($Data, 'app_device_photo:')
 || str_starts_with($Data, 'app_device_art:')) {
@@ -694,15 +813,12 @@ if (str_starts_with($Data, 'app_device_revoke:')) {
 AppFlow::revokeDevice($Context, $Prefix, (int)$Page);
 return;
 }
+
+if (($Matched ?? null) === '__unmatched__' && $Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'این دکمه دیگر فعال نیست؛ لطفاً از منوی اصلی ادامه دهید.', true);
+}
 }
 
-/**
- * Answers a pending device sign-in.
- *
- * The app polls the challenge, so the decision is written to the row first and
- * the message is then rewritten to show what happened — the same button can
- * never answer twice in different directions.
- */
 private static function answerAppChallenge(Context $Context, string $Data): void {
 $Approved = str_starts_with($Data, 'app_approve:');
 $Raw = str_starts_with($Data, 'app_approve:')
@@ -790,8 +906,12 @@ $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAd
 
 if ($Admin > 0 && $Admin !== $Context->UserId) {
 try {
+$BlockRow = Repository::getUser($Context->UserId);
+$BlockUname = ltrim(trim((string)($Context->Username ?? ($BlockRow['Username'] ?? ''))), '@');
+$BlockUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $BlockUname) === 1 ? $BlockUname : '';
+$BlockMeta = (int)$Context->UserId . ($BlockUname !== '' ? ' | @' . $BlockUname : '');
 TelegramClient::sendMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مسدودیت خودکار', $Admin)
-. "🚫کاربر {$Name_Mention} (" . Helper::toPersian((string)$Context->UserId) . ") به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\n📝متن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
+. "🚫کاربر {$Name_Mention} (`{$BlockMeta}`) به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\n📝متن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
 }
 
 catch (Throwable) {}
@@ -871,7 +991,6 @@ if ($Flow === 'user:ticket_subject') { UserFlow::ticketCreate($Context, $Text); 
 if ($Flow === 'user:ticket_description') { UserFlow::ticketDescriptionInput($Context, $Text); return; }
 if ($Flow === 'user:ticket_media') { UserFlow::ticketMediaInput($Context); return; }
 if ($Flow === 'user:ticket_reply_text') { UserFlow::ticketUserReplySend($Context, $Text); return; }
-// انتخاب دسته تیکت فقط با دکمه انجام می شود؛ متن فرستاده شده دوباره همان صفحه را نشان می دهد.
 if ($Flow === 'user:ticket_category') {
 if ($Has_Media) UserFlow::ticketDescriptionInput($Context, $Text);
 else UserFlow::ticketCategoryMenu($Context);

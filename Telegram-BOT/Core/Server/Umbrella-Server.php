@@ -105,7 +105,6 @@ if ($Status >= 200 && $Status < 300 && is_array($Response['Json'] ?? null)) {
 return $Response;
 }
 
-// خطای کلاینت (۴xx به جز ۴۰۸/۴۲۹) با تلاش مجدد برطرف نمی شود.
 if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
 return $Response;
 }
@@ -126,6 +125,15 @@ return HttpClient::get($Url, self::headers());
 public static function liveUsers(): array {
 $Response = self::listUsers();
 $Rows = $Response['Json'] ?? null;
+
+if (is_array($Rows) && !array_is_list($Rows)) {
+foreach (['items', 'users', 'data', 'results', 'records'] as $Key) {
+if (isset($Rows[$Key]) && is_array($Rows[$Key])) {
+$Rows = $Rows[$Key];
+break;
+}
+}
+}
 
 if (!is_array($Rows) || (int)($Response['StatusCode'] ?? 0) >= 300) {
 return [];

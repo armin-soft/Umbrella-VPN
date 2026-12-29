@@ -66,19 +66,12 @@ class SecurityScanner {
  public:
   static SecurityScanner& Instance();
 
-  /// Lists running user applications, Registry Uninstall entries, and Start Menu shortcuts.
   std::vector<InstalledAppEntry> CollectInstalledApps();
 
-  /// Shows standard Windows executable file picker dialog.
   std::string PickExecutableFile();
 
-  /// Performs real multi-layer security scan across processes, installed programs,
-  /// Run/Startup persistence, high-risk directories, PE heuristics, Authenticode, and AMSI.
-  /// When [quick] is true, runs full process/registry checks and skips slow non-startup
-  /// media/temp crawls while leveraging the clean-file cache.
   SecurityScanReport ScanDeviceSecurity(bool quick = false);
 
-  /// Actively terminates, cleans startup entries, deletes malicious files, or invokes uninstallers.
   RemediationOutcome RemediateThreat(const SecurityThreatEntry& target);
 };
 

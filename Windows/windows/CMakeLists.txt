@@ -1,13 +1,13 @@
 # Project-level configuration for the Umbrella VPN client.
-cmake_minimum_required(VERSION 3.14)
-project(UmbrellaVPN VERSION "1.0.1" LANGUAGES C CXX)
+cmake_minimum_required(VERSION 3.25)
+project(UmbrellaVPN VERSION "1.1.0" LANGUAGES C CXX)
 
 # The name of the executable created for the application.
 set(BINARY_NAME "UmbrellaVPN")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
-cmake_policy(VERSION 3.14...3.25)
+cmake_policy(VERSION 3.25...4.5)
 
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)

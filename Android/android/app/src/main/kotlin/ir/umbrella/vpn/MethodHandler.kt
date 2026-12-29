@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -17,7 +18,9 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings as AndroidSettings
+import android.security.KeyChain
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.hiddify.core.api.v2.hcommon.ResponseCode
@@ -42,20 +45,25 @@ import ir.umbrella.vpn.utils.answerNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Credentials
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Proxy
+import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
 import java.util.concurrent.TimeUnit
 
 class MethodHandler(
@@ -143,6 +151,26 @@ class MethodHandler(
                 }
                 true
             }
+            "showOccasionNotice" -> result.answerNow(call.method) {
+                val title = call.argument<String>("title") ?: ""
+                val body = call.argument<String>("body") ?: ""
+                ServiceNotification.showOccasionNotice(activity, title, body)
+                true
+            }
+            "cancelOccasionNotice" -> result.answerNow(call.method) {
+                ServiceNotification.cancelOccasionNotice()
+                true
+            }
+            "showPromoBalloon" -> scope.launch {
+                val title = call.argument<String>("title") ?: ""
+                val body = call.argument<String>("body") ?: ""
+                val actionUrl = call.argument<String>("actionUrl") ?: ""
+                val imageBytes = call.argument<ByteArray>("imageBytes")
+                result.answer(call.method) {
+                    ServiceNotification.showPromoBalloon(activity, title, body, actionUrl, imageBytes)
+                    true
+                }
+            }
             "scanDeviceSecurity" -> scope.launch {
                 val quick = call.argument<Boolean>("quick") ?: false
                 result.answer(call.method) {
@@ -198,6 +226,33 @@ class MethodHandler(
                         profileName = call.argument<String>("profileName") ?: "Umbrella VPN",
                     )
                 }
+            }
+            "syncBackgroundSecurityAuth" -> result.answerNow(call.method) {
+                Settings.bgGatewayBase = call.argument<String>("gatewayBase") ?: ""
+                Settings.bgAuthToken = call.argument<String>("token") ?: ""
+                Settings.bgDeviceId = call.argument<String>("deviceId") ?: ""
+                Settings.bgAppVersion = call.argument<String>("appVersion") ?: ""
+                ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.initialize(activity.applicationContext)
+                true
+            }
+            "consumePendingBackgroundSecurityEvents" -> result.answerNow(call.method) {
+                ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.consumePendingEvents()
+            }
+            "isHttpsCaTrusted" -> scope.launch {
+                result.answer(call.method) {
+                    handleIsHttpsCaTrusted(call.argument<String>("sha256Hex") ?: "")
+                }
+            }
+            "installHttpsCa" -> scope.launch {
+                result.answer(call.method) {
+                    handleInstallHttpsCa(
+                        certPath = call.argument<String>("certPath") ?: "",
+                        certPem = call.argument<String>("certPem") ?: "",
+                    )
+                }
+            }
+            "openCertificateSettings" -> result.answerNow(call.method) {
+                handleOpenCertificateSettings()
             }
             else -> result.notImplemented()
         }
@@ -342,45 +397,36 @@ class MethodHandler(
         val configPath = call.argument<String>("configPath") ?: error("missing configPath")
         val settingsJson = call.argument<String>("settingsJson") ?: ""
         val profileName = call.argument<String>("profileName") ?: "فیلترشکن آمبرلا"
-        val mode = call.argument<String>("serviceMode") ?: ServiceMode.VPN
+        val modeChanged = Settings.enforceTunOnly()
+        val normalizedMode = ServiceMode.VPN
         val enableRawConfig = call.argument<Boolean>("enableRawConfig") ?: false
-        val normalizedMode = if (mode == ServiceMode.PROXY) ServiceMode.PROXY else ServiceMode.VPN
-
-        if (normalizedMode == ServiceMode.VPN) {
-            runCatching { UmbrellaSecurityScanner.closeConflictingVpns(activity) }
-            val granted = activity.ensureVpnAndNotificationPermissions()
-            if (!granted) {
-                val blockedByOther = UmbrellaSecurityScanner.hasActiveOtherVpnTransport(activity)
-                return mapOf(
-                    "ok" to false,
-                    "error" to "vpn_permission_denied",
-                    "message" to if (blockedByOther) {
-                        "فیلترشکن دیگر یا VPN همیشه روشن سیستم اجازه جایگزینی تونل را نداد؛ در تنظیمات گوشی Always-on VPN را غیرفعال کنید."
-                    } else {
-                        "مجوز ایجاد تونل وی پی ان در اندروید تایید نشد."
-                    },
-                )
-            }
-        } else {
-            activity.ensureNotificationPermissionOnly()
-        }
 
         val currentStatus = BoxService.status.value ?: Status.Stopped
-        if (currentStatus != Status.Stopped) {
-            if (!handleStopCore()) {
-                return mapOf(
-                    "ok" to false,
-                    "error" to "stop_timeout",
-                    "message" to "توقف اتصال قبلی بیش از اندازه طول کشید؛ دوباره تلاش کنید.",
-                )
-            }
+        if (currentStatus != Status.Stopped && !handleStopCore()) {
+            return mapOf(
+                "ok" to false,
+                "error" to "stop_timeout",
+                "message" to "توقف اتصال قبلی بیش از اندازه طول کشید؛ دوباره تلاش کنید.",
+            )
         }
 
-        val modeChanged = Settings.serviceMode != normalizedMode
+        runCatching { UmbrellaSecurityScanner.closeConflictingVpns(activity) }
+        val granted = activity.ensureVpnAndNotificationPermissions()
+        if (!granted) {
+            val blockedByOther = UmbrellaSecurityScanner.hasActiveOtherVpnTransport(activity)
+            return mapOf(
+                "ok" to false,
+                "error" to "vpn_permission_denied",
+                "message" to if (blockedByOther) {
+                    "فیلترشکن دیگر یا وی پی ان همیشه روشن سیستم اجازه جایگزینی تونل را نداد؛ در تنظیمات گوشی بخش وی پی ان همیشه روشن را غیرفعال کنید."
+                } else {
+                    "مجوز ایجاد تونل وی پی ان در اندروید تایید نشد."
+                },
+            )
+        }
         ServiceNotification.resetSessionState()
         ServiceNotification.cancelStandaloneBalloon()
         BoxService.lastStartError = null
-        Settings.serviceMode = normalizedMode
         Settings.activeConfigPath = configPath
         Settings.activeSettingsJson = settingsJson
         Settings.activeProfileName = profileName
@@ -444,7 +490,7 @@ class MethodHandler(
             put("active", status == Status.Started)
             put("starting", status == Status.Starting)
             put("stopping", status == Status.Stopping)
-            put("serviceMode", Settings.serviceMode)
+            put("serviceMode", ServiceMode.VPN)
             put("grpcServicePort", Settings.grpcServicePort)
             put("grpcUtilityPort", Settings.grpcUtilityPort)
             if (!err.isNullOrBlank()) {
@@ -753,6 +799,8 @@ class MethodHandler(
         val timeoutMs = (call.argument<Int>("timeoutMs") ?: 15000).toLong()
         val proxyHost = call.argument<String>("proxyHost")
         val proxyPort = call.argument<Int>("proxyPort") ?: 0
+        val proxyUser = call.argument<String>("proxyUser")
+        val proxyPassword = call.argument<String>("proxyPassword")
         val followRedirects = call.argument<Boolean>("followRedirects") ?: true
 
         val builder = baseHttpClient.newBuilder()
@@ -764,6 +812,16 @@ class MethodHandler(
 
         if (!proxyHost.isNullOrBlank() && proxyPort in 1..65535) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(proxyHost, proxyPort)))
+            if (!proxyUser.isNullOrEmpty() && !proxyPassword.isNullOrEmpty()) {
+                builder.proxyAuthenticator { _, response ->
+                    if (response.request.header("Proxy-Authorization") != null) {
+                        return@proxyAuthenticator null
+                    }
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", Credentials.basic(proxyUser, proxyPassword))
+                        .build()
+                }
+            }
         }
 
         val reqBody = when (method) {
@@ -827,18 +885,38 @@ class MethodHandler(
         val out = linkedMapOf<String, String>()
         for (raw in packages) {
             val pkg = raw.trim()
-            if (pkg.isEmpty() || pkg == selfPkg || pkg.all { it.isDigit() }) continue
+            val basePkg = pkg.substringBefore(':').trim()
+            if (basePkg.isEmpty() || basePkg == selfPkg || basePkg.all { it.isDigit() }) continue
+            var ignoredSystem = false
             val label = runCatching {
                 val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+                    pm.getApplicationInfo(basePkg, PackageManager.ApplicationInfoFlags.of(0L))
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.getApplicationInfo(pkg, 0)
+                    pm.getApplicationInfo(basePkg, 0)
                 }
-                pm.getApplicationLabel(info)?.toString()?.trim().orEmpty()
+                val isSystemApp = (info.flags and (
+                    ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                )) != 0
+                val hasLauncher = pm.getLaunchIntentForPackage(basePkg) != null ||
+                    pm.getLeanbackLaunchIntentForPackage(basePkg) != null
+                if (isSystemApp && !hasLauncher) {
+                    ignoredSystem = true
+                    "__UMBRELLA_IGNORE_PROCESS__"
+                } else {
+                    pm.getApplicationLabel(info)?.toString()?.trim().orEmpty()
+                }
             }.getOrNull()
-            if (!label.isNullOrEmpty() && !label.equals(pkg, ignoreCase = false)) {
+            if (ignoredSystem) {
+                out[pkg] = "__UMBRELLA_IGNORE_PROCESS__"
+                if (basePkg != pkg) {
+                    out[basePkg] = "__UMBRELLA_IGNORE_PROCESS__"
+                }
+            } else if (!label.isNullOrEmpty() && !label.equals(basePkg, ignoreCase = false)) {
                 out[pkg] = label
+                if (basePkg != pkg) {
+                    out[basePkg] = label
+                }
             }
         }
         return out
@@ -900,5 +978,156 @@ class MethodHandler(
         }.getOrElse { err ->
             mapOf("ok" to false, "message" to (err.message ?: err.toString()))
         }
+    }
+
+    private fun handleIsHttpsCaTrusted(sha256Hex: String): Boolean {
+        val target = sha256Hex.trim().lowercase()
+        if (target.length != 64) return false
+        return runCatching {
+            val ks = KeyStore.getInstance("AndroidCAStore")
+            ks.load(null, null)
+            val md = MessageDigest.getInstance("SHA-256")
+            val aliases = ks.aliases()
+            while (aliases.hasMoreElements()) {
+                val alias = aliases.nextElement()
+                val cert = ks.getCertificate(alias) ?: continue
+                val digest = md.digest(cert.encoded)
+                    .joinToString("") { "%02x".format(it) }
+                if (digest == target) {
+                    return@runCatching true
+                }
+            }
+            false
+        }.getOrDefault(false)
+    }
+
+    private fun decodeCertificateDer(certPath: String, certPem: String): ByteArray? {
+        val rawBytes = when {
+            certPem.isNotBlank() -> certPem.toByteArray(Charsets.UTF_8)
+            certPath.isNotBlank() && File(certPath).exists() -> File(certPath).readBytes()
+            else -> return null
+        }
+        return runCatching {
+            val cf = CertificateFactory.getInstance("X.509")
+            val cert = cf.generateCertificate(ByteArrayInputStream(rawBytes))
+            cert.encoded
+        }.getOrNull()
+    }
+
+    private fun exportCaToDownloads(derBytes: ByteArray): Boolean {
+        val fileName = "Umbrella-HTTPS-CA.crt"
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = activity.contentResolver
+                runCatching {
+                    resolver.delete(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        "${MediaStore.Downloads.DISPLAY_NAME} = ?",
+                        arrayOf(fileName),
+                    )
+                }
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/x-x509-ca-cert")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return@runCatching false
+                val stream = resolver.openOutputStream(uri)
+                if (stream == null) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    return@runCatching false
+                }
+                val wrote = runCatching {
+                    stream.use { out ->
+                        out.write(derBytes)
+                        out.flush()
+                    }
+                    true
+                }.getOrElse {
+                    runCatching { resolver.delete(uri, null, null) }
+                    false
+                }
+                if (!wrote) {
+                    return@runCatching false
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                true
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                dir.mkdirs()
+                File(dir, fileName).writeBytes(derBytes)
+                true
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun handleInstallHttpsCa(certPath: String, certPem: String): Map<String, Any> {
+        val derBytes = decodeCertificateDer(certPath, certPem)
+            ?: return mapOf(
+                "ok" to false,
+                "needsManualConfirm" to true,
+                "savedToDownloads" to false,
+                "message" to "فایل گواهی محلی یافت نشد یا معتبر نبود.",
+            )
+
+        val saved = exportCaToDownloads(derBytes)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val launchedKeyChain = runCatching {
+                @Suppress("DEPRECATION")
+                val intent = KeyChain.createInstallIntent().apply {
+                    putExtra(KeyChain.EXTRA_CERTIFICATE, derBytes)
+                    putExtra(KeyChain.EXTRA_NAME, "Umbrella Local HTTPS Filter CA")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (launchedKeyChain) {
+                return mapOf(
+                    "ok" to true,
+                    "needsManualConfirm" to true,
+                    "savedToDownloads" to saved,
+                    "message" to "پنجره نصب گواهی اندروید باز شد؛ نام دلخواه بدهید و تایید کنید.",
+                )
+            }
+        }
+
+        val openedSettings = handleOpenCertificateSettings()
+        return mapOf(
+            "ok" to (saved || openedSettings),
+            "needsManualConfirm" to true,
+            "savedToDownloads" to saved,
+            "message" to if (saved) {
+                "فایل گواهی در پوشه Downloads (به نام Umbrella-HTTPS-CA.crt) ذخیره شد؛ در تنظیمات امنیت گوشی از بخش Install a certificate -> CA certificate آن را نصب کنید."
+            } else {
+                "تنظیمات امنیت گوشی برای نصب گواهی امنیتی باز شد."
+            },
+        )
+    }
+
+    private fun handleOpenCertificateSettings(): Boolean {
+        val candidates = listOf(
+            Intent("android.app.action.SECURITY_SETTINGS"),
+            Intent(AndroidSettings.ACTION_SECURITY_SETTINGS),
+        )
+        for (intent in candidates) {
+            val launched = runCatching {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (launched) return true
+        }
+        return false
+    }
+
+    fun destroy() {
+        runCatching { scope.cancel() }
+        runCatching { baseHttpClient.dispatcher.executorService.shutdown() }
+        runCatching { baseHttpClient.connectionPool.evictAll() }
     }
 }

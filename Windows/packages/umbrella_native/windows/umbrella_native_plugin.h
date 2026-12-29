@@ -1,9 +1,6 @@
 #ifndef UMBRELLA_NATIVE_PLUGIN_H_
 #define UMBRELLA_NATIVE_PLUGIN_H_
 
-// The native helpers must come first: they pull in winsock2 before windows.h
-// (which the flutter headers include transitively), otherwise the Winsock 1
-// declarations clash with Winsock 2 and the plugin does not compile.
 #include "system_ops.h"
 #include "tray_icon.h"
 
@@ -39,7 +36,6 @@ class UMBRELLA_PLUGIN_EXPORT UmbrellaNativePlugin : public flutter::Plugin {
 
   void SetupChannels(flutter::BinaryMessenger* messenger);
 
-  /// جریان رویدادهای سینی سیستم را وصل یا جدا می کند.
   void AttachTraySink(
       std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> sink);
 

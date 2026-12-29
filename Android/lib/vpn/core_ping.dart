@@ -9,16 +9,10 @@ import 'cores.dart';
 import 'ping.dart';
 import 'vpn_controller.dart';
 
-/// سنجش تاخیر واقعی گره ها در اندروید.
-///
-/// هنگام اتصال فعال، از رابط کلش هسته (`127.0.0.1:16756`) تاخیر واقعی هر
-/// خروجی درون هسته خوانده می شود؛ در حالت قطع، با سنجش موازی اتصال TCP/TLS
-/// زمان پاسخ دهی سرورها بدون ایجاد تداخل با سرویس VPN اندازه گرفته می شود.
 class CorePinger {
   CorePinger(this._provisioner, {NativeBridge? native})
       : _ping = PingService(native ?? NativeBridge());
 
-  // نگه داشتن مرجع جهت هم راستا شدن API با نسخه دسکتاپ.
   // ignore: unused_field
   final CoreProvisioner _provisioner;
   final PingService _ping;
@@ -67,7 +61,6 @@ class CorePinger {
       final List<VpnNode> targets =
           ordered.length > limit ? ordered.sublist(0, limit) : ordered;
 
-      // اگر هسته هم اکنون در حال اجرا است، از Clash API تاخیر خروجی را بخوانیم.
       final CoreProxySnapshot status = await ClashApi.status(
         port: AppConfig.coreClashPort,
         secret: AppConfig.coreClashSecret,
@@ -99,7 +92,6 @@ class CorePinger {
         if (delays.isNotEmpty) return delays;
       }
 
-      // حالت قطع یا نبود پاسخ کلش: سنجش سریع TCP به پورت سرورها.
       final DateTime deadline = DateTime.now().add(budget);
       int cursor = 0;
       final int workers = math.min(6, targets.length);

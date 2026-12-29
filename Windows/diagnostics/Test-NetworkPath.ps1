@@ -1,5 +1,3 @@
-# Read-only network evidence on the actual Windows machine. No firewall, DNS,
-# routes, adapter settings, account data or subscription sources are modified.
 [CmdletBinding()]
 param(
     [ValidateSet('disconnected', 'tun', 'proxy')]
@@ -17,10 +15,8 @@ New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 function Get-Trace([bool]$ViaProxy) {
     $arguments = @('--silent', '--show-error', '--fail', '--max-time', '15', '--connect-timeout', '8')
     if ($ViaProxy) {
-        # Never allow a proxy failure to fall back to a direct connection.
         $arguments += @('--proxy', "http://127.0.0.1:$ProxyPort", '--noproxy', 'not-a-host.invalid')
     } else {
-        # DIRECT sockets still traverse Windows TUN routes in tunnel mode.
         $arguments += @('--noproxy', '*')
     }
     $arguments += 'https://www.cloudflare.com/cdn-cgi/trace'
