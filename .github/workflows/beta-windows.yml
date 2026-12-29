@@ -189,15 +189,19 @@ jobs:
           }
 
           $isccCandidates = @(
-            'C:/Program Files (x86)/Inno Setup 6/ISCC.exe',
-            'C:/Program Files/Inno Setup 6/ISCC.exe'
+            'C:/Program Files/Inno Setup 7/ISCC.exe',
+            'C:/Program Files (x86)/Inno Setup 7/ISCC.exe'
           )
           $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) {
-            choco install innosetup --version=6.7.1 --yes --no-progress
-            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+            $innoInstaller = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+            Invoke-WebRequest -Uri 'https://files.jrsoftware.org/is/7/innosetup-7.1.1-x64.exe' -OutFile $innoInstaller
+            $innoSig = Get-AuthenticodeSignature $innoInstaller
+            if ($innoSig.Status -ne 'Valid') { throw "Inno Setup 7 installer signature is not valid: $($innoSig.Status)" }
+            $innoProc = Start-Process -FilePath $innoInstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru
+            if ($innoProc.ExitCode -ne 0) { throw "Inno Setup 7 installation failed with exit code $($innoProc.ExitCode)" }
             $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-            if (-not $iscc) { throw 'ISCC.exe not found after Inno Setup installation' }
+            if (-not $iscc) { throw 'ISCC.exe (Inno Setup 7) not found after installation' }
           }
           Write-Host "Using Inno Setup compiler: $iscc"
 
