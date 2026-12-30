@@ -20,8 +20,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rel/android rel/windows
-          GH_TOKEN="$SRC_TOKEN" gh run download 52803551584 --repo armin-soft/Umbrella-VPN --name umbrella-vpn-1.1.7-beta.1-signed-apks --dir rel/android
-          GH_TOKEN="$SRC_TOKEN" gh run download 52803581682 --repo armin-soft/Umbrella-VPN --name umbrella-vpn-1.1.7-beta.1-windows-installer --dir rel/windows
+          GH_TOKEN="$SRC_TOKEN" gh run download 52803551584 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-1.1.7-beta.1-signed --dir rel/android
+          GH_TOKEN="$SRC_TOKEN" gh run download 52803581682 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-Setup-1.1.7-beta.1-x64 --dir rel/windows
           find rel -type f -exec ls -l {} \;
           cd rel/android
           test "$(ls -1 *.apk | wc -l)" -eq 4
@@ -41,16 +41,18 @@ jobs:
             test "$fp" = "$EXPECTED"
           done
           cd ../windows
-          test -f UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe
+          test -f UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe
           test -f SHA256SUMS-windows.txt
           test "$(grep -c '  ' SHA256SUMS-windows.txt)" -eq 1
           sha256sum -c SHA256SUMS-windows.txt
           cd ../..
           mkdir -p assets
-          cp rel/android/*.apk rel/android/SHA256SUMS.txt assets/
-          cp rel/windows/UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe rel/windows/SHA256SUMS-windows.txt assets/
+          cp rel/android/*.apk assets/
+          cp rel/windows/UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe assets/UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe
+          (cd assets && sha256sum *.apk > SHA256SUMS.txt && sha256sum UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe > SHA256SUMS-windows.txt && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt)
           ls -l assets
           test "$(ls -1 assets | wc -l)" -eq 7
+          cat assets/SHA256SUMS.txt assets/SHA256SUMS-windows.txt
           cat > NOTES.md <<'NOTES'
           # Umbrella VPN 1.1.7-beta.1
 
