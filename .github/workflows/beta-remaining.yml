@@ -9,17 +9,23 @@ env:
   FLUTTER_VERSION: 3.50.4
 jobs:
   linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev curl jq file desktop-file-utils libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libayatana-appindicator3-dev libsecret-1-dev libjsoncpp-dev
-      - name: Install Flutter
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-dev curl jq file desktop-file-utils libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libayatana-appindicator3-dev libsecret-1-dev libjsoncpp-dev
+      - name: Install Flutter and appimagetool
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/bin"
+          curl -fL https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$HOME/bin/appimagetool.real"
+          chmod +x "$HOME/bin/appimagetool.real"
+          printf '#!/bin/sh\nexec "$HOME/bin/appimagetool.real" --appimage-extract-and-run "$@"\n' > "$HOME/bin/appimagetool"
+          chmod +x "$HOME/bin/appimagetool"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Fetch and verify Hiddify core (linux-amd64)
         run: |
           set -euo pipefail
@@ -32,49 +38,51 @@ jobs:
           mkdir -p "$RUNNER_TEMP/core" && tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/core"
           find "$RUNNER_TEMP/core" -type f | sort
           core=$(find "$RUNNER_TEMP/core" -name 'hiddify-core.so' | head -1)
-          test -n "$core"
+          test -n "$core"; file "$core"
           echo "CORE_LIB=$core" >> "$GITHUB_ENV"
-      - name: Build Linux tar.gz and deb
+      - name: Build Linux tar.gz and AppImage with core
         working-directory: Linux
         run: |
           set -euo pipefail
           grep -q "^version: $VERSION" pubspec.yaml
-          sed -i "s/flutter build linux --release/flutter build linux --release --dart-define=UMBRELLA_PRERELEASE=true/" packaging/package-linux.sh
-          VERSION="$VERSION" CORE_LIB="$CORE_LIB" bash packaging/package-linux.sh
+          sed -i 's|build linux --release|build linux --release --dart-define=UMBRELLA_PRERELEASE=true|' packaging/package-linux.sh
+          UMBRELLA_CORE_LIB="$CORE_LIB" bash packaging/package-linux.sh --appimage --require-core
           ls -lh dist
-      - name: Build AppImage
+      - name: Build deb and verify Linux packages
         working-directory: Linux
         run: |
           set -euo pipefail
           bundle="build/linux/x64/release/bundle"
-          test -f "$bundle/libUmbrellaCore.so"
-          rm -rf "$RUNNER_TEMP/AppDir"
-          mkdir -p "$RUNNER_TEMP/AppDir/usr/bin"
-          cp -a "$bundle/." "$RUNNER_TEMP/AppDir/usr/bin/"
-          cp packaging/ir.umbrella.vpn.desktop "$RUNNER_TEMP/AppDir/ir.umbrella.vpn.desktop"
-          icon=$(find assets -iname '*.png' | head -1); echo "icon=$icon"; test -n "$icon"
-          cp "$icon" "$RUNNER_TEMP/AppDir/ir.umbrella.vpn.png"
-          printf '#!/bin/sh\nexec "$(dirname "$0")/usr/bin/umbrella_vpn" "$@"\n' > "$RUNNER_TEMP/AppDir/AppRun"
-          chmod +x "$RUNNER_TEMP/AppDir/AppRun"
-          curl -fL https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimagetool"
-          chmod +x "$RUNNER_TEMP/appimagetool"
-          ARCH=x86_64 "$RUNNER_TEMP/appimagetool" --appimage-extract-and-run "$RUNNER_TEMP/AppDir" "dist/Umbrella-VPN-$VERSION-linux-x64.AppImage"
-      - name: Normalize names and verify
-        working-directory: Linux
-        run: |
-          set -euo pipefail
-          cd dist; ls -lh
-          for f in *.tar.gz; do [ "$f" = "Umbrella-VPN-$VERSION-linux-x64.tar.gz" ] || mv "$f" "Umbrella-VPN-$VERSION-linux-x64.tar.gz"; done
-          for f in *.deb; do mv "$f" "Umbrella-VPN-$VERSION-linux-x64.deb"; done
-          tar -tzf "Umbrella-VPN-$VERSION-linux-x64.tar.gz" | grep -E 'libUmbrellaCore.so|umbrella_vpn'
-          dpkg-deb --info "Umbrella-VPN-$VERSION-linux-x64.deb"
-          dpkg-deb -c "Umbrella-VPN-$VERSION-linux-x64.deb" | grep -E 'libUmbrellaCore.so|umbrella'
-          file "Umbrella-VPN-$VERSION-linux-x64.AppImage"
-          sha256sum Umbrella-VPN-*
+          test -f "$bundle/cores/umbrella/libUmbrellaCore.so"
+          root="$RUNNER_TEMP/debroot"; rm -rf "$root"
+          mkdir -p "$root/DEBIAN" "$root/opt/umbrella-vpn" "$root/usr/share/applications" "$root/usr/bin"
+          cp -a "$bundle/." "$root/opt/umbrella-vpn/"
+          cp packaging/ir.umbrella.vpn.desktop "$root/usr/share/applications/ir.umbrella.vpn.desktop"
+          sed -i 's|^Exec=.*|Exec=/opt/umbrella-vpn/UmbrellaVPN|' "$root/usr/share/applications/ir.umbrella.vpn.desktop" || true
+          printf '#!/bin/sh\nexec /opt/umbrella-vpn/UmbrellaVPN "$@"\n' > "$root/usr/bin/umbrella-vpn"
+          chmod 755 "$root/usr/bin/umbrella-vpn"
+          cat > "$root/DEBIAN/control" <<EOF
+          Package: umbrella-vpn
+          Version: 1.1.8~beta.1
+          Section: net
+          Priority: optional
+          Architecture: amd64
+          Depends: libgtk-3-0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, libayatana-appindicator3-1, libsecret-1-0, libjsoncpp25, liblzma5
+          Maintainer: ARMIN-SOFT
+          Description: Umbrella VPN (beta)
+          EOF
+          dpkg-deb --build --root-owner-group "$root" "dist/UmbrellaVPN-$VERSION-linux-x86_64.deb"
+          rm -rf dist/*.AppDir dist/UmbrellaVPN-$VERSION-linux-x86_64 dist/*.sha256
+          ls -lh dist
+          tar -tzf "dist/UmbrellaVPN-$VERSION-linux-x86_64.tar.gz" | grep -E 'libUmbrellaCore.so|UmbrellaVPN$'
+          dpkg-deb --info "dist/UmbrellaVPN-$VERSION-linux-x86_64.deb"
+          dpkg-deb -c "dist/UmbrellaVPN-$VERSION-linux-x86_64.deb" | grep -E 'libUmbrellaCore.so|UmbrellaVPN'
+          file "dist/UmbrellaVPN-$VERSION-linux-x86_64.AppImage"
+          (cd dist && sha256sum UmbrellaVPN-*)
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: Linux/dist/Umbrella-VPN-*
+          path: Linux/dist/UmbrellaVPN-*
           if-no-files-found: error
   macos:
     strategy:
@@ -82,11 +90,9 @@ jobs:
       matrix:
         include:
           - runner: macos-15-intel
-            arch: x64
-            core_asset: hiddify-lib-macos.tar.gz
+            arch: x86_64
           - runner: macos-15
             arch: arm64
-            core_asset: hiddify-lib-macos.tar.gz
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -94,10 +100,10 @@ jobs:
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
-      - name: Fetch and verify Hiddify core
+      - name: Fetch and verify Hiddify core (macos)
         run: |
           set -euo pipefail
-          asset="${{ matrix.core_asset }}"
+          asset="hiddify-lib-macos.tar.gz"
           curl -fL "https://github.com/hiddify/hiddify-core/releases/download/$CORE_VERSION/$asset" -o "$RUNNER_TEMP/$asset"
           expected=$(curl -fsSL "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_VERSION" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(a['digest'].removeprefix('sha256:') for a in d['assets'] if a['name']=='$asset'))")
           actual=$(shasum -a 256 "$RUNNER_TEMP/$asset" | awk '{print $1}')
@@ -105,34 +111,33 @@ jobs:
           test "$actual" = "$expected"
           mkdir -p "$RUNNER_TEMP/core" && tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/core"
           find "$RUNNER_TEMP/core" -type f | sort
-          case "$(uname -m)" in arm64) pats='*arm64*.dylib *aarch64*.dylib';; *) pats='*amd64*.dylib *x86_64*.dylib *x64*.dylib';; esac; core=''; for p in $pats '*.dylib'; do core=$(find "$RUNNER_TEMP/core" -iname "$p" | head -1); [ -n "$core" ] && break; done; file "$core"
-          test -n "$core"
+          case "$(uname -m)" in arm64) pats='*arm64*.dylib *aarch64*.dylib';; *) pats='*amd64*.dylib *x86_64*.dylib *x64*.dylib';; esac
+          core=''; for p in $pats '*.dylib'; do core=$(find "$RUNNER_TEMP/core" -iname "$p" | head -1); [ -n "$core" ] && break; done
+          test -n "$core"; file "$core"
           echo "CORE_LIB=$core" >> "$GITHUB_ENV"
-      - name: Build macOS dmg and zip (unsigned)
+      - name: Build macOS dmg and zip with core (unsigned)
         working-directory: MacOS
         run: |
           set -euo pipefail
           grep -q "^version: $VERSION" pubspec.yaml
-          sed -i '' "s/flutter build macos --release/flutter build macos --release --dart-define=UMBRELLA_PRERELEASE=true/" packaging/package-macos.sh
-          VERSION="$VERSION" ARCH="${{ matrix.arch }}" CORE_LIB="$CORE_LIB" bash packaging/package-macos.sh
+          sed -i '' 's|build macos --release|build macos --release --dart-define=UMBRELLA_PRERELEASE=true|' packaging/package-macos.sh
+          UMBRELLA_CORE_LIB="$CORE_LIB" bash packaging/package-macos.sh --dmg --require-core
           ls -lh dist
       - name: Verify macOS packages
         working-directory: MacOS
         run: |
           set -euo pipefail
-          cd dist
-          for f in *.dmg; do [ "$f" = "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.dmg" ] || mv "$f" "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.dmg"; done
-          for f in *.zip; do [ "$f" = "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.zip" ] || mv "$f" "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.zip"; done
-          hdiutil imageinfo "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.dmg" | head -20
-          unzip -l "Umbrella-VPN-$VERSION-macos-${{ matrix.arch }}.zip" | grep -E 'libUmbrellaCore.dylib|\.app/'
-          shasum -a 256 Umbrella-VPN-*
+          cd dist; ls -lh
+          hdiutil imageinfo "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.dmg" | head -20
+          unzip -l "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.zip" | grep -E 'libUmbrellaCore.dylib|\.app/'
+          shasum -a 256 UmbrellaVPN-*
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
-          path: MacOS/dist/Umbrella-VPN-*
+          path: MacOS/dist/UmbrellaVPN-*
           if-no-files-found: error
   extension:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -143,14 +148,13 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/build.mjs
-          ls -R dist | head -100
           ext_version=$(python3 -c "import json; print(json.load(open('dist/chrome/manifest.json'))['version'])")
           echo "extension version=$ext_version"
           mkdir -p out
           (cd dist/chrome && zip -qr "../../out/Umbrella-VPN-$VERSION-chrome-extension-$ext_version.zip" .)
           (cd dist/firefox && zip -qr "../../out/Umbrella-VPN-$VERSION-firefox-extension-$ext_version.zip" .)
           cp "out/Umbrella-VPN-$VERSION-firefox-extension-$ext_version.zip" "out/Umbrella-VPN-$VERSION-firefox-extension-$ext_version.xpi"
-          for f in out/*; do echo "== $f"; unzip -l "$f" | head -30; unzip -p "$f" manifest.json | python3 -c "import json,sys; m=json.load(sys.stdin); print(m.get('name'), m.get('version'), m.get('manifest_version'))"; done
+          for f in out/*; do echo "== $f"; unzip -p "$f" manifest.json | python3 -c "import json,sys; m=json.load(sys.stdin); print(m.get('name'), m.get('version'), m.get('manifest_version'))"; done
           sha256sum out/*
       - uses: actions/upload-artifact@v4
         with:
@@ -159,7 +163,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: [linux, macos, extension]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -171,11 +175,11 @@ jobs:
         run: |
           set -euo pipefail
           cd dist; ls -lh
-          sha256sum Umbrella-VPN-* > SHA256SUMS-remaining.txt
+          sha256sum Umbrella* > SHA256SUMS-remaining.txt
           cat SHA256SUMS-remaining.txt
           gh release download "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --pattern SHA256SUMS.txt --output SHA256SUMS-existing.txt --clobber || true
           if [ -f SHA256SUMS-existing.txt ]; then cat SHA256SUMS-existing.txt SHA256SUMS-remaining.txt | awk '!seen[$2]++' > SHA256SUMS.txt; else cp SHA256SUMS-remaining.txt SHA256SUMS.txt; fi
-          gh release upload "$VERSION" Umbrella-VPN-* SHA256SUMS-remaining.txt SHA256SUMS.txt --repo armin-soft/Umbrella-VPN-Releases --clobber
+          gh release upload "$VERSION" Umbrella* SHA256SUMS-remaining.txt SHA256SUMS.txt --repo armin-soft/Umbrella-VPN-Releases --clobber
           gh release view "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --json body -q .body > notes.md || true
           if ! grep -q 'remaining-platforms-1.1.8-beta.1' notes.md; then
             cat >> notes.md <<'EOF'
@@ -183,8 +187,8 @@ jobs:
           <!-- remaining-platforms-1.1.8-beta.1 -->
           ## پلتفرم‌های دیگر همین نسخه بتا (1.1.8-beta.1)
 
-          - **لینوکس x64:** فایل‌های `tar.gz`، `AppImage` و `deb` با هستهٔ داخلی اضافه شدند.
-          - **مک‌اواس:** فایل‌های `dmg` و `zip` برای Intel (x64) و Apple Silicon (arm64) با هستهٔ داخلی اضافه شدند. این نسخه‌ها امضای Apple و notarization ندارند؛ Gatekeeper ممکن است هشدار بدهد و باز کردن آن‌ها نیازمند تأیید دستی کاربر در تنظیمات امنیتی مک است.
+          - **لینوکس x86_64:** فایل‌های `tar.gz`، `AppImage` و `deb` با هستهٔ داخلی اضافه شدند.
+          - **مک‌اواس:** فایل‌های `dmg` و `zip` برای Intel (x86_64) و Apple Silicon (arm64) با هستهٔ داخلی اضافه شدند. این نسخه‌ها امضای Apple و notarization ندارند؛ Gatekeeper ممکن است هشدار بدهد و باز کردن آن‌ها نیازمند تأیید دستی کاربر در تنظیمات امنیتی مک است.
           - **افزونهٔ مرورگر:** نسخهٔ کروم به‌صورت `zip` (نصب دستی/Developer mode) و نسخهٔ فایرفاکس به‌صورت `zip` و `xpi` اضافه شد. فایل `xpi` امضای Mozilla (AMO) ندارد؛ در فایرفاکس معمولی نصب دائمی آن ممکن نیست و فقط برای نصب موقت در Developer/Nightly یا پس از امضای AMO قابل استفاده است.
           - **اندروید تی‌وی:** نسخهٔ جداگانه‌ای وجود ندارد؛ پشتیبانی Android TV داخل همان برنامهٔ اندروید است و باید از همان APKهای اندروید همین انتشار استفاده شود.
           - چک‌سام فایل‌های جدید در `SHA256SUMS-remaining.txt` و مجموع چک‌سام‌ها در `SHA256SUMS.txt` قرار دارد.
