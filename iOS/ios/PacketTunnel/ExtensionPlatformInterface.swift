@@ -12,7 +12,7 @@ private func stringArray(_ iterator: LibboxStringIteratorProtocol?) -> [String] 
   guard let iterator else { return [] }
   var values: [String] = []
   while iterator.hasNext() {
-    if let value = iterator.next() { values.append(value) }
+    values.append(iterator.next())
   }
   return values
 }
@@ -31,8 +31,8 @@ private final class StringIterator: NSObject, LibboxStringIteratorProtocol {
   private var index = 0
   init(_ values: [String]) { self.values = values }
   func hasNext() -> Bool { index < values.count }
-  func next() -> String? {
-    guard index < values.count else { return nil }
+  func next() -> String {
+    guard index < values.count else { return "" }
     defer { index += 1 }
     return values[index]
   }
@@ -83,7 +83,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "::1")
     if options.getAutoRoute() {
       settings.mtu = NSNumber(value: options.getMTU())
-      let dnsServers = options.getDNSMode() == "disabled" ? [] : stringArray(options.getDNSServerAddress())
+      let dnsServers = options.getDNSMode()?.value == "disabled" ? [] : stringArray(options.getDNSServerAddress())
       let inet4Address = prefixArray(options.getInet4Address())
       let inet4RouteAddress = prefixArray(options.getInet4RouteAddress())
       let inet4RouteExcludeAddress = prefixArray(options.getInet4RouteExcludeAddress())
@@ -121,16 +121,13 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
         dns.matchDomains = [""]
         settings.dnsSettings = dns
       }
-      if options.getIncludeAllNetworks() {
-        settings.includeAllNetworks = true
-      }
     }
     try await tunnel.setTunnelNetworkSettings(settings)
     return LibboxGetTunnelFileDescriptor()
   }
 
-  func autoDetectInterfaceControl(_ fd: Int32) throws {}
-  func usePlatformAutoDetectInterfaceControl() -> Bool { false }
+  func autoDetectControl(_ fd: Int32) throws {}
+  func usePlatformAutoDetectControl() -> Bool { false }
   func usePlatformInterfaceFinder() -> Bool { true }
   func usePlatformNeighborResolver() -> Bool { false }
   func usePlatformShell() -> Bool { false }
@@ -140,6 +137,8 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
   func clearDNSCache() {}
   func registerMyInterface(_ name: String?) {}
   func checkPlatformShell() throws { throw unsupported("platform shell") }
+  func writeLog(_ message: String?) {}
+  func setNeighborResolver(_ resolver: LibboxNeighborResolverProtocol?) throws {}
 
   func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner {
     throw unsupported("findConnectionOwner")
@@ -165,9 +164,9 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
 
   func systemCertificates() throws -> LibboxStringIteratorProtocol { StringIterator([]) }
 
-  func wifiState() -> LibboxWiFiState? { nil }
+  func wifiState() -> LibboxWIFIState? { nil }
 
-  func sendNotification(_ notification: LibboxNotification?) throws {
+  func send(_ notification: LibboxNotification?) throws {
     guard let notification else { return }
     let content = UNMutableNotificationContent()
     content.title = notification.title ?? "Umbrella VPN"
