@@ -15,7 +15,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev curl jq file desktop-file-utils
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev curl jq file desktop-file-utils libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libayatana-appindicator3-dev libsecret-1-dev libjsoncpp-dev
       - name: Install Flutter
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
@@ -83,10 +83,10 @@ jobs:
         include:
           - runner: macos-15-intel
             arch: x64
-            core_asset: hiddify-lib-darwin-amd64.tar.gz
+            core_asset: hiddify-lib-macos.tar.gz
           - runner: macos-15
             arch: arm64
-            core_asset: hiddify-lib-darwin-arm64.tar.gz
+            core_asset: hiddify-lib-macos.tar.gz
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +105,7 @@ jobs:
           test "$actual" = "$expected"
           mkdir -p "$RUNNER_TEMP/core" && tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/core"
           find "$RUNNER_TEMP/core" -type f | sort
-          core=$(find "$RUNNER_TEMP/core" -name 'hiddify-core.dylib' | head -1)
+          case "$(uname -m)" in arm64) pats='*arm64*.dylib *aarch64*.dylib';; *) pats='*amd64*.dylib *x86_64*.dylib *x64*.dylib';; esac; core=''; for p in $pats '*.dylib'; do core=$(find "$RUNNER_TEMP/core" -iname "$p" | head -1); [ -n "$core" ] && break; done; file "$core"
           test -n "$core"
           echo "CORE_LIB=$core" >> "$GITHUB_ENV"
       - name: Build macOS dmg and zip (unsigned)
