@@ -1,44 +1,4 @@
 #!/usr/bin/env bash
-# Package UmbrellaVPN for macOS. MUST run on a Mac with Xcode + Flutter;
-# there is no cross-build path for the .app bundle.
-#
-# Usage:
-#   packaging/package-macos.sh [--no-build] [--dmg] [--require-core]
-#
-# Environment:
-#   UMBRELLA_CORE_LIB   Path to the official libUmbrellaCore.dylib to stage
-#                       into UmbrellaVPN.app/Contents/MacOS/cores/umbrella/.
-#                       Default: cores/umbrella/libUmbrellaCore.dylib next
-#                       to this project if present. Without it the .app is
-#                       UI-only and will report the missing core; pass
-#                       --require-core to make that a hard error.
-#   FLUTTER             flutter executable (default: flutter from PATH).
-#   CODESIGN_IDENTITY   e.g. "Developer ID Application: ... (TEAMID)".
-#                       When set, the core dylib, the three launchers and
-#                       finally the .app are signed inside-out with the
-#                       hardened runtime. When unset, signing is skipped
-#                       and the result only runs locally (Gatekeeper will
-#                       block it elsewhere).
-#
-# Output: dist/UmbrellaVPN-<version>-macos.zip (+ .sha256), and with --dmg
-#         dist/UmbrellaVPN-<version>-macos.dmg.
-#
-# .app layout (matching what the Dart side expects: appDir =
-# Contents/MacOS, bundledDir = appDir/cores):
-#   UmbrellaVPN.app/Contents/MacOS/UmbrellaVPN        (Flutter binary)
-#   UmbrellaVPN.app/Contents/MacOS/UmbrellaCli        (native/ launchers)
-#   UmbrellaVPN.app/Contents/MacOS/UmbrellaCoreEngine
-#   UmbrellaVPN.app/Contents/MacOS/UmbrellaAdmin
-#   UmbrellaVPN.app/Contents/MacOS/cores/umbrella/libUmbrellaCore.dylib
-# The launcher also accepts Contents/Resources/cores/umbrella/ if the core
-# is ever moved there; Contents/MacOS is the default because the Dart
-# locateBinary() candidates are all under appDir.
-#
-# Notarization (after signing, before distributing):
-#   xcrun notarytool submit dist/UmbrellaVPN-<version>-macos.zip \
-#     --keychain-profile <profile> --wait
-#   xcrun stapler staple build/macos/Build/Products/Release/UmbrellaVPN.app
-# then re-zip / rebuild the dmg from the stapled .app.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -71,7 +31,6 @@ fi
   exit 1
 }
 
-# Build the POSIX launchers straight into Contents/MacOS.
 cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$PWD/$APP/Contents/MacOS"
 cmake --build build/native
@@ -99,11 +58,6 @@ else
   echo "         core). Set UMBRELLA_CORE_LIB for a release." >&2
 fi
 
-# Sign inside-out: nested code first, the .app last. The core dylib and
-# launchers must carry the same team identity as the app, otherwise the
-# hardened runtime's library validation refuses the dlopen() (the only
-# alternative is com.apple.security.cs.disable-library-validation, which
-# weakens the app and is not set by default).
 if [ -n "${CODESIGN_IDENTITY:-}" ]; then
   for nested in \
       "$APP/Contents/MacOS/cores/umbrella/libUmbrellaCore.dylib" \

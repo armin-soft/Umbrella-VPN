@@ -1707,7 +1707,7 @@ class VpnController extends ChangeNotifier {
         ..clear()
         ..addAll(ordered);
       _log.add(
-        'حالت ضد قطع اینترنت: ${Fa.num(candidates.length)} مسیر اشتراک به ترتیب '
+        'حالت اینترنت ملی: ${Fa.num(candidates.length)} مسیر اشتراک به ترتیب '
         'ریالیتی، ایکس اچ تی تی پی، هیستریا و بقیه پروتکل ها با تست واقعی داده '
         'آزمایش می شود${_usingCachedNodes ? ' (از آخرین پیکربندی سالم ذخیره شده)' : ''}.',
       );
@@ -3410,7 +3410,7 @@ class VpnController extends ChangeNotifier {
     );
     if (_settings.antiShutdownMode && prepared.links.length > 1) {
       _log.add(
-        'حالت ضد قطع اینترنت: ${Fa.num(prepared.links.length)} ورودی '
+        'حالت اینترنت ملی: ${Fa.num(prepared.links.length)} ورودی '
         '(نام میزبان و نشانی های آی پی با نام امن سرور) برای هسته آماده شد.',
       );
     }

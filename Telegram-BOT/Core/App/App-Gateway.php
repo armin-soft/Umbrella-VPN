@@ -22,7 +22,6 @@ require_once __DIR__ . '/../Payment/ZarinPal.php';
 require_once __DIR__ . '/App-Filter.php';
 require_once __DIR__ . '/App-Bypass.php';
 require_once __DIR__ . '/System-Notifications.php';
-require_once __DIR__ . '/Release-Catalog.php';
 require_once __DIR__ . '/../Commerce/Commerce.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
@@ -50,7 +49,7 @@ error_log('[Umbrella-Bot][Gateway-Schema] ' . $Error->getMessage());
 
 $Route = trim($Path, '/');
 
-if ($Route !== 'app/diag' && $Route !== 'transparency' && $Route !== 'app/resilience') {
+if ($Route !== 'app/diag' && $Route !== 'transparency') {
 try {
 Database::getInstance()->fetch('SELECT 1 AS ok');
 }
@@ -112,7 +111,6 @@ if ($Route === 'app/announcement') { self::announcement(); return; }
 if ($Route === 'app/promo-image') { self::promoImage(); return; }
 if ($Route === 'app/security-alert') { self::securityAlert(self::body()); return; }
 if ($Route === 'app/ping') { self::ping(); return; }
-if ($Route === 'app/resilience') { self::resilience(); return; }
 if ($Route === 'app/diag') { self::diag(); return; }
 if ($Route === 'transparency' || $Route === 'commerce/transparency') { self::transparency(); return; }
 if ($Route === 'server/load') { self::serverLoad(); return; }
@@ -4115,48 +4113,11 @@ private static function ping(): void {
 self::ok([
 'time' => gmdate('c'),
 'version' => '4',
-'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report', 'resilience_mirrors'],
+'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report'],
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
 'force_update' => self::forceUpdatePayload(),
-'resilience' => self::resilienceSummaryPayload(),
-]);
-}
-
-private static function resilienceSummaryPayload(): array {
-try {
-return ReleaseCatalog::mirrorConfig();
-}
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Gateway] resilience summary: ' . $Error->getMessage());
-return [
-'emergency_urls' => [
-'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt',
-'https://cdn.jsdelivr.net/gh/armin-soft/Umbrella-Emergency@main/All.txt',
-'https://cdn.statically.io/gh/armin-soft/Umbrella-Emergency/main/All.txt',
-],
-'asset_mirror_templates' => [],
-'metadata_urls' => [],
-];
-}
-}
-
-private static function resilience(): void {
-try {
-$Payload = ReleaseCatalog::resiliencePayload();
-}
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Gateway] resilience: ' . $Error->getMessage());
-$Payload = self::resilienceSummaryPayload();
-$Payload['releases'] = [
-'android' => ['stable' => null, 'beta' => null],
-'windows' => ['stable' => null, 'beta' => null],
-];
-}
-self::ok([
-'resilience' => $Payload,
-'checked_at' => gmdate('c'),
 ]);
 }
 
@@ -4216,7 +4177,6 @@ self::ok([
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),
 'force_update' => self::forceUpdatePayload(),
-'resilience' => self::resilienceSummaryPayload(),
 'channel_url' => $Channel,
 'checked_at' => gmdate('c'),
 ]);

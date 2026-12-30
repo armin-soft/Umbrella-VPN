@@ -540,24 +540,6 @@ class _SettingsPageState extends State<SettingsPage>
             ),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
-              key: const ValueKey<String>('anti-shutdown-toggle'),
-              icon: Icons.shield_rounded,
-              title: 'حالت ضد قطع اینترنت',
-              subtitle:
-                  'آزمایش همه مسیرهای اشتراک به ترتیب ریالیتی، ایکس اچ تی تی پی و هیستریا با تست واقعی داده، دی ان اس امن و آخرین پیکربندی سالم ذخیره شده',
-              value: cfg.antiShutdownMode,
-              onChanged: (bool value) =>
-                  _applyRuntime(vpn, () => settings.setAntiShutdownMode(value)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppMetrics.space4,
-                vertical: AppMetrics.space2,
-              ),
-              child: Text(Fa.num(vpn.antiShutdownStatusFa)),
-            ),
-            const Divider(height: AppMetrics.space3),
-            ToggleRow(
               icon: Icons.cleaning_services_rounded,
               title: 'آزادسازی خودکار پورت ها',
               subtitle: 'بستن پردازش های مانده روی پورت هسته پیش از اتصال',

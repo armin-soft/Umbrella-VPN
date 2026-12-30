@@ -16,7 +16,6 @@ import 'package:window_manager/legacy.dart';
 
 import '../core/app_config.dart';
 import '../core/utils.dart';
-import '../data/resilient_mirrors.dart';
 import '../models/models.dart';
 import 'native.dart';
 
@@ -676,15 +675,9 @@ class _DigestCapture implements Sink<Digest> {
 }
 
 class UpdateService {
-  UpdateService({http.Client? client, ResilienceConfig? resilienceConfig})
-    : _injectedConfig = resilienceConfig,
-      _client = client ?? http.Client();
+  UpdateService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
-  final ResilienceConfig? _injectedConfig;
-
-  ResilienceConfig get _config =>
-      _injectedConfig ?? ResilientMirrors.loadPersisted();
   bool _releaseListFailed = false;
   bool _latestReleaseFailed = false;
 
@@ -753,180 +746,11 @@ class UpdateService {
         );
       }
     }
-    final List<UpdateInfo> fallback = await _fetchFallbackCatalog(
-      channel: channel,
-    );
-    if (fallback.isNotEmpty) {
-      UpdateInfo? fallbackBest;
-      for (final UpdateInfo item in fallback) {
-        if (!item.isNewer || !hasValidSha256(item.sha256)) continue;
-        if (fallbackBest == null ||
-            UpdateInfo.compareVersions(item.version, fallbackBest.version) >
-                0) {
-          fallbackBest = item;
-        }
-      }
-      return (available: fallbackBest, releases: fallback);
-    }
     if (_releaseListFailed &&
         (channel != UpdateChannel.stable || _latestReleaseFailed)) {
       throw const SocketException('فهرست انتشارها در دسترس نیست');
     }
     return (available: null, releases: const <UpdateInfo>[]);
-  }
-
-  Future<List<UpdateInfo>> _fetchFallbackCatalog({
-    required UpdateChannel channel,
-  }) async {
-    final bool includeBeta = channel == UpdateChannel.beta;
-    final List<UpdateInfo> atom = await _fetchAtomCatalog(
-      includePreReleases: includeBeta,
-    );
-    if (_hasInstallable(atom)) {
-      return atom;
-    }
-    final List<UpdateInfo> metadata = await _fetchMetadataCatalog(
-      includePreReleases: includeBeta,
-    );
-    if (_hasInstallable(metadata)) {
-      return metadata;
-    }
-    final List<UpdateInfo> gateway = await _fetchGatewayCatalog(
-      includePreReleases: includeBeta,
-    );
-    if (gateway.isNotEmpty) {
-      return gateway;
-    }
-    if (metadata.isNotEmpty) {
-      return metadata;
-    }
-    return atom;
-  }
-
-  bool _hasInstallable(List<UpdateInfo> items) {
-    return items.any(
-      (UpdateInfo item) => item.isNewer && hasValidSha256(item.sha256),
-    );
-  }
-
-  Future<List<UpdateInfo>> _fillNewestSha(List<UpdateInfo> items) async {
-    if (items.isEmpty) {
-      return items;
-    }
-    final List<UpdateInfo> out = List<UpdateInfo>.of(items);
-    for (int i = 0; i < out.length; i++) {
-      final UpdateInfo item = out[i];
-      if (!item.isNewer || hasValidSha256(item.sha256)) {
-        continue;
-      }
-      final String sha = await _shaForRelease(
-        tag: item.tagName.isNotEmpty ? item.tagName : item.version,
-        version: item.version,
-        assetName: item.assetName,
-      );
-      if (hasValidSha256(sha)) {
-        out[i] = UpdateInfo(
-          version: item.version,
-          url: item.url,
-          sha256: sha,
-          notes: item.notes,
-          mandatory: item.mandatory,
-          sizeBytes: item.sizeBytes,
-          publishedAt: item.publishedAt,
-          preRelease: item.preRelease,
-          tagName: item.tagName,
-          assetName: item.assetName,
-        );
-      }
-      break;
-    }
-    return out;
-  }
-
-  Future<List<UpdateInfo>> _fetchAtomCatalog({
-    required bool includePreReleases,
-  }) async {
-    try {
-      final http.Response res = await _client
-          .get(Uri.parse(ResilientMirrors.releasesAtomUrl), headers: _headers)
-          .timeout(const Duration(seconds: 12));
-      if (res.statusCode >= 300) {
-        return const <UpdateInfo>[];
-      }
-      final List<UpdateInfo> items = ResilientMirrors.parseAtomReleases(
-        utf8.decode(res.bodyBytes, allowMalformed: true),
-        platform: 'windows',
-        includePreReleases: includePreReleases,
-      );
-      return await _fillNewestSha(items);
-    } on Exception {
-      return const <UpdateInfo>[];
-    }
-  }
-
-  Future<List<UpdateInfo>> _fetchMetadataCatalog({
-    required bool includePreReleases,
-  }) async {
-    final ResilienceConfig config = _config;
-    final List<String> urls = ResilientMirrors.metadataUrls(
-      configured: config.metadataUrls,
-    );
-    for (final String url in urls) {
-      try {
-        final http.Response res = await _client
-            .get(Uri.parse(url), headers: _headers)
-            .timeout(const Duration(seconds: 10));
-        if (res.statusCode >= 300) {
-          continue;
-        }
-        final Map<String, dynamic>? map = ResilientMirrors.tryDecodeJsonMap(
-          utf8.decode(res.bodyBytes, allowMalformed: true),
-        );
-        if (map == null || map.isEmpty) {
-          continue;
-        }
-        await ResilientMirrors.applyConfigJson(map);
-        final List<UpdateInfo> items = ResilientMirrors.parseMetadataPayload(
-          map,
-          platform: 'windows',
-          includePreReleases: includePreReleases,
-        );
-        if (items.isNotEmpty) {
-          return await _fillNewestSha(items);
-        }
-      } on Exception {
-        continue;
-      }
-    }
-    return const <UpdateInfo>[];
-  }
-
-  Future<List<UpdateInfo>> _fetchGatewayCatalog({
-    required bool includePreReleases,
-  }) async {
-    try {
-      final http.Response res = await _client
-          .get(ResilientMirrors.gatewayResilienceUri(), headers: _headers)
-          .timeout(const Duration(seconds: 12));
-      if (res.statusCode >= 300) {
-        return const <UpdateInfo>[];
-      }
-      final Map<String, dynamic>? map = ResilientMirrors.tryDecodeJsonMap(
-        utf8.decode(res.bodyBytes, allowMalformed: true),
-      );
-      if (map == null || map.isEmpty) {
-        return const <UpdateInfo>[];
-      }
-      await ResilientMirrors.applyConfigJson(map);
-      final List<UpdateInfo> items = ResilientMirrors.parseMetadataPayload(
-        map,
-        platform: 'windows',
-        includePreReleases: includePreReleases,
-      );
-      return await _fillNewestSha(items);
-    } on Exception {
-      return const <UpdateInfo>[];
-    }
   }
 
   Future<UpdateInfo?> _checkManifest({
@@ -1172,12 +996,10 @@ class UpdateService {
     required String version,
     String assetName = '',
   }) async {
-    final ResilienceConfig config = _config;
-    final List<String> candidates = ResilientMirrors.sha256SumsUrls(
-      tag: tag,
-      version: version,
-      templates: config.assetMirrorTemplates,
-    );
+    final List<String> candidates = <String>[
+      'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
+          '${Uri.encodeComponent(tag)}/SHA256SUMS.txt',
+    ];
     for (final String url in candidates) {
       try {
         final http.Response response = await _client
@@ -1269,44 +1091,6 @@ class UpdateService {
     bool Function()? isCancelled,
     Directory? targetDir,
   }) async {
-    if (!hasValidSha256(info.sha256)) {
-      return null;
-    }
-    final ResilienceConfig config = _config;
-    final List<String> urls = ResilientMirrors.assetUrls(
-      primaryUrl: info.url,
-      tag: info.tagName,
-      version: info.version,
-      assetName: info.assetName.isNotEmpty
-          ? info.assetName
-          : _safeInstallerName(info),
-      templates: config.assetMirrorTemplates,
-    );
-    for (final String url in urls) {
-      if (isCancelled != null && isCancelled()) {
-        return null;
-      }
-      final File? file = await _downloadFromUrl(
-        info,
-        url,
-        onProgress: onProgress,
-        isCancelled: isCancelled,
-        targetDir: targetDir,
-      );
-      if (file != null) {
-        return file;
-      }
-    }
-    return null;
-  }
-
-  Future<File?> _downloadFromUrl(
-    UpdateInfo info,
-    String downloadUrl, {
-    required void Function(double progress, int received, int total) onProgress,
-    bool Function()? isCancelled,
-    Directory? targetDir,
-  }) async {
     File? partFile;
     IOSink? sink;
     try {
@@ -1338,7 +1122,7 @@ class UpdateService {
         await target.delete();
       }
 
-      final Uri? downloadUri = Uri.tryParse(downloadUrl.trim());
+      final Uri? downloadUri = Uri.tryParse(info.url.trim());
       if (downloadUri == null ||
           downloadUri.scheme.toLowerCase() != 'https' ||
           downloadUri.host.isEmpty) {
@@ -1362,9 +1146,8 @@ class UpdateService {
           (response.statusCode == 200 || response.statusCode == 416)) {
         await response.stream.drain<void>();
         await partFile.delete();
-        return await _downloadFromUrl(
+        return await download(
           info,
-          downloadUrl,
           onProgress: onProgress,
           isCancelled: isCancelled,
           targetDir: targetDir,

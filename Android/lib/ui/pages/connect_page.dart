@@ -499,16 +499,10 @@ class _ConnectPageState extends State<ConnectPage> {
                         height: orbSize * 0.24,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: (status.active
-                                  ? colors.danger
-                                  : colors.primary)
-                              .withValues(alpha: 0.94),
+                          color: tone.withValues(alpha: 0.94),
                           boxShadow: <BoxShadow>[
                             BoxShadow(
-                              color: (status.active
-                                      ? colors.danger
-                                      : colors.primary)
-                                  .withValues(alpha: 0.38),
+                              color: tone.withValues(alpha: 0.38),
                               blurRadius: 24,
                               spreadRadius: 2,
                             ),
@@ -607,8 +601,8 @@ class _ConnectPageState extends State<ConnectPage> {
                 Text(
                   Fa.num(
                     vpn.usingCachedNodes
-                        ? 'حالت ضد قطع اینترنت روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
-                        : 'حالت ضد قطع اینترنت روشن است.',
+                        ? 'حالت اینترنت ملی روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
+                        : 'حالت اینترنت ملی روشن است.',
                   ),
                   textAlign: TextAlign.center,
                   style: (dense
@@ -653,7 +647,7 @@ class _ConnectPageState extends State<ConnectPage> {
                         label: status.active ? 'قطع اتصال' : 'اتصال',
                         icon: Icons.power_settings_new_rounded,
                         height: buttonHeight,
-                        tone: status.active ? colors.danger : colors.primary,
+                        tone: status.active ? colors.danger : tone,
                         tvAutofocus: true,
                         onPressed: () =>
                             _toggleConnection(vpn, subs, toasts),

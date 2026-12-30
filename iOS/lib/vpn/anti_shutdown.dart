@@ -418,9 +418,9 @@ class AntiShutdown {
     DateTime? cacheSavedAt,
     ShutdownKind lastKind = ShutdownKind.none,
   }) {
-    if (!enabled) return 'حالت ضد قطع اینترنت خاموش است.';
+    if (!enabled) return 'حالت اینترنت ملی خاموش است.';
     final List<String> parts = <String>[
-      'حالت ضد قطع اینترنت روشن است',
+      'حالت اینترنت ملی روشن است',
       '${Fa.num(nodeCount)} مسیر و ${Fa.num(endpointCount)} ورودی از اشتراک آماده است',
       'ترتیب آزمایش: ریالیتی، ایکس اچ تی تی پی، هیستریا و بقیه پروتکل ها با تست واقعی داده',
       'دی ان اس امن داخل تونل فعال است',

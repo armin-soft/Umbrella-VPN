@@ -9,7 +9,6 @@ import 'package:http/io_client.dart';
 import '../core/app_config.dart';
 import '../core/utils.dart';
 import '../models/models.dart';
-import 'resilient_mirrors.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
 
@@ -670,7 +669,6 @@ class GatewayClient {
           JsonX.asMap(json['promo_announcement']);
       OccasionService.instance.applyRemoteControl(JsonX.asMap(json['occasion_control']));
       ForceUpdateControl.instance.apply(JsonX.asMap(json['force_update']));
-      unawaited(ResilientMirrors.applyConfigJson(json));
       return (
         announcement:
             annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
@@ -1007,20 +1005,9 @@ class GatewayClient {
     }
   }
 
-  Future<Map<String, dynamic>> fetchResilienceConfig() async {
-    try {
-      final Map<String, dynamic> json = await _get('app/resilience');
-      await ResilientMirrors.applyConfigJson(json);
-      return json;
-    } on ApiError {
-      return <String, dynamic>{};
-    }
-  }
-
   Future<bool> ping() async {
     try {
       final Map<String, dynamic> json = await _get('app/ping');
-      unawaited(ResilientMirrors.applyConfigJson(json));
       return JsonX.boolean(json['ok'], fallback: true);
     } on ApiError {
       return false;

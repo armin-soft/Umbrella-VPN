@@ -1036,6 +1036,17 @@ class _StatusOrbState extends State<StatusOrb>
                     color: widget.color.withValues(alpha: 0.18 + 0.2 * t),
                   ),
                 ),
+              Container(
+                key: const ValueKey<String>('orb-dark-backdrop'),
+                width: widget.size * 0.98,
+                height: widget.size * 0.98,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: <Color>[Color(0xFF2A2F3A), Color(0xFF10131A)],
+                  ),
+                ),
+              ),
               ClipOval(
                 child: TickerMode(
                   enabled: true,

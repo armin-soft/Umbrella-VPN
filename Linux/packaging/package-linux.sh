@@ -1,31 +1,4 @@
 #!/usr/bin/env bash
-# Package UmbrellaVPN for Linux: relocatable tar.gz, and an AppImage when
-# appimagetool is available.
-#
-# Usage:
-#   packaging/package-linux.sh [--no-build] [--appimage] [--require-core]
-#
-# Environment:
-#   UMBRELLA_CORE_LIB   Path to the official libUmbrellaCore.so to stage
-#                       into cores/umbrella/. Default: cores/umbrella/
-#                       libUmbrellaCore.so next to this project if present.
-#                       Without it the package is UI-only and the app will
-#                       report the missing core; pass --require-core to
-#                       make that a hard error (release builds should).
-#   FLUTTER             flutter executable (default: flutter from PATH).
-#
-# Output: dist/UmbrellaVPN-<version>-linux-<arch>.tar.gz (+ .sha256)
-#         dist/UmbrellaVPN-<version>-linux-<arch>.AppImage (with --appimage)
-#
-# Bundle layout (everything relative to the UmbrellaVPN binary, matching
-# what the Dart side expects: appDir, appDir/cores, appDir/cores/umbrella):
-#   UmbrellaVPN  UmbrellaCli  UmbrellaCoreEngine  UmbrellaAdmin
-#   lib/  data/  cores/umbrella/libUmbrellaCore.so
-#   share/applications/ir.umbrella.vpn.desktop
-#   share/icons/hicolor/512x512/apps/ir.umbrella.vpn.png
-# The AppDir reuses the same layout at its root (AppRun -> UmbrellaVPN,
-# .DirIcon -> the icon, desktop file at the root), so no path rewriting
-# is needed inside the AppImage.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

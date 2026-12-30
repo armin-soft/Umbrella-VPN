@@ -12,7 +12,6 @@ import '../core/utils.dart';
 import '../data/download_problem.dart';
 import '../data/parsers.dart';
 import '../data/emergency_feeds.dart';
-import '../data/resilient_mirrors.dart';
 import '../data/subscription_endpoints.dart';
 import '../models/models.dart';
 import '../platform/native.dart';
@@ -109,12 +108,9 @@ class SubscriptionController extends ChangeNotifier {
   int _emergencyUnavailableSources = 0;
   bool get emergencyEnabled => _auth.signedIn;
   DateTime? _emergencyFetchedAt;
-  DateTime? _emergencyRefreshAttemptAt;
-  Future<List<VpnNode>>? _emergencyInFlight;
   bool get emergencyLoading => _emergencyLoading;
   String get emergencyError => _emergencyError;
   int get emergencyUnavailableSources => _emergencyUnavailableSources;
-  DateTime? get emergencyFetchedAt => _emergencyFetchedAt;
   List<VpnNode> get emergencyNodes => _vpn.emergencyNodes;
 
   void _syncEmergencyFlag() {
@@ -132,220 +128,73 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
     scheduleMicrotask(() => unawaited(loadEmergencyForFailover()));
-    scheduleMicrotask(() => unawaited(refreshEmergencyIfStale()));
   }
 
   Future<List<VpnNode>> loadEmergencyForFailover() async {
     if (_disposed || !emergencyEnabled) return const <VpnNode>[];
-    if (_vpn.emergencyNodes.isNotEmpty &&
-        !ResilientMirrors.isStale(
-          _emergencyFetchedAt,
-          ResilientMirrors.emergencyCacheMaxAge,
-        )) {
+    final DateTime? fetchedAt = _emergencyFetchedAt;
+    if (fetchedAt != null && _vpn.emergencyNodes.isNotEmpty) {
       return _vpn.emergencyNodes;
     }
-    final ({List<VpnNode> nodes, DateTime? fetchedAt}) cached =
-        _readStoredEmergency();
-    if (cached.nodes.isNotEmpty &&
-        !ResilientMirrors.isStale(
-          cached.fetchedAt,
-          ResilientMirrors.emergencyCacheMaxAge,
-        )) {
-      _emergencyFetchedAt = cached.fetchedAt;
+    final List<VpnNode> stored = _readStoredEmergency();
+    if (stored.isNotEmpty) {
+      _emergencyGeneration++;
+      _emergencyLoading = false;
       _emergencyError = '';
       _emergencyUnavailableSources = 0;
-      _vpn.setEmergencyNodes(cached.nodes, enabled: true);
+      _emergencyFetchedAt = DateTime.now();
+      _vpn.setEmergencyNodes(stored, enabled: true);
       notifyListeners();
-      return cached.nodes;
+      return stored;
     }
-    final List<VpnNode> fetched = await _fetchEmergency();
-    if (fetched.isNotEmpty) {
-      return fetched;
-    }
-    if (cached.nodes.isNotEmpty) {
-      _emergencyFetchedAt = cached.fetchedAt;
-      _vpn.setEmergencyNodes(cached.nodes, enabled: true);
-      notifyListeners();
-      return cached.nodes;
-    }
-    return _vpn.emergencyNodes;
-  }
-
-  Future<void> refreshEmergencyIfStale() async {
-    if (_disposed || !emergencyEnabled || _emergencyInFlight != null) {
-      return;
-    }
-    final DateTime? fetchedAt =
-        _emergencyFetchedAt ?? _readStoredEmergencyMeta().fetchedAt;
-    if (!ResilientMirrors.isStale(
-      fetchedAt,
-      ResilientMirrors.emergencyCacheMaxAge,
-    )) {
-      return;
-    }
-    if (ResilientMirrors.isStale(
-          _emergencyRefreshAttemptAt,
-          ResilientMirrors.emergencyRefreshRetryInterval,
-        ) ==
-        false) {
-      return;
-    }
-    await _fetchEmergency(refreshConfigFirst: true);
-  }
-
-  Future<List<VpnNode>> _fetchEmergency({
-    bool refreshConfigFirst = false,
-  }) {
-    final Future<List<VpnNode>>? active = _emergencyInFlight;
-    if (active != null) {
-      return active;
-    }
-    final Future<List<VpnNode>> run = _performEmergencyFetch(
-      refreshConfigFirst: refreshConfigFirst,
-    );
-    _emergencyInFlight = run;
-    return run.whenComplete(() {
-      if (identical(_emergencyInFlight, run)) {
-        _emergencyInFlight = null;
-      }
-    });
-  }
-
-  Future<List<VpnNode>> _performEmergencyFetch({
-    required bool refreshConfigFirst,
-  }) async {
-    if (_disposed || !emergencyEnabled) return const <VpnNode>[];
     final int generation = ++_emergencyGeneration;
-    _emergencyRefreshAttemptAt = DateTime.now();
     _emergencyLoading = true;
-    notifyListeners();
-    if (refreshConfigFirst) {
-      await _auth.gateway
-          .fetchResilienceConfig()
-          .catchError((Object _) => <String, dynamic>{});
-    }
-    if (_disposed || !emergencyEnabled) {
-      _emergencyLoading = false;
-      return const <VpnNode>[];
-    }
-    ResilienceConfig config = ResilientMirrors.loadPersisted();
-    EmergencyFeedResult result = await EmergencyFeeds.fetchFirst(
-      _client,
-      configured: config.emergencyUrls,
-    );
-    if (result.nodes.isEmpty && !refreshConfigFirst && !_disposed) {
-      await _auth.gateway
-          .fetchResilienceConfig()
-          .catchError((Object _) => <String, dynamic>{});
-      config = ResilientMirrors.loadPersisted();
-      if (config.emergencyUrls.isNotEmpty && emergencyEnabled) {
-        result = await EmergencyFeeds.fetchFirst(
-          _client,
-          configured: config.emergencyUrls,
-        );
-      }
-    }
-    if (_disposed) return result.nodes;
-    _emergencyLoading = false;
-    if (generation != _emergencyGeneration || !emergencyEnabled) {
-      notifyListeners();
-      return _vpn.emergencyNodes;
-    }
-    _emergencyUnavailableSources = result.unavailableSources;
-    if (result.nodes.isEmpty || result.body.isEmpty) {
-      _emergencyError = result.error.isNotEmpty
-          ? result.error
-          : 'هیچ مسیر اضطراری سازگاری دریافت نشد.';
-      notifyListeners();
-      return const <VpnNode>[];
-    }
-    final List<VpnNode> nodes = _dedupeEmergencyNodes(result.nodes);
-    final DateTime fetchedAt = DateTime.now();
-    _emergencyFetchedAt = fetchedAt;
     _emergencyError = '';
-    _vpn.setEmergencyNodes(nodes, enabled: true);
-    _persistEmergency(body: result.body, sourceUrl: result.sourceUrl, at: fetchedAt);
     notifyListeners();
+    final results = await Future.wait(<Future<EmergencyFeedResult>>[
+      for (int i = 0; i < EmergencyFeeds.urls.length; i++) EmergencyFeeds.fetch(_client, i),
+    ]);
+    final nodes = <VpnNode>[
+      for (final result in results) ...result.nodes,
+    ].take(400).toList();
+    if (_disposed) return nodes;
+    if (generation == _emergencyGeneration && emergencyEnabled) {
+      _emergencyLoading = false;
+      _emergencyUnavailableSources = results.where((result) => result.error.isNotEmpty).length;
+      _emergencyError = nodes.isEmpty ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.' : '';
+      _emergencyFetchedAt = DateTime.now();
+      _vpn.setEmergencyNodes(nodes, enabled: true);
+      _persistEmergency(nodes);
+      notifyListeners();
+    }
     return nodes;
   }
 
-  static List<VpnNode> _dedupeEmergencyNodes(List<VpnNode> nodes) {
-    final Set<String> seen = <String>{};
-    final List<VpnNode> out = <VpnNode>[];
-    for (final VpnNode node in nodes) {
-      final String key = node.raw.trim();
-      if (key.isEmpty || !seen.add(key)) {
-        continue;
-      }
-      out.add(node);
-      if (out.length >= 400) {
-        break;
-      }
-    }
-    return out;
-  }
+  static const String _emergencyVersionKey = 'emergency.feed.version.v1';
+  static const String _emergencyFileName = 'emergency-feed.v1.txt';
 
-  static const String _emergencyMetaKey = 'emergency.feed.meta.v2';
-  static const String _emergencyFileName = 'emergency-feed.v2.txt';
-  static const String _emergencyLegacyVersionKey =
-      'emergency.feed.version.v1';
-  static const String _emergencyLegacyFileName = 'emergency-feed.v1.txt';
-
-  ({DateTime? fetchedAt, String sourceUrl}) _readStoredEmergencyMeta() {
+  List<VpnNode> _readStoredEmergency() {
     final LocalStore store = LocalStore.instance;
-    if (!store.isReady) {
-      return (fetchedAt: null, sourceUrl: '');
-    }
-    final Map<String, dynamic> meta = store.readJson(_emergencyMetaKey);
-    return (
-      fetchedAt: JsonX.dateTime(meta['fetched_at']),
-      sourceUrl: JsonX.text(meta['source_url']),
-    );
-  }
-
-  ({List<VpnNode> nodes, DateTime? fetchedAt}) _readStoredEmergency() {
-    final LocalStore store = LocalStore.instance;
-    if (!store.isReady) {
-      return (nodes: const <VpnNode>[], fetchedAt: null);
+    if (!store.isReady || store.read(_emergencyVersionKey) != AppConfig.version) {
+      return const <VpnNode>[];
     }
     final String? text = store.readFileSync(_emergencyFileName);
-    if (text != null && text.trim().isNotEmpty) {
-      final List<VpnNode> nodes = _dedupeEmergencyNodes(
-        EmergencyFeeds.parse(text, 0).nodes,
-      );
-      if (nodes.isNotEmpty) {
-        return (nodes: nodes, fetchedAt: _readStoredEmergencyMeta().fetchedAt);
-      }
+    if (text == null || text.trim().isEmpty) {
+      return const <VpnNode>[];
     }
-    final String? legacy = store.readFileSync(_emergencyLegacyFileName);
-    if (legacy == null || legacy.trim().isEmpty) {
-      return (nodes: const <VpnNode>[], fetchedAt: null);
-    }
-    final List<VpnNode> nodes = _dedupeEmergencyNodes(
-      EmergencyFeeds.parse(legacy, 0).nodes,
-    );
-    return (nodes: nodes, fetchedAt: null);
+    return EmergencyFeeds.parse(text, 0).nodes;
   }
 
-  void _persistEmergency({
-    required String body,
-    required String sourceUrl,
-    required DateTime at,
-  }) {
+  void _persistEmergency(List<VpnNode> nodes) {
     final LocalStore store = LocalStore.instance;
-    if (!store.isReady || body.trim().isEmpty) {
+    if (!store.isReady || nodes.isEmpty) {
       return;
     }
+    final String text = nodes.map((VpnNode node) => node.raw).join('\n');
     unawaited(
-      store.writeFile(_emergencyFileName, body).then((_) async {
-        await store.writeJson(_emergencyMetaKey, <String, dynamic>{
-          'fetched_at': at.toUtc().toIso8601String(),
-          'source_url': sourceUrl,
-          'app_version': AppConfig.version,
-        });
-        await store.remove(_emergencyLegacyVersionKey);
-        await store.deleteFile(_emergencyLegacyFileName);
-      }),
+      store
+          .writeFile(_emergencyFileName, text)
+          .then((_) => store.write(_emergencyVersionKey, AppConfig.version)),
     );
   }
 
@@ -519,7 +368,6 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   Future<void> syncPersonal() {
-    unawaited(refreshEmergencyIfStale());
     final Future<void>? active = _syncInFlight;
     if (active != null) {
       final String activeSignature = _syncSignature;
