@@ -149,6 +149,7 @@ class _LandingPageState extends State<LandingPage>
                               SizedBox(
                                 width: AppMetrics.buttonMaxWidth,
                                 child: GradientButton(
+                                  tvAutofocus: true,
                                   label: 'شروع',
                                   icon: Icons.arrow_back_rounded,
                                   onPressed: widget.onStart,
@@ -255,7 +256,7 @@ class _LandingPageState extends State<LandingPage>
               Text(Fa.num('اتصال اندروید، انتخاب سرور و مدیریت حساب در آمبرلا.'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
               const SizedBox(height: AppMetrics.space5),
-              GradientButton(label: 'شروع', icon: Icons.arrow_back_rounded, onPressed: widget.onStart),
+              GradientButton(tvAutofocus: true, label: 'شروع', icon: Icons.arrow_back_rounded, onPressed: widget.onStart),
               const SizedBox(height: AppMetrics.space5),
               for (final item in _features)
                 Padding(

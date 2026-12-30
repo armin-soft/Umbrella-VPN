@@ -8,6 +8,9 @@ import '../../core/persian.dart';
 import '../../core/theme.dart';
 import '../../platform/services.dart';
 import '../../state/motion_controller.dart';
+import 'tv_support.dart';
+
+export 'tv_support.dart';
 
 extension OptionalProviderContext on BuildContext {
   T? maybeRead<T extends Object>() {
@@ -125,9 +128,16 @@ class GlassCard extends StatelessWidget {
     if (onTap == null) {
       return content;
     }
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(onTap: _withClick(context, onTap), child: content),
+    return TvFocusable(
+      onActivate: _withClick(context, onTap),
+      borderRadius: radius,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: _withClick(context, onTap),
+          child: content,
+        ),
+      ),
     );
   }
 }
@@ -143,6 +153,7 @@ class GradientButton extends StatelessWidget {
     this.height = AppMetrics.controlHeight,
     this.tone,
     this.enabled = true,
+    this.tvAutofocus = false,
   });
 
   final String label;
@@ -153,6 +164,7 @@ class GradientButton extends StatelessWidget {
   final double height;
   final Color? tone;
   final bool enabled;
+  final bool tvAutofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -225,11 +237,19 @@ class GradientButton extends StatelessWidget {
       ),
     );
 
-    final Widget button = MouseRegion(
-      cursor: active ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: GestureDetector(
-        onTap: active ? _withClick(context, onPressed) : null,
-        child: expand ? SizedBox(width: double.infinity, child: child) : child,
+    final Widget button = TvFocusable(
+      onActivate: active ? _withClick(context, onPressed) : null,
+      autofocus: tvAutofocus,
+      borderRadius: AppMetrics.radiusLg,
+      semanticLabel: label,
+      child: MouseRegion(
+        cursor: active ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: GestureDetector(
+          onTap: active ? _withClick(context, onPressed) : null,
+          child: expand
+              ? SizedBox(width: double.infinity, child: child)
+              : child,
+        ),
       ),
     );
     return AnimatedOpacity(

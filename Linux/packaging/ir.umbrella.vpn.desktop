@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=UmbrellaVPN
+GenericName=VPN Client
+Comment=Umbrella VPN client
+Exec=UmbrellaVPN %U
+Icon=ir.umbrella.vpn
+Terminal=false
+Categories=Network;Security;
+Keywords=vpn;proxy;umbrella;
+StartupNotify=true
+StartupWMClass=ir.umbrella.vpn

@@ -9,17 +9,28 @@ import 'anti_shutdown.dart';
 class UmbrellaCore {
   const UmbrellaCore._();
 
-  static const String cliBinary = 'UmbrellaCli.exe';
+  static String get cliBinary =>
+      Platform.isWindows ? 'UmbrellaCli.exe' : 'UmbrellaCli';
 
-  static const String engineBinary = 'UmbrellaCoreEngine.exe';
+  static String get engineBinary =>
+      Platform.isWindows ? 'UmbrellaCoreEngine.exe' : 'UmbrellaCoreEngine';
 
-  static const String adminBinary = 'UmbrellaAdmin.exe';
+  static String get adminBinary =>
+      Platform.isWindows ? 'UmbrellaAdmin.exe' : 'UmbrellaAdmin';
 
   static const String id = 'hiddify';
 
-  static const String cronetDll = 'libcronet.dll';
+  static String get cronetDll => Platform.isWindows
+      ? 'libcronet.dll'
+      : Platform.isMacOS
+      ? 'libcronet.dylib'
+      : 'libcronet.so';
 
-  static const String coreDll = 'UmbrellaCore.dll';
+  static String get coreDll => Platform.isWindows
+      ? 'UmbrellaCore.dll'
+      : Platform.isMacOS
+      ? 'libUmbrellaCore.dylib'
+      : 'libUmbrellaCore.so';
 
   static const int port = AppConfig.httpPortUmbrella;
 

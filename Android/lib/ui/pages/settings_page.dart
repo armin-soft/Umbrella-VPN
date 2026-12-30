@@ -237,7 +237,14 @@ class _SettingsPageState extends State<SettingsPage>
     }
 
     final SettingsCategory active = _section!;
-    return Shortcuts(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) {
+          setState(() => _section = null);
+        }
+      },
+      child: Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
         SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
@@ -253,7 +260,7 @@ class _SettingsPageState extends State<SettingsPage>
           ),
         },
         child: Focus(
-          autofocus: true,
+          canRequestFocus: false,
           child: Padding(
             padding: AppMetrics.responsivePagePadding(context),
             child: LayoutBuilder(
@@ -276,6 +283,7 @@ class _SettingsPageState extends State<SettingsPage>
                       actions: <Widget>[
                         OutlinedButton.icon(
                           key: const ValueKey<String>('settings-back-button'),
+                          autofocus: TvScope.of(context),
                           onPressed: withUiClick(
                             context,
                             () => setState(() => _section = null),
@@ -322,6 +330,7 @@ class _SettingsPageState extends State<SettingsPage>
             ),
           ),
         ),
+      ),
       ),
     );
   }

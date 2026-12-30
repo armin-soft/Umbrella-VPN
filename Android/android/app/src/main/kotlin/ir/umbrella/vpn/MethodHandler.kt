@@ -364,6 +364,7 @@ class MethodHandler(
         val isPowerSaveMode = powerMgr?.isPowerSaveMode ?: false
         val uptimeSeconds = (SystemClock.elapsedRealtime() / 1000L).toInt().coerceAtLeast(0)
 
+        val tvInfo = activity.televisionInfo()
         return mapOf(
             "platform" to "Android",
             "deviceName" to deviceName,
@@ -388,6 +389,11 @@ class MethodHandler(
             "perAppProxyMode" to Settings.perAppProxyMode,
             "perAppIncludePackages" to Settings.perAppIncludePackages,
             "perAppExcludePackages" to Settings.perAppExcludePackages,
+            "isTelevision" to (tvInfo["isTelevision"] ?: false),
+            "hasLeanback" to (tvInfo["hasLeanback"] ?: false),
+            "uiModeType" to (tvInfo["uiModeType"] ?: 0),
+            "navigationDpad" to (tvInfo["navigationDpad"] ?: false),
+            "hasTouchscreen" to (tvInfo["hasTouchscreen"] ?: true),
             "baseDir" to Settings.baseDir,
             "workingDir" to Settings.workingDir,
             "tempDir" to Settings.tempDir,

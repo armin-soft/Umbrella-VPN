@@ -26,6 +26,7 @@ import 'state/settings_controller.dart';
 import 'state/subscription_controller.dart';
 import 'state/toast_controller.dart';
 import 'state/update_controller.dart';
+import 'ui/widgets/tv_support.dart';
 import 'vpn/clash_api.dart';
 import 'vpn/cores.dart';
 import 'vpn/vpn_controller.dart';
@@ -145,6 +146,7 @@ Future<void> main(List<String> arguments) async {
     );
 
     final Map<String, dynamic> platformInfo = await native.getPlatformInfo();
+    final bool isTelevision = isTelevisionPlatformInfo(platformInfo);
     final String deviceAbi = JsonX.text(platformInfo['abi'], 'arm64-v8a');
     if (native.available) {
       AppLogger.instance.add(
@@ -367,7 +369,7 @@ Future<void> main(List<String> arguments) async {
           ),
           ChangeNotifierProvider<UpdateController>.value(value: updates),
         ],
-        child: UmbrellaApp(windowService: window),
+        child: UmbrellaApp(windowService: window, isTelevision: isTelevision),
       ),
     );
 

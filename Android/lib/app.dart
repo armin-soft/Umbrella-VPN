@@ -13,11 +13,17 @@ import 'ui/pages/landing_page.dart';
 import 'ui/pages/login_page.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/widgets/shell_widgets.dart';
+import 'ui/widgets/tv_support.dart';
 
 class UmbrellaApp extends StatelessWidget {
-  const UmbrellaApp({super.key, required this.windowService});
+  const UmbrellaApp({
+    super.key,
+    required this.windowService,
+    this.isTelevision = false,
+  });
 
   final WindowService windowService;
+  final bool isTelevision;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +55,10 @@ class UmbrellaApp extends StatelessWidget {
         windowService.syncBrightness(Theme.of(context).brightness);
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+          child: TvViewport(
+            nativeIsTelevision: isTelevision,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: Stack(

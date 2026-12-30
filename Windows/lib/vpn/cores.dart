@@ -164,6 +164,9 @@ class CoreProvisioner {
   }
 
   Future<String?> locateBinary(String binary) async {
+    if (!Platform.isWindows && binary.toLowerCase().endsWith('.exe')) {
+      binary = binary.substring(0, binary.length - 4);
+    }
     final List<String> candidates = <String>[
       '$appDir${Platform.pathSeparator}$binary',
       '$bundledDir${Platform.pathSeparator}$binary',

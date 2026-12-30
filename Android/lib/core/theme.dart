@@ -720,6 +720,9 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: palette.background,
       canvasColor: palette.background,
+      focusColor: palette.primary.withValues(alpha: 0.28),
+      hoverColor: palette.primary.withValues(alpha: 0.08),
+      highlightColor: palette.primary.withValues(alpha: 0.16),
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
       extensions: <ThemeExtension<dynamic>>[palette],
@@ -920,6 +923,12 @@ class AppTheme {
             fontFamily: fontFamily,
             fontWeight: FontWeight.w700,
           ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.primary, width: 2.5)
+                : null,
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -937,6 +946,12 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
           ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.textPrimary, width: 2.5)
+                : null,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -953,6 +968,12 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
           ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.textPrimary, width: 2.5)
+                : null,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -968,6 +989,12 @@ class AppTheme {
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+          ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.primary, width: 2.5)
+                : BorderSide(color: palette.border),
           ),
         ),
       ),

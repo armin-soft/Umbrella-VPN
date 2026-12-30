@@ -2595,7 +2595,7 @@ class VpnController extends ChangeNotifier {
 
   static const String umbrellaCoreId = UmbrellaCore.id;
 
-  static const String umbrellaCliBinary = UmbrellaCore.cliBinary;
+  static String get umbrellaCliBinary => UmbrellaCore.cliBinary;
 
   int _orphansKilled = 0;
 

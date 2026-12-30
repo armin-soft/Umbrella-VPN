@@ -385,6 +385,7 @@ class _LoginPageState extends State<LoginPage> {
         const SizedBox(height: AppMetrics.space6),
         TextField(
           controller: _phone,
+          autofocus: TvScope.of(context),
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.left,
           keyboardType: TextInputType.phone,
@@ -752,6 +753,7 @@ class _LoginPageState extends State<LoginPage> {
         ],
         const SizedBox(height: AppMetrics.space5),
         GradientButton(
+          tvAutofocus: true,
           label: 'باز کردن تلگرام',
           icon: Icons.open_in_new_rounded,
           onPressed: () => _openBot(auth.botUrl),

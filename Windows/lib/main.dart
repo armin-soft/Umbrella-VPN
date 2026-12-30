@@ -30,7 +30,10 @@ import 'vpn/cores.dart';
 import 'vpn/umbrella_core.dart';
 import 'vpn/vpn_controller.dart';
 
-bool _isSupportedWindows() {
+bool _isSupportedDesktop() {
+  if (Platform.isLinux || Platform.isMacOS) {
+    return true;
+  }
   if (!Platform.isWindows) {
     return false;
   }
@@ -41,7 +44,7 @@ bool _isSupportedWindows() {
 }
 
 Future<void> main(List<String> arguments) async {
-  if (!_isSupportedWindows()) {
+  if (!_isSupportedDesktop()) {
     WidgetsFlutterBinding.ensureInitialized();
     runApp(
       const MaterialApp(
@@ -51,7 +54,7 @@ Future<void> main(List<String> arguments) async {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'این برنامه فقط روی ویندوز ۱۰ و ۱۱ نسخه ۶۴ بیت اجرا می شود.\n'
+                'این برنامه روی ویندوز ۱۰ و ۱۱ نسخه ۶۴ بیت، لینوکس و مک اجرا می شود.\n'
                 'ویندوز ۷ و ۸ و نسخه های ۳۲ بیت پشتیبانی نمی شوند.',
                 textAlign: TextAlign.center,
               ),

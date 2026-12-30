@@ -2,11 +2,14 @@ package ir.umbrella.vpn
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -58,11 +61,37 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         UmbrellaApplication.initialize(this)
         super.onCreate(savedInstanceState)
+        if (isTelevisionDevice()) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         lastKnownStorageAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
         ir.umbrella.vpn.bg.DefaultNetworkMonitor.onNetworkStateChanged = { online, fp ->
             eventHandler.onNetworkStateChanged(online, fp)
         }
         serviceConnection.connect()
+    }
+
+    fun isTelevisionDevice(): Boolean {
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val configuration = resources.configuration
+        return uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+            Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            packageManager.hasSystemFeature("android.hardware.type.television")
+    }
+
+    fun televisionInfo(): Map<String, Any> {
+        val configuration = resources.configuration
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        return mapOf(
+            "isTelevision" to isTelevisionDevice(),
+            "hasLeanback" to packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
+            "uiModeType" to (uiModeManager?.currentModeType
+                ?: (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK)),
+            "navigationDpad" to (configuration.navigation == Configuration.NAVIGATION_DPAD),
+            "hasTouchscreen" to packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN),
+        )
     }
 
     override fun onResume() {

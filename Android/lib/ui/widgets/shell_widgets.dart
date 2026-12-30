@@ -420,6 +420,7 @@ class _HeaderIconButton extends StatefulWidget {
 
 class _HeaderIconButtonState extends State<_HeaderIconButton> {
   bool _hover = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +438,11 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
               setState(() => _hover = value);
             }
           },
+          onFocusChange: (bool value) {
+            if (_focused != value) {
+              setState(() => _focused = value);
+            }
+          },
           borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
           child: Stack(
             clipBehavior: Clip.none,
@@ -448,10 +454,15 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                     width: AppMetrics.iconButton,
                     height: AppMetrics.iconButton,
                 decoration: BoxDecoration(
-                  color: _hover ? colors.surfaceHigh : Colors.transparent,
+                  color: _hover || _focused
+                      ? colors.surfaceHigh
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
                   border: Border.all(
-                    color: _hover ? colors.border : Colors.transparent,
+                    color: _focused
+                        ? colors.primary
+                        : (_hover ? colors.border : Colors.transparent),
+                    width: _focused ? 2.5 : 1,
                   ),
                 ),
                     child: Icon(
@@ -763,11 +774,12 @@ class _NavItem extends StatefulWidget {
 
 class _NavItemState extends State<_NavItem> {
   bool _hover = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    final bool highlight = widget.selected || _hover;
+    final bool highlight = widget.selected || _hover || _focused;
     final Widget tile = Semantics(
       selected: widget.selected,
       child: Material(
@@ -775,6 +787,11 @@ class _NavItemState extends State<_NavItem> {
         child: InkWell(
           onTap: withUiClick(context, widget.onTap),
           onHover: (value) => setState(() => _hover = value),
+          onFocusChange: (bool value) {
+            if (_focused != value) {
+              setState(() => _focused = value);
+            }
+          },
           mouseCursor: SystemMouseCursors.click,
           borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
           child: Container(
@@ -797,12 +814,15 @@ class _NavItemState extends State<_NavItem> {
                 : null,
             color: widget.selected
                 ? null
-                : (_hover ? colors.surface : Colors.transparent),
+                : (_hover || _focused ? colors.surface : Colors.transparent),
             borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
             border: Border.all(
-              color: widget.selected
-                  ? colors.primary.withValues(alpha: 0.45)
-                  : Colors.transparent,
+              color: _focused
+                  ? colors.primary
+                  : (widget.selected
+                        ? colors.primary.withValues(alpha: 0.45)
+                        : Colors.transparent),
+              width: _focused ? 2.5 : 1,
             ),
           ),
           child: Row(

@@ -33,6 +33,7 @@ class _ConnectPageState extends State<ConnectPage> {
   String _securityPopupKey = '';
   bool _securityPopupOpen = false;
   bool _preConnectBusy = false;
+  bool _orbFocused = false;
   int _preConnectEpoch = 0;
 
   static String _connectedFlag(VpnController vpn) {
@@ -467,6 +468,11 @@ class _ConnectPageState extends State<ConnectPage> {
                 : (status.active ? 'قطع اتصال' : 'اتصال'),
             child: InkWell(
               customBorder: const CircleBorder(),
+              onFocusChange: (bool focused) {
+                if (_orbFocused != focused && mounted) {
+                  setState(() => _orbFocused = focused);
+                }
+              },
               onTap: status == VpnStatus.disconnecting
                   ? null
                   : withUiClick(
@@ -512,6 +518,17 @@ class _ConnectPageState extends State<ConnectPage> {
                           Icons.power_settings_new_rounded,
                           size: orbSize * 0.12,
                           color: colors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  if (_orbFocused)
+                    IgnorePointer(
+                      child: Container(
+                        width: orbSize,
+                        height: orbSize,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.primary, width: 4),
                         ),
                       ),
                     ),
@@ -626,6 +643,7 @@ class _ConnectPageState extends State<ConnectPage> {
                         icon: Icons.cancel_rounded,
                         height: buttonHeight,
                         tone: colors.warning,
+                        tvAutofocus: true,
                         loading: status == VpnStatus.disconnecting,
                         onPressed: status == VpnStatus.disconnecting
                             ? null
@@ -636,6 +654,7 @@ class _ConnectPageState extends State<ConnectPage> {
                         icon: Icons.power_settings_new_rounded,
                         height: buttonHeight,
                         tone: status.active ? colors.danger : colors.primary,
+                        tvAutofocus: true,
                         onPressed: () =>
                             _toggleConnection(vpn, subs, toasts),
                       ),

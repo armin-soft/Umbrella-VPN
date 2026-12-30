@@ -740,6 +740,9 @@ class _TelegramHeader extends StatelessWidget {
                               child: Center(
                                 widthFactor: 1,
                                 heightFactor: 1,
+                                child: TvFocusable(
+                                onActivate: onTapHandle,
+                                borderRadius: AppMetrics.radiusXl,
                                 child: MouseRegion(
                                 cursor: onTapHandle != null
                                     ? SystemMouseCursors.click
@@ -787,6 +790,7 @@ class _TelegramHeader extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                ),
                                 ),
                                 ),
                               ),
