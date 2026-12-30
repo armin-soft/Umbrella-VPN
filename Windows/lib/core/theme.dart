@@ -993,7 +993,6 @@ class BrandAssets {
   static const String paused = 'assets/images/Paused.gif';
   static const String reconnecting = 'assets/images/Reconnecting.gif';
   static const String switching = 'assets/images/Switching-Server.gif';
-  static const String killSwitch = 'assets/images/Kill-Switch.gif';
   static const String noInternet = 'assets/images/No-Internet.gif';
   static const String turbo = 'assets/images/Turbo-Speed.gif';
   static const String weakSignal = 'assets/images/Weak-Signal.gif';
@@ -1004,10 +1003,26 @@ class BrandAssets {
     'yalda',
     'christmas',
     'chaharshanbe_suri',
-    'nowruz',
     'sizdah_bedar',
+    'nowruz',
     'mehregan',
     'ramadan',
+    'eid_fitr',
+    'eid_adha',
+    'laylat_qadr',
+    'muharram',
+    'arbaeen',
+    'mothers_day',
+    'fathers_day',
+    'girls_day',
+    'bahman22',
+    'republic_day',
+    'sadeh',
+    'tirgan',
+    'esfandegan',
+    'halloween',
+    'valentine',
+    'new_year',
   };
 
   static String forOccasion(String base, String? occasionId) {
@@ -1027,7 +1042,6 @@ class BrandAssets {
     paused,
     reconnecting,
     switching,
-    killSwitch,
     noInternet,
     turbo,
     weakSignal,
