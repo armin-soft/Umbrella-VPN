@@ -42,7 +42,7 @@ static parse_cli_fn load_parse_cli(void) {
   if (!slash) {
     return NULL;
   }
-  slash[1] = 0;  // پوشه فایل اجرایی
+  slash[1] = 0;
   const size_t root_length = wcslen(exe_path);
 
   const wchar_t *const folders[] = {L"cores\\umbrella\\", L"cores\\", L""};
@@ -265,7 +265,7 @@ static int run(int argc, char **argv) {
   }
 #ifdef UMBRELLA_LAUNCHER_GUI
   if (argc < 2) {
-    return 2;  // without a command there is nothing to do
+    return 2;
   }
 #endif
   const char *result = parse_cli(argc, argv);
@@ -277,7 +277,7 @@ static int run(int argc, char **argv) {
   }
   return 0;
 #else
-  return (result && result[0]) ? 1 : 0;  // parseCli returns "" on success
+  return (result && result[0]) ? 1 : 0;
 #endif
 }
 
@@ -300,7 +300,7 @@ int main(void) {
 }
 #endif
 
-#else  // macOS و لینوکس برای ساخت ویندوز لازم نیستند
+#else
 int main(void) { return 1; }
 #endif
 

@@ -21,7 +21,7 @@ void ApplySystemTitleBarTheme(HWND hwnd) {
       L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light_mode,
       &data_size);
   BOOL dark = (status == ERROR_SUCCESS && light_mode != 0) ? FALSE : TRUE;
-  const DWORD kAttribute = 20;  // DWMWA_USE_IMMERSIVE_DARK_MODE
+  const DWORD kAttribute = 20;
   DwmSetWindowAttribute(hwnd, kAttribute, &dark, sizeof(dark));
 }
 
@@ -30,7 +30,7 @@ std::map<HWND, Win32Window*>& WindowRegistry() {
   return registry;
 }
 
-}  // namespace
+}
 
 Win32Window::Win32Window() = default;
 

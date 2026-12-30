@@ -204,7 +204,7 @@ std::wstring QueryStringHeader(HINTERNET request, DWORD info_level) {
   return buffer;
 }
 
-}  // namespace
+}
 
 WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   WinHttpResponseData result;
@@ -425,4 +425,4 @@ WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec) {
   return result;
 }
 
-}  // namespace umbrella
+}

@@ -18,7 +18,7 @@ namespace umbrella {
 namespace {
 
 int LaptopChassis() {
-  constexpr DWORD kRawSmbios = 0x52534d42;  // 'RSMB'
+  constexpr DWORD kRawSmbios = 0x52534d42;
   const UINT size = GetSystemFirmwareTable(kRawSmbios, 0, nullptr, 0);
   if (size < 8 || size > 1024 * 1024) return -1;
   std::vector<BYTE> data(size);
@@ -148,7 +148,7 @@ class TrayStreamHandler
   UmbrellaNativePlugin* plugin_;
 };
 
-}  // namespace
+}
 
 void UmbrellaNativePlugin::RegisterWithRegistrar(
     flutter::PluginRegistrarWindows* registrar) {
@@ -191,7 +191,7 @@ UmbrellaNativePlugin::~UmbrellaNativePlugin() {
   }
   tray_sink_.reset();
   tray_.Destroy();
-  ops_.ShutdownOwnedCores(/*skip_if_clean=*/true);
+  ops_.ShutdownOwnedCores(true);
 }
 
 void UmbrellaNativePlugin::AttachTraySink(
@@ -802,7 +802,7 @@ void UmbrellaNativePlugin::HandleMethodCall(
   result->NotImplemented();
 }
 
-}  // namespace umbrella
+}
 
 extern "C" __declspec(dllexport) void UmbrellaNativePluginRegisterWithRegistrar(
     FlutterDesktopPluginRegistrarRef registrar) {

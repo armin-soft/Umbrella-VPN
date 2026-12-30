@@ -32,7 +32,7 @@ std::wstring ToWide(const std::string& value) {
   return out;
 }
 
-}  // namespace
+}
 
 TrayIcon::TrayIcon() = default;
 
@@ -266,4 +266,4 @@ LRESULT TrayIcon::HandleMessage(HWND window, UINT message, WPARAM wparam,
   return DefWindowProcW(window, message, wparam, lparam);
 }
 
-}  // namespace umbrella
+}

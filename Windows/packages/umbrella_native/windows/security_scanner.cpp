@@ -3003,7 +3003,7 @@ bool DeleteTargetFile(const std::string& path_utf8) {
   return false;
 }
 
-}  // namespace
+}
 
 SecurityScanner& SecurityScanner::Instance() {
   static SecurityScanner instance;
@@ -4312,7 +4312,7 @@ SecurityScanReport SecurityScanner::ScanDeviceSecurity(bool quick) {
       }
     }
   }
-  }  // end if (!quick)
+  }
 
   report.threats.reserve(findings.size());
   for (auto& kv : findings) {
@@ -4426,4 +4426,4 @@ RemediationOutcome SecurityScanner::RemediateThreat(
   return out;
 }
 
-}  // namespace umbrella
+}

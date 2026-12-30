@@ -123,6 +123,6 @@ class SystemOps {
   std::atomic<bool> shutdown_clean_{false};
 };
 
-}  // namespace umbrella
+}
 
-#endif  // UMBRELLA_SYSTEM_OPS_H_
+#endif

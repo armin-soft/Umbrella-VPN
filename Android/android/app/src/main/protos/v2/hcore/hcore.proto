@@ -43,7 +43,7 @@ message CoreInfoResponse {
 
 message StartRequest {
   string config_path = 1;
-  string config_content = 2;  // Optional if configPath is not provided.
+  string config_content = 2;
   bool disable_memory_limit = 3;
   bool delay_start = 4;
   bool enable_old_command_server = 5;
@@ -107,7 +107,7 @@ message OutboundInfo {
   bool is_group = 7;
   optional string group_selected_tag=13;
   optional string group_selected_tag_display=14;
-  bool is_secure = 8; // something encrypts its traffic and checks the server: its own encryption, verified or pinned TLS, or REALITY; a group is secure
+  bool is_secure = 8;
   bool is_visible = 9;
   uint32 port = 10;
   string host = 11;
@@ -115,31 +115,31 @@ message OutboundInfo {
   int64 upload = 15;
   int64 download = 16;
   string detour = 17;
-  Status status = 18; // ready / connecting / registering / … (outbound or endpoint)
-  int64 upload_speed = 19; // bytes a second the last upload test reached; 0 untested, -1 failed
-  bool upload_testing = 20; // an upload test runs through it now
-  int64 download_speed = 21; // bytes a second the last download test reached; 0 untested, -1 failed
-  bool download_testing = 22; // a download test runs through it now
-  bool upload_speed_cached = 23; // upload_speed is from an earlier run, kept until a new test
-  bool download_speed_cached = 24; // download_speed is from an earlier run, kept until a new test
-  string error = 25; // why it failed: the error of its last URL test, or why it is not ready (WARP, MASQUE); empty when it works or does not say
-  int32 sort_delay = 26; // what to sort by: url_test_delay, or the delay cached from the previous run, which is not shown; 0 untested
-  bool resting = 27; // keep top left it at rest: not loaded, not tested and not used, until it is selected, tested by its tag or pinned
-  string insecure_reason = 28; // why is_secure is false: plaintext, no_cipher, weak_cipher or tls_insecure (sing-box C.Insecure*); empty for a secure proxy or a group
-  bool deep_search_available = 29; // its search for a way through (WARP endpoint, Psiphon CDN edge) found nothing in its time; StartDeepSearch searches on, for hours maybe
+  Status status = 18;
+  int64 upload_speed = 19;
+  bool upload_testing = 20;
+  int64 download_speed = 21;
+  bool download_testing = 22;
+  bool upload_speed_cached = 23;
+  bool download_speed_cached = 24;
+  string error = 25;
+  int32 sort_delay = 26;
+  bool resting = 27;
+  string insecure_reason = 28;
+  bool deep_search_available = 29;
 }
 
 message IpInfo {
-    string ip = 1 [json_name = "ip"];                        // The IP address.
-    string country_code = 2 [json_name = "country_code"];    // The country code.
-    string region = 3 [json_name = "region"];                // The region (optional).
-    string city = 4 [json_name = "city"];                    // The city (optional).
-    int32 asn = 5 [json_name = "asn"];                       // The Autonomous System Number (optional).
-    string org = 6 [json_name = "org"];                      // The organization (optional).
-    double latitude = 7 [json_name = "latitude"];            // The latitude (optional).
-    double longitude = 8 [json_name = "longitude"];          // The longitude (optional).
-    string postal_code = 9 [json_name = "postal_code"];      // The postal code (optional).
-    bool from_cache = 10 [json_name = "from_cache"];         // Of a previous run, not looked up in this one yet; it may have changed.
+    string ip = 1 [json_name = "ip"];
+    string country_code = 2 [json_name = "country_code"];
+    string region = 3 [json_name = "region"];
+    string city = 4 [json_name = "city"];
+    int32 asn = 5 [json_name = "asn"];
+    string org = 6 [json_name = "org"];
+    double latitude = 7 [json_name = "latitude"];
+    double longitude = 8 [json_name = "longitude"];
+    string postal_code = 9 [json_name = "postal_code"];
+    bool from_cache = 10 [json_name = "from_cache"];
 }
 message OutboundGroup {
   string tag = 1;
@@ -148,11 +148,11 @@ message OutboundGroup {
   bool selectable=4;
   bool Is_expand=5;
   repeated OutboundInfo items = 6;
-  bool keep_top_picking = 7; // keep top still goes through the proxies: which of them stay in use is not settled
+  bool keep_top_picking = 7;
 }
 message OutboundGroupList{
   repeated OutboundGroup items = 1;
-  optional OutboundInfo chain_hop = 2; // main list only: the extra security / unblocker hop the traffic goes through now
+  optional OutboundInfo chain_hop = 2;
 }
 
 message WarpAccount {
@@ -212,17 +212,17 @@ message SelectOutboundRequest {
 }
 
 message DeepSearchRequest {
-  string tag = 1; // the proxy whose deep_search_available is set
+  string tag = 1;
 }
 
 message UrlTestRequest {
   string tag = 1;
-  repeated string tags = 2; // instead of tag: these proxies, a few at a time, also the ones keep top left at rest
+  repeated string tags = 2;
 }
 
 message SpeedTestRequest {
-  string tag = 1; // a proxy, or a group: each of its proxies; none: the proxy the selection uses
-  int64 size = 2; // bytes to move through each; 1 MB when 0, at most 50 MB
+  string tag = 1;
+  int64 size = 2;
 }
 
 message GenerateWarpConfigRequest {
@@ -265,10 +265,10 @@ message StopRequest{
 }
 
 message CrashReport {
-  string name = 1;        // the report directory or file name
-  string crashed_at = 2;  // RFC 3339
-  string source = 3;      // crash_reports, oom_reports, or the live file name
-  bool is_crash = 4;      // the content is a crash (panic, fatal error, signal), not other stderr output
+  string name = 1;
+  string crashed_at = 2;
+  string source = 3;
+  bool is_crash = 4;
 }
 
 message CrashReportList {
@@ -276,9 +276,9 @@ message CrashReportList {
 }
 
 message ExportDiagnosticsRequest {
-  string destination_path = 1;         // where to write the zip; empty is a file in the temp directory
-  map<string, bytes> extra_files = 2;  // more files for the zip's sensitive part, by name (the app's logs, another core's dump)
-  bool inline = 3;                     // also return the zip's bytes
+  string destination_path = 1;
+  map<string, bytes> extra_files = 2;
+  bool inline = 3;
   bool unencrypted = 4;
   map<string, bytes> generic_files = 5;
 }

@@ -70,4 +70,4 @@ class Win32Window {
   RECT window_rect_ = {0, 0, 0, 0};
 };
 
-#endif  // RUNNER_WIN32_WINDOW_H_
+#endif

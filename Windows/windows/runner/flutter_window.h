@@ -35,4 +35,4 @@ class FlutterWindow : public Win32Window {
   bool ending_session_ = false;
 };
 
-#endif  // RUNNER_FLUTTER_WINDOW_H_
+#endif

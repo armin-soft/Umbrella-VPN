@@ -14,4 +14,4 @@ __declspec(dllexport) void UmbrellaNativePluginRegisterWithRegistrar(
 }
 #endif
 
-#endif  // UMBRELLA_NATIVE_PLUGIN_PUBLIC_H_
+#endif

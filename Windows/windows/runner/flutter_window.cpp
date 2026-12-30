@@ -9,7 +9,7 @@
 namespace {
 constexpr UINT_PTR kEndSessionTimerId = 0x554D4252;
 constexpr UINT kEndSessionTimeoutMs = 4500;
-}  // namespace
+}
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
                              bool start_hidden)

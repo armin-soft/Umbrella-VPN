@@ -46,6 +46,6 @@ class TrayIcon {
   bool connected_ = false;
 };
 
-}  // namespace umbrella
+}
 
-#endif  // UMBRELLA_TRAY_ICON_H_
+#endif

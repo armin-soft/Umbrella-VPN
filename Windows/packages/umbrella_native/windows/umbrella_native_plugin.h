@@ -57,9 +57,9 @@ class UMBRELLA_PLUGIN_EXPORT UmbrellaNativePlugin : public flutter::Plugin {
   std::string data_dir_;
 };
 
-}  // namespace umbrella
+}
 
 extern "C" UMBRELLA_PLUGIN_EXPORT void UmbrellaNativePluginRegisterWithRegistrar(
     FlutterDesktopPluginRegistrarRef registrar);
 
-#endif  // UMBRELLA_NATIVE_PLUGIN_H_
+#endif

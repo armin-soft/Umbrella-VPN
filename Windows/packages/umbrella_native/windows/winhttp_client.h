@@ -27,6 +27,6 @@ struct WinHttpResponseData {
 
 WinHttpResponseData PerformWinHttpRequest(const WinHttpRequestSpec& spec);
 
-}  // namespace umbrella
+}
 
-#endif  // UMBRELLA_WINHTTP_CLIENT_H_
+#endif

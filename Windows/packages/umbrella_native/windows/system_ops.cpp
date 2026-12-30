@@ -395,7 +395,7 @@ bool IsOwnedCoreExe(const std::string& exe) {
   return false;
 }
 
-BOOL CALLBACK CloseUmbrellaCliWindowsProc(HWND hwnd, LPARAM /*param*/) {
+BOOL CALLBACK CloseUmbrellaCliWindowsProc(HWND hwnd, LPARAM ) {
   if (!IsWindow(hwnd)) return TRUE;
   wchar_t cls[64] = {0};
   const int cls_len = GetClassNameW(hwnd, cls, 63);
@@ -416,7 +416,7 @@ BOOL CALLBACK CloseUmbrellaCliWindowsProc(HWND hwnd, LPARAM /*param*/) {
   return TRUE;
 }
 
-}  // namespace
+}
 
 SystemOps& SystemOps::Instance() {
   static SystemOps instance;
@@ -936,7 +936,7 @@ bool ContainsWideInsensitive(const wchar_t* haystack, const wchar_t* needle) {
   }
   return false;
 }
-}  // namespace
+}
 
 void SystemOps::ClearLoopbackProxyFast() {
   HKEY key = nullptr;
@@ -1425,7 +1425,7 @@ TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {
       if (uni->Address.lpSockaddr->sa_family == AF_INET) {
         auto* sa = reinterpret_cast<sockaddr_in*>(uni->Address.lpSockaddr);
         if ((ntohl(sa->sin_addr.s_addr) & 0xFFFFFFF0u) == 0xAC130000u) {
-          fallback = adapter;  // 172.19.0.0/28
+          fallback = adapter;
           break;
         }
       } else if (uni->Address.lpSockaddr->sa_family == AF_INET6) {
@@ -1778,7 +1778,7 @@ bool DeleteCertFromRootStore(DWORD store_location,
   return removed;
 }
 
-}  // namespace
+}
 
 bool SystemOps::IsHttpsCaTrusted(const std::string& sha1_hex) {
   std::vector<BYTE> sha1_bytes;
@@ -1938,7 +1938,7 @@ bool AddAllowRule(INetFwRules* rules, const std::wstring& name,
   ok = SUCCEEDED(rule->put_Enabled(VARIANT_TRUE)) && ok;
   if (ok) {
     BSTR name_bstr = SysAllocString(name.c_str());
-    rules->Remove(name_bstr);  // replace any stale rule of ours
+    rules->Remove(name_bstr);
     SysFreeString(name_bstr);
     ok = SUCCEEDED(rules->Add(rule));
   }
@@ -1998,7 +1998,7 @@ bool SetDefaultOutbound(INetFwPolicy2* policy, NET_FW_ACTION action) {
   return ok;
 }
 
-}  // namespace
+}
 
 std::string SystemOps::DpapiProtectBase64(
     const std::string& plaintext_utf8) {
@@ -2112,4 +2112,4 @@ bool SystemOps::KillSwitchActive() {
   return ok && action == NET_FW_ACTION_BLOCK;
 }
 
-}  // namespace umbrella
+}

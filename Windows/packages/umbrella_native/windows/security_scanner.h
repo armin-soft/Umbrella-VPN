@@ -29,15 +29,15 @@ struct InstalledAppEntry {
 struct SecurityThreatEntry {
   std::string key;
   std::string name;
-  std::string category;          // malware | conflicting_vpn | adware | suspicious
-  std::string severity;          // critical | high | medium
-  std::string target;            // process name or full path
+  std::string category;
+  std::string severity;
+  std::string target;
   std::string detail;
-  std::string remediation_kind;  // process | uninstall | file | registry_run | composite
+  std::string remediation_kind;
   std::string path;
   std::string process_name;
   std::string uninstall_cmd;
-  std::string registry_root;     // HKCU | HKLM
+  std::string registry_root;
   std::string registry_path;
   std::string registry_value;
   std::string sha256;
@@ -75,6 +75,6 @@ class SecurityScanner {
   RemediationOutcome RemediateThreat(const SecurityThreatEntry& target);
 };
 
-}  // namespace umbrella
+}
 
-#endif  // UMBRELLA_SECURITY_SCANNER_H_
+#endif
