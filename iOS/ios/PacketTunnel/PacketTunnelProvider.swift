@@ -47,27 +47,18 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     let platform = ExtensionPlatformInterface(self)
     platformInterface = platform
-    let setup = SetupOptions(
-      basePath: shared.path,
-      workingDir: working.path,
-      tempDir: cache.path,
-      listen: "127.0.0.1:17078",
-      secret: "",
-      debug: false,
-      mode: 4,
-      fixAndroidStack: false,
-      memoryLimit: 0,
-      lowMemory: false,
-      appVersion: Bundle.main.object(
-        forInfoDictionaryKey: "CFBundleVersion"
-      ) as? String ?? "",
-      appMarketingVersion: Bundle.main.object(
-        forInfoDictionaryKey: "CFBundleShortVersionString"
-      ) as? String ?? ""
-    )
-    try HiddifyCore.setupWithPlatform(setup, platform)
-    HiddifyCore.setMemoryLimit(true)
-    try HiddifyCore.start(configURL.path, config)
+    let setup = MobileSetupOptions()
+    setup.basePath = shared.path
+    setup.workingPath = working.path
+    setup.tempPath = cache.path
+    setup.fixAndroidStack = false
+    setup.logMaxLines = 3000
+    setup.debug = false
+    setup.mode = 4
+    setup.serviceMode = 0
+    try MobileSetup(setup, platform)
+    MobileSetMemoryLimit(true)
+    try MobileStart(configURL.path, config)
     coreStarted = true
   }
 
@@ -76,31 +67,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping () -> Void
   ) {
     if coreStarted {
-      HiddifyCore.close(4)
+      try? MobileStop()
       coreStarted = false
     }
     platformInterface = nil
     completionHandler()
   }
 
-  override func handleAppMessage(_ messageData: Data) async -> Data? {
-    let command = String(data: messageData, encoding: .utf8) ?? ""
-    if command == "status" {
-      let payload: [String: Any] = [
-        "running": coreStarted,
-        "coreVersion": HiddifyCore.version(),
-      ]
-      return try? JSONSerialization.data(withJSONObject: payload)
-    }
-    return messageData
-  }
-
   override func sleep(completionHandler: @escaping () -> Void) {
-    HiddifyCore.pause()
     completionHandler()
   }
 
-  override func wake() {
-    HiddifyCore.wakeNow()
+  override func wake() {}
+
+  override func handleAppMessage(
+    _ messageData: Data,
+    completionHandler: ((Data?) -> Void)? = nil
+  ) {
+    completionHandler?(nil)
   }
 }
