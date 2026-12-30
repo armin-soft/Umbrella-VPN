@@ -91,7 +91,7 @@ jobs:
         include:
           - runner: macos-15-intel
             arch: x86_64
-          - runner: macos-15
+          - runner: macos-latest
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -127,7 +127,7 @@ jobs:
         working-directory: MacOS
         run: |
           set -euo pipefail
-          cd dist; ls -lh
+          cd dist; rm -f *.sha256; mv "UmbrellaVPN-$VERSION-macos.dmg" "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.dmg"; mv "UmbrellaVPN-$VERSION-macos.zip" "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.zip"; ls -lh
           hdiutil imageinfo "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.dmg" | head -20
           unzip -l "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.zip" | grep -E 'libUmbrellaCore.dylib|\.app/'
           shasum -a 256 UmbrellaVPN-*
@@ -174,7 +174,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
-          cd dist; ls -lh
+          cd dist; rm -f *.sha256; mv "UmbrellaVPN-$VERSION-macos.dmg" "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.dmg"; mv "UmbrellaVPN-$VERSION-macos.zip" "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.zip"; ls -lh
           sha256sum Umbrella* > SHA256SUMS-remaining.txt
           cat SHA256SUMS-remaining.txt
           gh release download "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --pattern SHA256SUMS.txt --output SHA256SUMS-existing.txt --clobber || true
