@@ -6,7 +6,7 @@ require_once __DIR__ . '/../Core/App/System-Notifications.php';
 require_once __DIR__ . '/../Core/Telegram/Telegram.php';
 
 final class ChannelMembership {
-private const REASON = '🚫قطع به دلیل عدم عضویت';
+private const REASON = 'قطع به دلیل عدم عضویت';
 private const PENDING_JOIN_KEY = 'App_Channel_Pending_Users';
 private const PENDING_JOIN_TTL = 86400;
 private const PENDING_JOIN_CAP = 300;
@@ -163,11 +163,11 @@ $Frame = method_exists('Helper', 'frame')
 : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
 $WelcomeText = $Frame
-. "✅عضویت شما در کانال به صورت خودکار تأیید شد!\n\n"
-. "🎉به ربات فیلترشکن آمبرلا خوش آمدید.\n👇برای دیدن خدمات ربات، دکمه زیر را بزنید:"
+. "عضویت شما در کانال به صورت خودکار تأیید شد!\n\n"
+. "به ربات فیلترشکن آمبرلا خوش آمدید.\nبرای دیدن خدمات ربات، دکمه زیر را بزنید:"
 . $Footer;
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '🤖📋منوی خدمات ربات', 'callback_data' => 'منوی خدمات ربات']],
+[['text' => 'منوی خدمات ربات', 'callback_data' => 'منوی خدمات ربات']],
 ]);
 
 $Edited = false;
@@ -236,7 +236,7 @@ $Frame = method_exists('Helper', 'frame')
 ? Helper::frame('کاربر', (string)($User['Full_Name'] ?? ''), 'عضویت در کانال', $UserId)
 : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
-try { TelegramClient::sendMessage($Chat, $Frame . '✅' . $Text . $Footer); } catch (Throwable) {}
+try { TelegramClient::sendMessage($Chat, $Frame . '' . $Text . $Footer); } catch (Throwable) {}
 }
 return 'restored';
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][Channel-Restore] ' . $Error->getMessage()); return 'pending'; }

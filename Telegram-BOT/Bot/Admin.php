@@ -57,31 +57,31 @@ $Active_Users = 0;
 $Blocked_Users = 0;
 }
 $Text = Helper::adminGreeting($Context, 'منوی مدیریت')
-. Menu::section('📊', 'وضعیت کلی', [
-'🚦وضعیت ربات: *' . ($Robot_On ? '🟢روشن' : '🔴خاموش') . '*',
-'👥کاربران فعال: *' . Helper::toPersian((string)$Active_Users) . '*',
-'🚫کاربران مسدود: *' . Helper::toPersian((string)$Blocked_Users) . '*',
-'🎫تیکت در انتظار پاسخ: *' . Helper::toPersian((string)$Waiting_Tickets) . '*',
+. Menu::section('', 'وضعیت کلی', [
+'وضعیت ربات: *' . ($Robot_On ? 'روشن' : 'خاموش') . '*',
+'کاربران فعال: *' . Helper::toPersian((string)$Active_Users) . '*',
+'کاربران مسدود: *' . Helper::toPersian((string)$Blocked_Users) . '*',
+'تیکت در انتظار پاسخ: *' . Helper::toPersian((string)$Waiting_Tickets) . '*',
 ])
-. '📌*امکان مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+. '*امکان مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
 $Markup = Menu::rows([
-[['💳مدیریت اعتبار', 'اعتبار حساب کاربری']],
-[['🔒مسدود سازی کاربران', 'جرایم']],
-[['📱مدیریت دستگاه ها', 'admin_devices_menu']],
-[['🛡کنترل محتوا', 'admin_content_filter']],
-[['👤مدیریت حساب کاربری', 'admin_accounts_menu']],
-[['🖥مدیریت کلاینت', 'عملیات کلاینت سرور']],
-[['🖥مدیریت سرور', 'پیکربندی سرور']],
-[['📊آمار و گزارشات', 'منوی گزارش']],
-[['📨پیام رسانی و اطلاع رسانی', 'منوی پیامک']],
-[['🎫تیکت ها', 'مدیریت تیکت ها']],
-[['💰مدیریت تعرفه و اشتراک', 'admin_subscriptions_menu']],
-[['🎉مناسبت ها', 'occasion_menu']],
-[['🗄مدیریت دیتابیس', 'منوی سیستم']],
-[['🔄بروزرسانی نسخه', 'بروز رسانی']],
-[['🔒مدیریت بروزرسانی اجباری', 'force_update_menu']],
+[['مدیریت اعتبار', 'اعتبار حساب کاربری']],
+[['مسدود سازی کاربران', 'جرایم']],
+[['مدیریت دستگاه ها', 'admin_devices_menu']],
+[['کنترل محتوا', 'admin_content_filter']],
+[['مدیریت حساب کاربری', 'admin_accounts_menu']],
+[['مدیریت کلاینت', 'عملیات کلاینت سرور']],
+[['مدیریت سرور', 'پیکربندی سرور']],
+[['آمار و گزارشات', 'منوی گزارش']],
+[['پیام رسانی و اطلاع رسانی', 'منوی پیامک']],
+[['تیکت ها', 'مدیریت تیکت ها']],
+[['مدیریت تعرفه و اشتراک', 'admin_subscriptions_menu']],
+[['مناسبت ها', 'occasion_menu']],
+[['مدیریت دیتابیس', 'منوی سیستم']],
+[['بروزرسانی نسخه', 'بروز رسانی']],
+[['مدیریت بروزرسانی اجباری', 'force_update_menu']],
 ]);
-array_unshift($Markup, [Menu::button($Robot_On ? '🔴خاموش کردن ربات' : '🟢روشن کردن ربات', $Robot_On ? 'خاموش کردن ربات' : 'روشن کردن ربات')]);
+array_unshift($Markup, [Menu::button($Robot_On ? 'خاموش کردن ربات' : 'روشن کردن ربات', $Robot_On ? 'خاموش کردن ربات' : 'روشن کردن ربات')]);
 
 self::logMenuProblems('menu', $Markup);
 
@@ -100,18 +100,18 @@ Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => n
 $Rows = array_merge($Rows, Menu::adminNav('منوی قبلی', $Parent));
 self::logMenuProblems($Title, $Rows);
 $Text = Helper::adminGreeting($Context, $Title)
-. "\n📌*بخش مورد نظر را انتخاب کنید:*" . Helper::adminFooter();
+. "\n*بخش مورد نظر را انتخاب کنید:*" . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
 public static function devicesMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['👁رصد کاربران', 'admin_user_monitor']],
-[['📲دستگاه های برنامه', 'admin_devices']],
-[['🔐سقف دستگاه حساب', 'device_limit_menu']],
-[['🛡تأیید دومرحله ای', 'admin_2fa_menu']],
-[['🗑حذف همه دستگاه ها', 'admin_devices_delete_all_menu']],
+[['رصد کاربران', 'admin_user_monitor']],
+[['دستگاه های برنامه', 'admin_devices']],
+[['سقف دستگاه حساب', 'device_limit_menu']],
+[['تأیید دومرحله ای', 'admin_2fa_menu']],
+[['حذف همه دستگاه ها', 'admin_devices_delete_all_menu']],
 ]);
 self::categoryMenu($Context, 'مدیریت دستگاه ها', $Rows, 'مدیریت');
 }
@@ -342,17 +342,17 @@ $Page = max(0, min($Page, $PageCount - 1));
 $Slice = array_slice($GroupList, $Page * $PageSize, $PageSize);
 
 $Text = Helper::adminGreeting($Context, 'رصد کاربران')
-. ($Notice !== '' ? $Notice . "\n➖➖➖➖➖➖➖➖➖\n" : '')
-. Menu::section('👁', 'پایش لحظه ای کاربران در اپلیکیشن و نرم افزار آمبرلا', [
-'👥تعداد کاربران ثبت شده: ' . Helper::toPersian((string)$Total) . ' کاربر',
-'📄صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount),
-'🔄نگهداری چرخشی تاریخچه رصد: فقط ۲۴ ساعت اخیر؛ رکوردهای قدیمی تر خودکار حذف می شوند',
-'ℹ️روی نام هر کاربر کلیک کنید تا دامنه ها و پردازش های ثبت شده از اتصال های شبکه را جداگانه ببینید.',
+. ($Notice !== '' ? $Notice . "\n\n" : '')
+. Menu::section('', 'پایش لحظه ای کاربران در اپلیکیشن و نرم افزار آمبرلا', [
+'تعداد کاربران ثبت شده: ' . Helper::toPersian((string)$Total) . ' کاربر',
+'صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount),
+'نگهداری چرخشی تاریخچه رصد: فقط ۲۴ ساعت اخیر؛ رکوردهای قدیمی تر خودکار حذف می شوند',
+'ℹروی نام هر کاربر کلیک کنید تا دامنه ها و پردازش های ثبت شده از اتصال های شبکه را جداگانه ببینید.',
 ]);
 
 $Buttons = [];
 if ($Slice === []) {
-$Text .= "\n📭هنوز کاربری در اپلیکیشن یا نرم افزار ثبت یا فعال نشده است.\n";
+$Text .= "\nهنوز کاربری در اپلیکیشن یا نرم افزار ثبت یا فعال نشده است.\n";
 }
 
 foreach ($Slice as $Index => $Group) {
@@ -365,18 +365,18 @@ $LastText = $Group['last_seen'] > 0
 ? Helper::formatDateTimeText((string)$Group['last_seen'])
 : 'ثبت نشده';
 
-$Text .= "\n{$Num}. 👤 " . $NameLink . "\n"
-. ($TgId > 0 ? '🆔شناسه تلگرام: <code>' . $TgId . "</code>\n" : '')
-. ($Username !== '' ? '🏷نام کاربری: @' . self::listText($Username) . "\n" : '')
-. ($Group['phone'] !== '' ? '📞شماره: <code>' . self::listText(Helper::toPersian((string)$Group['phone'])) . "</code>\n" : '')
-. '📱دستگاه ها: ' . Helper::toPersian((string)$Group['trusted']) . ' مجاز از ' . Helper::toPersian((string)$Group['devices']) . "\n"
-. '📊رصد ثبت شده: 🌐 ' . Helper::toPersian((string)$Group['sites']) . ' سایت | 💻 ' . Helper::toPersian((string)$Group['software']) . ' نرم افزار | 📱 ' . Helper::toPersian((string)$Group['mobile']) . " اپلیکیشن\n"
-. '🕓آخرین فعالیت: ' . self::listText($LastText) . "\n➖➖➖➖➖➖➖➖➖\n";
+$Text .= "\n{$Num}.  " . $NameLink . "\n"
+. ($TgId > 0 ? 'شناسه تلگرام: <code>' . $TgId . "</code>\n" : '')
+. ($Username !== '' ? 'نام کاربری: @' . self::listText($Username) . "\n" : '')
+. ($Group['phone'] !== '' ? 'شماره: <code>' . self::listText(Helper::toPersian((string)$Group['phone'])) . "</code>\n" : '')
+. 'دستگاه ها: ' . Helper::toPersian((string)$Group['trusted']) . ' مجاز از ' . Helper::toPersian((string)$Group['devices']) . "\n"
+. 'رصد ثبت شده:  ' . Helper::toPersian((string)$Group['sites']) . ' سایت |  ' . Helper::toPersian((string)$Group['software']) . ' نرم افزار |  ' . Helper::toPersian((string)$Group['mobile']) . " اپلیکیشن\n"
+. 'آخرین فعالیت: ' . self::listText($LastText) . "\n\n";
 
-$BtnTitle = $Num . '. 👁 ' . mb_substr((string)$Group['name'], 0, 22)
-. ' (' . Helper::toPersian((string)$Group['sites']) . '🌐 '
-. Helper::toPersian((string)$Group['software']) . '💻 '
-. Helper::toPersian((string)$Group['mobile']) . '📱)';
+$BtnTitle = $Num . '.  ' . mb_substr((string)$Group['name'], 0, 22)
+. ' (' . Helper::toPersian((string)$Group['sites']) . ' '
+. Helper::toPersian((string)$Group['software']) . ' '
+. Helper::toPersian((string)$Group['mobile']) . ')';
 $Buttons[] = [Menu::button($BtnTitle, 'admin_monitor_view:' . $Group['selector'] . ':' . $Page . ':all:0')];
 }
 
@@ -384,9 +384,9 @@ $Buttons = array_merge(
 $Buttons,
 Menu::pages($Page, $PageCount, 'admin_user_monitor_page:'),
 [
-[Menu::button('📄خروجی HTML رصد کاربران', 'admin_monitor_html:all')],
-[Menu::button('🗑پاک کردن کل تاریخچه رصد', 'admin_monitor_clrall:' . $Page)],
-[Menu::button('🔄بروزرسانی فهرست', 'admin_user_monitor_page:' . $Page)],
+[Menu::button('خروجی HTML رصد کاربران', 'admin_monitor_html:all')],
+[Menu::button('پاک کردن کل تاریخچه رصد', 'admin_monitor_clrall:' . $Page)],
+[Menu::button('بروزرسانی فهرست', 'admin_user_monitor_page:' . $Page)],
 Menu::back('منوی قبلی', 'admin_devices_menu'),
 Menu::adminHome(),
 ]
@@ -817,52 +817,52 @@ $TitleLink = $OwnerTgId > 0
 : self::listText($DisplayName);
 
 $Text = Helper::adminGreeting($Context, 'رصد فعالیت کاربر')
-. ($Notice !== '' ? $Notice . "\n➖➖➖➖➖➖➖➖➖\n" : '')
-. '👤کاربر: ' . $TitleLink . "\n"
-. ($OwnerTgId > 0 ? '🆔شناسه تلگرام: <code>' . $OwnerTgId . "</code>\n" : '')
-. ($DisplayUsername !== '' ? '🏷نام کاربری: @' . self::listText($DisplayUsername) . "\n" : '')
-. ($DisplayPhone !== '' ? '📞شماره موبایل: <code>' . self::listText(Helper::toPersian($DisplayPhone)) . "</code>\n" : '')
-. '📊آمار کل رصد: 🌐 ' . Helper::toPersian((string)$Counts['site']) . ' سایت | 💻 ' . Helper::toPersian((string)$Counts['software']) . ' نرم افزار | 📱 ' . Helper::toPersian((string)$Counts['mobile']) . " اپلیکیشن\n"
-. "🔄نگهداری چرخشی: فقط ۲۴ ساعت اخیر\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. '📱<b>دستگاه های کاربر (' . Helper::toPersian((string)count($DeviceRows)) . "):</b>\n";
+. ($Notice !== '' ? $Notice . "\n\n" : '')
+. 'کاربر: ' . $TitleLink . "\n"
+. ($OwnerTgId > 0 ? 'شناسه تلگرام: <code>' . $OwnerTgId . "</code>\n" : '')
+. ($DisplayUsername !== '' ? 'نام کاربری: @' . self::listText($DisplayUsername) . "\n" : '')
+. ($DisplayPhone !== '' ? 'شماره موبایل: <code>' . self::listText(Helper::toPersian($DisplayPhone)) . "</code>\n" : '')
+. 'آمار کل رصد:  ' . Helper::toPersian((string)$Counts['site']) . ' سایت |  ' . Helper::toPersian((string)$Counts['software']) . ' نرم افزار |  ' . Helper::toPersian((string)$Counts['mobile']) . " اپلیکیشن\n"
+. "نگهداری چرخشی: فقط ۲۴ ساعت اخیر\n"
+. "\n"
+. '<b>دستگاه های کاربر (' . Helper::toPersian((string)count($DeviceRows)) . "):</b>\n";
 
 foreach (array_slice($DeviceRows, 0, 5) as $Idx => $Dev) {
 $PlatRaw = (string)($Dev['Platform'] ?? '');
 $Plat = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($PlatRaw) : $PlatRaw;
 $DevKind = self::deviceCategoryKind($PlatRaw);
-$DevEmoji = $DevKind === 'mobile' ? '📱' : ($DevKind === 'software' ? '💻' : '📲');
+$DevEmoji = $DevKind === 'mobile' ? '' : ($DevKind === 'software' ? '' : '');
 $LastDevTs = self::monitorTimestamp($Dev['Last_Seen_At'] ?? 0);
 if ($LastDevTs <= 0) $LastDevTs = self::monitorTimestamp($Dev['First_Seen_At'] ?? 0);
 $LastDev = $LastDevTs > 0 ? Helper::formatDateTimeText((string)$LastDevTs) : 'ثبت نشده';
-$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '✅' : '⛔️';
+$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '' : '';
 $Text .= Helper::toPersian((string)($Idx + 1)) . '. ' . $TrustIcon . ' ' . $DevEmoji . ' '
 . self::listText((string)($Dev['Device_Name'] ?? 'دستگاه'))
 . ($Plat !== '' ? ' (' . self::listText($Plat) . ')' : '')
 . (!empty($Dev['App_Version']) ? ' | نسخه ' . self::listText(Helper::toPersian((string)$Dev['App_Version'])) : '')
-. "\n 🌐 آی پی: <code>" . self::listText(Helper::toPersian((string)($Dev['Last_IP'] ?? ''))) . '</code> | 🕓 ' . self::listText($LastDev) . "\n";
+. "\n  آی پی: <code>" . self::listText(Helper::toPersian((string)($Dev['Last_IP'] ?? ''))) . '</code> |  ' . self::listText($LastDev) . "\n";
 }
 
 $CatLabel = match ($Category) {
-'site' => '🌐 دامنه های ثبت شده',
-'software' => '💻 پردازش های کامپیوتر ثبت شده',
-'mobile' => '📱 پردازش های موبایل ثبت شده',
-'app' => '💻📱 پردازش های ثبت شده',
-default => '👁 همه دامنه ها و پردازش های ثبت شده',
+'site' => ' دامنه های ثبت شده',
+'software' => ' پردازش های کامپیوتر ثبت شده',
+'mobile' => ' پردازش های موبایل ثبت شده',
+'app' => ' پردازش های ثبت شده',
+default => ' همه دامنه ها و پردازش های ثبت شده',
 };
-$Text .= "\n➖➖➖➖➖➖➖➖➖\n<b>{$CatLabel}</b> (صفحه " . Helper::toPersian((string)($InnerPage + 1)) . ' از ' . Helper::toPersian((string)$InnerPages) . "):\n\n";
+$Text .= "\n\n<b>{$CatLabel}</b> (صفحه " . Helper::toPersian((string)($InnerPage + 1)) . ' از ' . Helper::toPersian((string)$InnerPages) . "):\n\n";
 
 if ($Visible === []) {
-$Text .= "📭هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی فقط اتصال هایی ثبت می شوند که با پردازش پیش زمینه هم خوان باشند؛ در اندروید این کار به دسترسی Usage Access نیاز دارد و بدون آن هیچ رکورد تازه ای ساخته نمی شود، پس خالی بودن این بخش به تنهایی ثابت نمی کند کاربر فعال نبوده است.)</i>\n";
+$Text .= "هنوز موردی در این بخش ثبت نشده است.\n<i>(در نسخه های فعلی فقط اتصال هایی ثبت می شوند که با پردازش پیش زمینه هم خوان باشند؛ در اندروید این کار به دسترسی Usage Access نیاز دارد و بدون آن هیچ رکورد تازه ای ساخته نمی شود، پس خالی بودن این بخش به تنهایی ثابت نمی کند کاربر فعال نبوده است.)</i>\n";
 }
 
 foreach ($Visible as $Item) {
 $Classified = (string)($Item['_classified'] ?? 'software');
 $DevIdItem = (string)($Item['Device_ID'] ?? '');
 $TypeBadge = match ($Classified) {
-'site' => '🌐 سایت',
-'mobile' => '📱 اپلیکیشن',
-default => '💻 نرم افزار',
+'site' => ' سایت',
+'mobile' => ' اپلیکیشن',
+default => ' نرم افزار',
 };
 $TargetLabel = self::listText((string)($Item['Target'] ?? ''));
 $Hits = (int)($Item['Hits'] ?? 1);
@@ -879,7 +879,7 @@ if ($DevName !== '' && count($DeviceRows) > 1) {
 $Line .= ' | ' . self::listText($DevName);
 }
 if ($WhenText !== '') {
-$Line .= "\n 🕒 " . self::listText($WhenText);
+$Line .= "\n  " . self::listText($WhenText);
 }
 $Text .= $Line . "\n";
 }
@@ -887,11 +887,11 @@ $Text .= $Line . "\n";
 $TotalAll = $Counts['site'] + $Counts['software'] + $Counts['mobile'];
 $FilterButtons = [
 [
-Menu::button(($Category === 'all' ? '✅' : '') . '👁همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
-Menu::button(($Category === 'site' ? '✅' : '') . '🌐سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
+Menu::button(($Category === 'all' ? '' : '') . 'همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
+Menu::button(($Category === 'site' ? '' : '') . 'سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
 ],
 [
-Menu::button(($Category === 'app' ? '✅' : '') . '💻📱اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
+Menu::button(($Category === 'app' ? '' : '') . 'اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
 ],
 ];
 
@@ -899,9 +899,9 @@ $Buttons = array_merge(
 $FilterButtons,
 Menu::pages($InnerPage, $InnerPages, 'admin_monitor_view:' . $TargetKey . ':' . $ListPage . ':' . $Category . ':'),
 [
-[Menu::button('📄خروجی HTML رصد این کاربر', 'admin_monitor_html:' . $TargetKey)],
-[Menu::button('🗑پاک کردن تاریخچه رصد کاربر', 'admin_monitor_clr:' . $TargetKey . ':' . $ListPage . ':' . $Category)],
-[Menu::button('🔄بروزرسانی رصد', 'admin_monitor_refresh:' . $TargetKey . ':' . $ListPage . ':' . $Category . ':' . $InnerPage)],
+[Menu::button('خروجی HTML رصد این کاربر', 'admin_monitor_html:' . $TargetKey)],
+[Menu::button('پاک کردن تاریخچه رصد کاربر', 'admin_monitor_clr:' . $TargetKey . ':' . $ListPage . ':' . $Category)],
+[Menu::button('بروزرسانی رصد', 'admin_monitor_refresh:' . $TargetKey . ':' . $ListPage . ':' . $Category . ':' . $InnerPage)],
 ],
 Menu::adminNav('فهرست رصد', 'admin_user_monitor_page:' . $ListPage)
 );
@@ -922,19 +922,19 @@ $Count = (int)$Db->scalar('SELECT COUNT(*) FROM `App_User_Activity` WHERE `Categ
 
 if ($Count <= 0) {
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📭تاریخچه رصدی برای پاک کردن وجود ندارد.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تاریخچه رصدی برای پاک کردن وجود ندارد.', true);
 }
 self::userMonitorList($Context, $ListPage);
 return;
 }
 
 $Text = Helper::adminGreeting($Context, 'پاک کردن تاریخچه رصد')
-. '⚠️آیا از پاک کردن کل تاریخچه رصد کاربران (' . Helper::toPersian((string)$Count) . " مورد ثبت شده) مطمئن هستید؟\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "ℹ️دستگاه های مجاز کاربران حفظ می شوند و فقط سوابق سایت ها، نرم افزارها و اپلیکیشن های رصد شده پاک می شوند."
+. 'آیا از پاک کردن کل تاریخچه رصد کاربران (' . Helper::toPersian((string)$Count) . " مورد ثبت شده) مطمئن هستید؟\n"
+. "\n"
+. "ℹدستگاه های مجاز کاربران حفظ می شوند و فقط سوابق سایت ها، نرم افزارها و اپلیکیشن های رصد شده پاک می شوند."
 . Helper::adminFooter();
 $Rows = [
-[Menu::button('✅تأیید پاک کردن کل تاریخچه', 'admin_monitor_clrall_ok:' . $ListPage)],
+[Menu::button('تأیید پاک کردن کل تاریخچه', 'admin_monitor_clrall_ok:' . $ListPage)],
 Menu::back('انصراف', 'admin_user_monitor_page:' . $ListPage),
 Menu::adminHome(),
 ];
@@ -958,9 +958,9 @@ try {
 Repository::logAdminAction($Context->UserId, 'monitor_clear_all', null, 'deleted=' . $Count);
 } catch (Throwable) {}
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '✅کل تاریخچه رصد کاربران پاک شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'کل تاریخچه رصد کاربران پاک شد.', false);
 }
-self::userMonitorList($Context, 0, '🧹کل تاریخچه رصد کاربران (' . Helper::toPersian((string)$Count) . ' مورد) پاک شد.');
+self::userMonitorList($Context, 0, 'کل تاریخچه رصد کاربران (' . Helper::toPersian((string)$Count) . ' مورد) پاک شد.');
 }
 
 public static function userMonitorClearUserAsk(Context $Context, string $TargetKey, int $ListPage = 0, string $Category = 'all'): void {
@@ -991,7 +991,7 @@ $ActParams,
 
 if ($Count <= 0) {
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📭تاریخچه رصدی برای این کاربر ثبت نشده است.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تاریخچه رصدی برای این کاربر ثبت نشده است.', true);
 }
 self::userMonitorView($Context, $TargetKey, $ListPage, $Category, 0);
 return;
@@ -999,12 +999,12 @@ return;
 
 $DisplayName = self::listText((string)$Target['display_name']);
 $Text = Helper::adminGreeting($Context, 'پاک کردن تاریخچه رصد کاربر')
-. '⚠️آیا از پاک کردن تاریخچه رصد کاربر <b>' . $DisplayName . '</b> (' . Helper::toPersian((string)$Count) . " مورد ثبت شده) مطمئن هستید؟\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "ℹ️دستگاه های این کاربر حذف نمی شوند و فقط تاریخچه رصد سایت ها، نرم افزارها و اپلیکیشن ها پاک می شود."
+. 'آیا از پاک کردن تاریخچه رصد کاربر <b>' . $DisplayName . '</b> (' . Helper::toPersian((string)$Count) . " مورد ثبت شده) مطمئن هستید؟\n"
+. "\n"
+. "ℹدستگاه های این کاربر حذف نمی شوند و فقط تاریخچه رصد سایت ها، نرم افزارها و اپلیکیشن ها پاک می شود."
 . Helper::adminFooter();
 $Rows = [
-[Menu::button('✅تأیید پاک کردن تاریخچه کاربر', 'admin_monitor_clrok:' . $TargetKey . ':' . $ListPage . ':' . $Category)],
+[Menu::button('تأیید پاک کردن تاریخچه کاربر', 'admin_monitor_clrok:' . $TargetKey . ':' . $ListPage . ':' . $Category)],
 Menu::back('انصراف', 'admin_monitor_view:' . $TargetKey . ':' . $ListPage . ':' . $Category . ':0'),
 Menu::adminHome(),
 ];
@@ -1047,7 +1047,7 @@ $OwnerTgId > 0 ? $OwnerTgId : null,
 );
 } catch (Throwable) {}
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '✅تاریخچه رصد کاربر پاک شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تاریخچه رصد کاربر پاک شد.', false);
 }
 self::userMonitorView(
 $Context,
@@ -1055,7 +1055,7 @@ $TargetKey,
 $ListPage,
 $Category,
 0,
-'🧹تاریخچه رصد این کاربر (' . Helper::toPersian((string)$Count) . ' مورد) پاک شد.'
+'تاریخچه رصد این کاربر (' . Helper::toPersian((string)$Count) . ' مورد) پاک شد.'
 );
 }
 
@@ -1889,12 +1889,12 @@ $Sent = false;
 try {
 if (@file_put_contents($TmpPath, (string)$Report['html']) !== false) {
 @chmod($TmpPath, 0600);
-$Caption = "📄 <b>" . self::listText((string)$Report['title']) . "</b>\n"
-. '👥 کاربران: ' . self::faNumber($Summary['users'])
-. ' | 📱 دستگاه ها: ' . self::faNumber($Summary['devices']) . "\n"
-. '🌐 سایت: ' . self::faNumber($Summary['site'])
-. ' | 💻 نرم افزار: ' . self::faNumber($Summary['software'])
-. ' | 📱 اپلیکیشن: ' . self::faNumber($Summary['mobile']);
+$Caption = " <b>" . self::listText((string)$Report['title']) . "</b>\n"
+. ' کاربران: ' . self::faNumber($Summary['users'])
+. ' |  دستگاه ها: ' . self::faNumber($Summary['devices']) . "\n"
+. ' سایت: ' . self::faNumber($Summary['site'])
+. ' |  نرم افزار: ' . self::faNumber($Summary['software'])
+. ' |  اپلیکیشن: ' . self::faNumber($Summary['mobile']);
 $Res = TelegramClient::sendDocument($Context->ChatId, $TmpPath, $Caption);
 $Sent = is_array($Res) && !empty($Res['ok']);
 }
@@ -1910,7 +1910,7 @@ if (is_file($TmpPath)) {
 if ($Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-$Sent ? '📄فایل HTML رصد کاربران ارسال شد.' : '❌ارسال فایل HTML ناموفق بود؛ دوباره تلاش کنید.',
+$Sent ? 'فایل HTML رصد کاربران ارسال شد.' : 'ارسال فایل HTML ناموفق بود؛ دوباره تلاش کنید.',
 !$Sent
 );
 }
@@ -1933,9 +1933,9 @@ return $Parsed === false ? 0 : $Parsed;
 public static function accountsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['👥لیست کاربران', 'admin_users']],
-[['🗑حذف کاربر', 'حذف کاربر اول']],
-[['⌛️منقضی کردن اشتراک', 'منقضی اشتراک اول']],
+[['لیست کاربران', 'admin_users']],
+[['حذف کاربر', 'حذف کاربر اول']],
+[['منقضی کردن اشتراک', 'منقضی اشتراک اول']],
 ]);
 self::categoryMenu($Context, 'مدیریت حساب کاربری', $Rows, 'مدیریت');
 }
@@ -1948,7 +1948,7 @@ $Rows = [];
 $Pair = [];
 foreach (AppFilter::BOT_CATEGORIES as $Key => $Label) {
 $Pair[] = [
-'text' => (in_array($Key, $Settings['categories'], true) ? '✅ ' : '⚪️ ') . $Label,
+'text' => (in_array($Key, $Settings['categories'], true) ? ' ' : ' ') . $Label,
 'callback_data' => 'admin_gfilter_toggle:' . $Key,
 ];
 if (count($Pair) === 2) { $Rows[] = $Pair; $Pair = []; }
@@ -1956,21 +1956,21 @@ if (count($Pair) === 2) { $Rows[] = $Pair; $Pair = []; }
 if ($Pair !== []) $Rows[] = $Pair;
 $Domain_Count = count($Settings['custom_domains']);
 $Rows[] = [[
-'text' => $Domain_Count > 0 ? '🌐دامنه های سراسری (' . Helper::toPersian((string)$Domain_Count) . ')' : '🌐دامنه های سراسری',
+'text' => $Domain_Count > 0 ? 'دامنه های سراسری (' . Helper::toPersian((string)$Domain_Count) . ')' : 'دامنه های سراسری',
 'callback_data' => 'admin_gfilter_domains',
 ]];
 $Has_Rules = $Settings['categories'] !== [] || $Settings['custom_domains'] !== [];
 $Rows[] = [[
-'text' => !empty($Settings['enabled']) ? '🔴خاموش کردن کنترل محتوا برای همه' : '🟢روشن کردن کنترل محتوا برای همه',
+'text' => !empty($Settings['enabled']) ? 'خاموش کردن کنترل محتوا برای همه' : 'روشن کردن کنترل محتوا برای همه',
 'callback_data' => 'admin_gfilter_toggle:enabled',
 ]];
 $Rows = array_merge($Rows, Menu::adminNav('منوی قبلی', 'مدیریت'));
 $Text = Helper::adminGreeting($Context, 'کنترل محتوا')
 . AppFilter::summary($Settings)
-. "\n➖➖➖➖➖➖➖➖➖\n"
+. "\n\n"
 . ($Has_Rules
-? '🌐 با روشن بودن کلید سراسری، دسته ها و دامنه های انتخاب شده روی اتصال همه کاربران برنامه اعمال می شود.'
-: 'ℹ️ ابتدا یک دسته یا دامنه اضافه کنید؛ سپس کنترل محتوا را برای همه روشن کنید.')
+? ' با روشن بودن کلید سراسری، دسته ها و دامنه های انتخاب شده روی اتصال همه کاربران برنامه اعمال می شود.'
+: 'ℹ ابتدا یک دسته یا دامنه اضافه کنید؛ سپس کنترل محتوا را برای همه روشن کنید.')
 . Helper::adminFooter();
 self::logMenuProblems('global_content_filter', $Rows);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
@@ -2000,7 +2000,7 @@ self::globalContentFilterMenu($Context);
 return;
 }
 try { Repository::logAdminAction($Context->UserId, 'global_content_filter_update', null, 'enabled=' . (int)!empty($Saved['enabled'])); } catch (Throwable) {}
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم سراسری ذخیره شد ✅');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم سراسری ذخیره شد ');
 self::globalContentFilterMenu($Context);
 }
 
@@ -2016,23 +2016,23 @@ $Page = max(0, min($Page, $Page_Count - 1));
 $Slice = array_slice($Domains, $Page * $Page_Size, $Page_Size);
 $Text = Helper::adminGreeting($Context, 'دامنه های کنترل محتوای سراسری')
 . Menu::pageLabel($Page, $Page_Count);
-if ($Notice !== '') $Text .= $Notice . "\n➖➖➖➖➖➖➖➖➖\n";
-$Text .= '📊تعداد دامنه ها: ' . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . "\n";
+if ($Notice !== '') $Text .= $Notice . "\n\n";
+$Text .= 'تعداد دامنه ها: ' . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . "\n";
 foreach ($Slice as $Index => $Domain) {
 $Text .= Helper::toPersian((string)($Page * $Page_Size + $Index + 1)) . '. ' . self::listText($Domain, 100) . "\n";
 }
-if ($Slice === []) $Text .= '📭هنوز دامنه سراسری ثبت نشده است.' . "\n";
-$Text .= "\nℹ️ این دامنه ها هنگام فعال بودن سیاست سراسری برای همه کاربران برنامه اعمال می شوند." . Helper::adminFooter();
-$Rows = [[['text' => '➕افزودن دامنه سراسری', 'callback_data' => 'admin_gfilter_add']]];
+if ($Slice === []) $Text .= 'هنوز دامنه سراسری ثبت نشده است.' . "\n";
+$Text .= "\nℹ این دامنه ها هنگام فعال بودن سیاست سراسری برای همه کاربران برنامه اعمال می شوند." . Helper::adminFooter();
+$Rows = [[['text' => 'افزودن دامنه سراسری', 'callback_data' => 'admin_gfilter_add']]];
 foreach ($Slice as $Domain) {
 $Label = strlen($Domain) > 32 ? substr($Domain, 0, 29) . '...' : $Domain;
 $Rows[] = [[
-'text' => '🗑حذف ' . $Label,
+'text' => 'حذف ' . $Label,
 'callback_data' => 'admin_gfilter_del:' . AppFilter::domainToken($Domain) . ':' . $Page,
 ]];
 }
 if ($Page_Count > 1) $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'admin_gfilter_page:'));
-if ($Total > 0) $Rows[] = [[ 'text' => '🧹حذف همه دامنه ها', 'callback_data' => 'admin_gfilter_clear' ]];
+if ($Total > 0) $Rows[] = [[ 'text' => 'حذف همه دامنه ها', 'callback_data' => 'admin_gfilter_clear' ]];
 $Rows = array_merge($Rows, Menu::adminNav('کنترل محتوا', 'admin_content_filter'));
 self::logMenuProblems('global_content_filter_domains', $Rows);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
@@ -2048,7 +2048,7 @@ return;
 }
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:global_filter_domains']);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'دامنه های کنترل محتوای سراسری')
-. "🌐 دامنه یا نشانی سایت را بفرستید؛ می توانید چند مورد را با فاصله یا خط جدید جدا کنید.\n"
+. " دامنه یا نشانی سایت را بفرستید؛ می توانید چند مورد را با فاصله یا خط جدید جدا کنید.\n"
 . "برای حذف موردی پیش از دامنه - بگذارید (مانند -example.com).\n"
 . 'این فهرست فقط هنگام روشن بودن کنترل محتوای سراسری روی همه کاربران اعمال می شود.' . Helper::adminFooter(),
 TelegramClient::inlineKeyboard([Menu::back('انصراف', 'admin_gfilter_domains'), Menu::adminHome()]));
@@ -2064,25 +2064,25 @@ return;
 $Parsed = AppFilter::parseDomainsInput($Trimmed);
 if ($Parsed['add'] === [] && $Parsed['remove'] === []) {
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'دامنه نامعتبر')
-. '⚠️دامنه معتبری پیدا نشد؛ نمونه درست: example.com' . Helper::adminFooter(),
+. 'دامنه معتبری پیدا نشد؛ نمونه درست: example.com' . Helper::adminFooter(),
 TelegramClient::inlineKeyboard(Menu::adminNav('دامنه های سراسری', 'admin_gfilter_domains')));
 return;
 }
 $Result = AppFilter::applyGlobalDomainChanges($Parsed['add'], $Parsed['remove']);
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Lines = [];
-if ($Result['added'] !== []) $Lines[] = '✅' . Helper::toPersian((string)count($Result['added'])) . ' دامنه اضافه شد.';
-if ($Result['removed'] !== []) $Lines[] = '🗑' . Helper::toPersian((string)count($Result['removed'])) . ' دامنه حذف شد.';
-if ($Result['duplicates'] !== []) $Lines[] = 'ℹ️' . Helper::toPersian((string)count($Result['duplicates'])) . ' مورد از قبل ثبت بود.';
-if ($Result['skipped_limit'] !== []) $Lines[] = '⚠️به سقف دامنه های سراسری رسیدید؛ موارد مازاد نادیده گرفته شد.';
-if ($Parsed['invalid'] !== []) $Lines[] = '⚠️' . Helper::toPersian((string)count($Parsed['invalid'])) . ' مورد نامعتبر نادیده گرفته شد.';
+if ($Result['added'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Result['added'])) . ' دامنه اضافه شد.';
+if ($Result['removed'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Result['removed'])) . ' دامنه حذف شد.';
+if ($Result['duplicates'] !== []) $Lines[] = 'ℹ' . Helper::toPersian((string)count($Result['duplicates'])) . ' مورد از قبل ثبت بود.';
+if ($Result['skipped_limit'] !== []) $Lines[] = 'به سقف دامنه های سراسری رسیدید؛ موارد مازاد نادیده گرفته شد.';
+if ($Parsed['invalid'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Parsed['invalid'])) . ' مورد نامعتبر نادیده گرفته شد.';
 self::globalContentFilterDomainsMenu($Context, 0, implode("\n", $Lines));
 }
 
 public static function globalContentFilterDomainDelete(Context $Context, string $Token, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Result = AppFilter::removeGlobalDomainByToken($Token);
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Result['removed'] !== null ? 'دامنه سراسری حذف شد ✅' : 'این دامنه قبلا حذف شده است.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Result['removed'] !== null ? 'دامنه سراسری حذف شد ' : 'این دامنه قبلا حذف شده است.');
 self::globalContentFilterDomainsMenu($Context, max(0, $Page));
 }
 
@@ -2091,9 +2091,9 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Count = count(AppFilter::loadGlobal()['custom_domains']);
 if ($Count === 0) { self::globalContentFilterDomainsMenu($Context); return; }
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId,
-self::header($Context, 'تأیید حذف دامنه های سراسری') . '⚠️آیا تمام ' . Helper::toPersian((string)$Count) . ' دامنه سراسری حذف شوند؟' . Helper::adminFooter(),
+self::header($Context, 'تأیید حذف دامنه های سراسری') . 'آیا تمام ' . Helper::toPersian((string)$Count) . ' دامنه سراسری حذف شوند؟' . Helper::adminFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '🧹تأیید حذف همه', 'callback_data' => 'admin_gfilter_clear_ok']],
+[['text' => 'تأیید حذف همه', 'callback_data' => 'admin_gfilter_clear_ok']],
 Menu::back('انصراف', 'admin_gfilter_domains'), Menu::adminHome(),
 ]));
 }
@@ -2101,8 +2101,8 @@ Menu::back('انصراف', 'admin_gfilter_domains'), Menu::adminHome(),
 public static function globalContentFilterClearConfirm(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 AppFilter::clearGlobalDomains();
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'دامنه های سراسری پاک شدند ✅');
-self::globalContentFilterDomainsMenu($Context, 0, '🧹تمام دامنه های سراسری پاک شدند.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'دامنه های سراسری پاک شدند ');
+self::globalContentFilterDomainsMenu($Context, 0, 'تمام دامنه های سراسری پاک شدند.');
 }
 
 public static function supportMenu(Context $Context): void {
@@ -2112,8 +2112,8 @@ self::ticketAdminMenu($Context);
 public static function subscriptionsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['💰تعرفه و پلن ها', 'cfg_pricing']],
-[['🔗لینک ها و کانال', 'cfg_links']],
+[['تعرفه و پلن ها', 'cfg_pricing']],
+[['لینک ها و کانال', 'cfg_links']],
 ]);
 self::categoryMenu($Context, 'مدیریت تعرفه و اشتراک', $Rows, 'مدیریت');
 }
@@ -2163,11 +2163,11 @@ $Rows = $Database->fetchAll(
 [$Page_Size, $Page * $Page_Size]
 );
 $Text = Helper::adminGreeting($Context, 'مدیریت دستگاه های برنامه')
-. Menu::section('📲', 'فهرست دستگاه های فعال برنامه', [
-'📊تعداد دستگاه های فعال: ' . Helper::toPersian((string)$Total) . ' دستگاه',
-'📄صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$Page_Count),
-'🔐دکمه شماره دار هر دستگاه، مجوز ورود همان دستگاه را لغو می کند.',
-'ℹ️فهرست فقط شامل دستگاه های فعال و مجاز است؛ زمان آخرین فعالیت، زمان ثبت شده سرور است.',
+. Menu::section('', 'فهرست دستگاه های فعال برنامه', [
+'تعداد دستگاه های فعال: ' . Helper::toPersian((string)$Total) . ' دستگاه',
+'صفحه ' . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$Page_Count),
+'دکمه شماره دار هر دستگاه، مجوز ورود همان دستگاه را لغو می کند.',
+'ℹفهرست فقط شامل دستگاه های فعال و مجاز است؛ زمان آخرین فعالیت، زمان ثبت شده سرور است.',
 ]);
 $Plain = static function (string $Value, int $Limit = 64): string {
 $Value = trim((string)preg_replace('/[\s\p{C}]+/u', ' ', $Value));
@@ -2177,7 +2177,7 @@ return htmlspecialchars($Value !== '' ? $Value : 'ثبت نشده', ENT_QUOTES |
 };
 $Buttons = [];
 if ($Rows === []) {
-$Text .= "\n📭هنوز دستگاهی در برنامه فعال نیست.\n";
+$Text .= "\nهنوز دستگاهی در برنامه فعال نیست.\n";
 }
 foreach ($Rows as $Index => $Row) {
 $Number = Helper::toPersian((string)($Page * $Page_Size + $Index + 1));
@@ -2202,23 +2202,23 @@ $When_Raw = $First_Raw;
 $When_Label = method_exists('Helper', 'formatDateTimeText') ? Helper::formatDateTimeText($When_Raw) : ($When_Raw !== '' && !str_starts_with($When_Raw, '0000-00-00') ? $When_Raw : 'ثبت نشده');
 $Platform_Raw = (string)($Row['Platform'] ?? '');
 $Platform_Label = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($Platform_Raw) : $Platform_Raw;
-$Text .= "\n📱دستگاه شماره {$Number}\n"
-. '👤نام کامل کاربر: ' . $Owner_Label . "\n"
-. '🆔شناسه تلگرام: ' . ($Owner_Id > 0 ? '<code>' . $Owner_Id . '</code>' : 'ثبت نشده؛ منشن در دسترس نیست') . "\n"
-. ($Owner_Username !== '' ? '🏷نام کاربری: @' . $Plain($Owner_Username, 64) . "\n" : '')
-. '💻نام دستگاه: ' . $Plain($Device_Name, 64) . "\n"
-. '🖥سیستم عامل: ' . $Plain($Platform_Label, 40) . "\n"
-. '🏷نسخه برنامه: ' . $Plain(Helper::toPersian((string)($Row['App_Version'] ?? '')), 40) . "\n"
-. '📞شماره ثبت شده دستگاه: ' . $Plain(method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay((string)($Row['Phone'] ?? '')) : Helper::toPersian((string)($Row['Phone'] ?? '')), 30) . "\n"
-. '🌐آخرین آی پی: ' . $Plain(Helper::toPersian((string)($Row['Last_IP'] ?? '')), 45) . "\n"
-. '🕓آخرین فعالیت: ' . $Plain($When_Label, 30) . "\n"
-. '🔐مجوز ورود: ' . ($Trusted ? '✅مجاز' : '⛔️غیرمجاز') . "\n➖➖➖➖➖➖➖➖➖\n";
+$Text .= "\nدستگاه شماره {$Number}\n"
+. 'نام کامل کاربر: ' . $Owner_Label . "\n"
+. 'شناسه تلگرام: ' . ($Owner_Id > 0 ? '<code>' . $Owner_Id . '</code>' : 'ثبت نشده؛ منشن در دسترس نیست') . "\n"
+. ($Owner_Username !== '' ? 'نام کاربری: @' . $Plain($Owner_Username, 64) . "\n" : '')
+. 'نام دستگاه: ' . $Plain($Device_Name, 64) . "\n"
+. 'سیستم عامل: ' . $Plain($Platform_Label, 40) . "\n"
+. 'نسخه برنامه: ' . $Plain(Helper::toPersian((string)($Row['App_Version'] ?? '')), 40) . "\n"
+. 'شماره ثبت شده دستگاه: ' . $Plain(method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay((string)($Row['Phone'] ?? '')) : Helper::toPersian((string)($Row['Phone'] ?? '')), 30) . "\n"
+. 'آخرین آی پی: ' . $Plain(Helper::toPersian((string)($Row['Last_IP'] ?? '')), 45) . "\n"
+. 'آخرین فعالیت: ' . $Plain($When_Label, 30) . "\n"
+. 'مجوز ورود: ' . ($Trusted ? 'مجاز' : 'غیرمجاز') . "\n\n";
 $Prefix = substr((string)$Row['Device_ID'], 0, 32);
 $Buttons[] = [[
-'text' => ($Trusted ? '⛔️لغو مجوز دستگاه ' : '✅صدور مجوز دستگاه ') . $Number,
+'text' => ($Trusted ? 'لغو مجوز دستگاه ' : 'صدور مجوز دستگاه ') . $Number,
 'callback_data' => 'admin_device_toggle:' . $Prefix . ':' . $Page,
 ]];
-$Buttons[] = [Menu::button('🗑حذف دستگاه ' . $Number, 'admin_device_delete:' . (int)$Row['ID'] . ':' . $Page)];
+$Buttons[] = [Menu::button('حذف دستگاه ' . $Number, 'admin_device_delete:' . (int)$Row['ID'] . ':' . $Page)];
 }
 $Buttons = array_merge($Buttons, Menu::pages($Page, $Page_Count, 'admin_devices_page:'));
 $Buttons[] = Menu::back('منوی قبلی', 'admin_devices_menu');
@@ -2240,10 +2240,10 @@ return;
 }
 $Token = DeviceDeletion::prepareAll($Context->UserId, $Context->ChatId, $LastId);
 $Text = Helper::adminGreeting($Context, 'حذف همه دستگاه ها')
-. '⚠️ ' . Helper::toPersian((string)$Count) . " دستگاه ثبت شده حذف می شود. نشست ها و درخواست های ورود آن ها باطل می شود؛ اشتراک ها حذف نمی شوند. دستگاه هایی با شناسه بالاتر از محدوده فعلی حذف نمی شوند.\n"
+. ' ' . Helper::toPersian((string)$Count) . " دستگاه ثبت شده حذف می شود. نشست ها و درخواست های ورود آن ها باطل می شود؛ اشتراک ها حذف نمی شوند. دستگاه هایی با شناسه بالاتر از محدوده فعلی حذف نمی شوند.\n"
 . 'این عملیات تنها پس از تأیید نهایی انجام می شود.' . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[Menu::button('🗑تأیید حذف همه دستگاه ها', 'admin_devices_delete_confirm:' . $Token)],
+[Menu::button('تأیید حذف همه دستگاه ها', 'admin_devices_delete_confirm:' . $Token)],
 Menu::back('انصراف', 'admin_devices_delete_cancel:' . $Token), Menu::adminHome(),
 ]));
 }
@@ -2259,14 +2259,14 @@ $Rows = $Id > 0
 if ($Rows === []) { self::appDevicesMenu($Context, $Page); return; }
 $Token = DeviceDeletion::prepare($Context->UserId, $Context->ChatId, array_column($Rows, 'ID'), $Page);
 $Text = Helper::adminGreeting($Context, 'تأیید حذف دستگاه')
-. '⚠️حذف ' . Helper::toPersian((string)count($Rows)) . " دستگاه زیر از فهرست مدیر و کاربر:
+. 'حذف ' . Helper::toPersian((string)count($Rows)) . " دستگاه زیر از فهرست مدیر و کاربر:
 ";
 foreach ($Rows as $Row) $Text .= '• ' . self::listText((string)($Row['Device_Name'] ?? 'دستگاه')) . "
 ";
 $Text .= "
 نشست ها و درخواست های ورود این دستگاه ها باطل می شوند. برای استفاده دوباره، ورود و تأیید مجدد لازم است. اشتراک کاربر حذف نمی شود.";
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[Menu::button('🗑تأیید حذف', 'admin_devices_delete_confirm:' . $Token)],
+[Menu::button('تأیید حذف', 'admin_devices_delete_confirm:' . $Token)],
 Menu::back('انصراف', 'admin_devices_delete_cancel:' . $Token), Menu::adminHome(),
 ]));
 }
@@ -2277,15 +2277,15 @@ try {
 $Result = DeviceDeletion::confirm($Context->UserId, $Context->ChatId, $Token, $Cancel);
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Device-Delete] ' . $Error->getMessage());
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, '❌حذف انجام نشد؛ دوباره تلاش کنید.', true);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'حذف انجام نشد؛ دوباره تلاش کنید.', true);
 return;
 }
 if (!($Result['valid'] ?? false)) {
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️تأیید منقضی یا قبلاً استفاده شده؛ دوباره از فهرست انتخاب کنید.', true);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تأیید منقضی یا قبلاً استفاده شده؛ دوباره از فهرست انتخاب کنید.', true);
 return;
 }
 if (!$Cancel) Repository::logAdminAction($Context->UserId, 'app_devices_delete', null, 'count=' . (int)$Result['count']);
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Cancel ? 'حذف لغو شد.' : '✅تعداد دستگاه حذف شده: ' . Helper::toPersian((string)$Result['count']));
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Cancel ? 'حذف لغو شد.' : 'تعداد دستگاه حذف شده: ' . Helper::toPersian((string)$Result['count']));
 self::appDevicesMenu($Context, (int)$Result['page']);
 }
 
@@ -2303,7 +2303,7 @@ $Page = max(0, min($Page, $Count - 1));
 $Users = $Db->fetchAll('SELECT `Telegram_ID`, `Full_Name`, `First_Name`, `Username`, `Is_Blocked` FROM `Users` ORDER BY `ID` DESC LIMIT ? OFFSET ?', [5, $Page * 5]);
 $Text = Helper::adminGreeting($Context, 'لیست کاربران') . Menu::pageLabel($Page, $Count);
 $Buttons = [];
-if ($Users === []) $Text .= '📭کاربری ثبت نشده است.';
+if ($Users === []) $Text .= 'کاربری ثبت نشده است.';
 foreach ($Users as $Index => $User) {
 $Id = (int)$User['Telegram_ID'];
 $Name = trim((string)($User['Full_Name'] ?? '')) ?: (string)($User['First_Name'] ?? 'کاربر');
@@ -2313,7 +2313,7 @@ $Text .= "
 {$Number}. " . '<a href="tg://user?id=' . $Id . '">' . self::listText($Name) . '</a>'
 . ($Username !== '' ? "\nنام کاربری: @" . self::listText($Username) : '')
 . "
-شناسه: <code>" . $Id . '</code> | ' . ((int)($User['Is_Blocked'] ?? 0) === 1 ? '🚫مسدود' : '✅غیرمسدود') . "
+شناسه: <code>" . $Id . '</code> | ' . ((int)($User['Is_Blocked'] ?? 0) === 1 ? 'مسدود' : 'غیرمسدود') . "
 ";
 $Buttons[] = [Menu::button($Number . '. ' . mb_substr((string)preg_replace('/[\s\p{C}]+/u', ' ', $Name), 0, 40), 'admin_user_view:' . $Id . ':' . $Page)];
 }
@@ -2327,21 +2327,21 @@ $User = $Id > 0 ? Repository::getUser($Id) : null;
 if (!$User) { self::accountUsers($Context, $Page); return; }
 $Username = self::cleanUsername((string)($User['Username'] ?? ''));
 $Text = Helper::adminGreeting($Context, 'اطلاعات کاربر')
-. '👤نام کامل: ' . self::listText((string)($User['Full_Name'] ?? $User['First_Name'] ?? ''))
+. 'نام کامل: ' . self::listText((string)($User['Full_Name'] ?? $User['First_Name'] ?? ''))
 . ($Username !== '' ? "\nنام کاربری: @" . self::listText($Username) : '')
 . "
 شناسه: <code>" . $Id . '</code>'
 . "
-📞شماره: " . self::listText(Helper::toPersian((string)($User['Phone'] ?? '')))
+شماره: " . self::listText(Helper::toPersian((string)($User['Phone'] ?? '')))
 . "
-💎اشتراک: " . self::listText((string)($User['Subscription'] ?? ''))
+اشتراک: " . self::listText((string)($User['Subscription'] ?? ''))
 . "
 وضعیت کلاینت: " . self::listText((string)($User['Client_Status'] ?? ''))
 . "
-" . ((int)($User['Is_Blocked'] ?? 0) === 1 ? '🚫حساب مسدود است' : '✅حساب مسدود نیست');
+" . ((int)($User['Is_Blocked'] ?? 0) === 1 ? 'حساب مسدود است' : 'حساب مسدود نیست');
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '⚙️تنظیمات برنامه کاربر', 'callback_data' => 'admin_uapp:' . $Id . ':' . max(0, $Page)]],
-[['text' => '👤پروفایل تلگرام', 'url' => 'tg://user?id=' . $Id]],
+[['text' => 'تنظیمات برنامه کاربر', 'callback_data' => 'admin_uapp:' . $Id . ':' . max(0, $Page)]],
+[['text' => 'پروفایل تلگرام', 'url' => 'tg://user?id=' . $Id]],
 Menu::back('لیست کاربران', 'admin_users_page:' . max(0, $Page)), Menu::adminHome(),
 ]));
 }
@@ -2388,7 +2388,7 @@ TelegramClient::editOrSendMessage(
 $Context->ChatId,
 $Context->MessageId,
 Helper::adminGreeting($Context, $Title)
-. "⚠️برای این کاربر هنوز حساب برنامه یا شناسه اشتراک متصل پیدا نشد.\n"
+. "برای این کاربر هنوز حساب برنامه یا شناسه اشتراک متصل پیدا نشد.\n"
 . 'شناسه کاربر: <code>' . max(0, $Target_Id) . '</code>'
 . Helper::adminFooter(),
 TelegramClient::inlineKeyboard([Menu::back('تنظیمات برنامه کاربر', $Back), Menu::adminHome()])
@@ -2417,22 +2417,22 @@ $Owner['params'],
 } catch (Throwable) {}
 $Name = trim((string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر'));
 $Text = Helper::adminGreeting($Context, 'تنظیمات برنامه کاربر')
-. '👤کاربر: ' . self::listText($Name, 100)
+. 'کاربر: ' . self::listText($Name, 100)
 . "\nشناسه تلگرام: <code>" . $Id . '</code>'
 . "\nشناسه برنامه: " . self::listText($Uuid, 80)
 . "\n\nاز این بخش مدیر می تواند همان چهار قابلیت منوی «دستگاه من» را برای این کاربر تنظیم کند. تغییرها در تنظیمات مشترک برنامه و ربات ذخیره می شوند.";
 if (!$Two_Step_Global) {
-$Text .= "\n\n⚠️تأیید دومرحله ای سراسری خاموش است؛ ترجیح این کاربر ذخیره می ماند ولی تا روشن شدن تنظیم سراسری اثر ندارد.";
+$Text .= "\n\nتأیید دومرحله ای سراسری خاموش است؛ ترجیح این کاربر ذخیره می ماند ولی تا روشن شدن تنظیم سراسری اثر ندارد.";
 }
 if ($Uuid === '') {
-$Text .= "\n\nℹ️کنترل محتوا و عبور مستقیم پس از اتصال حساب برنامه در دسترس خواهند بود.";
+$Text .= "\n\nℹکنترل محتوا و عبور مستقیم پس از اتصال حساب برنامه در دسترس خواهند بود.";
 }
 $Text .= Helper::adminFooter();
 $Rows = [
-[['text' => '🛡کنترل محتوا: ' . ($Filter_On ? 'روشن' : 'خاموش'), 'callback_data' => 'admin_uaf_menu:' . $Id]],
-[['text' => '🌐عبور مستقیم: ' . ((($Bypass['iran'] ?? false) || ($Bypass['domains'] ?? []) !== []) ? 'تنظیم شده' : 'بدون قانون') . ' · ' . Helper::toPersian((string)count($Bypass['domains'] ?? [])) . ' دامنه', 'callback_data' => 'admin_ubp:' . $Id . ':0']],
-[['text' => '🔐تأیید دومرحله ای: ' . ($Two_Step_Preference ? 'روشن' : 'خاموش') . ' · تغییر وضعیت', 'callback_data' => 'admin_u2fa:' . $Id . ':' . max(0, $List_Page)]],
-[['text' => '📱دستگاه های کاربر · ' . Helper::toPersian((string)$Device_Count) . ' دستگاه مجاز', 'callback_data' => 'admin_udev:' . $Id . ':0']],
+[['text' => 'کنترل محتوا: ' . ($Filter_On ? 'روشن' : 'خاموش'), 'callback_data' => 'admin_uaf_menu:' . $Id]],
+[['text' => 'عبور مستقیم: ' . ((($Bypass['iran'] ?? false) || ($Bypass['domains'] ?? []) !== []) ? 'تنظیم شده' : 'بدون قانون') . ' · ' . Helper::toPersian((string)count($Bypass['domains'] ?? [])) . ' دامنه', 'callback_data' => 'admin_ubp:' . $Id . ':0']],
+[['text' => 'تأیید دومرحله ای: ' . ($Two_Step_Preference ? 'روشن' : 'خاموش') . ' · تغییر وضعیت', 'callback_data' => 'admin_u2fa:' . $Id . ':' . max(0, $List_Page)]],
+[['text' => 'دستگاه های کاربر · ' . Helper::toPersian((string)$Device_Count) . ' دستگاه مجاز', 'callback_data' => 'admin_udev:' . $Id . ':0']],
 Menu::back('اطلاعات کاربر', 'admin_user_view:' . $Id . ':' . max(0, $List_Page)),
 Menu::adminHome(),
 ];
@@ -2456,18 +2456,18 @@ $Rows = [];
 $Pair = [];
 foreach (AppFilter::BOT_CATEGORIES as $Key => $Label) {
 $On = in_array($Key, $Settings['categories'], true);
-$Pair[] = ['text' => ($On ? '✅ ' : '⚪️ ') . $Label, 'callback_data' => 'admin_uaf_toggle:' . $Id . ':' . $Key];
+$Pair[] = ['text' => ($On ? ' ' : ' ') . $Label, 'callback_data' => 'admin_uaf_toggle:' . $Id . ':' . $Key];
 if (count($Pair) === 2) { $Rows[] = $Pair; $Pair = []; }
 }
 if ($Pair !== []) $Rows[] = $Pair;
 $Domain_Count = count($Settings['custom_domains']);
 $Rows[] = [[
-'text' => '🌐دامنه های سفارشی کاربر (' . Helper::toPersian((string)$Domain_Count) . ')',
+'text' => 'دامنه های سفارشی کاربر (' . Helper::toPersian((string)$Domain_Count) . ')',
 'callback_data' => 'admin_uafd:' . $Id . ':0',
 ]];
 $Has_Rules = $Settings['categories'] !== [] || $Settings['custom_domains'] !== [];
 $Rows[] = [[
-'text' => !empty($Settings['enabled']) ? '🔴خاموش کردن کنترل محتوا برای این کاربر' : '🟢روشن کردن کنترل محتوا برای این کاربر',
+'text' => !empty($Settings['enabled']) ? 'خاموش کردن کنترل محتوا برای این کاربر' : 'روشن کردن کنترل محتوا برای این کاربر',
 'callback_data' => 'admin_uaf_toggle:' . $Id . ':enabled',
 ]];
 $Rows[] = Menu::back('تنظیمات برنامه کاربر', 'admin_uapp:' . $Id . ':0');
@@ -2476,12 +2476,12 @@ $Text = Helper::adminGreeting($Context, 'کنترل محتوای کاربر')
 . 'شناسه تلگرام: <code>' . $Id . '</code>'
 . "\nشناسه برنامه: " . self::listText($Uuid, 80) . "\n"
 . AppFilter::summary($Settings)
-. "\n➖➖➖➖➖➖➖➖➖\n"
+. "\n\n"
 . ($Has_Rules
 ? 'مدیر می تواند دسته ها، دامنه ها و کلید اصلی را برای این کاربر تغییر دهد. این صفحه فقط تنظیم شخصی کاربر را ویرایش می کند.'
 : 'برای روشن کردن کنترل محتوا ابتدا یک دسته را انتخاب کنید یا دامنه سفارشی اضافه کنید.');
 if (!empty($Global['enabled'])) {
-$Text .= "\n\nℹ️قواعد سراسری کنترل محتوا نیز فعال است و مستقل از تنظیم شخصی این کاربر اعمال می شود.";
+$Text .= "\n\nℹقواعد سراسری کنترل محتوا نیز فعال است و مستقل از تنظیم شخصی این کاربر اعمال می شود.";
 }
 if ($Notice !== '') $Text .= "\n\n" . $Notice;
 $Text .= Helper::adminFooter();
@@ -2517,7 +2517,7 @@ self::userAppFilterMenu($Context, $Id);
 return;
 }
 self::logUserAppAction($Context, $Id, 'app_user_filter_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16) . ';enabled=' . (int)!empty($Saved['enabled']) . ';category=' . $Category);
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم کنترل محتوا برای کاربر ذخیره شد ✅');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم کنترل محتوا برای کاربر ذخیره شد ');
 self::userAppFilterMenu($Context, $Id);
 }
 
@@ -2540,25 +2540,25 @@ $Slice = array_slice($Domains, $Page * $Page_Size, $Page_Size);
 $Text = Helper::adminGreeting($Context, 'دامنه های کنترل محتوای کاربر')
 . Menu::pageLabel($Page, $Page_Count)
 . "\nشناسه کاربر: <code>" . $Id . '</code>'
-. "\n📊تعداد دامنه ها: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . "\n"
-. '🚦وضعیت شخصی: ' . (!empty($Settings['enabled']) ? '🟢فعال' : '⚪️خاموش') . "\n";
+. "\nتعداد دامنه ها: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . "\n"
+. 'وضعیت شخصی: ' . (!empty($Settings['enabled']) ? 'فعال' : 'خاموش') . "\n";
 if ($Notice !== '') $Text .= $Notice . "\n";
 foreach ($Slice as $Index => $Domain) {
 $Text .= Helper::toPersian((string)($Page * $Page_Size + $Index + 1)) . '. ' . self::listText($Domain, 100) . "\n";
 }
-if ($Slice === []) $Text .= "📭دامنه سفارشی ثبت نشده است.\n";
+if ($Slice === []) $Text .= "دامنه سفارشی ثبت نشده است.\n";
 $Text .= "\nبرای افزودن یا حذف، دامنه ها را بفرستید؛ برای حذف پیش از دامنه `-` بگذارید."
 . Helper::adminFooter();
-$Rows = [[['text' => '➕افزودن یا حذف دامنه', 'callback_data' => 'admin_uafd_add:' . $Id . ':' . $Page]]];
+$Rows = [[['text' => 'افزودن یا حذف دامنه', 'callback_data' => 'admin_uafd_add:' . $Id . ':' . $Page]]];
 foreach ($Slice as $Domain) {
 $Label = strlen($Domain) > 28 ? substr($Domain, 0, 25) . '...' : $Domain;
 $Rows[] = [[
-'text' => '🗑حذف ' . $Label,
+'text' => 'حذف ' . $Label,
 'callback_data' => 'admin_uafd_del:' . $Id . ':' . AppFilter::domainToken($Domain) . ':' . $Page,
 ]];
 }
 if ($Page_Count > 1) $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'admin_uafd_page:' . $Id . ':'));
-if ($Total > 0) $Rows[] = [[ 'text' => '🧹حذف همه دامنه ها', 'callback_data' => 'admin_uafd_clear:' . $Id ]];
+if ($Total > 0) $Rows[] = [[ 'text' => 'حذف همه دامنه ها', 'callback_data' => 'admin_uafd_clear:' . $Id ]];
 $Rows[] = Menu::back('کنترل محتوای کاربر', 'admin_uaf_menu:' . $Id);
 $Rows[] = Menu::adminHome();
 self::logMenuProblems('user-content-filter-domains', $Rows);
@@ -2577,7 +2577,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:user_filter_do
 TelegramClient::sendMessage(
 $Context->ChatId,
 self::header($Context, 'دامنه های کنترل محتوای کاربر')
-. "🌐دامنه یا نشانی سایت را بفرستید؛ چند مورد را با فاصله یا خط جدید جدا کنید.\n"
+. "دامنه یا نشانی سایت را بفرستید؛ چند مورد را با فاصله یا خط جدید جدا کنید.\n"
 . "برای حذف، پیش از دامنه `-` بگذارید؛ نمونه: example.com یا -example.com.\n"
 . 'حداکثر ' . Helper::toPersian((string)AppFilter::MAX_CUSTOM_DOMAINS) . ' دامنه مجاز است.'
 . Helper::adminFooter(),
@@ -2606,18 +2606,18 @@ return;
 }
 $Parsed = AppFilter::parseDomainsInput($Text);
 if ($Parsed['add'] === [] && $Parsed['remove'] === []) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'دامنه نامعتبر') . '⚠️دامنه معتبری پیدا نشد؛ نمونه درست: example.com' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_uafd:' . $Id . ':' . $Page), Menu::adminHome()]));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'دامنه نامعتبر') . 'دامنه معتبری پیدا نشد؛ نمونه درست: example.com' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_uafd:' . $Id . ':' . $Page), Menu::adminHome()]));
 return;
 }
 $Result = AppFilter::applyDomainChanges($Uuid, $Parsed['add'], $Parsed['remove'], 'admin');
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Lines = [];
-if ($Result['added'] !== []) $Lines[] = '✅' . Helper::toPersian((string)count($Result['added'])) . ' دامنه اضافه شد.';
-if ($Result['removed'] !== []) $Lines[] = '🗑' . Helper::toPersian((string)count($Result['removed'])) . ' دامنه حذف شد.';
-if ($Result['duplicates'] !== []) $Lines[] = 'ℹ️' . Helper::toPersian((string)count($Result['duplicates'])) . ' مورد از قبل ثبت بود.';
-if ($Result['skipped_limit'] !== []) $Lines[] = '⚠️به سقف دامنه ها رسیدید؛ موارد مازاد نادیده گرفته شد.';
-if ($Parsed['invalid'] !== []) $Lines[] = '⚠️' . Helper::toPersian((string)count($Parsed['invalid'])) . ' مورد نامعتبر نادیده گرفته شد.';
-if ($Lines === []) $Lines[] = 'ℹ️تغییری در فهرست ایجاد نشد.';
+if ($Result['added'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Result['added'])) . ' دامنه اضافه شد.';
+if ($Result['removed'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Result['removed'])) . ' دامنه حذف شد.';
+if ($Result['duplicates'] !== []) $Lines[] = 'ℹ' . Helper::toPersian((string)count($Result['duplicates'])) . ' مورد از قبل ثبت بود.';
+if ($Result['skipped_limit'] !== []) $Lines[] = 'به سقف دامنه ها رسیدید؛ موارد مازاد نادیده گرفته شد.';
+if ($Parsed['invalid'] !== []) $Lines[] = '' . Helper::toPersian((string)count($Parsed['invalid'])) . ' مورد نامعتبر نادیده گرفته شد.';
+if ($Lines === []) $Lines[] = 'ℹتغییری در فهرست ایجاد نشد.';
 self::logUserAppAction($Context, $Id, 'app_user_filter_domains_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
 self::userAppFilterDomainsMenu($Context, $Id, 0, implode("\n", $Lines));
 }
@@ -2633,7 +2633,7 @@ return;
 $CleanToken = preg_replace('/[^a-f0-9]/', '', strtolower($Token)) ?? '';
 $Result = $CleanToken !== '' ? AppFilter::removeDomainByToken($Uuid, $CleanToken, 'admin') : ['removed' => null];
 if ($Result['removed'] !== null) self::logUserAppAction($Context, $Id, 'app_user_filter_domain_delete', 'domain=' . $Result['removed']);
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Result['removed'] !== null ? 'دامنه کاربر حذف شد ✅' : 'این دامنه قبلاً حذف شده بود.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, $Result['removed'] !== null ? 'دامنه کاربر حذف شد ' : 'این دامنه قبلاً حذف شده بود.');
 self::userAppFilterDomainsMenu($Context, $Id, max(0, $Page));
 }
 
@@ -2648,9 +2648,9 @@ return;
 $Count = count(AppFilter::load($Uuid)['custom_domains']);
 if ($Count === 0) { self::userAppFilterDomainsMenu($Context, $Id); return; }
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId,
-self::header($Context, 'تأیید حذف دامنه های کاربر') . '⚠️آیا تمام ' . Helper::toPersian((string)$Count) . ' دامنه سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
+self::header($Context, 'تأیید حذف دامنه های کاربر') . 'آیا تمام ' . Helper::toPersian((string)$Count) . ' دامنه سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '🧹تأیید حذف همه', 'callback_data' => 'admin_uafd_clear_ok:' . $Id]],
+[['text' => 'تأیید حذف همه', 'callback_data' => 'admin_uafd_clear_ok:' . $Id]],
 Menu::back('انصراف', 'admin_uafd:' . $Id . ':0'), Menu::adminHome(),
 ]));
 }
@@ -2665,8 +2665,8 @@ return;
 }
 AppFilter::clearDomains($Uuid, 'admin');
 self::logUserAppAction($Context, $Id, 'app_user_filter_domains_clear', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام دامنه های کنترل محتوا برای کاربر حذف شد ✅');
-self::userAppFilterDomainsMenu($Context, $Id, 0, '🧹تمام دامنه های سفارشی حذف شدند.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام دامنه های کنترل محتوا برای کاربر حذف شد ');
+self::userAppFilterDomainsMenu($Context, $Id, 0, 'تمام دامنه های سفارشی حذف شدند.');
 }
 
 public static function userAppBypassMenu(Context $Context, int $Id, int $Page = 0, string $Notice = ''): void {
@@ -2686,31 +2686,31 @@ $Page_Count = max(1, (int)ceil($Total / $Page_Size));
 $Page = max(0, min($Page, $Page_Count - 1));
 $Slice = array_slice($Domains, $Page * $Page_Size, $Page_Size);
 $Text = Helper::adminGreeting($Context, 'عبور مستقیم کاربر')
-. '⚠️موارد این فهرست خارج از فیلترشکن و از اینترنت عادی باز می شوند.'
+. 'موارد این فهرست خارج از فیلترشکن و از اینترنت عادی باز می شوند.'
 . "\nشناسه کاربر: <code>" . $Id . '</code>'
-. "\n🇮🇷عبور مستقیم سایت های ایرانی: " . ($Settings['iran'] ? '🟢روشن' : '🔴خاموش')
-. "\n🌐تعداد دامنه، IP و CIDR: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . "\n";
+. "\nعبور مستقیم سایت های ایرانی: " . ($Settings['iran'] ? 'روشن' : 'خاموش')
+. "\nتعداد دامنه، IP و CIDR: " . Helper::toPersian((string)$Total) . ' از ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . "\n";
 if ($Notice !== '') $Text .= $Notice . "\n";
 foreach ($Slice as $Index => $Target) $Text .= Helper::toPersian((string)($Page * $Page_Size + $Index + 1)) . '. ' . self::listText($Target, 100) . "\n";
-if ($Slice === []) $Text .= "📭هنوز مقصد مستقیمی برای این کاربر ثبت نشده است.\n";
+if ($Slice === []) $Text .= "هنوز مقصد مستقیمی برای این کاربر ثبت نشده است.\n";
 $Text .= "\nبرای حذف تکی از دکمه همان مورد استفاده کنید؛ برای حذف یا افزودن گروهی، پیش از مقصد `-` بگذارید."
 . Helper::adminFooter();
 $Rows = [
 [[
-'text' => $Settings['iran'] ? '🇮🇷خاموش کردن عبور مستقیم سایت های ایرانی' : '🇮🇷روشن کردن عبور مستقیم سایت های ایرانی',
+'text' => $Settings['iran'] ? 'خاموش کردن عبور مستقیم سایت های ایرانی' : 'روشن کردن عبور مستقیم سایت های ایرانی',
 'callback_data' => 'admin_ubp_iran:' . $Id . ':' . $Page,
 ]],
-[['text' => '➕افزودن یا حذف دامنه، IP و CIDR', 'callback_data' => 'admin_ubp_add:' . $Id . ':' . $Page]],
+[['text' => 'افزودن یا حذف دامنه، IP و CIDR', 'callback_data' => 'admin_ubp_add:' . $Id . ':' . $Page]],
 ];
 foreach ($Slice as $Target) {
 $Label = strlen($Target) > 28 ? substr($Target, 0, 25) . '...' : $Target;
 $Rows[] = [[
-'text' => '🗑حذف ' . $Label,
+'text' => 'حذف ' . $Label,
 'callback_data' => 'admin_ubp_del:' . $Id . ':' . self::bypassTargetToken($Target) . ':' . $Page,
 ]];
 }
 if ($Page_Count > 1) $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'admin_ubp_page:' . $Id . ':'));
-if ($Total > 0) $Rows[] = [[ 'text' => '🧹حذف همه مقصدها', 'callback_data' => 'admin_ubp_clear:' . $Id ]];
+if ($Total > 0) $Rows[] = [[ 'text' => 'حذف همه مقصدها', 'callback_data' => 'admin_ubp_clear:' . $Id ]];
 $Rows[] = Menu::back('تنظیمات برنامه کاربر', 'admin_uapp:' . $Id . ':0');
 $Rows[] = Menu::adminHome();
 self::logMenuProblems('user-direct-routing', $Rows);
@@ -2733,7 +2733,7 @@ $Settings = AppBypass::load($Uuid);
 $Settings['iran'] = !$Settings['iran'];
 AppBypass::save($Uuid, $Settings);
 self::logUserAppAction($Context, $Id, 'app_user_bypass_iran', 'enabled=' . (int)$Settings['iran']);
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم عبور مستقیم برای کاربر ذخیره شد ✅');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم عبور مستقیم برای کاربر ذخیره شد ');
 self::userAppBypassMenu($Context, $Id, max(0, $Page));
 }
 
@@ -2776,20 +2776,20 @@ return;
 }
 $Parsed = AppBypass::parseTargetsInput($Text);
 if ($Parsed['add'] === [] && $Parsed['remove'] === [] || $Parsed['invalid'] !== []) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مقصد نامعتبر') . '⚠️دامنه، IP یا CIDR نامعتبر است؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مقصد نامعتبر') . 'دامنه، IP یا CIDR نامعتبر است؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
 return;
 }
 $Settings = AppBypass::load($Uuid);
 $Next = array_values(array_unique(array_merge(array_diff($Settings['domains'], $Parsed['remove']), $Parsed['add'])));
 if (count($Next) > AppBypass::MAX_DOMAINS) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ظرفیت فهرست پر است') . '⚠️حداکثر ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . ' مقصد ثبت می شود؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ظرفیت فهرست پر است') . 'حداکثر ' . Helper::toPersian((string)AppBypass::MAX_DOMAINS) . ' مقصد ثبت می شود؛ هیچ تغییری ذخیره نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('بازگشت', 'admin_ubp:' . $Id . ':' . $Page), Menu::adminHome()]));
 return;
 }
 $Settings['domains'] = $Next;
 AppBypass::save($Uuid, $Settings);
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 self::logUserAppAction($Context, $Id, 'app_user_bypass_domains_update', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
-self::userAppBypassMenu($Context, $Id, 0, '✅تغییر مقصدهای عبور مستقیم ذخیره شد.');
+self::userAppBypassMenu($Context, $Id, 0, 'تغییر مقصدهای عبور مستقیم ذخیره شد.');
 }
 
 public static function userAppBypassDomainDelete(Context $Context, int $Id, string $Token, int $Page = 0): void {
@@ -2808,7 +2808,7 @@ if (count($Settings['domains']) !== $Before) {
 AppBypass::save($Uuid, $Settings);
 self::logUserAppAction($Context, $Id, 'app_user_bypass_domain_delete', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
 }
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, count($Settings['domains']) !== $Before ? 'مقصد از فهرست کاربر حذف شد ✅' : 'این مقصد قبلاً حذف شده بود.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, count($Settings['domains']) !== $Before ? 'مقصد از فهرست کاربر حذف شد ' : 'این مقصد قبلاً حذف شده بود.');
 self::userAppBypassMenu($Context, $Id, max(0, $Page));
 }
 
@@ -2824,9 +2824,9 @@ $Settings = AppBypass::load($Uuid);
 if ($Settings['domains'] === []) { self::userAppBypassMenu($Context, $Id); return; }
 $Count = count($Settings['domains']);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId,
-self::header($Context, 'تأیید حذف مقصدهای کاربر') . '⚠️آیا تمام ' . Helper::toPersian((string)$Count) . ' مقصد سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
+self::header($Context, 'تأیید حذف مقصدهای کاربر') . 'آیا تمام ' . Helper::toPersian((string)$Count) . ' مقصد سفارشی این کاربر حذف شوند؟' . Helper::adminFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '🧹تأیید حذف همه', 'callback_data' => 'admin_ubp_clear_ok:' . $Id]],
+[['text' => 'تأیید حذف همه', 'callback_data' => 'admin_ubp_clear_ok:' . $Id]],
 Menu::back('انصراف', 'admin_ubp:' . $Id . ':0'), Menu::adminHome(),
 ]));
 }
@@ -2843,8 +2843,8 @@ $Settings = AppBypass::load($Uuid);
 $Settings['domains'] = [];
 AppBypass::save($Uuid, $Settings);
 self::logUserAppAction($Context, $Id, 'app_user_bypass_domains_clear', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16));
-if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام مقصدهای سفارشی کاربر حذف شدند ✅');
-self::userAppBypassMenu($Context, $Id, 0, '🧹تمام مقصدهای سفارشی حذف شدند.');
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام مقصدهای سفارشی کاربر حذف شدند ');
+self::userAppBypassMenu($Context, $Id, 0, 'تمام مقصدهای سفارشی حذف شدند.');
 }
 
 public static function userAppTwoStepToggle(Context $Context, int $Id, int $List_Page = 0): void {
@@ -2857,7 +2857,7 @@ self::logUserAppAction($Context, $Id, 'app_user_two_step_update', 'enabled=' . (
 if ($Context->CallbackId !== null) {
 $Message = !AppTwoStep::globalEnabled()
 ? 'ترجیح کاربر ذخیره شد؛ تأیید سراسری در حال حاضر خاموش است.'
-: ($Enabled ? 'تأیید دومرحله ای این کاربر روشن شد ✅' : 'تأیید دومرحله ای این کاربر خاموش شد.');
+: ($Enabled ? 'تأیید دومرحله ای این کاربر روشن شد ' : 'تأیید دومرحله ای این کاربر خاموش شد.');
 TelegramClient::answerCallbackQuery($Context->CallbackId, $Message);
 }
 self::userAppSettingsMenu($Context, $Id, max(0, $List_Page));
@@ -2885,11 +2885,11 @@ error_log('[Umbrella-Bot][User-App-Devices] ' . $Error->getMessage());
 $Total = 0; $Page_Count = 1; $Page = 0; $Rows = [];
 }
 $Text = Helper::adminGreeting($Context, 'دستگاه های کاربر')
-. '👤کاربر: ' . self::listText(trim((string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر')), 100)
+. 'کاربر: ' . self::listText(trim((string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر')), 100)
 . "\nشناسه تلگرام: <code>" . $Id . '</code>'
-. "\n📊تعداد دستگاه ها: " . Helper::toPersian((string)$Total)
-. "\n📄صفحه " . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$Page_Count) . "\n";
-if ($Rows === []) $Text .= "\n📭دستگاهی برای این کاربر ثبت نشده است.\n";
+. "\nتعداد دستگاه ها: " . Helper::toPersian((string)$Total)
+. "\nصفحه " . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$Page_Count) . "\n";
+if ($Rows === []) $Text .= "\nدستگاهی برای این کاربر ثبت نشده است.\n";
 $Buttons = [];
 foreach ($Rows as $Index => $Row) {
 $Number = Helper::toPersian((string)($Page * $Page_Size + $Index + 1));
@@ -2901,14 +2901,14 @@ $SeenLabel = $Seen !== '' && !str_starts_with($Seen, '0000-00-00')
 ? (method_exists('Helper', 'formatDateTimeText') ? Helper::formatDateTimeText($Seen) : $Seen)
 : 'ثبت نشده';
 $Trusted = (int)($Row['Is_Trusted'] ?? 0) === 1;
-$Text .= "\n📱دستگاه {$Number}: {$DeviceName}"
-. "\n🖥سیستم عامل: " . self::listText($Platform, 40)
-. "\n🌐آخرین آی پی: " . self::listText(Helper::toPersian((string)($Row['Last_IP'] ?? '')), 45)
-. "\n🕓آخرین فعالیت: " . self::listText($SeenLabel, 32)
-. "\n🔐وضعیت: " . ($Trusted ? '✅مجاز' : '⛔️غیرمجاز') . "\n";
+$Text .= "\nدستگاه {$Number}: {$DeviceName}"
+. "\nسیستم عامل: " . self::listText($Platform, 40)
+. "\nآخرین آی پی: " . self::listText(Helper::toPersian((string)($Row['Last_IP'] ?? '')), 45)
+. "\nآخرین فعالیت: " . self::listText($SeenLabel, 32)
+. "\nوضعیت: " . ($Trusted ? 'مجاز' : 'غیرمجاز') . "\n";
 $Prefix = substr((string)($Row['Device_ID'] ?? ''), 0, 20);
 $Buttons[] = [[
-'text' => ($Trusted ? '⛔️لغو مجوز دستگاه ' : '✅صدور مجوز دستگاه ') . $Number,
+'text' => ($Trusted ? 'لغو مجوز دستگاه ' : 'صدور مجوز دستگاه ') . $Number,
 'callback_data' => 'admin_udu:' . $Id . ':' . $Prefix . ':' . $Page,
 ]];
 }
@@ -2945,7 +2945,7 @@ $Database->execute(
 [$Device_Id, ...$Owner['params']]
 );
 $Action = 'app_user_device_grant';
-$Notice = 'مجوز دستگاه برای این کاربر صادر شد ✅';
+$Notice = 'مجوز دستگاه برای این کاربر صادر شد ';
 } else {
 $Admin_Ids = Context::administratorIds((int)$Context->UserId);
 $Admin_Uuids = Context::administratorUuids($Admin_Ids);
@@ -3019,9 +3019,9 @@ self::appDevicesMenu($Context, $Page);
 public static function systemMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['💾پشتیبان گیری دیتابیس', 'پشتیبان گیری دیتابیس']],
-[['🔁همگام سازی کامل با سرور', 'admin_db_full_sync']],
-[['🔄تنظیم مجدد دیتابیس', 'تنظیم مجدد دیتابیس']],
+[['پشتیبان گیری دیتابیس', 'پشتیبان گیری دیتابیس']],
+[['همگام سازی کامل با سرور', 'admin_db_full_sync']],
+[['تنظیم مجدد دیتابیس', 'تنظیم مجدد دیتابیس']],
 ]);
 self::categoryMenu($Context, 'مدیریت دیتابیس', $Rows, 'مدیریت');
 }
@@ -3030,7 +3030,7 @@ public static function globalStats(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📊در حال بارگذاری آمار...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال بارگذاری آمار...', false);
 }
 
 try {
@@ -3048,93 +3048,93 @@ $Balance_Buckets = Repository::balanceBuckets();
 $Operator_Text = '';
 
 foreach ($Operator_Dist as $Op => $Count) {
-$Operator_Text .= "├─📶{$Op}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
+$Operator_Text .= "{$Op}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
 }
 
 if ($Operator_Text === '') {
-$Operator_Text = "└─❌داده ای موجود نیست\n";
+$Operator_Text = "داده ای موجود نیست\n";
 }
 
 $Subscription_Text = '';
 
 foreach ($Subscription_Dist as $Sub => $Count) {
-$Subscription_Text .= "├─💎{$Sub}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
+$Subscription_Text .= "{$Sub}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
 }
 
 if ($Subscription_Text === '') {
-$Subscription_Text = "└─❌اشتراک فعالی ثبت نشده\n";
+$Subscription_Text = "اشتراک فعالی ثبت نشده\n";
 }
 
 $Balance_Text = '';
 foreach ($Balance_Buckets as $Bucket => $Count) {
-$Balance_Text .= "├─💰{$Bucket}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
+$Balance_Text .= "{$Bucket}: *" . Helper::toPersian((string)$Count) . "* نفر\n";
 }
 
 $Usage_Percent = Helper::formatPercent(
 $Stats['total_quota'] > 0 ? round(($Stats['total_used'] / $Stats['total_quota']) * 100, 1) : 0
 );
 
-$Text = Helper::adminGreeting($Context, 'آمار کلی') . "\n➖➖➖➖➖➖➖➖➖\n\n"
-. "📊*آمار کلی ربات آمبرلا:*\n\n"
-. "👥*کاربران:*\n"
-. "├─🌍کل کاربران ثبت نام شده: *" . Helper::toPersian((string)$Stats['total_users']) . "* نفر\n"
-. "├─🆕عضو امروز: *" . Helper::toPersian((string)$Stats['new_today']) . "* نفر\n"
-. "├─📅عضو ۷ روز اخیر: *" . Helper::toPersian((string)$Stats['new_week']) . "* نفر\n"
-. "├─📆عضو ۳۰ روز اخیر: *" . Helper::toPersian((string)$Stats['new_month']) . "* نفر\n"
-. "├─✅پروفایل تکمیل شده: *" . Helper::toPersian((string)$Stats['has_profile']) . "* نفر\n"
-. "├─📱شماره ثبت شده: *" . Helper::toPersian((string)$Stats['has_phone']) . "* نفر\n"
-. "├─🆔دارای کلاینت سرور: *" . Helper::toPersian((string)$Stats['has_client']) . "* نفر\n"
-. "├─🚫مسدودشده: *" . Helper::toPersian((string)$Stats['blocked_users']) . "* نفر\n"
-. "└─🎁اشتراک رایگان استفاده شده: *" . Helper::toPersian((string)$Stats['free_claimed']) . "* نفر\n\n"
-. "🚦*وضعیت کلاینت ها:*\n"
-. "├─✅فعال: *" . Helper::toPersian((string)$Client_Status['active']) . "* نفر\n"
-. "├─🚫غیرفعال: *" . Helper::toPersian((string)$Client_Status['inactive']) . "* نفر\n"
-. "└─⏰ منقضی: *" . Helper::toPersian((string)$Stats['expired_users']) . "* نفر\n\n"
-. "📶*توزیع اپراتور پایه (پیش شماره، نه استعلام ترابرد):*\n"
+$Text = Helper::adminGreeting($Context, 'آمار کلی') . "\n\n\n"
+. "*آمار کلی ربات آمبرلا:*\n\n"
+. "*کاربران:*\n"
+. "کل کاربران ثبت نام شده: *" . Helper::toPersian((string)$Stats['total_users']) . "* نفر\n"
+. "عضو امروز: *" . Helper::toPersian((string)$Stats['new_today']) . "* نفر\n"
+. "عضو ۷ روز اخیر: *" . Helper::toPersian((string)$Stats['new_week']) . "* نفر\n"
+. "عضو ۳۰ روز اخیر: *" . Helper::toPersian((string)$Stats['new_month']) . "* نفر\n"
+. "پروفایل تکمیل شده: *" . Helper::toPersian((string)$Stats['has_profile']) . "* نفر\n"
+. "شماره ثبت شده: *" . Helper::toPersian((string)$Stats['has_phone']) . "* نفر\n"
+. "دارای کلاینت سرور: *" . Helper::toPersian((string)$Stats['has_client']) . "* نفر\n"
+. "مسدودشده: *" . Helper::toPersian((string)$Stats['blocked_users']) . "* نفر\n"
+. "اشتراک رایگان استفاده شده: *" . Helper::toPersian((string)$Stats['free_claimed']) . "* نفر\n\n"
+. "*وضعیت کلاینت ها:*\n"
+. "فعال: *" . Helper::toPersian((string)$Client_Status['active']) . "* نفر\n"
+. "غیرفعال: *" . Helper::toPersian((string)$Client_Status['inactive']) . "* نفر\n"
+. " منقضی: *" . Helper::toPersian((string)$Stats['expired_users']) . "* نفر\n\n"
+. "*توزیع اپراتور پایه (پیش شماره، نه استعلام ترابرد):*\n"
 . $Operator_Text . "\n"
-. "💎*توزیع اشتراک:*\n"
+. "*توزیع اشتراک:*\n"
 . $Subscription_Text . "\n"
-. "💰*توزیع موجودی کیف پول:*\n"
+. "*توزیع موجودی کیف پول:*\n"
 . $Balance_Text . "\n"
-. "💳*کیف پول:*\n"
-. "├─💵مجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n"
-. "└─📊میانگین موجودی: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\n\n"
-. "📊*مصرف کل:*\n"
-. "├─📦حجم کل تخصیص یافته: *" . Helper::formatGB((float)$Stats['total_quota']) . "*\n"
-. "├─📥مصرف شده: *" . Helper::formatGB((float)$Stats['total_used']) . "*\n"
-. "└─📈درصد مصرف: *{$Usage_Percent}٪*\n\n"
-. "💸*پرداخت و درآمد (تومان):*\n"
-. "├─📅درآمد امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "*\n"
-. "├─🗓درآمد ۷ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n"
-. "├─📆درآمد ۳۰ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "*\n"
-. "└─💎درآمد کل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n"
-. "🧾*تراکنش ها:*\n"
-. "├─📊کل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n"
-. "├─💳تراکنش درآمد امروز: *" . Helper::toPersian((string)$Stats['revenue_today_count']) . "*\n"
-. "└─📋کل سوابق اشتراک: *" . Helper::toPersian((string)$Stats['total_subscription_logs']) . "*\n\n"
-. "🌐*کاربران واقعی سرور:*\n"
-. "├─👥تعداد: *" . Helper::toPersian((string)$Stats['server_clients']) . "* نفر\n"
-. "├─🟢فعال: *" . Helper::toPersian((string)$Stats['server_clients_active']) . "*\n"
-. "├─🔴غیرفعال: *" . Helper::toPersian((string)$Stats['server_clients_disabled']) . "*\n"
-. "├─⏰منقضی: *" . Helper::toPersian((string)$Stats['server_clients_expired']) . "*\n"
-. "├─💎اشتراک فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n"
-. "├─⏳انقضای امروز: *" . Helper::toPersian((string)$Stats['expiring_today']) . "* |📅تا ۳ روز: *" . Helper::toPersian((string)$Stats['expiring_3days']) . "*\n"
-. "└─🧮میانگین مصرف هر کاربر: *" . Helper::formatGB((float)$Stats['server_avg_used']) . "*\n\n"
-. "📩*پیامک (آی پی پنل):*\n"
-. "├─✅موفق: *" . Helper::toPersian((string)$Stats['sms_success']) . "*\n"
-. "├─❌ناموفق: *" . Helper::toPersian((string)$Stats['sms_failed']) . "*\n"
-. "└─📊کل: *" . Helper::toPersian((string)$Stats['total_sms']) . "*"
+. "*کیف پول:*\n"
+. "مجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n"
+. "میانگین موجودی: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\n\n"
+. "*مصرف کل:*\n"
+. "حجم کل تخصیص یافته: *" . Helper::formatGB((float)$Stats['total_quota']) . "*\n"
+. "مصرف شده: *" . Helper::formatGB((float)$Stats['total_used']) . "*\n"
+. "درصد مصرف: *{$Usage_Percent}٪*\n\n"
+. "*پرداخت و درآمد (تومان):*\n"
+. "درآمد امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "*\n"
+. "درآمد ۷ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n"
+. "درآمد ۳۰ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "*\n"
+. "درآمد کل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n"
+. "*تراکنش ها:*\n"
+. "کل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n"
+. "تراکنش درآمد امروز: *" . Helper::toPersian((string)$Stats['revenue_today_count']) . "*\n"
+. "کل سوابق اشتراک: *" . Helper::toPersian((string)$Stats['total_subscription_logs']) . "*\n\n"
+. "*کاربران واقعی سرور:*\n"
+. "تعداد: *" . Helper::toPersian((string)$Stats['server_clients']) . "* نفر\n"
+. "فعال: *" . Helper::toPersian((string)$Stats['server_clients_active']) . "*\n"
+. "غیرفعال: *" . Helper::toPersian((string)$Stats['server_clients_disabled']) . "*\n"
+. "منقضی: *" . Helper::toPersian((string)$Stats['server_clients_expired']) . "*\n"
+. "اشتراک فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n"
+. "انقضای امروز: *" . Helper::toPersian((string)$Stats['expiring_today']) . "* |تا ۳ روز: *" . Helper::toPersian((string)$Stats['expiring_3days']) . "*\n"
+. "میانگین مصرف هر کاربر: *" . Helper::formatGB((float)$Stats['server_avg_used']) . "*\n\n"
+. "*پیامک (آی پی پنل):*\n"
+. "موفق: *" . Helper::toPersian((string)$Stats['sms_success']) . "*\n"
+. "ناموفق: *" . Helper::toPersian((string)$Stats['sms_failed']) . "*\n"
+. "کل: *" . Helper::toPersian((string)$Stats['total_sms']) . "*"
 . Helper::adminFooter() . "";
 
 TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔁بروزرسانی آمار', 'callback_data' => 'آمار کلی']],
-[['text' => '📅گزارش روزانه دقیق', 'callback_data' => 'گزارش روزانه']],
+[['text' => 'بروزرسانی آمار', 'callback_data' => 'آمار کلی']],
+[['text' => 'گزارش روزانه دقیق', 'callback_data' => 'گزارش روزانه']],
 Menu::back('منوی قبلی', 'منوی گزارش'), Menu::adminHome(),
 ]));
 }
 
 private static function denyAccess(Context $Context): void {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'منوی مدیریت') . "⛔️با عرض پوزش شما دسترسی به این بخش را ندارید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'منوی مدیریت') . "با عرض پوزش شما دسترسی به این بخش را ندارید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 }
 
 private static function header(Context $Context, string $Section = ''): string {
@@ -3196,20 +3196,20 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Options = BotConfig::occasionOptions();
 $Key = BotConfig::occasionKey();
 $Text = Helper::adminGreeting($Context, 'تنظیمات مناسبت ها')
-. Menu::section('🎉', 'وضعیت مناسبت ها', [
-'نمایش در برنامه ها: *' . (BotConfig::occasionEnabled() ? '🟢روشن' : '🔴خاموش') . '*',
+. Menu::section('', 'وضعیت مناسبت ها', [
+'نمایش در برنامه ها: *' . (BotConfig::occasionEnabled() ? 'روشن' : 'خاموش') . '*',
 'نوع انتخابی: *' . $Options[$Key] . '*',
-'تست برای حساب مدیر: *' . (BotConfig::occasionTest() ? '🟢روشن' : '🔴خاموش') . '*',
+'تست برای حساب مدیر: *' . (BotConfig::occasionTest() ? 'روشن' : 'خاموش') . '*',
 ])
-. "ℹ️ خاموش بودن، مناسبت ها را در همه برنامه ها پنهان می کند.\n"
-. "ℹ️ تست فقط روی دستگاه های حساب مدیر اعمال می شود و یک نوع مشخص لازم دارد.\n"
-. '📌*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+. "ℹ خاموش بودن، مناسبت ها را در همه برنامه ها پنهان می کند.\n"
+. "ℹ تست فقط روی دستگاه های حساب مدیر اعمال می شود و یک نوع مشخص لازم دارد.\n"
+. '*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
 $Rows = [
-[['🔁روشن / خاموش نمایش مناسبت ها', 'occasion_toggle']],
-[['🧪روشن / خاموش تست برای مدیر', 'occasion_test_toggle']],
+[['روشن / خاموش نمایش مناسبت ها', 'occasion_toggle']],
+[['روشن / خاموش تست برای مدیر', 'occasion_test_toggle']],
 ];
 foreach ($Options as $Option => $Label) {
-$Rows[] = [[($Option === $Key ? '✅ ' : '') . $Label, 'occasion_pick:' . $Option]];
+$Rows[] = [[($Option === $Key ? ' ' : '') . $Label, 'occasion_pick:' . $Option]];
 }
 $Markup = array_merge(Menu::rows($Rows), [Menu::adminHome()]);
 self::logMenuProblems('occasion', $Markup);
@@ -3225,7 +3225,7 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Next = !BotConfig::occasionEnabled();
 BotConfig::setOccasionEnabled($Next);
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '✅نمایش مناسبت ها در برنامه ها روشن شد.' : '⛔️نمایش مناسبت ها در برنامه ها خاموش شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? 'نمایش مناسبت ها در برنامه ها روشن شد.' : 'نمایش مناسبت ها در برنامه ها خاموش شد.', false);
 }
 self::occasionMenu($Context);
 }
@@ -3235,14 +3235,14 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Next = !BotConfig::occasionTest();
 if ($Next && BotConfig::occasionKey() === 'auto') {
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️ابتدا یک نوع مناسبت را انتخاب کنید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'ابتدا یک نوع مناسبت را انتخاب کنید.', true);
 }
 self::occasionMenu($Context);
 return;
 }
 BotConfig::setOccasionTest($Next);
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '🧪تست برای حساب مدیر روشن شد.' : '⛔️تست برای حساب مدیر خاموش شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? 'تست برای حساب مدیر روشن شد.' : 'تست برای حساب مدیر خاموش شد.', false);
 }
 self::occasionMenu($Context);
 }
@@ -3252,16 +3252,16 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Enabled = BotConfig::forceUpdateEnabled();
 $Version = BotConfig::forceUpdateVersion();
 $Text = Helper::adminGreeting($Context, 'مدیریت بروزرسانی اجباری')
-. Menu::section('🔒', 'وضعیت بروزرسانی اجباری', [
-'اعلان و قفل اتصال: *' . ($Enabled ? '🟢روشن' : '🔴خاموش') . '*',
+. Menu::section('', 'وضعیت بروزرسانی اجباری', [
+'اعلان و قفل اتصال: *' . ($Enabled ? 'روشن' : 'خاموش') . '*',
 'حداقل نسخه مجاز: *' . $Version . '*',
 ])
-. "ℹ️ وقتی روشن باشد، نرم افزار و اپلیکیشن اعلان بروزرسانی می دهند و تا نصب حداقل نسخه، اتصال مجاز نیست.\n"
-. 'ℹ️ دکمه تنظیم، حداقل نسخه را روی آخرین نسخه پایدار (' . BotConfig::latestStableVersion() . ') قرار می دهد.' . "\n"
-. '📌*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+. "ℹ وقتی روشن باشد، نرم افزار و اپلیکیشن اعلان بروزرسانی می دهند و تا نصب حداقل نسخه، اتصال مجاز نیست.\n"
+. 'ℹ دکمه تنظیم، حداقل نسخه را روی آخرین نسخه پایدار (' . BotConfig::latestStableVersion() . ') قرار می دهد.' . "\n"
+. '*گزینه مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
 $Rows = [
-[['🔁روشن / خاموش بروزرسانی اجباری', 'force_update_toggle']],
-[['⬆️تنظیم روی آخرین نسخه پایدار', 'force_update_latest']],
+[['روشن / خاموش بروزرسانی اجباری', 'force_update_toggle']],
+[['تنظیم روی آخرین نسخه پایدار', 'force_update_latest']],
 ];
 $Markup = array_merge(Menu::rows($Rows), [Menu::adminHome()]);
 self::logMenuProblems('force_update', $Markup);
@@ -3278,7 +3278,7 @@ $Next = !BotConfig::forceUpdateEnabled();
 BotConfig::setForceUpdateEnabled($Next);
 try { Repository::logAdminAction($Context->UserId, 'force_update_toggle', null, 'enabled=' . (int)$Next); } catch (Throwable) {}
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? '🔒بروزرسانی اجباری روشن شد.' : '🔓بروزرسانی اجباری خاموش شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Next ? 'بروزرسانی اجباری روشن شد.' : 'بروزرسانی اجباری خاموش شد.', false);
 }
 self::forceUpdateMenu($Context);
 }
@@ -3288,7 +3288,7 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 BotConfig::setForceUpdateVersion(BotConfig::latestStableVersion());
 try { Repository::logAdminAction($Context->UserId, 'force_update_latest', null, 'version=' . BotConfig::latestStableVersion()); } catch (Throwable) {}
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '✅حداقل نسخه روی آخرین نسخه پایدار تنظیم شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'حداقل نسخه روی آخرین نسخه پایدار تنظیم شد.', false);
 }
 self::forceUpdateMenu($Context);
 }
@@ -3297,7 +3297,7 @@ public static function pickOccasion(Context $Context, string $Key): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if (!array_key_exists($Key, BotConfig::occasionOptions())) {
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️نوع مناسبت نامعتبر است.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'نوع مناسبت نامعتبر است.', true);
 }
 self::occasionMenu($Context);
 return;
@@ -3305,7 +3305,7 @@ return;
 BotConfig::setOccasionKey($Key);
 if ($Key === 'auto') BotConfig::setOccasionTest(false);
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '✅نوع مناسبت ثبت شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'نوع مناسبت ثبت شد.', false);
 }
 self::occasionMenu($Context);
 }
@@ -3314,7 +3314,7 @@ public static function pricingMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '💰تعرفه ها در حال بارگذاری...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تعرفه ها در حال بارگذاری...', false);
 }
 
 $Rows_Text = '';
@@ -3322,7 +3322,7 @@ $Rows_Text = '';
 foreach (BotConfig::PLAN_MONTHS as $Months => $Label) {
 $Price = BotConfig::getPlanPrice($Months);
 $Price_Label = $Price > 0 ? Helper::formatCurrency($Price) : 'ثبت نشده';
-$Rows_Text .= "💎{$Label}: *{$Price_Label}* تومان\n";
+$Rows_Text .= "{$Label}: *{$Price_Label}* تومان\n";
 }
 
 $Min_Days = BotConfig::getCustomMinDays();
@@ -3331,25 +3331,25 @@ $Min_GB = BotConfig::getCustomMinGB();
 $Max_GB = BotConfig::getCustomMaxGB();
 $Day_Rate = BotConfig::getCustomDayRate();
 $Text = Helper::adminGreeting($Context, 'تعرفه اشتراک')
-. "💰*تعرفه اشتراک و محدوده پلن*\n➖➖➖➖➖➖➖➖➖\n"
-. "💎*پلن های ثابت:*\n" . $Rows_Text . "\n"
-. "📐*پلن دلخواه:*\n"
-. "📆حداقل روز: *" . Helper::toPersian((string)$Min_Days) . "*\n"
-. "📆حداکثر روز: *" . Helper::toPersian((string)$Max_Days) . "*\n"
-. "📦حداقل حجم: *" . Helper::formatGB($Min_GB) . "*\n"
-. "📦حداکثر حجم: *" . Helper::formatGB($Max_GB) . "*\n"
-. "💰قیمت هر روز: *" . Helper::formatCurrency($Day_Rate) . "*\n\n"
-. "ℹ️قیمت هر روز پلن دلخواه از قیمت پلن ۱ ماهه تقسیم بر ۳۰ محاسبه می شود.\n"
+. "*تعرفه اشتراک و محدوده پلن*\n\n"
+. "*پلن های ثابت:*\n" . $Rows_Text . "\n"
+. "*پلن دلخواه:*\n"
+. "حداقل روز: *" . Helper::toPersian((string)$Min_Days) . "*\n"
+. "حداکثر روز: *" . Helper::toPersian((string)$Max_Days) . "*\n"
+. "حداقل حجم: *" . Helper::formatGB($Min_GB) . "*\n"
+. "حداکثر حجم: *" . Helper::formatGB($Max_GB) . "*\n"
+. "قیمت هر روز: *" . Helper::formatCurrency($Day_Rate) . "*\n\n"
+. "ℹقیمت هر روز پلن دلخواه از قیمت پلن ۱ ماهه تقسیم بر ۳۰ محاسبه می شود.\n"
 . Helper::adminFooter();
 $Markup = array_merge(
 Menu::rows([
-[['✏️قیمت ۱ ماهه', 'cfg_set:Plan_Price_1'], ['✏️قیمت ۲ ماهه', 'cfg_set:Plan_Price_2']],
-[['✏️قیمت ۳ ماهه', 'cfg_set:Plan_Price_3'], ['✏️قیمت ۶ ماهه', 'cfg_set:Plan_Price_6']],
-[['✏️قیمت ۱۲ ماهه', 'cfg_set:Plan_Price_12']],
+[['قیمت ۱ ماهه', 'cfg_set:Plan_Price_1'], ['قیمت ۲ ماهه', 'cfg_set:Plan_Price_2']],
+[['قیمت ۳ ماهه', 'cfg_set:Plan_Price_3'], ['قیمت ۶ ماهه', 'cfg_set:Plan_Price_6']],
+[['قیمت ۱۲ ماهه', 'cfg_set:Plan_Price_12']],
 ]),
 Menu::rows([
-[['✏️حداقل روز', 'cfg_set:Custom_Min_Days'], ['✏️حداکثر روز', 'cfg_set:Custom_Max_Days']],
-[['✏️حداقل حجم', 'cfg_set:Custom_Min_GB'], ['✏️حداکثر حجم', 'cfg_set:Custom_Max_GB']],
+[['حداقل روز', 'cfg_set:Custom_Min_Days'], ['حداکثر روز', 'cfg_set:Custom_Max_Days']],
+[['حداقل حجم', 'cfg_set:Custom_Min_GB'], ['حداکثر حجم', 'cfg_set:Custom_Max_GB']],
 ]),
 [Menu::back('منوی قبلی', 'admin_subscriptions_menu'), Menu::adminHome()]
 );
@@ -3361,29 +3361,29 @@ public static function linksMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📣لینک ها در حال بارگذاری...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'لینک ها در حال بارگذاری...', false);
 }
 
 $Support = BotConfig::getSupportUrl() ?: 'ثبت نشده';
 $ChannelNotice = '';
 try { BotConfig::configureChannel(BotConfig::getChannelUrl(), false); }
-catch (Throwable $Error) { $ChannelNotice = '⚠️دریافت خودکار شناسه کانال انجام نشد؛ نام کاربری و دسترسی ربات را بررسی کنید.' . "\n"; }
+catch (Throwable $Error) { $ChannelNotice = 'دریافت خودکار شناسه کانال انجام نشد؛ نام کاربری و دسترسی ربات را بررسی کنید.' . "\n"; }
 $Channel = BotConfig::getChannelUrl() ?: 'ثبت نشده';
 $Channel_Id = BotConfig::getTelegramChannelId() ?: 'ثبت نشده';
 $Channel_Id_Label = Helper::toPersian($Channel_Id);
-$Source_Label = static fn (string $Key): string => BotConfig::source($Key) === 'panel' ? '📝پنل' : '🌱فایل تنظیمات';
+$Source_Label = static fn (string $Key): string => BotConfig::source($Key) === 'panel' ? 'پنل' : 'فایل تنظیمات';
 $Text = Helper::adminGreeting($Context, 'لینک ها و کانال')
-. "📣*لینک پشتیبانی و کانال*\n➖➖➖➖➖➖➖➖➖\n"
-. "🧑‍💻لینک پشتیبانی ({$Source_Label('Support_Url')}):\n<code>{$Support}</code>\n\n"
-. "📣لینک کانال ({$Source_Label('Channel_Url')}):\n<code>{$Channel}</code>\n\n"
-. "🆔شناسه کانال ({$Source_Label('Telegram_Channel_ID')}):\n<code>{$Channel_Id_Label}</code>\n\n"
+. "*لینک پشتیبانی و کانال*\n\n"
+. "‍لینک پشتیبانی ({$Source_Label('Support_Url')}):\n<code>{$Support}</code>\n\n"
+. "لینک کانال ({$Source_Label('Channel_Url')}):\n<code>{$Channel}</code>\n\n"
+. "شناسه کانال ({$Source_Label('Telegram_Channel_ID')}):\n<code>{$Channel_Id_Label}</code>\n\n"
 . $ChannelNotice
-. "ℹ️لینک پشتیبانی در دکمه های «ارتباط با پشتیبانی» و لینک کانال در دکمه عضویت کانال استفاده می شود.\n"
+. "ℹلینک پشتیبانی در دکمه های «ارتباط با پشتیبانی» و لینک کانال در دکمه عضویت کانال استفاده می شود.\n"
 . Helper::adminFooter();
 $Markup = array_merge(
 Menu::rows([
-[['✏️لینک پشتیبانی', 'cfg_set:Support_Url']],
-[['✏️نام کاربری کانال', 'cfg_set:Channel_Url']],
+[['لینک پشتیبانی', 'cfg_set:Support_Url']],
+[['نام کاربری کانال', 'cfg_set:Channel_Url']],
 ]),
 [Menu::back('منوی قبلی', 'admin_subscriptions_menu'), Menu::adminHome()]
 );
@@ -3405,10 +3405,10 @@ $Meta = self::CFG_KEYS[$Key];
 self::startInput(
 $Context,
 'admin:cfg:' . $Key,
-"✏️مقدار جدید «{$Meta['label']}» را بفرستید.\n"
-. "🧾مقدار فعلی: <code>" . self::cfgCurrent($Key) . "</code>\n"
-. "💡{$Meta['hint']}\n\n"
-. "👌برای برگشت بدون تغییر، از دکمه پایین استفاده کنید.\n\n"
+"مقدار جدید «{$Meta['label']}» را بفرستید.\n"
+. "مقدار فعلی: <code>" . self::cfgCurrent($Key) . "</code>\n"
+. "{$Meta['hint']}\n\n"
+. "برای برگشت بدون تغییر، از دکمه پایین استفاده کنید.\n\n"
 );
 }
 
@@ -3431,7 +3431,7 @@ $Stored = '';
 switch ($Meta['type']) {
 case 'price':
 if (!preg_match('/^\d{1,12}$/', $Value) || (int)$Value <= 0) {
-$Error = '💰قیمت باید یک عدد مثبت به تومان باشد.';
+$Error = 'قیمت باید یک عدد مثبت به تومان باشد.';
 break;
 }
 
@@ -3441,19 +3441,19 @@ $Stored = Helper::formatCurrency((float)$Value);
 break;
 case 'days':
 if (!preg_match('/^\d{1,4}$/', $Value) || (int)$Value < 1) {
-$Error = '📅تعداد روز باید عدد صحیح و حداقل ۱ باشد.';
+$Error = 'تعداد روز باید عدد صحیح و حداقل ۱ باشد.';
 break;
 }
 
 $Days = (int)$Value;
 
 if ($Key === 'Custom_Min_Days' && $Days >= BotConfig::getCustomMaxDays()) {
-$Error = '📅حداقل روز باید کمتر از حداکثر روز (' . BotConfig::getCustomMaxDays() . ') باشد.';
+$Error = 'حداقل روز باید کمتر از حداکثر روز (' . BotConfig::getCustomMaxDays() . ') باشد.';
 break;
 }
 
 if ($Key === 'Custom_Max_Days' && $Days <= BotConfig::getCustomMinDays()) {
-$Error = '📅حداکثر روز باید بیشتر از حداقل روز (' . BotConfig::getCustomMinDays() . ') باشد.';
+$Error = 'حداکثر روز باید بیشتر از حداقل روز (' . BotConfig::getCustomMinDays() . ') باشد.';
 break;
 }
 
@@ -3463,19 +3463,19 @@ $Stored = Helper::toPersian((string)$Days) . ' روز';
 break;
 case 'gb':
 if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $Value) || (float)$Value <= 0) {
-$Error = '📦حجم باید یک عدد مثبت به گیگابایت باشد (مثلاً ۱ یا ۰.۵).';
+$Error = 'حجم باید یک عدد مثبت به گیگابایت باشد (مثلاً ۱ یا ۰.۵).';
 break;
 }
 
 $GB = (float)$Value;
 
 if ($Key === 'Custom_Min_GB' && $GB >= BotConfig::getCustomMaxGB()) {
-$Error = '📦حداقل حجم باید کمتر از حداکثر حجم (' . Helper::formatGB(BotConfig::getCustomMaxGB()) . ') باشد.';
+$Error = 'حداقل حجم باید کمتر از حداکثر حجم (' . Helper::formatGB(BotConfig::getCustomMaxGB()) . ') باشد.';
 break;
 }
 
 if ($Key === 'Custom_Max_GB' && $GB <= BotConfig::getCustomMinGB()) {
-$Error = '📦حداکثر حجم باید بیشتر از حداقل حجم (' . Helper::formatGB(BotConfig::getCustomMinGB()) . ') باشد.';
+$Error = 'حداکثر حجم باید بیشتر از حداقل حجم (' . Helper::formatGB(BotConfig::getCustomMinGB()) . ') باشد.';
 break;
 }
 
@@ -3485,7 +3485,7 @@ $Stored = Helper::formatGB($GB);
 break;
 case 'link':
 if ($Key === 'Channel_Url') {
-try { $Id = BotConfig::configureChannel(Helper::toEnglish(trim($Text))); $Stored = BotConfig::getChannelUrl() . "\n🆔" . $Id; }
+try { $Id = BotConfig::configureChannel(Helper::toEnglish(trim($Text))); $Stored = BotConfig::getChannelUrl() . "\n" . $Id; }
 catch (Throwable $Exception) { $Error = 'نام کاربری کانال معتبر نیست یا دریافت شناسه از تلگرام ممکن نشد؛ تنظیمات قبلی تغییر نکرد.'; }
 break;
 }
@@ -3496,7 +3496,7 @@ $Value = preg_match('/^[A-Za-z][A-Za-z0-9_]{4,31}$/D', $Handle) === 1 ? 'https:/
 }
 
 if (!preg_match('#^https://[^\s<>]+$#i', $Value)) {
-$Error = '🔗آدرس باید کامل باشد و با `https://` شروع شود، یا نام کاربری با @ باشد.';
+$Error = 'آدرس باید کامل باشد و با `https://` شروع شود، یا نام کاربری با @ باشد.';
 break;
 }
 
@@ -3508,7 +3508,7 @@ case 'channel':
 $Value = ltrim($Value, '+');
 
 if (!preg_match('/^-?\d{5,20}$/', $Value)) {
-$Error = '🆔آی دی کانال باید عددی باشد (معمولاً منفی و با ۱۰۰- شروع می شود).';
+$Error = 'آی دی کانال باید عددی باشد (معمولاً منفی و با ۱۰۰- شروع می شود).';
 break;
 }
 
@@ -3516,18 +3516,18 @@ BotConfig::setTelegramChannelId($Value);
 $Stored = Helper::toPersian($Value);
 break;
 default:
-$Error = '❓نوع مقدار ناشناخته است.';
+$Error = 'نوع مقدار ناشناخته است.';
 }
 
 if ($Error !== '') {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⚠️{$Error}\n➖➖➖➖➖➖➖➖➖\n🔁لطفاً مقدار درست را دوباره بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
-Common::backTo('✏️تلاش دوباره', 'cfg_set:' . $Key),
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "{$Error}\n\nلطفاً مقدار درست را دوباره بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
+Common::backTo('تلاش دوباره', 'cfg_set:' . $Key),
 ], Menu::adminNav('تنظیمات', $Meta['screen'] === 'pricing' ? 'cfg_pricing' : 'cfg_links'))));
 return;
 }
 
 Repository::logAdminAction($Context->UserId, 'cfg_' . $Key, null, 'value=' . mb_substr($Stored, 0, 190), '');
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅«{$Meta['label']}» ثبت شد:\n<code>{$Stored}</code>" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('تنظیمات', $Meta['screen'] === 'pricing' ? 'cfg_pricing' : 'cfg_links')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "«{$Meta['label']}» ثبت شد:\n<code>{$Stored}</code>" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('تنظیمات', $Meta['screen'] === 'pricing' ? 'cfg_pricing' : 'cfg_links')));
 }
 
 private static function cfgCurrent(string $Key): string {
@@ -3565,10 +3565,10 @@ TelegramClient::sendMessage($Context->ChatId, $Text, $Markup);
 public static function reportMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['📊آمار کلی', 'آمار کلی']],
-[['📅گزارش روزانه', 'گزارش روزانه']],
-[['💰گزارش مالی', 'گزارش مالی']],
-[['🏆رتبه بندی', 'رتبه بندی']],
+[['آمار کلی', 'آمار کلی']],
+[['گزارش روزانه', 'گزارش روزانه']],
+[['گزارش مالی', 'گزارش مالی']],
+[['رتبه بندی', 'رتبه بندی']],
 ]);
 self::categoryMenu($Context, 'آمار و گزارشات', $Rows, 'مدیریت');
 }
@@ -3577,7 +3577,7 @@ public static function dailyReport(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📅در حال تهیه گزارش روزانه دقیق...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تهیه گزارش روزانه دقیق...', false);
 }
 
 try {
@@ -3592,8 +3592,8 @@ $Text = Scheduler::buildDailyReportText(false);
 
 catch (Throwable $E) {
 error_log('[Umbrella-Bot][Daily-Report][Admin] ' . $E->getMessage());
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'گزارش روزانه') . "❌خطا در تهیه گزارش روزانه.\n⚠️علت: " . mb_substr($E->getMessage(), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔁تلاش مجدد', 'callback_data' => 'گزارش روزانه']],
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'گزارش روزانه') . "خطا در تهیه گزارش روزانه.\nعلت: " . mb_substr($E->getMessage(), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تلاش مجدد', 'callback_data' => 'گزارش روزانه']],
 Menu::back('منوی قبلی', 'منوی گزارش'), Menu::adminHome(),
 ]));
 return;
@@ -3601,8 +3601,8 @@ return;
 
 $Text = Helper::adminGreeting($Context, 'گزارش روزانه') . $Text . Helper::adminFooter();
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '🔁بروزرسانی گزارش', 'callback_data' => 'گزارش روزانه']],
-[['text' => '🏆رتبه بندی کاربران', 'callback_data' => 'رتبه بندی']],
+[['text' => 'بروزرسانی گزارش', 'callback_data' => 'گزارش روزانه']],
+[['text' => 'رتبه بندی کاربران', 'callback_data' => 'رتبه بندی']],
 Menu::back('منوی قبلی', 'منوی گزارش'), Menu::adminHome(),
 ]);
 
@@ -3656,9 +3656,9 @@ return $Chunks === [] ? [$Text] : $Chunks;
 public static function smsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['📨پیامک تکی', 'ارسال پیامک تکی اول'], ['📢پیامک همگانی', 'ارسال پیامک همگانی اول']],
-[['🗣اطلاع رسانی به کاربر', 'اطلاع رسانی اول'], ['✏️اطلاع رسانی سفارشی', 'اطلاع رسانی سفارشی اول']],
-[['🚫اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده'], ['📢اعلان داخل برنامه', 'admin_app_announcement']],
+[['پیامک تکی', 'ارسال پیامک تکی اول'], ['پیامک همگانی', 'ارسال پیامک همگانی اول']],
+[['اطلاع رسانی به کاربر', 'اطلاع رسانی اول'], ['اطلاع رسانی سفارشی', 'اطلاع رسانی سفارشی اول']],
+[['اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده'], ['اعلان داخل برنامه', 'admin_app_announcement']],
 ]);
 self::categoryMenu($Context, 'پیام رسانی و اطلاع رسانی', $Rows, 'مدیریت');
 }
@@ -3667,15 +3667,15 @@ public static function appAnnouncementMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '📢تنظیمات اعلان برنامه...', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیمات اعلان برنامه...', false); } catch (Throwable) {}
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Ann = BotConfig::getAppAnnouncement();
 $Promo = BotConfig::getPromoAnnouncement();
 $Promo_Enabled_Count = count(BotConfig::enabledPromoAnnouncements());
-$Promo_Status = $Promo_Enabled_Count > 0 ? '🟢' . Helper::toPersian((string)$Promo_Enabled_Count) . ' اعلان فعال' : '🔴غیرفعال';
-$Status = $Ann['enabled'] ? '🟢فعال' : '🔴غیرفعال';
+$Promo_Status = $Promo_Enabled_Count > 0 ? '' . Helper::toPersian((string)$Promo_Enabled_Count) . ' اعلان فعال' : 'غیرفعال';
+$Status = $Ann['enabled'] ? 'فعال' : 'غیرفعال';
 $Interval_Label = BotConfig::formatAnnouncementIntervalLabel((int)$Ann['interval_hours']);
 $Starts_At = (int)$Ann['starts_at'];
 $Start_Label = $Starts_At <= 0
@@ -3687,7 +3687,7 @@ $Body_Preview .= '…';
 }
 
 $Text = self::header($Context, 'اعلان داخل برنامه')
-. Menu::section('📢', 'پنجره اطلاع رسانی در اپلیکیشن', [
+. Menu::section('', 'پنجره اطلاع رسانی در اپلیکیشن', [
 'وضعیت نمایش: *' . $Status . '*',
 'نسخه انتشار فعلی: *' . Helper::toPersian((string)$Ann['version']) . '*',
 'عنوان: *' . $Ann['title'] . '*',
@@ -3698,19 +3698,19 @@ $Text = self::header($Context, 'اعلان داخل برنامه')
 'شروع نمایش: *' . $Start_Label . '*',
 'وضعیت بخش تبلیغاتی: *' . $Promo_Status . '*',
 ])
-. "\nℹ️با «بازنشر برای همه» حتی کاربرانی که قبلاً این پیام را بسته اند دوباره آن را می بینند.\n"
-. "🖼گرافیک بالای پنجره داخل خود اپلیکیشن ثابت است و نیاز به ارسال عکس ندارد.\n"
-. "📣برای تنظیم اعلان با عکس دلخواه، متن، لینک و نوار بار تبلیغاتی از دکمه «📣تبلیغاتی» استفاده کنید."
+. "\nℹبا «بازنشر برای همه» حتی کاربرانی که قبلاً این پیام را بسته اند دوباره آن را می بینند.\n"
+. "گرافیک بالای پنجره داخل خود اپلیکیشن ثابت است و نیاز به ارسال عکس ندارد.\n"
+. "برای تنظیم اعلان با عکس دلخواه، متن، لینک و نوار بار تبلیغاتی از دکمه «تبلیغاتی» استفاده کنید."
 . Helper::adminFooter();
 
-$Toggle_Label = $Ann['enabled'] ? '🔴خاموش کردن اعلان' : '🟢روشن کردن اعلان';
+$Toggle_Label = $Ann['enabled'] ? 'خاموش کردن اعلان' : 'روشن کردن اعلان';
 $Markup = array_merge(
 Menu::rows([
-[[$Toggle_Label, 'admin_ann_toggle'], ['📣بازنشر برای همه', 'admin_ann_republish']],
-[['✏️تغییر عنوان', 'admin_ann_edit:title'], ['📝تغییر متن پیام', 'admin_ann_edit:body']],
-[['🔘تغییر متن دکمه', 'admin_ann_edit:btn_text'], ['🔗تغییر لینک دکمه', 'admin_ann_edit:btn_url']],
-[['⏱زمان بندی و تکرار', 'admin_ann_schedule'], ['♻️بازگردانی پیش فرض', 'admin_ann_reset']],
-[['📣تبلیغاتی', 'admin_promo_announcement']],
+[[$Toggle_Label, 'admin_ann_toggle'], ['بازنشر برای همه', 'admin_ann_republish']],
+[['تغییر عنوان', 'admin_ann_edit:title'], ['تغییر متن پیام', 'admin_ann_edit:body']],
+[['تغییر متن دکمه', 'admin_ann_edit:btn_text'], ['تغییر لینک دکمه', 'admin_ann_edit:btn_url']],
+[['زمان بندی و تکرار', 'admin_ann_schedule'], ['بازگردانی پیش فرض', 'admin_ann_reset']],
+[['تبلیغاتی', 'admin_promo_announcement']],
 ]),
 [Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome()]
 );
@@ -3729,7 +3729,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-$Next ? '✅اعلان داخل برنامه فعال شد.' : '⛔️اعلان داخل برنامه خاموش شد.',
+$Next ? 'اعلان داخل برنامه فعال شد.' : 'اعلان داخل برنامه خاموش شد.',
 false
 );
 } catch (Throwable) {}
@@ -3747,7 +3747,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-'📣نسخه ' . Helper::toPersian((string)$Version) . ' اعلان منتشر شد.',
+'نسخه ' . Helper::toPersian((string)$Version) . ' اعلان منتشر شد.',
 false
 );
 } catch (Throwable) {}
@@ -3763,7 +3763,7 @@ Repository::logAdminAction($Context->UserId, 'app_ann_reset', null, null);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '♻️متن و زمان بندی به حالت پیش فرض بازگشت.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'متن و زمان بندی به حالت پیش فرض بازگشت.', false);
 } catch (Throwable) {}
 }
 
@@ -3774,7 +3774,7 @@ public static function appAnnouncementScheduleMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '⏱تنظیم زمان بندی...', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم زمان بندی...', false); } catch (Throwable) {}
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
@@ -3786,20 +3786,20 @@ $Start_Label = $Starts_At <= 0
 : Helper::formatDateTimeText((new DateTimeImmutable('@' . $Starts_At))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('Y-m-d H:i:s'));
 
 $Text = self::header($Context, 'زمان بندی اعلان برنامه')
-. Menu::section('⏱', 'زمان بندی فعلی', [
+. Menu::section('', 'زمان بندی فعلی', [
 'دوره تکرار پس از بستن پنجره: *' . $Interval_Label . '*',
 'زمان شروع نمایش: *' . $Start_Label . '*',
 ])
-. "\n💡*توضیح:* وقتی کاربر دکمه بستن یا ورود به لینک را می زند، پس از گذشت «دوره تکرار» دوباره پنجره به او نمایش داده می شود. روی حالت «فقط یک بار» برای هر نسخه فقط یک بار نشان داده می شود.\n"
+. "\n*توضیح:* وقتی کاربر دکمه بستن یا ورود به لینک را می زند، پس از گذشت «دوره تکرار» دوباره پنجره به او نمایش داده می شود. روی حالت «فقط یک بار» برای هر نسخه فقط یک بار نشان داده می شود.\n"
 . Helper::adminFooter();
 
 $Markup = array_merge(
 Menu::rows([
-[['🔔فقط یک بار', 'admin_ann_interval:0'], ['🕛هر ۱۲ ساعت', 'admin_ann_interval:12']],
-[['📅هر ۲۴ ساعت', 'admin_ann_interval:24'], ['📆هر ۳ روز', 'admin_ann_interval:72']],
-[['🗓هر هفته (۷ روز)', 'admin_ann_interval:168'], ['🗓هر ۳۰ روز', 'admin_ann_interval:720']],
-[['⌨️بازه تکرار دلخواه', 'admin_ann_edit:interval'], ['🕒تنظیم زمان شروع', 'admin_ann_edit:starts_at']],
-[['🚀شروع فوری از الان', 'admin_ann_start_now']],
+[['فقط یک بار', 'admin_ann_interval:0'], ['هر ۱۲ ساعت', 'admin_ann_interval:12']],
+[['هر ۲۴ ساعت', 'admin_ann_interval:24'], ['هر ۳ روز', 'admin_ann_interval:72']],
+[['هر هفته (۷ روز)', 'admin_ann_interval:168'], ['هر ۳۰ روز', 'admin_ann_interval:720']],
+[['بازه تکرار دلخواه', 'admin_ann_edit:interval'], ['تنظیم زمان شروع', 'admin_ann_edit:starts_at']],
+[['شروع فوری از الان', 'admin_ann_start_now']],
 ]),
 [Menu::back('منوی قبلی', 'admin_app_announcement'), Menu::adminHome()]
 );
@@ -3816,7 +3816,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-'✅دوره تکرار روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» تنظیم شد.',
+'دوره تکرار روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» تنظیم شد.',
 false
 );
 } catch (Throwable) {}
@@ -3832,7 +3832,7 @@ Repository::logAdminAction($Context->UserId, 'app_ann_start_now', null, null);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🚀شروع نمایش روی فوری تنظیم شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'شروع نمایش روی فوری تنظیم شد.', false);
 } catch (Throwable) {}
 }
 
@@ -3846,32 +3846,32 @@ $Meta = match($Field) {
 'title' => [
 'flow' => 'admin:ann_title',
 'back' => 'admin_app_announcement',
-'prompt' => "✏️عنوان جدید پنجره اعلان داخل برنامه را بفرستید:\n🧾عنوان فعلی: <code>{$Ann['title']}</code>\n💡حداکثر ۱۴۰ کاراکتر.",
+'prompt' => "عنوان جدید پنجره اعلان داخل برنامه را بفرستید:\nعنوان فعلی: <code>{$Ann['title']}</code>\nحداکثر ۱۴۰ کاراکتر.",
 ],
 'body' => [
 'flow' => 'admin:ann_body',
 'back' => 'admin_app_announcement',
-'prompt' => "📝متن جدید اعلان داخل برنامه را بفرستید:\n🧾متن فعلی:\n<code>{$Ann['body']}</code>\n💡می توانید چند خط بنویسید (حداکثر ۱۲۰۰ کاراکتر).",
+'prompt' => "متن جدید اعلان داخل برنامه را بفرستید:\nمتن فعلی:\n<code>{$Ann['body']}</code>\nمی توانید چند خط بنویسید (حداکثر ۱۲۰۰ کاراکتر).",
 ],
 'btn_text' => [
 'flow' => 'admin:ann_btn_text',
 'back' => 'admin_app_announcement',
-'prompt' => "🔘متن دکمه اصلی پنجره را بفرستید:\n🧾مقدار فعلی: <code>{$Ann['button_text']}</code>\n💡مثلاً: «عضویت در کانال رسمی» یا «مشاهده اطلاعیه».",
+'prompt' => "متن دکمه اصلی پنجره را بفرستید:\nمقدار فعلی: <code>{$Ann['button_text']}</code>\nمثلاً: «عضویت در کانال رسمی» یا «مشاهده اطلاعیه».",
 ],
 'btn_url' => [
 'flow' => 'admin:ann_btn_url',
 'back' => 'admin_app_announcement',
-'prompt' => "🔗لینک مقصد دکمه را بفرستید:\n🧾لینک فعلی: <code>{$Ann['button_url']}</code>\n💡می توانید آدرس کامل با `https://`، آیدی با `@` یا لینک `t.me/...` بفرستید.",
+'prompt' => "لینک مقصد دکمه را بفرستید:\nلینک فعلی: <code>{$Ann['button_url']}</code>\nمی توانید آدرس کامل با `https://`، آیدی با `@` یا لینک `t.me/...` بفرستید.",
 ],
 'interval' => [
 'flow' => 'admin:ann_interval',
 'back' => 'admin_ann_schedule',
-'prompt' => "⌨️بازه تکرار دلخواه را بفرستید:\n🧾حالت فعلی: *" . BotConfig::formatAnnouncementIntervalLabel((int)$Ann['interval_hours']) . "*\n💡نمونه ها: `0` (فقط یک بار)، `6` یا `6 ساعت`، `3 روز`، `2 هفته`.",
+'prompt' => "بازه تکرار دلخواه را بفرستید:\nحالت فعلی: *" . BotConfig::formatAnnouncementIntervalLabel((int)$Ann['interval_hours']) . "*\nنمونه ها: `0` (فقط یک بار)، `6` یا `6 ساعت`، `3 روز`، `2 هفته`.",
 ],
 'starts_at' => [
 'flow' => 'admin:ann_starts_at',
 'back' => 'admin_ann_schedule',
-'prompt' => "🕒زمان شروع نمایش اعلان را بفرستید (به وقت تهران):\n💡نمونه ها:\n• `الان` (نمایش فوری)\n• `+2 ساعت` یا `+30 دقیقه`\n• `18:30` (امروز یا فردا ساعت ۱۸:۳۰)\n• `1405/09/15 18:00` یا `2026-11-25 18:00`",
+'prompt' => "زمان شروع نمایش اعلان را بفرستید (به وقت تهران):\nنمونه ها:\n• `الان` (نمایش فوری)\n• `+2 ساعت` یا `+30 دقیقه`\n• `18:30` (امروز یا فردا ساعت ۱۸:۳۰)\n• `1405/09/15 18:00` یا `2026-11-25 18:00`",
 ],
 default => null,
 };
@@ -3902,30 +3902,30 @@ if ($Raw === '') {
 throw new InvalidArgumentException('عنوان اعلان نمی تواند خالی باشد.');
 }
 BotConfig::setAppAnnouncementTitle($Raw);
-$Notice = '✅عنوان اعلان داخل برنامه ثبت شد.';
+$Notice = 'عنوان اعلان داخل برنامه ثبت شد.';
 break;
 case 'body':
 if ($Raw === '') {
 throw new InvalidArgumentException('متن اعلان نمی تواند خالی باشد.');
 }
 BotConfig::setAppAnnouncementBody($Raw);
-$Notice = '✅متن اعلان داخل برنامه ثبت شد.';
+$Notice = 'متن اعلان داخل برنامه ثبت شد.';
 break;
 case 'btn_text':
 if ($Raw === '') {
 throw new InvalidArgumentException('متن دکمه نمی تواند خالی باشد.');
 }
 BotConfig::setAppAnnouncementButtonText($Raw);
-$Notice = '✅متن دکمه اعلان ثبت شد.';
+$Notice = 'متن دکمه اعلان ثبت شد.';
 break;
 case 'btn_url':
 BotConfig::setAppAnnouncementButtonUrl($Raw);
-$Notice = '✅لینک دکمه اعلان با موفقیت ثبت شد.';
+$Notice = 'لینک دکمه اعلان با موفقیت ثبت شد.';
 break;
 case 'interval':
 $Hours = BotConfig::parseAnnouncementIntervalHours($Raw);
 BotConfig::setAppAnnouncementIntervalHours($Hours);
-$Notice = '✅دوره تکرار روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» ثبت شد.';
+$Notice = 'دوره تکرار روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» ثبت شد.';
 break;
 case 'starts_at':
 $Ts = BotConfig::parseAnnouncementStartTime($Raw);
@@ -3933,7 +3933,7 @@ BotConfig::setAppAnnouncementStartsAt($Ts);
 $When_Label = $Ts <= 0
 ? 'فوری (از همین الان)'
 : Helper::formatDateTimeText((new DateTimeImmutable('@' . $Ts))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('Y-m-d H:i:s'));
-$Notice = '✅زمان شروع نمایش تنظیم شد: *' . $When_Label . '*';
+$Notice = 'زمان شروع نمایش تنظیم شد: *' . $When_Label . '*';
 break;
 default:
 self::unknownAdminInput($Context);
@@ -3943,7 +3943,7 @@ return;
 TelegramClient::sendMessage(
 $Context->ChatId,
 self::header($Context, $Is_Schedule ? 'زمان بندی اعلان برنامه' : 'اعلان داخل برنامه')
-. '⚠️' . $Error->getMessage() . "\n🔁لطفاً دوباره مقدار معتبر را بفرستید." . Helper::adminFooter(),
+. '' . $Error->getMessage() . "\nلطفاً دوباره مقدار معتبر را بفرستید." . Helper::adminFooter(),
 TelegramClient::inlineKeyboard(Menu::adminNav('بازگشت', $Back_Target))
 );
 return;
@@ -3954,7 +3954,7 @@ Repository::logAdminAction($Context->UserId, 'app_ann_' . $Field, null, mb_subst
 TelegramClient::sendMessage(
 $Context->ChatId,
 self::header($Context, $Is_Schedule ? 'زمان بندی اعلان برنامه' : 'اعلان داخل برنامه')
-. $Notice . "\n" . ($Is_Schedule ? '' : "💡برای نمایش مجدد به کاربرانی که قبلاً پنجره را بسته اند، دکمه «📣بازنشر برای همه» را بزنید.") . Helper::adminFooter(),
+. $Notice . "\n" . ($Is_Schedule ? '' : "برای نمایش مجدد به کاربرانی که قبلاً پنجره را بسته اند، دکمه «بازنشر برای همه» را بزنید.") . Helper::adminFooter(),
 TelegramClient::inlineKeyboard(Menu::adminNav('اعلان داخل برنامه', $Back_Target))
 );
 }
@@ -3963,7 +3963,7 @@ public static function promoAnnouncementMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '📣فهرست اعلان های تبلیغاتی...', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'فهرست اعلان های تبلیغاتی...', false); } catch (Throwable) {}
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
@@ -3973,20 +3973,20 @@ $Lines = [];
 $Rows = [];
 foreach ($List as $Index => $Item) {
 $Num = Helper::toPersian((string)($Index + 1));
-$Status = $Item['enabled'] ? '🟢' : '🔴';
-$Mark = $Item['id'] === $Selected_Id ? '👉 ' : '';
+$Status = $Item['enabled'] ? '' : '';
+$Mark = $Item['id'] === $Selected_Id ? ' ' : '';
 $Lines[] = $Mark . $Num . '. ' . $Status . ' *' . $Item['title'] . '*';
 $Rows[] = [[$Status . ' ' . $Num . '. ' . mb_substr((string)$Item['title'], 0, 28), 'admin_promo_select:' . $Item['id']]];
 }
 
 $Text = self::header($Context, 'اعلان تبلیغاتی')
-. Menu::section('📣', 'فهرست اعلان های تبلیغاتی (' . Helper::toPersian((string)count($List)) . ' مورد)', $Lines === [] ? ['❌هنوز اعلانی ساخته نشده است.'] : $Lines)
-. "\nℹ️هر اعلان روشن طبق زمان بندی خودش به صورت پنجره، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود.\n"
-. "👈برای ویرایش هر اعلان، روی همان دکمه بزنید.\n"
+. Menu::section('', 'فهرست اعلان های تبلیغاتی (' . Helper::toPersian((string)count($List)) . ' مورد)', $Lines === [] ? ['هنوز اعلانی ساخته نشده است.'] : $Lines)
+. "\nℹهر اعلان روشن طبق زمان بندی خودش به صورت پنجره، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود.\n"
+. "برای ویرایش هر اعلان، روی همان دکمه بزنید.\n"
 . Helper::adminFooter();
 
 $Markup = array_merge(
-Menu::rows(array_merge($Rows, [[['➕ساخت اعلان تبلیغاتی جدید', 'admin_promo_new']]])),
+Menu::rows(array_merge($Rows, [[['ساخت اعلان تبلیغاتی جدید', 'admin_promo_new']]])),
 [Menu::back('منوی قبلی', 'admin_app_announcement'), Menu::adminHome()]
 );
 self::logMenuProblems('promo_announcement_list', $Markup);
@@ -4014,13 +4014,13 @@ public static function promoAnnouncementDeleteAsk(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Promo = BotConfig::getPromoAnnouncement();
 $Text = self::header($Context, 'حذف اعلان تبلیغاتی')
-. Menu::section('🗑', 'تایید حذف', [
+. Menu::section('', 'تایید حذف', [
 'عنوان: *' . $Promo['title'] . '*',
 'با حذف این اعلان، تصویر و تنظیمات آن از بین می رود و دیگر به اپلیکیشن ها ارسال نمی شود.',
 ])
 . Helper::adminFooter();
 $Markup = Menu::rows([
-[['✅بله، حذف شود', 'admin_promo_delete'], ['↩️انصراف', 'admin_promo_editor']],
+[['بله، حذف شود', 'admin_promo_delete'], ['انصراف', 'admin_promo_editor']],
 ]);
 self::logMenuProblems('promo_announcement_delete', $Markup);
 self::renderCfgScreen($Context, $Text, $Markup);
@@ -4039,12 +4039,12 @@ public static function promoAnnouncementEditorMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '📣تنظیمات اعلان تبلیغاتی...', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیمات اعلان تبلیغاتی...', false); } catch (Throwable) {}
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Promo = BotConfig::getPromoAnnouncement();
-$Status = $Promo['enabled'] ? '🟢فعال' : '🔴غیرفعال';
+$Status = $Promo['enabled'] ? 'فعال' : 'غیرفعال';
 $Interval_Label = BotConfig::formatAnnouncementIntervalLabel((int)$Promo['interval_hours']);
 $Starts_At = (int)$Promo['starts_at'];
 $Start_Label = $Starts_At <= 0
@@ -4053,22 +4053,22 @@ $Start_Label = $Starts_At <= 0
 
 $Image_Url = trim((string)($Promo['image_url'] ?? ''));
 if ($Image_Url === '') {
-$Image_Label = '❌تنظیم نشده';
+$Image_Label = 'تنظیم نشده';
 } elseif (str_starts_with($Image_Url, 'app/promo-image')) {
-$Image_Label = '🖼آپلود شده از تلگرام (آماده نمایش در اپ)';
+$Image_Label = 'آپلود شده از تلگرام (آماده نمایش در اپ)';
 } else {
-$Image_Label = '🔗' . mb_substr($Image_Url, 0, 80) . (mb_strlen($Image_Url) > 80 ? '…' : '');
+$Image_Label = '' . mb_substr($Image_Url, 0, 80) . (mb_strlen($Image_Url) > 80 ? '…' : '');
 }
 
 $Raw_Body = trim((string)($Promo['body'] ?? ''));
 $Body_Preview = $Raw_Body === ''
-? '❌تنظیم نشده'
+? 'تنظیم نشده'
 : mb_substr(str_replace(["\r", "\n"], ' ', $Raw_Body), 0, 120) . (mb_strlen($Raw_Body) > 120 ? '…' : '');
 $Link_Url = trim((string)($Promo['button_url'] ?? ''));
-$Link_Label = $Link_Url === '' ? '❌تنظیم نشده' : '`' . $Link_Url . '`';
+$Link_Label = $Link_Url === '' ? 'تنظیم نشده' : '`' . $Link_Url . '`';
 
 $Text = self::header($Context, 'اعلان تبلیغاتی')
-. Menu::section('📣', 'اعلان تبلیغاتی در نرم افزار و اپلیکیشن', [
+. Menu::section('', 'اعلان تبلیغاتی در نرم افزار و اپلیکیشن', [
 'وضعیت نمایش: *' . $Status . '*',
 'نسخه انتشار فعلی: *' . Helper::toPersian((string)$Promo['version']) . '*',
 'عکس تبلیغ: *' . $Image_Label . '*',
@@ -4079,18 +4079,18 @@ $Text = self::header($Context, 'اعلان تبلیغاتی')
 'زمان بندی تکرار: *' . $Interval_Label . '*',
 'شروع نمایش: *' . $Start_Label . '*',
 ])
-. "\nℹ️پس از فعالسازی، این اعلان به صورت پنجره روی صفحه، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود."
+. "\nℹپس از فعالسازی، این اعلان به صورت پنجره روی صفحه، نان تست و اعلان سیستم در نرم افزار ویندوز و اپلیکیشن اندروید نمایش داده می شود."
 . Helper::adminFooter();
 
-$Toggle_Label = $Promo['enabled'] ? '🔴خاموش کردن تبلیغ' : '🟢روشن کردن تبلیغ';
+$Toggle_Label = $Promo['enabled'] ? 'خاموش کردن تبلیغ' : 'روشن کردن تبلیغ';
 $Markup = array_merge(
 Menu::rows([
-[[$Toggle_Label, 'admin_promo_toggle'], ['📣بازنشر برای همه', 'admin_promo_republish']],
-[['🖼عکس تبلیغ', 'admin_promo_edit:image'], ['🗑حذف عکس', 'admin_promo_clear_image']],
-[['✏️تغییر عنوان', 'admin_promo_edit:title'], ['📝متن تبلیغ', 'admin_promo_edit:body']],
-[['🔘تغییر متن دکمه', 'admin_promo_edit:btn_text'], ['🔗تغییر لینک تبلیغ', 'admin_promo_edit:btn_url']],
-[['⏱زمان بندی و تکرار', 'admin_promo_schedule'], ['👁پیش نمایش تبلیغ', 'admin_promo_preview']],
-[['♻️بازگردانی پیش فرض', 'admin_promo_reset'], ['🗑حذف این اعلان', 'admin_promo_delete_ask']],
+[[$Toggle_Label, 'admin_promo_toggle'], ['بازنشر برای همه', 'admin_promo_republish']],
+[['عکس تبلیغ', 'admin_promo_edit:image'], ['حذف عکس', 'admin_promo_clear_image']],
+[['تغییر عنوان', 'admin_promo_edit:title'], ['متن تبلیغ', 'admin_promo_edit:body']],
+[['تغییر متن دکمه', 'admin_promo_edit:btn_text'], ['تغییر لینک تبلیغ', 'admin_promo_edit:btn_url']],
+[['زمان بندی و تکرار', 'admin_promo_schedule'], ['پیش نمایش تبلیغ', 'admin_promo_preview']],
+[['بازگردانی پیش فرض', 'admin_promo_reset'], ['حذف این اعلان', 'admin_promo_delete_ask']],
 ]),
 [Menu::back('منوی قبلی', 'admin_promo_announcement'), Menu::adminHome()]
 );
@@ -4108,7 +4108,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-'⚠️ابتدا متن یا عکس تبلیغ را تنظیم کنید و سپس آن را فعال نمایید.',
+'ابتدا متن یا عکس تبلیغ را تنظیم کنید و سپس آن را فعال نمایید.',
 true
 );
 } catch (Throwable) {}
@@ -4124,7 +4124,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-$Next ? '✅اعلان تبلیغاتی فعال شد.' : '⛔️اعلان تبلیغاتی خاموش شد.',
+$Next ? 'اعلان تبلیغاتی فعال شد.' : 'اعلان تبلیغاتی خاموش شد.',
 false
 );
 } catch (Throwable) {}
@@ -4142,7 +4142,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-'📣نسخه ' . Helper::toPersian((string)$Version) . ' اعلان تبلیغاتی منتشر شد.',
+'نسخه ' . Helper::toPersian((string)$Version) . ' اعلان تبلیغاتی منتشر شد.',
 false
 );
 } catch (Throwable) {}
@@ -4158,7 +4158,7 @@ Repository::logAdminAction($Context->UserId, 'app_promo_clear_image', null, null
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🗑عکس تبلیغ حذف شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'عکس تبلیغ حذف شد.', false);
 } catch (Throwable) {}
 }
 
@@ -4172,7 +4172,7 @@ Repository::logAdminAction($Context->UserId, 'app_promo_reset', null, null);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '♻️اعلان تبلیغاتی به حالت پیش فرض بازگشت و خاموش شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'اعلان تبلیغاتی به حالت پیش فرض بازگشت و خاموش شد.', false);
 } catch (Throwable) {}
 }
 
@@ -4183,10 +4183,10 @@ public static function promoAnnouncementPreview(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Promo = BotConfig::getPromoAnnouncement();
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '👁پیش نمایش تبلیغ ارسال شد.', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'پیش نمایش تبلیغ ارسال شد.', false); } catch (Throwable) {}
 }
 
-$Lines = ['📣 *پیش نمایش اعلان تبلیغاتی*', '➖➖➖➖➖➖➖➖➖', '*' . $Promo['title'] . '*'];
+$Lines = [' *پیش نمایش اعلان تبلیغاتی*', '', '*' . $Promo['title'] . '*'];
 if (trim((string)$Promo['body']) !== '') {
 $Lines[] = (string)$Promo['body'];
 }
@@ -4244,7 +4244,7 @@ public static function promoAnnouncementScheduleMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-try { TelegramClient::answerCallbackQuery($Context->CallbackId, '⏱تنظیم زمان بندی تبلیغ...', false); } catch (Throwable) {}
+try { TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیم زمان بندی تبلیغ...', false); } catch (Throwable) {}
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
@@ -4256,20 +4256,20 @@ $Start_Label = $Starts_At <= 0
 : Helper::formatDateTimeText((new DateTimeImmutable('@' . $Starts_At))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('Y-m-d H:i:s'));
 
 $Text = self::header($Context, 'زمان بندی اعلان تبلیغاتی')
-. Menu::section('⏱', 'زمان بندی تکرار تبلیغ', [
+. Menu::section('', 'زمان بندی تکرار تبلیغ', [
 'دوره تکرار پس از بستن پنجره یا نوار: *' . $Interval_Label . '*',
 'زمان شروع نمایش: *' . $Start_Label . '*',
 ])
-. "\n💡*توضیح:* در حالت «فقط یک بار» هر نسخه تبلیغ فقط یک مرتبه نمایش داده می شود. در سایر بازه ها، پس از اتمام زمان تعیین شده دوباره در پنجره و نوار بار نرم افزار و اپلیکیشن نمایش داده می شود.\n"
+. "\n*توضیح:* در حالت «فقط یک بار» هر نسخه تبلیغ فقط یک مرتبه نمایش داده می شود. در سایر بازه ها، پس از اتمام زمان تعیین شده دوباره در پنجره و نوار بار نرم افزار و اپلیکیشن نمایش داده می شود.\n"
 . Helper::adminFooter();
 
 $Markup = array_merge(
 Menu::rows([
-[['🔔فقط یک بار', 'admin_promo_interval:0'], ['🕛هر ۱۲ ساعت', 'admin_promo_interval:12']],
-[['📅هر ۲۴ ساعت', 'admin_promo_interval:24'], ['📆هر ۳ روز', 'admin_promo_interval:72']],
-[['🗓هر هفته (۷ روز)', 'admin_promo_interval:168'], ['🗓هر ۳۰ روز', 'admin_promo_interval:720']],
-[['⌨️بازه تکرار دلخواه', 'admin_promo_edit:interval'], ['🕒تنظیم زمان شروع', 'admin_promo_edit:starts_at']],
-[['🚀شروع فوری از الان', 'admin_promo_start_now']],
+[['فقط یک بار', 'admin_promo_interval:0'], ['هر ۱۲ ساعت', 'admin_promo_interval:12']],
+[['هر ۲۴ ساعت', 'admin_promo_interval:24'], ['هر ۳ روز', 'admin_promo_interval:72']],
+[['هر هفته (۷ روز)', 'admin_promo_interval:168'], ['هر ۳۰ روز', 'admin_promo_interval:720']],
+[['بازه تکرار دلخواه', 'admin_promo_edit:interval'], ['تنظیم زمان شروع', 'admin_promo_edit:starts_at']],
+[['شروع فوری از الان', 'admin_promo_start_now']],
 ]),
 [Menu::back('منوی قبلی', 'admin_promo_editor'), Menu::adminHome()]
 );
@@ -4286,7 +4286,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-'✅دوره تکرار تبلیغ روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» تنظیم شد.',
+'دوره تکرار تبلیغ روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» تنظیم شد.',
 false
 );
 } catch (Throwable) {}
@@ -4302,7 +4302,7 @@ Repository::logAdminAction($Context->UserId, 'app_promo_start_now', null, null);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 try {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🚀شروع نمایش تبلیغ روی فوری تنظیم شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'شروع نمایش تبلیغ روی فوری تنظیم شد.', false);
 } catch (Throwable) {}
 }
 
@@ -4321,37 +4321,37 @@ $Meta = match($Field) {
 'image' => [
 'flow' => 'admin:promo_image',
 'back' => 'admin_promo_editor',
-'prompt' => "🖼عکس تبلیغاتی جدید را مستقیماً در همین چت ارسال کنید (یا لینک مستقیم عکس با `https://` بفرستید):\n🧾وضعیت فعلی: <code>{$CurImgDesc}</code>\n💡برای حذف عکس فعلی، کلمه `حذف` را بفرستید.",
+'prompt' => "عکس تبلیغاتی جدید را مستقیماً در همین چت ارسال کنید (یا لینک مستقیم عکس با `https://` بفرستید):\nوضعیت فعلی: <code>{$CurImgDesc}</code>\nبرای حذف عکس فعلی، کلمه `حذف` را بفرستید.",
 ],
 'title' => [
 'flow' => 'admin:promo_title',
 'back' => 'admin_promo_editor',
-'prompt' => "✏️عنوان جدید اعلان تبلیغاتی را بفرستید:\n🧾عنوان فعلی: <code>{$Promo['title']}</code>\n💡حداکثر ۱۴۰ کاراکتر.",
+'prompt' => "عنوان جدید اعلان تبلیغاتی را بفرستید:\nعنوان فعلی: <code>{$Promo['title']}</code>\nحداکثر ۱۴۰ کاراکتر.",
 ],
 'body' => [
 'flow' => 'admin:promo_body',
 'back' => 'admin_promo_editor',
-'prompt' => "📝متن جدید تبلیغ را بفرستید:\n🧾متن فعلی:\n<code>{$CurBody}</code>\n💡می توانید چند خط بنویسید (حداکثر ۱۲۰۰ کاراکتر).",
+'prompt' => "متن جدید تبلیغ را بفرستید:\nمتن فعلی:\n<code>{$CurBody}</code>\nمی توانید چند خط بنویسید (حداکثر ۱۲۰۰ کاراکتر).",
 ],
 'btn_text' => [
 'flow' => 'admin:promo_btn_text',
 'back' => 'admin_promo_editor',
-'prompt' => "🔘متن دکمه تبلیغ را بفرستید:\n🧾مقدار فعلی: <code>{$Promo['button_text']}</code>\n💡مثلاً: «مشاهده جزئیات»، «خرید با تخفیف» یا «ورود به لینک».",
+'prompt' => "متن دکمه تبلیغ را بفرستید:\nمقدار فعلی: <code>{$Promo['button_text']}</code>\nمثلاً: «مشاهده جزئیات»، «خرید با تخفیف» یا «ورود به لینک».",
 ],
 'btn_url' => [
 'flow' => 'admin:promo_btn_url',
 'back' => 'admin_promo_editor',
-'prompt' => "🔗لینک مقصد تبلیغ را بفرستید:\n🧾لینک فعلی: <code>{$CurUrl}</code>\n💡آدرس `https://...`، آیدی با `@` یا لینک `t.me/...` بفرستید (یا برای حذف لینک کلمه `حذف` را بنویسید).",
+'prompt' => "لینک مقصد تبلیغ را بفرستید:\nلینک فعلی: <code>{$CurUrl}</code>\nآدرس `https://...`، آیدی با `@` یا لینک `t.me/...` بفرستید (یا برای حذف لینک کلمه `حذف` را بنویسید).",
 ],
 'interval' => [
 'flow' => 'admin:promo_interval',
 'back' => 'admin_promo_schedule',
-'prompt' => "⌨️بازه تکرار دلخواه تبلیغ را بفرستید:\n🧾حالت فعلی: *" . BotConfig::formatAnnouncementIntervalLabel((int)$Promo['interval_hours']) . "*\n💡نمونه ها: `0` (فقط یک بار)، `6` یا `6 ساعت`، `3 روز`، `2 هفته`.",
+'prompt' => "بازه تکرار دلخواه تبلیغ را بفرستید:\nحالت فعلی: *" . BotConfig::formatAnnouncementIntervalLabel((int)$Promo['interval_hours']) . "*\nنمونه ها: `0` (فقط یک بار)، `6` یا `6 ساعت`، `3 روز`، `2 هفته`.",
 ],
 'starts_at' => [
 'flow' => 'admin:promo_starts_at',
 'back' => 'admin_promo_schedule',
-'prompt' => "🕒زمان شروع نمایش تبلیغ را بفرستید (به وقت تهران):\n💡نمونه ها:\n• `الان` (نمایش فوری)\n• `+2 ساعت` یا `+30 دقیقه`\n• `18:30` (امروز یا فردا ساعت ۱۸:۳۰)\n• `1405/09/15 18:00` یا `2026-11-25 18:00`",
+'prompt' => "زمان شروع نمایش تبلیغ را بفرستید (به وقت تهران):\nنمونه ها:\n• `الان` (نمایش فوری)\n• `+2 ساعت` یا `+30 دقیقه`\n• `18:30` (امروز یا فردا ساعت ۱۸:۳۰)\n• `1405/09/15 18:00` یا `2026-11-25 18:00`",
 ],
 default => null,
 };
@@ -4407,11 +4407,11 @@ throw new InvalidArgumentException('دریافت فایل تصویر از تلگ
 }
 $MediaKey = BotConfig::savePromoImageBinary((string)$Downloaded['bytes'], (string)$Downloaded['mime'], $FileId);
 $Audit_Meta = 'media:' . $MediaKey;
-$Notice = '✅عکس تبلیغاتی دریافت و برای نمایش در نرم افزار و اپلیکیشن ذخیره شد.';
+$Notice = 'عکس تبلیغاتی دریافت و برای نمایش در نرم افزار و اپلیکیشن ذخیره شد.';
 $Caption = (isset($Context->Caption) && is_string($Context->Caption)) ? trim($Context->Caption) : '';
 if ($Caption !== '' && trim((string)BotConfig::getPromoAnnouncement()['body']) === '') {
 BotConfig::setPromoAnnouncementBody($Caption);
-$Notice .= "\n📝متن همراه تصویر نیز به عنوان متن تبلیغ ثبت شد.";
+$Notice .= "\nمتن همراه تصویر نیز به عنوان متن تبلیغ ثبت شد.";
 }
 break;
 }
@@ -4419,12 +4419,12 @@ break;
 if (in_array(mb_strtolower($Raw), ['حذف', 'پاک', 'delete', 'clear'], true)) {
 BotConfig::clearPromoImage();
 $Audit_Meta = 'clear';
-$Notice = '🗑عکس تبلیغاتی حذف شد.';
+$Notice = 'عکس تبلیغاتی حذف شد.';
 break;
 }
 
 BotConfig::setPromoImageUrl($Raw);
-$Notice = '✅لینک عکس تبلیغاتی با موفقیت ثبت شد.';
+$Notice = 'لینک عکس تبلیغاتی با موفقیت ثبت شد.';
 break;
 
 case 'title':
@@ -4432,7 +4432,7 @@ if ($Raw === '') {
 throw new InvalidArgumentException('عنوان تبلیغ نمی تواند خالی باشد.');
 }
 BotConfig::setPromoAnnouncementTitle($Raw);
-$Notice = '✅عنوان اعلان تبلیغاتی ثبت شد.';
+$Notice = 'عنوان اعلان تبلیغاتی ثبت شد.';
 break;
 
 case 'body':
@@ -4440,7 +4440,7 @@ if ($Raw === '') {
 throw new InvalidArgumentException('متن تبلیغ نمی تواند خالی باشد.');
 }
 BotConfig::setPromoAnnouncementBody($Raw);
-$Notice = '✅متن اعلان تبلیغاتی ثبت شد.';
+$Notice = 'متن اعلان تبلیغاتی ثبت شد.';
 break;
 
 case 'btn_text':
@@ -4448,24 +4448,24 @@ if ($Raw === '') {
 throw new InvalidArgumentException('متن دکمه تبلیغ نمی تواند خالی باشد.');
 }
 BotConfig::setPromoAnnouncementButtonText($Raw);
-$Notice = '✅متن دکمه تبلیغ ثبت شد.';
+$Notice = 'متن دکمه تبلیغ ثبت شد.';
 break;
 
 case 'btn_url':
 if (in_array(mb_strtolower($Raw), ['حذف', 'پاک', 'delete', 'clear'], true)) {
 BotConfig::clearPromoAnnouncementButtonUrl();
 $Audit_Meta = 'clear';
-$Notice = '🗑لینک تبلیغ پاک شد.';
+$Notice = 'لینک تبلیغ پاک شد.';
 break;
 }
 BotConfig::setPromoAnnouncementButtonUrl($Raw);
-$Notice = '✅لینک تبلیغ با موفقیت ثبت شد.';
+$Notice = 'لینک تبلیغ با موفقیت ثبت شد.';
 break;
 
 case 'interval':
 $Hours = BotConfig::parseAnnouncementIntervalHours($Raw);
 BotConfig::setPromoAnnouncementIntervalHours($Hours);
-$Notice = '✅دوره تکرار تبلیغ روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» ثبت شد.';
+$Notice = 'دوره تکرار تبلیغ روی «' . BotConfig::formatAnnouncementIntervalLabel($Hours) . '» ثبت شد.';
 break;
 
 case 'starts_at':
@@ -4474,7 +4474,7 @@ BotConfig::setPromoAnnouncementStartsAt($Ts);
 $When_Label = $Ts <= 0
 ? 'فوری (از همین الان)'
 : Helper::formatDateTimeText((new DateTimeImmutable('@' . $Ts))->setTimezone(new DateTimeZone('Asia/Tehran'))->format('Y-m-d H:i:s'));
-$Notice = '✅زمان شروع نمایش تبلیغ تنظیم شد: *' . $When_Label . '*';
+$Notice = 'زمان شروع نمایش تبلیغ تنظیم شد: *' . $When_Label . '*';
 break;
 
 default:
@@ -4485,7 +4485,7 @@ return;
 TelegramClient::sendMessage(
 $Context->ChatId,
 self::header($Context, $Is_Schedule ? 'زمان بندی اعلان تبلیغاتی' : 'اعلان تبلیغاتی')
-. '⚠️' . $Error->getMessage() . "\n🔁لطفاً دوباره مقدار معتبر را بفرستید." . Helper::adminFooter(),
+. '' . $Error->getMessage() . "\nلطفاً دوباره مقدار معتبر را بفرستید." . Helper::adminFooter(),
 TelegramClient::inlineKeyboard(Menu::adminNav('بازگشت', $Back_Target))
 );
 return;
@@ -4496,7 +4496,7 @@ Repository::logAdminAction($Context->UserId, 'app_promo_' . $Field, null, $Audit
 TelegramClient::sendMessage(
 $Context->ChatId,
 self::header($Context, $Is_Schedule ? 'زمان بندی اعلان تبلیغاتی' : 'اعلان تبلیغاتی')
-. $Notice . "\n" . ($Is_Schedule ? '' : "💡برای نمایش مجدد به همه کاربران، از منوی تبلیغاتی دکمه «📣بازنشر برای همه» را بزنید و مطمئن شوید تبلیغ 🟢فعال است.") . Helper::adminFooter(),
+. $Notice . "\n" . ($Is_Schedule ? '' : "برای نمایش مجدد به همه کاربران، از منوی تبلیغاتی دکمه «بازنشر برای همه» را بزنید و مطمئن شوید تبلیغ فعال است.") . Helper::adminFooter(),
 TelegramClient::inlineKeyboard(Menu::adminNav('اعلان تبلیغاتی', $Back_Target))
 );
 }
@@ -4505,7 +4505,7 @@ public static function serverServices(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔌در حال دریافت سرویس های سرور...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال دریافت سرویس های سرور...', false);
 }
 
 $Response = ServerClient::allConfigs();
@@ -4513,8 +4513,8 @@ $Json = $Response['Json'] ?? null;
 
 if (($Response['StatusCode'] ?? 0) >= 300 || !is_array($Json['chconfigs'][0] ?? null)) {
 self::notifyAdminServerError('دریافت سرویس های سرور', $Context->UserId, (string)$Context->profileName(), $Response['StatusCode'] ?? 0, (string)($Response['Body'] ?? ''));
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'سرویس های سرور') . "❌خطا: دریافت سرویس های سرور ناموفق بود." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔄بروزرسانی', 'callback_data' => 'سرویس های سرور']],
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'سرویس های سرور') . "خطا: دریافت سرویس های سرور ناموفق بود." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'بروزرسانی', 'callback_data' => 'سرویس های سرور']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 return;
@@ -4522,23 +4522,23 @@ return;
 
 $Config = $Json['chconfigs'][0] ?? [];
 $Services = [
-['tls_ports', '🔐رمزنگاری تی ال اس', 'tcp', null],
-['http_ports', '🌐وب ساده', 'tcp', null],
-['special_port', '⭐پورت ویژه', 'tcp', null],
-['ssh_server_port', '🧑‍💻پروتکل اس اس اچ', 'tcp', 'ssh_server_enable'],
-['shadowsocks2022_port', '🖤شادوساکس ۲۰۲۲', 'tcp', 'shadowsocks2022_enable'],
-['anytls_port', '🔒انی تی ال اس', 'tcp', 'anytls_enable'],
-['shadowtls_port', '🕶شادوتی ال اس', 'tcp', 'shadowtls_enable'],
-['snell_port', '🟡پروتکل اسنل', 'tcp', 'snell_enable'],
-['naive_port', '🟢نایو', 'tcp', 'naive_enable'],
-['mieru_port', '🔵میرو', 'tcp', 'mieru_enable'],
-['mieru_tcp_ports', '🔵میرو (تی سی پی)', 'tcp', 'mieru_enable'],
-['wireguard_port', '🟣وایرگارد', 'udp', 'wireguard_enable'],
-['amnezia_port', '🟠امنزیا وی جی', 'udp', 'amnezia_enable'],
-['tuic_port', '🔴تیویک', 'udp', 'tuic_enable'],
-['hysteria_port', '🟠هیستریا ۲', 'udp', 'hysteria_enable'],
-['kcp_ports', '🟣کی سی پی', 'udp', 'kcp_enable'],
-['mieru_udp_ports', '🔵میرو (یو دی پی)', 'udp', 'mieru_enable'],
+['tls_ports', 'رمزنگاری تی ال اس', 'tcp', null],
+['http_ports', 'وب ساده', 'tcp', null],
+['special_port', 'پورت ویژه', 'tcp', null],
+['ssh_server_port', '‍پروتکل اس اس اچ', 'tcp', 'ssh_server_enable'],
+['shadowsocks2022_port', 'شادوساکس ۲۰۲۲', 'tcp', 'shadowsocks2022_enable'],
+['anytls_port', 'انی تی ال اس', 'tcp', 'anytls_enable'],
+['shadowtls_port', 'شادوتی ال اس', 'tcp', 'shadowtls_enable'],
+['snell_port', 'پروتکل اسنل', 'tcp', 'snell_enable'],
+['naive_port', 'نایو', 'tcp', 'naive_enable'],
+['mieru_port', 'میرو', 'tcp', 'mieru_enable'],
+['mieru_tcp_ports', 'میرو (تی سی پی)', 'tcp', 'mieru_enable'],
+['wireguard_port', 'وایرگارد', 'udp', 'wireguard_enable'],
+['amnezia_port', 'امنزیا وی جی', 'udp', 'amnezia_enable'],
+['tuic_port', 'تیویک', 'udp', 'tuic_enable'],
+['hysteria_port', 'هیستریا ۲', 'udp', 'hysteria_enable'],
+['kcp_ports', 'کی سی پی', 'udp', 'kcp_enable'],
+['mieru_udp_ports', 'میرو (یو دی پی)', 'udp', 'mieru_enable'],
 ];
 
 $Groups = ['tcp' => [], 'udp' => []];
@@ -4557,17 +4557,17 @@ $Groups[$Group][] = $Label . ' — `' . Helper::toPersian($Port) . '`';
 
 $Lines = [];
 
-foreach (['tcp' => '🔌پورت های تی سی پی', 'udp' => '🛰پورت های یو دی پی'] as $Kind => $Title) {
+foreach (['tcp' => 'پورت های تی سی پی', 'udp' => 'پورت های یو دی پی'] as $Kind => $Title) {
 $Items = $Groups[$Kind];
 $Lines[] = "{$Title} (" . Helper::toPersian((string)count($Items)) . "):";
 
 if ($Items === []) {
-$Lines[] = "├─⭕️هیچ پورتی ثبت نشده است.";
+$Lines[] = "هیچ پورتی ثبت نشده است.";
 }
 
 else {
 foreach ($Items as $Item) {
-$Lines[] = "├─" . $Item;
+$Lines[] = "" . $Item;
 }
 }
 
@@ -4575,14 +4575,14 @@ $Lines[] = "";
 }
 
 $Text = Helper::adminGreeting($Context, 'سرویس های سرور')
-. "🔌*پورت های عمومی فعال سرور:*\n\n"
+. "*پورت های عمومی فعال سرور:*\n\n"
 . implode("\n", $Lines) . "\n\n"
-. "📌مجموع پورت ها: *" . Helper::toPersian((string)(count($Groups['tcp']) + count($Groups['udp']))) . "*"
+. "مجموع پورت ها: *" . Helper::toPersian((string)(count($Groups['tcp']) + count($Groups['udp']))) . "*"
 . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔄بروزرسانی', 'callback_data' => 'سرویس های سرور']],
-[['text' => '📊وضعیت سرور', 'callback_data' => 'وضعیت سرور']],
+[['text' => 'بروزرسانی', 'callback_data' => 'سرویس های سرور']],
+[['text' => 'وضعیت سرور', 'callback_data' => 'وضعیت سرور']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 }
@@ -4590,8 +4590,8 @@ Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 public static function serverConfig(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['📊وضعیت سرور', 'وضعیت سرور'], ['🔌سرویس های سرور', 'سرویس های سرور']],
-[['📊بروزرسانی مصرف', 'بروز رسانی میزان استفاده اول']],
+[['وضعیت سرور', 'وضعیت سرور'], ['سرویس های سرور', 'سرویس های سرور']],
+[['بروزرسانی مصرف', 'بروز رسانی میزان استفاده اول']],
 ]);
 self::categoryMenu($Context, 'مدیریت سرور', $Rows, 'مدیریت');
 }
@@ -4607,8 +4607,8 @@ self::serverConfig($Context);
 public static function serverClientsMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['🟢فعال سازی کلاینت', 'فعالسازی کلاینت اول'], ['🔴غیرفعال سازی کلاینت', 'غیر فعالسازی کلاینت اول']],
-[['🧾بروزرسانی داده کاربران', 'بروز رسانی داده های کاربران اول']],
+[['فعال سازی کلاینت', 'فعالسازی کلاینت اول'], ['غیرفعال سازی کلاینت', 'غیر فعالسازی کلاینت اول']],
+[['بروزرسانی داده کاربران', 'بروز رسانی داده های کاربران اول']],
 ]);
 self::categoryMenu($Context, 'مدیریت کلاینت', $Rows, 'مدیریت');
 }
@@ -4621,7 +4621,7 @@ public static function databaseBackup(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '💾در حال تهیه نسخه پشتیبان...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تهیه نسخه پشتیبان...', false);
 }
 
 $Config = Database::getConfig();
@@ -4633,7 +4633,7 @@ $Pass = Environment::getDatabasePassword();
 $Backup_Dir = sys_get_temp_dir() . '/umbrella_backups_' . bin2hex(random_bytes(6));
 
 if (!@mkdir($Backup_Dir, 0700, true) || is_link($Backup_Dir)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . '❌خطا: ساخت پوشه موقت پشتیبان ناموفق بود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'خطا: ساخت پوشه موقت پشتیبان ناموفق بود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 return;
@@ -4670,8 +4670,8 @@ if (is_file($Filepath)) {
 }
 @rmdir($Backup_Dir);
 $Error_Msg = trim($Error_Raw);
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "❌خطا: تهیه نسخه پشتیبان ناموفق بود.\n⚠️علت: ابزار پشتیبان گیری دیتابیس با خطا مواجه شد.\n💬جزئیات: " . mb_substr($Error_Msg, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔁تلاش مجدد', 'callback_data' => 'پشتیبان گیری دیتابیس']],
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "خطا: تهیه نسخه پشتیبان ناموفق بود.\nعلت: ابزار پشتیبان گیری دیتابیس با خطا مواجه شد.\nجزئیات: " . mb_substr($Error_Msg, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تلاش مجدد', 'callback_data' => 'پشتیبان گیری دیتابیس']],
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 return;
@@ -4680,7 +4680,7 @@ return;
 $Size = filesize($Filepath);
 $Size_Label = Helper::formatBytes((int)$Size);
 $Backup_Body = Helper::adminGreeting($Context, 'مدیریت دیتابیس')
-. "✅نسخه پشتیبان با موفقیت تهیه گردید.\n📄نام فایل: `{$Filename}`\n💾حجم: {$Size_Label}";
+. "نسخه پشتیبان با موفقیت تهیه گردید.\nنام فایل: `{$Filename}`\nحجم: {$Size_Label}";
 $Backup_Caption = $Backup_Body . Helper::adminFooter();
 
 $Backup_Markup = TelegramClient::inlineKeyboard([
@@ -4697,15 +4697,15 @@ if (is_array($Send_Result) && ($Send_Result['ok'] ?? false) === true) {
 else {
 @unlink($Filepath);
 @rmdir($Backup_Dir);
-TelegramClient::sendMessage($Context->ChatId, $Backup_Body . "\n⚠️توجه: ارسال فایل در تلگرام ناموفق بود و نسخه موقت از سرور حذف شد؛ دوباره تلاش کنید." . Helper::adminFooter(), $Backup_Markup);
+TelegramClient::sendMessage($Context->ChatId, $Backup_Body . "\nتوجه: ارسال فایل در تلگرام ناموفق بود و نسخه موقت از سرور حذف شد؛ دوباره تلاش کنید." . Helper::adminFooter(), $Backup_Markup);
 }
 }
 
 public static function databaseReset(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'تنظیم مجدد دیتابیس') . "⚠️هشدار: تنظیم مجدد دیتابیس\n\n⛔️این عملیات تمام جداول را حذف و مجدداً ایجاد می کند.\n🚨تمام اطلاعات کاربران، اشتراک ها، تراکنش ها و... از بین خواهند رفت.\n\n⚠️آیا از انجام این عملیات اطمینان دارید؟" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '✅بله، تنظیم مجدد انجام شود', 'callback_data' => 'تایید تنظیم مجدد دیتابیس']],
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'تنظیم مجدد دیتابیس') . "هشدار: تنظیم مجدد دیتابیس\n\nاین عملیات تمام جداول را حذف و مجدداً ایجاد می کند.\nتمام اطلاعات کاربران، اشتراک ها، تراکنش ها و... از بین خواهند رفت.\n\nآیا از انجام این عملیات اطمینان دارید؟" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'بله، تنظیم مجدد انجام شود', 'callback_data' => 'تایید تنظیم مجدد دیتابیس']],
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 }
@@ -4714,13 +4714,13 @@ public static function databaseResetConfirm(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال تنظیم مجدد دیتابیس...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تنظیم مجدد دیتابیس...', false);
 }
 
 $Schema_File = __DIR__ . '/../Database/Schema.SQL';
 
 if (!file_exists($Schema_File)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . '❌خطا: فایل ساختار دیتابیس یافت نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'خطا: فایل ساختار دیتابیس یافت نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 return;
@@ -4731,7 +4731,7 @@ $Schema_SQL = file_get_contents($Schema_File);
 try {
 $PDO = Database::getInstance()->connection();
 
-if (!$PDO instanceof PDO) throw new RuntimeException('❌اتصال به دیتابیس ناموفق بود.');
+if (!$PDO instanceof PDO) throw new RuntimeException('اتصال به دیتابیس ناموفق بود.');
 $Dropped_Tables = 0;
 $Count = 0;
 $PDO->exec('SET FOREIGN_KEY_CHECKS = 0');
@@ -4758,13 +4758,13 @@ $Count++;
 $PDO->exec('SET FOREIGN_KEY_CHECKS = 1');
 }
 
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "🗑تنظیم مجدد دیتابیس با موفقیت انجام گردید.\n📄تعداد جداول حذف شده: " . Helper::toPersian((string)$Dropped_Tables) . "\n📄تعداد جداول ایجاد شده: " . Helper::toPersian((string)$Count) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "تنظیم مجدد دیتابیس با موفقیت انجام گردید.\nتعداد جداول حذف شده: " . Helper::toPersian((string)$Dropped_Tables) . "\nتعداد جداول ایجاد شده: " . Helper::toPersian((string)$Count) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 }
 
 catch (Throwable $e) {
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "❌خطا: تنظیم مجدد دیتابیس ناموفق بود.\n⚠️علت: " . mb_substr($e->getMessage(), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . "خطا: تنظیم مجدد دیتابیس ناموفق بود.\nعلت: " . mb_substr($e->getMessage(), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 ]));
 }
@@ -4774,7 +4774,7 @@ public static function userRanking(Context $Context, int $Page = 0): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🏆در حال نمایش رتبه بندی...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال نمایش رتبه بندی...', false);
 }
 
 try { $Live_Users = ServerClient::liveUsers(); }
@@ -4794,12 +4794,12 @@ $Top_Usage = max($Top_Usage, (float)($Max_Row['Value'] ?? 0));
 }
 
 $Ranking_Text = Helper::adminGreeting($Context, 'رتبه بندی کاربران');
-$Ranking_Text .= "🏆👑*رتبه بندی کاربران واقعی سرور بر اساس مصرف:*\n";
-$Ranking_Text .= "👥تعداد کل: *" . Helper::toPersian((string)$Stats['total']) . "* |🟢فعال: *" . Helper::toPersian((string)$Stats['active']) . "*\n";
-$Ranking_Text .= "📥مجموع مصرف: *" . Helper::formatGB($Rank_Total) . "* |🧮میانگین هر کاربر: *" . Helper::formatGB((float)$Stats['avg_used']) . "*\n";
-$Ranking_Text .= "🥇جایگاه اول |🥈دوم |🥉سوم |🏅چهارم |🎖️پنجم |🔥سهم بیش از ۲۵٪ |💎بیش از ۱۰۰ گیگ\n";
-$Ranking_Text .= "📊درصد = سهم هر کاربر از مصرف کل | نوار = مصرف نسبت به پرمصرف ترین کاربر\n";
-$Ranking_Text .= "➖➖➖➖➖➖➖➖➖\n";
+$Ranking_Text .= "*رتبه بندی کاربران واقعی سرور بر اساس مصرف:*\n";
+$Ranking_Text .= "تعداد کل: *" . Helper::toPersian((string)$Stats['total']) . "* |فعال: *" . Helper::toPersian((string)$Stats['active']) . "*\n";
+$Ranking_Text .= "مجموع مصرف: *" . Helper::formatGB($Rank_Total) . "* |میانگین هر کاربر: *" . Helper::formatGB((float)$Stats['avg_used']) . "*\n";
+$Ranking_Text .= "جایگاه اول |دوم |سوم |چهارم |پنجم |سهم بیش از ۲۵٪ |بیش از ۱۰۰ گیگ\n";
+$Ranking_Text .= "درصد = سهم هر کاربر از مصرف کل | نوار = مصرف نسبت به پرمصرف ترین کاربر\n";
+$Ranking_Text .= "\n";
 
 foreach (array_slice($Top_Users, $Page * 5, 5) as $User) {
 $Rank_Number++;
@@ -4823,9 +4823,9 @@ $No_Mention++;
 $Usage_Short = str_replace(['ترابایت', 'گیگابایت', 'مگابایت'], ['ترا', 'گیگ', 'مگ'], Helper::formatGB($Usage));
 $Marks = '';
 
-if ($Rank_Number === 1) $Marks .= '👑';
-if ($Share >= 25.0) $Marks .= '🔥';
-if ($Usage >= 100.0) $Marks .= '💎';
+if ($Rank_Number === 1) $Marks .= '';
+if ($Share >= 25.0) $Marks .= '';
+if ($Usage >= 100.0) $Marks .= '';
 
 $Bar_Percent = $Top_Usage > 0 ? min(100.0, ($Usage / $Top_Usage) * 100.0) : 0.0;
 $Line = Helper::rankLine($Rank_Number, $Name_Display, $Usage_Short, $Share, $Bar_Percent, $Marks);
@@ -4834,29 +4834,29 @@ $Shown++;
 }
 
 if (empty($Top_Users)) {
-$Ranking_Text .= "❌هیچ کاربری روی سرور ثبت نشده است.\n";
+$Ranking_Text .= "هیچ کاربری روی سرور ثبت نشده است.\n";
 }
 
-$Ranking_Text .= "➖➖➖➖➖➖➖➖➖\n";
-$Ranking_Text .= "📊نمایش داده شده: *" . Helper::toPersian((string)$Shown) . "* از *" . Helper::toPersian((string)count($Top_Users)) . "* کاربر سرور\n";
+$Ranking_Text .= "\n";
+$Ranking_Text .= "نمایش داده شده: *" . Helper::toPersian((string)$Shown) . "* از *" . Helper::toPersian((string)count($Top_Users)) . "* کاربر سرور\n";
 
 if ($Stats['top_user'] !== []) {
 $Top_Name = trim((string)($Stats['top_user']['Full_Name'] ?? ''));
 
 if ($Top_Name === '') $Top_Name = trim((string)($Stats['top_user']['First_Name'] ?? '')) ?: 'کاربر';
-$Ranking_Text .= "👑🥇قهرمان مصرف سرور: *{$Top_Name}* با *" . Helper::formatGB((float)($Stats['top_user']['Value'] ?? 0)) . "*\n";
-$Ranking_Text .= "🏅📊میانگین مصرف هر کاربر سرور: *" . Helper::formatGB((float)$Stats['avg_used']) . "*\n";
+$Ranking_Text .= "قهرمان مصرف سرور: *{$Top_Name}* با *" . Helper::formatGB((float)($Stats['top_user']['Value'] ?? 0)) . "*\n";
+$Ranking_Text .= "میانگین مصرف هر کاربر سرور: *" . Helper::formatGB((float)$Stats['avg_used']) . "*\n";
 }
 
-$Ranking_Text .= "🔵ℹ️اعضای ربات که روی سرور کاربر فعال ندارند در این رتبه بندی نمایش داده نمی شوند.\n";
+$Ranking_Text .= "ℹاعضای ربات که روی سرور کاربر فعال ندارند در این رتبه بندی نمایش داده نمی شوند.\n";
 
 if ($No_Mention > 0) {
-$Ranking_Text .= "🔹👥" . Helper::toPersian((string)$No_Mention) . " کاربر بدون منشن نمایش داده شده اند (هنوز ربات را استارت نکرده یا نام کاربری تلگرام ندارند).";
+$Ranking_Text .= "" . Helper::toPersian((string)$No_Mention) . " کاربر بدون منشن نمایش داده شده اند (هنوز ربات را استارت نکرده یا نام کاربری تلگرام ندارند).";
 }
 
 $Ranking_Text .= Menu::pageLabel($Page, $PageCount) . Helper::adminFooter();
 $Ranking_Markup = TelegramClient::inlineKeyboard(array_merge(Menu::pages($Page, $PageCount, 'admin_ranking_page:'), [
-[['text' => '🔁بروزرسانی رتبه بندی', 'callback_data' => 'رتبه بندی']],
+[['text' => 'بروزرسانی رتبه بندی', 'callback_data' => 'رتبه بندی']],
 Menu::back('منوی قبلی', 'منوی گزارش'), Menu::adminHome(),
 ]));
 
@@ -4881,7 +4881,7 @@ TelegramClient::sendMessage($Context->ChatId, $First_Chunk, $Single_Message ? $R
 
 for ($Index = 1; $Index < count($Chunks); $Index++) {
 $Is_Last = $Index === count($Chunks) - 1;
-TelegramClient::sendMessage($Context->ChatId, "🔽ادامه رتبه بندی:\n" . $Chunks[$Index], $Is_Last ? $Ranking_Markup : []);
+TelegramClient::sendMessage($Context->ChatId, "ادامه رتبه بندی:\n" . $Chunks[$Index], $Is_Last ? $Ranking_Markup : []);
 }
 }
 
@@ -4903,7 +4903,7 @@ private static function previewIdleUsers(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال بررسی کاربران غیرفعال...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال بررسی کاربران غیرفعال...', false);
 }
 
 $Threshold_Days = 3;
@@ -4965,7 +4965,7 @@ $Users_List[] = [
 
 if (empty($Users_List)) {
 Repository::updateUserSession($Context->UserId, ['Idle_Notify_Mode' => null, 'Idle_Notify_Users' => null]);
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'عدم استفاده از سرور') . "🚫⭕️هیچ کاربر فعالی وجود ندارد که بیش از " . Helper::toPersian((string)$Threshold_Days) . " روز از آخرین اتصالش گذشته باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'عدم استفاده از سرور') . "هیچ کاربر فعالی وجود ندارد که بیش از " . Helper::toPersian((string)$Threshold_Days) . " روز از آخرین اتصالش گذشته باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
 return;
@@ -4973,9 +4973,9 @@ return;
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Idle_Notify_Users' => json_encode($Users_List, JSON_UNESCAPED_UNICODE)]);
 
-$Preview = "🚫<b>اطلاع رسانی به کاربران غیرفعال</b>\n➖➖➖➖➖➖➖➖➖\n";
-$Preview .= "👥<b>تعداد کاربران شناسایی شده:</b> " . Helper::toPersian(count($Users_List)) . " نفر\n\n";
-$Preview .= "<b>📋پیش نمایش ۱۰ کاربر اول:</b>\n";
+$Preview = "<b>اطلاع رسانی به کاربران غیرفعال</b>\n\n";
+$Preview .= "<b>تعداد کاربران شناسایی شده:</b> " . Helper::toPersian(count($Users_List)) . " نفر\n\n";
+$Preview .= "<b>پیش نمایش ۱۰ کاربر اول:</b>\n";
 $Count = 0;
 
 foreach ($Users_List as $U) {
@@ -4984,17 +4984,17 @@ $Count++;
 if ($Count > 10) break;
 $UIdPre = (int)($U['User_ID'] ?? 0);
 $UnamePre = self::resolveOwnerUsername($UIdPre, (string)($U['Username'] ?? ''));
-$Preview .= "├─" . Helper::toPersian((string)$Count) . ". " . ($U['Full_Name'] !== '' ? self::listText((string)$U['Full_Name']) : 'بدون نام')
+$Preview .= "" . Helper::toPersian((string)$Count) . ". " . ($U['Full_Name'] !== '' ? self::listText((string)$U['Full_Name']) : 'بدون نام')
 . ($UIdPre > 0 ? ' (<code>' . $UIdPre . '</code>' . ($UnamePre !== '' ? ' | @' . self::listText($UnamePre) : '') . ')' : ($UnamePre !== '' ? ' (@' . self::listText($UnamePre) . ')' : ''))
-. " - ⏳ " . ((string)($U['Duration'] ?? '') !== '' ? $U['Duration'] : 'نامشخص') . "\n";
+. " -  " . ((string)($U['Duration'] ?? '') !== '' ? $U['Duration'] : 'نامشخص') . "\n";
 }
 
 $Delivery_Mode = (string)(Repository::getUserSession($Context->UserId)['Idle_Notify_Mode'] ?? 'both');
-$Preview .= "\n📤<b>روش ارسال:</b> " . self::deliveryModeLabel($Delivery_Mode) . "\n"
-. "⚠️<b>پس از تایید، پیام از روش انتخاب شده برای کاربران شناسایی شده ارسال خواهد شد.</b>" . Helper::adminFooter();
+$Preview .= "\n<b>روش ارسال:</b> " . self::deliveryModeLabel($Delivery_Mode) . "\n"
+. "<b>پس از تایید، پیام از روش انتخاب شده برای کاربران شناسایی شده ارسال خواهد شد.</b>" . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'پیش نمایش اطلاع رسانی') . $Preview, TelegramClient::inlineKeyboard([
-[['text' => '✅بله، ارسال شود', 'callback_data' => 'تایید اطلاع رسانی غیرفعال']],
-[['text' => '🔄تغییر روش ارسال', 'callback_data' => 'اطلاع رسانی عدم استفاده']],
+[['text' => 'بله، ارسال شود', 'callback_data' => 'تایید اطلاع رسانی غیرفعال']],
+[['text' => 'تغییر روش ارسال', 'callback_data' => 'اطلاع رسانی عدم استفاده']],
 Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
 ]));
 }
@@ -5003,7 +5003,7 @@ public static function serverNotifyIdleSend(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📨در حال ارسال...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال ارسال...', false);
 }
 
 $Session = Repository::getUserSession($Context->UserId);
@@ -5016,7 +5016,7 @@ $Send_Sms = in_array($Mode, ['sms', 'all', 'both'], true);
 $Send_App = in_array($Mode, ['app', 'all'], true);
 
 if (!is_array($Users_List) || empty($Users_List)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . '❌خطا: لیست کاربران منقضی شده است. لطفاً مجدد اقدام کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . 'خطا: لیست کاربران منقضی شده است. لطفاً مجدد اقدام کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
 return;
 }
 
@@ -5094,23 +5094,23 @@ $Idle_Weeks_Label = $Idle_Weeks_Label !== '' ? $Idle_Weeks_Label : $Idle_Days_La
 $Sms_Text = self::renderIdleSms($Sms_Template, $Name, $Duration, $Last_Online_Label, $Idle_Days_Number_Label);
 $Idle_Username = self::resolveOwnerUsername((int)$User_ID, (string)($U['Username'] ?? ''));
 $Tg_Text = Helper::frame('کاربر', $Name, 'گزارش عدم استفاده', $User_ID)
-. "🔔<b>اطلاع رسانی سرور آمبرلا</b>\n"
-. "⏳<b>مدت عدم استفاده شما از سرور:</b> <b>{$Duration}</b>\n"
-. "📅<b>معادل این مدت:</b> <b>{$Idle_Weeks_Label}</b>\n"
-. "🕓<b>آخرین اتصال شما:</b> <b>{$Last_Online_Label}</b>\n"
-. "🆔<b>شناسه حساب:</b> <code>" . (int)$User_ID . "</code>\n"
-. ($Idle_Username !== '' ? "🏷<b>نام کاربری:</b> @" . self::listText($Idle_Username) . "\n" : '')
+. "<b>اطلاع رسانی سرور آمبرلا</b>\n"
+. "<b>مدت عدم استفاده شما از سرور:</b> <b>{$Duration}</b>\n"
+. "<b>معادل این مدت:</b> <b>{$Idle_Weeks_Label}</b>\n"
+. "<b>آخرین اتصال شما:</b> <b>{$Last_Online_Label}</b>\n"
+. "<b>شناسه حساب:</b> <code>" . (int)$User_ID . "</code>\n"
+. ($Idle_Username !== '' ? "<b>نام کاربری:</b> @" . self::listText($Idle_Username) . "\n" : '')
 . "\n"
-. "<blockquote>✅<b>اشتراک شما همچنان فعال است</b>\n"
-. "✅هیچ محدودیتی روی حساب شما اعمال نشده است؛ فقط کافیست یک بار اپلیکیشن را باز کنید و به سرور وصل شوید.</blockquote>\n\n"
-. "💡<b>نیاز به راهنمایی دارید؟</b> از بخش «🎫تیکت ها و پشتیبانی» درخواست خود را ثبت کنید.\n"
-. "📶<b>برای اتصال، اپلیکیشن آمبرلا را باز کنید و وارد حساب کاربری شوید.</b>\n"
-. "🎁با تشکر از همراهی شما — <b>سرور آمبرلا</b>" . Helper::userFooter();
+. "<blockquote><b>اشتراک شما همچنان فعال است</b>\n"
+. "هیچ محدودیتی روی حساب شما اعمال نشده است؛ فقط کافیست یک بار اپلیکیشن را باز کنید و به سرور وصل شوید.</blockquote>\n\n"
+. "<b>نیاز به راهنمایی دارید؟</b> از بخش «تیکت ها و پشتیبانی» درخواست خود را ثبت کنید.\n"
+. "<b>برای اتصال، اپلیکیشن آمبرلا را باز کنید و وارد حساب کاربری شوید.</b>\n"
+. "با تشکر از همراهی شما — <b>سرور آمبرلا</b>" . Helper::userFooter();
 
 if ($Send_Telegram && $Chat_ID > 0 && $Recipient_Is_Unblocked()) {
 $Result = TelegramClient::sendMessage($Chat_ID, $Tg_Text, TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
-[['text' => '🎫تیکت ها و پشتیبانی', 'callback_data' => 'تیکت های من']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'تیکت ها و پشتیبانی', 'callback_data' => 'تیکت های من']],
 Menu::userHome(),
 ]));
 
@@ -5143,13 +5143,13 @@ error_log('[Umbrella-Bot][Idle-App-Notice] user=' . $User_ID . ' ' . $Error->get
 }
 
 $Summary = [];
-if ($Send_Telegram) $Summary[] = "✅تعداد موفق تلگرام: " . Helper::toPersian((string)$Sent_Tg) . " نفر";
-if ($Send_Sms) $Summary[] = "✅تعداد موفق پیامک: " . Helper::toPersian((string)$Sent_Sms) . " پیامک\n⛔️تعداد ناموفق پیامک: " . Helper::toPersian((string)$Failed_Sms) . " پیامک";
-if ($Send_App) $Summary[] = "✅اعلان های برنامه در صف: " . Helper::toPersian((string)$Sent_App) . " دستگاه\n⛔️تعداد ناموفق برنامه: " . Helper::toPersian((string)$Failed_App) . " دستگاه";
-if ($Skipped_Blocked > 0) $Summary[] = "🚫کاربران مسدودِ رد شده: " . Helper::toPersian((string)$Skipped_Blocked);
+if ($Send_Telegram) $Summary[] = "تعداد موفق تلگرام: " . Helper::toPersian((string)$Sent_Tg) . " نفر";
+if ($Send_Sms) $Summary[] = "تعداد موفق پیامک: " . Helper::toPersian((string)$Sent_Sms) . " پیامک\nتعداد ناموفق پیامک: " . Helper::toPersian((string)$Failed_Sms) . " پیامک";
+if ($Send_App) $Summary[] = "اعلان های برنامه در صف: " . Helper::toPersian((string)$Sent_App) . " دستگاه\nتعداد ناموفق برنامه: " . Helper::toPersian((string)$Failed_App) . " دستگاه";
+if ($Skipped_Blocked > 0) $Summary[] = "کاربران مسدودِ رد شده: " . Helper::toPersian((string)$Skipped_Blocked);
 $Summary_Text = implode("\n", $Summary);
 
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . '✅اطلاع رسانی با موفقیت انجام شد.' . "\n{$Summary_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'اطلاع رسانی به کاربران غیرفعال') . 'اطلاع رسانی با موفقیت انجام شد.' . "\n{$Summary_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی عدم استفاده', 'اطلاع رسانی عدم استفاده')));
 }
 
 private static function renderIdleSms(string $Template, string $Name, string $Duration, string $Last_Online_Label = 'نامشخص', string $Days_Label = ''): string {
@@ -5171,14 +5171,14 @@ $Text = preg_replace('/(?:۳|3|سه)\s*روز/u', $Days . ' روز', $Text) ?? $
 }
 
 $Text = trim($Text);
-return $Text !== '' ? $Text : "{$Name} گرامی از آخرین اتصال شما به سرور بیش از {$Days} روز گذشته است.\n✅اشتراک شما همچنان فعال است.\n\nسرور آمبرلا";
+return $Text !== '' ? $Text : "{$Name} گرامی از آخرین اتصال شما به سرور بیش از {$Days} روز گذشته است.\nاشتراک شما همچنان فعال است.\n\nسرور آمبرلا";
 }
 
 public static function serverStatus(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال بارگذاری وضعیت سرور...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال بارگذاری وضعیت سرور...', false);
 }
 
 $Response = ServerClient::serverStatus();
@@ -5186,8 +5186,8 @@ $Json = $Response['Json'] ?? null;
 
 if (!is_array($Json) || ($Response['StatusCode'] ?? 0) >= 300) {
 self::notifyAdminServerError('دریافت وضعیت سرور', $Context->UserId, (string)$Context->profileName(), $Response['StatusCode'] ?? 0, (string)($Response['Body'] ?? ''));
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'اطلاعات سرور') . '❌خطا: دریافت وضعیت سرور ناموفق بود.' . "\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔄بروز رسانی', 'callback_data' => 'وضعیت سرور']],
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, 'اطلاعات سرور') . 'خطا: دریافت وضعیت سرور ناموفق بود.' . "\n\nپاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'بروز رسانی', 'callback_data' => 'وضعیت سرور']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 return;
@@ -5248,42 +5248,42 @@ $Umbrella_Used_Human = Helper::toPersian(number_format($Panel_Used_Gb, 2, '.', '
 $Last_30_Online_Label = Helper::toPersian((string)$Last_30_Online);
 
 $Text = Helper::adminGreeting($Context, 'وضعیت سرور') . ""
-. "📊وضعیت سرور آمبرلا:\n\n"
-. "🖥️*منابع سیستم:*\n"
-. "├─🔋پردازنده: `" . Helper::toPersian((string)$Cpu_Percent) . "`٪\n"
-. "├─📦تعداد هسته: `" . Helper::toPersian((string)$Num_Cpus) . "`\n"
-. "├─🧮رم: `" . $Ram_Used_Human . "` از `" . $Ram_Total_Human . "` (`" . Helper::toPersian((string)$Ram_Percent) . "`٪)\n"
-. "├─💾دیسک: `" . $Disk_Used_Human . "` از `" . $Disk_Total_Human . "` (`" . Helper::toPersian((string)$Disk_Percent) . "`٪)\n"
-. "├─📈میانگین بار ۱ دقیقه: `" . Helper::toPersian($Load_1_Human) . "`\n"
-. "├─📉میانگین بار ۵ دقیقه: `" . Helper::toPersian($Load_5_Human) . "`\n"
-. "└─📊میانگین بار ۱۵ دقیقه: `" . Helper::toPersian($Load_15_Human) . "`\n\n"
-. "🌐*وضعیت شبکه:*\n"
-. "├─⬇️ترافیک ورودی: `" . $Recv_Human . "`\n"
-. "├─⬆️ترافیک خروجی: `" . $Sent_Human . "`\n"
-. "├─🔗کل اتصال ها: `" . Helper::toPersian((string)$Total_Connections) . "`\n"
-. "└─👤نشانی آی پی یکتا: `" . Helper::toPersian((string)$Unique_Ips) . "`\n\n"
-. "📚*آمار تجمعی:*\n"
-. "├─⬇️کل دریافتی: `" . $Recv_Cumulative_Human . "`\n"
-. "├─⬆️کل ارسالی: `" . $Sent_Cumulative_Human . "`\n"
-. "├─🌐کل ترافیک: `" . $Net_Total_Human . "`\n"
-. "├─📤ارسالی کل: `" . $Net_Sent_Total_Human . "`\n"
-. "└─🧩مصرف آمبرلا: `" . $Umbrella_Used_Human . "`\n\n"
-. "👥*کاربران و ترافیک:*\n"
-. "├─👤کل کاربران: `" . Helper::toPersian((string)$Total_Users) . "`\n"
-. "├─🟢آنلاین کل: `" . Helper::toPersian((string)$Total_Online) . "`\n"
-. "├─⚡️آنلاین ۵ دقیقه: `" . Helper::toPersian((string)$M5_Online) . "`\n"
-. "├─🗓️آنلاین ۲۴ ساعت: `" . Helper::toPersian((string)$H24_Online) . "`\n"
-. "├─📅آنلاین امروز: `" . Helper::toPersian((string)$Today_Online) . "`\n"
-. "├─📆آنلاین دیروز: `" . Helper::toPersian((string)$Yesterday_Online) . "`\n"
-. "├─🗓️آنلاین ۳۰ روز: `" . $Last_30_Online_Label . "`\n"
-. "├─📊ترافیک امروز: `" . $Today_Usage_Human . "`\n"
-. "├─📊ترافیک دیروز: `" . $Yesterday_Usage_Human . "`\n"
-. "├─📊ترافیک ۳۰ روز: `" . $Last_30_Usage_Human . "`\n"
-. "└─📚ترافیک کل: `" . $Total_Usage_Human . "`"
+. "وضعیت سرور آمبرلا:\n\n"
+. "*منابع سیستم:*\n"
+. "پردازنده: `" . Helper::toPersian((string)$Cpu_Percent) . "`٪\n"
+. "تعداد هسته: `" . Helper::toPersian((string)$Num_Cpus) . "`\n"
+. "رم: `" . $Ram_Used_Human . "` از `" . $Ram_Total_Human . "` (`" . Helper::toPersian((string)$Ram_Percent) . "`٪)\n"
+. "دیسک: `" . $Disk_Used_Human . "` از `" . $Disk_Total_Human . "` (`" . Helper::toPersian((string)$Disk_Percent) . "`٪)\n"
+. "میانگین بار ۱ دقیقه: `" . Helper::toPersian($Load_1_Human) . "`\n"
+. "میانگین بار ۵ دقیقه: `" . Helper::toPersian($Load_5_Human) . "`\n"
+. "میانگین بار ۱۵ دقیقه: `" . Helper::toPersian($Load_15_Human) . "`\n\n"
+. "*وضعیت شبکه:*\n"
+. "ترافیک ورودی: `" . $Recv_Human . "`\n"
+. "ترافیک خروجی: `" . $Sent_Human . "`\n"
+. "کل اتصال ها: `" . Helper::toPersian((string)$Total_Connections) . "`\n"
+. "نشانی آی پی یکتا: `" . Helper::toPersian((string)$Unique_Ips) . "`\n\n"
+. "*آمار تجمعی:*\n"
+. "کل دریافتی: `" . $Recv_Cumulative_Human . "`\n"
+. "کل ارسالی: `" . $Sent_Cumulative_Human . "`\n"
+. "کل ترافیک: `" . $Net_Total_Human . "`\n"
+. "ارسالی کل: `" . $Net_Sent_Total_Human . "`\n"
+. "مصرف آمبرلا: `" . $Umbrella_Used_Human . "`\n\n"
+. "*کاربران و ترافیک:*\n"
+. "کل کاربران: `" . Helper::toPersian((string)$Total_Users) . "`\n"
+. "آنلاین کل: `" . Helper::toPersian((string)$Total_Online) . "`\n"
+. "آنلاین ۵ دقیقه: `" . Helper::toPersian((string)$M5_Online) . "`\n"
+. "آنلاین ۲۴ ساعت: `" . Helper::toPersian((string)$H24_Online) . "`\n"
+. "آنلاین امروز: `" . Helper::toPersian((string)$Today_Online) . "`\n"
+. "آنلاین دیروز: `" . Helper::toPersian((string)$Yesterday_Online) . "`\n"
+. "آنلاین ۳۰ روز: `" . $Last_30_Online_Label . "`\n"
+. "ترافیک امروز: `" . $Today_Usage_Human . "`\n"
+. "ترافیک دیروز: `" . $Yesterday_Usage_Human . "`\n"
+. "ترافیک ۳۰ روز: `" . $Last_30_Usage_Human . "`\n"
+. "ترافیک کل: `" . $Total_Usage_Human . "`"
 . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔄بروز رسانی', 'callback_data' => 'وضعیت سرور']],
+[['text' => 'بروز رسانی', 'callback_data' => 'وضعیت سرور']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 }
@@ -5291,8 +5291,8 @@ Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 public static function creditMenu(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['➕افزایش اعتبار', 'افزایش اعتبار اول'], ['➖کسر اعتبار', 'کسر اعتبار اول']],
-[['👁مشاهده اعتبار', 'مشاهده اعتبار اول']],
+[['افزایش اعتبار', 'افزایش اعتبار اول'], ['کسر اعتبار', 'کسر اعتبار اول']],
+[['مشاهده اعتبار', 'مشاهده اعتبار اول']],
 ]);
 self::categoryMenu($Context, 'مدیریت اعتبار', $Rows, 'مدیریت');
 }
@@ -5300,8 +5300,8 @@ self::categoryMenu($Context, 'مدیریت اعتبار', $Rows, 'مدیریت')
 public static function crimes(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Rows = Menu::rows([
-[['🚫🔒مسدود کردن کاربر', 'مسدودیت اول'], ['✅🔓رفع مسدودیت', 'رفع مسدودیت اول']],
-[['👁مشاهده مسدودی ها', 'مشاهده مسدودی ها']],
+[['مسدود کردن کاربر', 'مسدودیت اول'], ['رفع مسدودیت', 'رفع مسدودیت اول']],
+[['مشاهده مسدودی ها', 'مشاهده مسدودی ها']],
 ]);
 self::categoryMenu($Context, 'مسدودسازی کاربران', $Rows, 'مدیریت');
 }
@@ -5312,10 +5312,10 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 $Blocked_Users = Repository::getBlockedUsers();
 $PageCount = max(1, (int)ceil(count($Blocked_Users) / 10));
 $Page = max(0, min($Page, $PageCount - 1));
-$Text = Helper::adminGreeting($Context, 'مشاهده مسدودی ها') . '🚫🔒*لیست کاربران مسدود شده:*' . "\n➖➖➖➖➖➖➖➖➖\n";
+$Text = Helper::adminGreeting($Context, 'مشاهده مسدودی ها') . '*لیست کاربران مسدود شده:*' . "\n\n";
 
 if (empty($Blocked_Users)) {
-$Text .= '✅هیچ کاربری مسدود نشده است.';
+$Text .= 'هیچ کاربری مسدود نشده است.';
 }
 
 else {
@@ -5329,10 +5329,10 @@ $UID = (int)($Row['Telegram_ID'] ?? 0);
 $Username_Blocked = self::resolveOwnerUsername($UID, (string)($Row['Username'] ?? ''), $Row);
 $Safe_Name = str_replace(['[', ']', "\r", "\n"], '', $Display);
 $Name_Mention = ($UID > 0 && $Safe_Name !== '') ? ('[' . $Safe_Name . '](tg://user?id=' . $UID . ')') : $Display;
-$Text .= Helper::toPersian((string)$Rank) . ".🔴{$Name_Mention} —🆔`" . $UID . "`" . ($Username_Blocked !== '' ? ' (@' . $Username_Blocked . ')' : '') . "\n";
+$Text .= Helper::toPersian((string)$Rank) . ".{$Name_Mention} —`" . $UID . "`" . ($Username_Blocked !== '' ? ' (@' . $Username_Blocked . ')' : '') . "\n";
 }
 
-$Text .= "\n📊تعداد کل مسدود شده ها: *" . Helper::toPersian((string)count($Blocked_Users)) . "* نفر";
+$Text .= "\nتعداد کل مسدود شده ها: *" . Helper::toPersian((string)count($Blocked_Users)) . "* نفر";
 }
 
 $Text .= Menu::pageLabel($Page, $PageCount) . Helper::adminFooter();
@@ -5347,17 +5347,17 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 $Current_Version = BotConfig::robotVersion();
 $Current_Changes = (string)Repository::getSetting('Robot_Changes', '');
-$Text = Helper::adminGreeting($Context, 'بروز رسانی') . '🔁نسخه فعلی: `' . Helper::toPersian($Current_Version) . '`' . "\n\n";
+$Text = Helper::adminGreeting($Context, 'بروز رسانی') . 'نسخه فعلی: `' . Helper::toPersian($Current_Version) . '`' . "\n\n";
 
 if ($Current_Changes !== '') {
-$Text .= "📝تغییرات اخیر:\n" . $Current_Changes . "\n\n";
+$Text .= "تغییرات اخیر:\n" . $Current_Changes . "\n\n";
 }
 
 $Text .= Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard(array_merge(
 Menu::rows([
-[['🔄افزودن نسخه جدید', 'افزودن نسخه جدید اول']],
+[['افزودن نسخه جدید', 'افزودن نسخه جدید اول']],
 ]),
 [Menu::adminHome()]
 )));
@@ -5387,10 +5387,10 @@ TelegramClient::sendMessage($Context->ChatId, self::header($Context) . $Prompt .
 
 public static function toggleRobot(Context $Context, bool $On): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-Repository::setSetting('Robot_Status', $On ? '🟢روشن' : '🔴خاموش');
+Repository::setSetting('Robot_Status', $On ? 'روشن' : 'خاموش');
 
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $On ? '🤖ربات روشن شد' : '🤖ربات خاموش شد', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, $On ? 'ربات روشن شد' : 'ربات خاموش شد', false);
 }
 
 self::menu($Context);
@@ -5446,7 +5446,7 @@ default => self::unknownAdminInput($Context),
 
 private static function unknownAdminInput(Context $Context): void {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⚠️ورودی شما با هیچ عملیات در انتظاری مطابقت نداشت و نادیده گرفته شد.\n👌لطفا برای ادامه از دکمه های منو استفاده کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ورودی شما با هیچ عملیات در انتظاری مطابقت نداشت و نادیده گرفته شد.\nلطفا برای ادامه از دکمه های منو استفاده کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::adminHome(),
 ]));
 }
@@ -5456,7 +5456,7 @@ unset($Back_Label);
 $Target_Input = trim($Target_Input);
 
 if ($Target_Input === '') {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: شناسه کاربر خالی است.\n➖➖➖➖➖➖➖➖➖\n⚠️لطفا شناسه عددی کاربر یا شماره موبایل را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: شناسه کاربر خالی است.\n\nلطفا شناسه عددی کاربر یا شماره موبایل را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
 return null;
 }
 
@@ -5474,7 +5474,7 @@ if ($User === null) {
 $CleanInput = trim(Helper::toEnglish($Target_Input));
 $IsNumericId = preg_match('/^[1-9][0-9]*$/', $CleanInput) === 1;
 $InputDisplay = $IsNumericId ? $CleanInput : Helper::toPersian($Target_Input);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: کاربری با شناسه `" . $InputDisplay . "` در سیستم یافت نشد.\n➖➖➖➖➖➖➖➖➖\n⚠️دلایل ممکن: کاربر ربات را استارت نکرده، شناسه اشتباه وارد شده یا شماره موبایل در پروفایل یا کلاینت سرور ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: کاربری با شناسه `" . $InputDisplay . "` در سیستم یافت نشد.\n\nدلایل ممکن: کاربر ربات را استارت نکرده، شناسه اشتباه وارد شده یا شماره موبایل در پروفایل یا کلاینت سرور ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منوی قبلی', $BackTo)));
 return null;
 }
 
@@ -5595,13 +5595,13 @@ public static function versionNumber(Context $Context, string $Version): void {
 $Version = str_replace('٫', '.', trim(Helper::toEnglish($Version)));
 
 if (!preg_match('/^\d+\.\d+\.\d+$/', $Version)) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌فرمت نسخه نامعتبر است.\n➖➖➖➖➖➖➖➖➖\n⚠️مثال صحیح: `۱.۰.۰`\n🔁لطفا شماره نسخه را با فرمت درست وارد کنید.\n👇مثلا `۱.۰.۱`" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "فرمت نسخه نامعتبر است.\n\nمثال صحیح: `۱.۰.۰`\nلطفا شماره نسخه را با فرمت درست وارد کنید.\nمثلا `۱.۰.۱`" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
 return;
 }
 
 BotConfig::setRobotVersion($Version);
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:version_changes']);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅نسخه `" . Helper::toPersian($Version) . "` ثبت شد.\n\n👌حالا تغییرات این نسخه را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "نسخه `" . Helper::toPersian($Version) . "` ثبت شد.\n\nحالا تغییرات این نسخه را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
 }
 
 private static function versionChanges(Context $Context, string $Changes): void {
@@ -5610,7 +5610,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 Repository::setSetting('Robot_Changes', $Changes);
 $Version = BotConfig::robotVersion();
 
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅ربات با موفقیت به نسخه `" . Helper::toPersian($Version) . "` بروزرسانی گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ربات با موفقیت به نسخه `" . Helper::toPersian($Version) . "` بروزرسانی گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('بروز رسانی', 'بروز رسانی')));
 
 $Channell_ID = (string)BotConfig::getTelegramChannelId();
 
@@ -5618,17 +5618,17 @@ if ($Channell_ID === '') return;
 $Channell_ID_Int = (int)$Channell_ID;
 
 if ($Channell_ID_Int === 0) return;
-$Message = "✅سلام کاربران گرامی ربات با موفقیت بروز رسانی گردید.\n"
+$Message = "سلام کاربران گرامی ربات با موفقیت بروز رسانی گردید.\n"
 . Helper::SEPARATOR_LINE . "\n"
 . Helper::dateTimeBlock() . "\n"
 . Helper::SEPARATOR_LINE . "\n"
-. "🔰اطلاعات بروز رسانی جدید بدین شرح است:\n\n"
-. "🔄نسخه جدید ربات: " . Helper::toPersian($Version)
+. "اطلاعات بروز رسانی جدید بدین شرح است:\n\n"
+. "نسخه جدید ربات: " . Helper::toPersian($Version)
 . ($Changes !== '' ? "\n\n" . $Changes : '');
 
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '🤖ورود به ربات (فیلترشکن آمبرلا)', 'url' => BotIdentity::link()]],
-[['text' => '🧑‍💻پشتیبانی از ما (آرمین سافت)', 'url' => BotConfig::getSupportUrl() ?: 'https://t.me/ARMIN_SOFT']],
+[['text' => 'ورود به ربات (فیلترشکن آمبرلا)', 'url' => BotIdentity::link()]],
+[['text' => '‍پشتیبانی از ما (آرمین سافت)', 'url' => BotConfig::getSupportUrl() ?: 'https://t.me/ARMIN_SOFT']],
 ]);
 
 $Sent_Photo = false;
@@ -5680,13 +5680,13 @@ public static function notifyAdminServerError(string $Operation, int $User_ID, s
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 $Status_Text = $Status_Code > 0 ? 'کد وضعیت ' . Helper::toPersian((string)$Status_Code) : 'خطا در ارتباط';
 $ErrUsername = self::resolveOwnerUsername($User_ID);
-TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'خطای سرور', $Admin) . "❌خطای سرور در عملیات: {$Operation}\n\n"
-. "👤کاربر: {$Name}\n"
-. "🆔آیدی: `{$User_ID}`\n"
-. ($ErrUsername !== '' ? "🏷نام کاربری: @{$ErrUsername}\n" : '')
-. "📡وضعیت: {$Status_Text}\n"
-. "⚠️پاسخ: " . mb_substr($Error, 0, 500) . "\n"
-. "➖➖➖➖➖➖➖➖➖\n"
+TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'خطای سرور', $Admin) . "خطای سرور در عملیات: {$Operation}\n\n"
+. "کاربر: {$Name}\n"
+. "آیدی: `{$User_ID}`\n"
+. ($ErrUsername !== '' ? "نام کاربری: @{$ErrUsername}\n" : '')
+. "وضعیت: {$Status_Text}\n"
+. "پاسخ: " . mb_substr($Error, 0, 500) . "\n"
+. "\n"
 . Helper::adminFooter());
 }
 
@@ -5702,13 +5702,13 @@ return;
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
 if ($Target <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹاین کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 return;
 }
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target]);
 Repository::updateUserSession($Context->UserId, ['Flow' => $Add ? 'admin:credit_add_amount' : 'admin:credit_sub_amount']);
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "👌مبلغ اعتبار به تومان برای کاربر {$Name} را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "مبلغ اعتبار به تومان برای کاربر {$Name} را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 return;
 }
 
@@ -5722,7 +5722,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => null]);
 
 if ($Target <= 0 || $Amount <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: مبلغ وارد شده معتبر نمی باشد.\n➖➖➖➖➖➖➖➖➖\n⚠️لطفا یک مبلغ صحیح به تومان وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: مبلغ وارد شده معتبر نمی باشد.\n\nلطفا یک مبلغ صحیح به تومان وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 return;
 }
 
@@ -5733,9 +5733,9 @@ $Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['
 
 if ($Add) {
 Repository::addMoney($Target, $Amount);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💰مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت شارژ گردید.\n➖➖➖➖➖➖➖➖➖\n💳اعتبار کنونی: " . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت شارژ گردید.\n\nاعتبار کنونی: " . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 
-$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت شارژ گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت شارژ گردید.\n\n\nارز کنونی:ایران - تومان\nاعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][CreditNotify] User {$Target} notification failed: " . json_encode($User_Notify));
@@ -5745,12 +5745,12 @@ return;
 }
 
 if (!Repository::removeMoney($Target, $Amount)) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: اعتبار حساب کاربری کاربر {$Name} برای کسر این مبلغ کافی نمی باشد.\n\n🌏ارز کنونی کاربر:🇮🇷ایران - تومان\n💳اعتبار کنونی کاربر:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: اعتبار حساب کاربری کاربر {$Name} برای کسر این مبلغ کافی نمی باشد.\n\nارز کنونی کاربر:ایران - تومان\nاعتبار کنونی کاربر:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
 return;
 }
 
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💳مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت کسر گردید. ✅" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
-$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "💳لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت کسر گردید.\n\n➖➖➖➖➖➖➖➖➖\n🌎ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "مبلغ {$Amount_Persian} اعتبار حساب کاربری کاربر {$Name} با موفقیت کسر گردید. " . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعتبار کاربر', $Start_Call)));
+$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'اعتبار حساب کاربری', $Target) . "لحظاتی پیش مبلغ {$Amount_Persian} اعتبار حساب کاربری شما توسط مدیریت کسر گردید.\n\n\nارز کنونی:ایران - تومان\nاعتبار کنونی:" . Helper::formatCurrency(Repository::getBalance($Target)) . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][CreditNotify] User {$Target} notification failed: " . json_encode($User_Notify));
@@ -5767,12 +5767,12 @@ return;
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
 if ($Target <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹاین کاربر هنوز حساب ربات تلگرام را متصل نکرده است و کیف پول ربات ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
 return;
 }
 $Balance = Helper::formatCurrency(Repository::getBalance($Target));
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "💳اعتبار حساب کاربر {$Name} بدین شرح است.\n\n🌏ارز کنونی:🇮🇷ایران - تومان\n💳اعتبار کنونی:{$Balance}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "اعتبار حساب کاربر {$Name} بدین شرح است.\n\nارز کنونی:ایران - تومان\nاعتبار کنونی:{$Balance}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مشاهده اعتبار', 'مشاهده اعتبار اول')));
 }
 
 private static function blockUser(Context $Context, string $Target_Input, bool $Block): void {
@@ -5786,20 +5786,20 @@ return;
 
 $Target = (int)($User['Telegram_ID'] ?? 0);
 if ($Target <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹ️این کاربر هنوز ربات تلگرام را متصل نکرده است؛ برای قطع دسترسی او از بخش «غیرفعالسازی کلاینت» یا «دستگاه های برنامه» اقدام کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "ℹاین کاربر هنوز ربات تلگرام را متصل نکرده است؛ برای قطع دسترسی او از بخش «غیرفعالسازی کلاینت» یا «دستگاه های برنامه» اقدام کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربر', $Start_Call)));
 return;
 }
 $Is_Blocked = (bool)($User['Is_Blocked'] ?? false);
 
 if ($Block && $Is_Blocked) {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⛔️*کاربر {$Name} در حال حاضر مسدود است.*\n⏳تا زمان رفع مسدودی، امکان فعالسازی کلاینت و خرید اشتراک وجود ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربر', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "*کاربر {$Name} در حال حاضر مسدود است.*\nتا زمان رفع مسدودی، امکان فعالسازی کلاینت و خرید اشتراک وجود ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربر', $Start_Call)));
 return;
 }
 
 if (!$Block && !$Is_Blocked) {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅*کاربر {$Name} در حال حاضر مسدود نیست.*\nℹ️برای مسدود کردن او، از بخش «مسدود کردن کاربر» استفاده کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('رفع مسدودیت', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "*کاربر {$Name} در حال حاضر مسدود نیست.*\nℹبرای مسدود کردن او، از بخش «مسدود کردن کاربر» استفاده کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('رفع مسدودیت', $Start_Call)));
 return;
 }
 
@@ -5807,11 +5807,11 @@ Repository::setBlocked($Target, $Block);
 $Action = $Block ? 'مسدود' : 'آزاد';
 $Name = self::targetDisplayName($Target, $User);
 $Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['First_Name'] ?? '')) ?: 'کاربر');
-$Action_Mark = $Block ? '⛔️' : '🔓';
+$Action_Mark = $Block ? '' : '';
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "{$Action_Mark}کاربر {$Name} با موفقیت {$Action} گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربران', $Start_Call)));
 
-TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "⛔️با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "✅🔓مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
+TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n\nنکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => '‍ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
 Menu::userHome(),
 ]));
 }
@@ -5850,7 +5850,7 @@ return;
 $Target = (int)($User['Telegram_ID'] ?? 0);
 if ($Activate && (int)($User['Is_Blocked'] ?? 0) === 1) {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⛔️حساب کاربر {$Name} مسدود است؛ تا زمان رفع مسدودی امکان فعالسازی کلاینت وجود ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "حساب کاربر {$Name} مسدود است؛ تا زمان رفع مسدودی امکان فعالسازی کلاینت وجود ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
 return;
 }
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target]);
@@ -5858,7 +5858,7 @@ $Client_ID = (string)($User['Client_ID'] ?? '');
 
 if ($Client_ID === '' || $Client_ID === '_') {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: شناسه کلاینت برای کاربر {$Name} ثبت نشده است.\n➖➖➖➖➖➖➖➖➖\n⚠️دلیل: این کاربر هنوز اشتراک فعالی ندارد یا کلاینت سرور برای او ایجاد نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: شناسه کلاینت برای کاربر {$Name} ثبت نشده است.\n\nدلیل: این کاربر هنوز اشتراک فعالی ندارد یا کلاینت سرور برای او ایجاد نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
 return;
 }
 
@@ -5866,13 +5866,13 @@ $Is_Currently_Active = self::clientIsActive($Client_ID, $User);
 
 if ($Activate && $Is_Currently_Active) {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⚠️کلاینت کاربر {$Name} از قبل در سرور فعال است.\n➖➖➖➖➖➖➖➖➖\nℹ️نیازی به فعالسازی مجدد نیست." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "کلاینت کاربر {$Name} از قبل در سرور فعال است.\n\nℹنیازی به فعالسازی مجدد نیست." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
 return;
 }
 
 if (!$Activate && !$Is_Currently_Active) {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⚠️کلاینت کاربر {$Name} از قبل در سرور غیرفعال است.\n➖➖➖➖➖➖➖➖➖\nℹ️نیازی به غیرفعالسازی مجدد نیست." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "کلاینت کاربر {$Name} از قبل در سرور غیرفعال است.\n\nℹنیازی به غیرفعالسازی مجدد نیست." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
 return;
 }
 
@@ -5883,24 +5883,24 @@ if (($Response['StatusCode'] ?? 0) >= 300) {
 $Error = $Response['Body'] ?? 'خطا در ارتباط با سرور';
 $Name = self::targetDisplayName($Target, $User);
 self::notifyAdminServerError($Activate ? 'فعالسازی کلاینت' : 'غیرفعالسازی کلاینت', $Target, $Name, $Response['StatusCode'] ?? 0, $Error);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: به روزرسانی کلاینت کاربر {$Name} روی سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr($Error, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: به روزرسانی کلاینت کاربر {$Name} روی سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr($Error, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('کلاینت سرور', $Start_Call)));
 return;
 }
 
 if ($Activate) {
 Repository::updateUser($Target, [
-'Client_Status' => '✅فعال',
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Deactivation_Message' => null,
 'Channel_Client_Disabled_At' => null,
 ]);
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅کلاینت کاربر {$Name} در سرور فعال گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('فعالسازی کلاینت', 'فعالسازی کلاینت اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "کلاینت کاربر {$Name} در سرور فعال گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('فعالسازی کلاینت', 'فعالسازی کلاینت اول')));
 
 $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
-TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Full_Name, 'فعالسازی کلاینت', $Target) . "✅🔓کلاینت شما در سرور فعال گردید.\n\n➖➖➖➖➖➖➖➖➖\n⚠️📋نکته: قوانین مانیتورینگ سرور را رعایت فرمایید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Full_Name, 'فعالسازی کلاینت', $Target) . "کلاینت شما در سرور فعال گردید.\n\n\nنکته: قوانین مانیتورینگ سرور را رعایت فرمایید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
 
@@ -5914,7 +5914,7 @@ return;
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:deactivate_msg']);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "👌متن غیرفعالسازی کلاینت را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "متن غیرفعالسازی کلاینت را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
 }
 
 private static function clientDeactivateMessage(Context $Context, string $Message): void {
@@ -5923,7 +5923,7 @@ $Target = (int)(Repository::getUserSession($Context->UserId)['Temp_UID'] ?? 0);
 Repository::updateUserSession($Context->UserId, ['Temp_UID' => null]);
 
 if ($Target <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'غیرفعالسازی کلاینت') . '❌شناسه کاربر معتبر نیست؛ دوباره تلاش کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'غیرفعالسازی کلاینت') . 'شناسه کاربر معتبر نیست؛ دوباره تلاش کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
 return;
 }
 
@@ -5935,13 +5935,13 @@ $Response = ServerClient::updateUser($Client_ID, ['is_active' => false, 'enable'
 if (($Response['StatusCode'] ?? 0) >= 300) {
 $Name = self::targetDisplayName($Target, Repository::getUser($Target));
 self::notifyAdminServerError('غیرفعالسازی کلاینت', $Target, $Name, $Response['StatusCode'] ?? 0, (string)($Response['Body'] ?? ''));
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: غیرفعالسازی کلاینت در سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: غیرفعالسازی کلاینت در سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
 return;
 }
 }
 
 Repository::updateUser($Target, [
-'Client_Status' => '🚫غیر فعال',
+'Client_Status' => 'غیر فعال',
 'Server_Is_Active' => 0,
 'Server_Enable' => 0,
 'Deactivation_Message' => $Message,
@@ -5950,11 +5950,11 @@ Repository::updateUser($Target, [
 Repository::addSubscriptionLog($Target, 'deactivate', null, null, null, $Message, 'admin', $Context->UserId);
 $User = Repository::getUser($Target);
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "🚫کلاینت کاربر {$Name} در سرور غیرفعال گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "کلاینت کاربر {$Name} در سرور غیرفعال گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('غیرفعالسازی کلاینت', 'غیر فعالسازی کلاینت اول')));
 
 $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
-TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Full_Name, 'غیرفعالسازی کلاینت', $Target) . "🚫کلاینت شما در سرور غیرفعال گردید.\n\n➖➖➖➖➖➖➖➖➖\n⚠️علت: {$Message}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-Common::backTo('👤پروفایل کاربری', 'پروفایل کاربری'),
+TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Full_Name, 'غیرفعالسازی کلاینت', $Target) . "کلاینت شما در سرور غیرفعال گردید.\n\n\nعلت: {$Message}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+Common::backTo('پروفایل کاربری', 'پروفایل کاربری'),
 Menu::userHome(),
 ]));
 $Phone = (string)($User['Phone'] ?? '');
@@ -5968,14 +5968,14 @@ public static function deleteUserConfirm(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🗑در حال حذف کاربر...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال حذف کاربر...', false);
 }
 
 $Target = (int)(Repository::getUserSession($Context->UserId)['Temp_UID'] ?? 0);
 
 if ($Target <= 0) {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: کاربری برای حذف انتخاب نشده است.\n➖➖➖➖➖➖➖➖➖\n⚠️ابتدا از بخش «حذف کاربر از سرور» شناسه عددی یا شماره موبایل کاربر را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: کاربری برای حذف انتخاب نشده است.\n\nابتدا از بخش «حذف کاربر از سرور» شناسه عددی یا شماره موبایل کاربر را وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
 return;
 }
 
@@ -5999,7 +5999,7 @@ $Subscription = (string)($User['Subscription'] ?? '');
 if ($Client_ID === '' || $Client_ID === '_') {
 if ($Full_Name === '' && $Phone === '' && $Subscription === '') {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'حذف کاربر از سرور') . "❌خطا: کاربر {$Name} قبلاً حذف شده است.\n➖➖➖➖➖➖➖➖➖\n⚠️این کاربر در سیستم ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'حذف کاربر از سرور') . "خطا: کاربر {$Name} قبلاً حذف شده است.\n\nاین کاربر در سیستم ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
 return;
 }
 
@@ -6018,10 +6018,10 @@ Repository::updateUser($Target, [
 ]);
 }
 
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "✅اطلاعات ربات برای کاربر {$Name} پاک شد.\n➖➖➖➖➖➖➖➖➖\n⚠️توجه: کاربر می تواند دوباره اشتراک جدید خریداری کند" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "اطلاعات ربات برای کاربر {$Name} پاک شد.\n\nتوجه: کاربر می تواند دوباره اشتراک جدید خریداری کند" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
 
 if ($Target > 0) {
-$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'حذف اطلاعات کاربری', $Target) . "✅اطلاعات حساب کاربری شما توسط مدیریت پاک شد.\n➖➖➖➖➖➖➖➖➖\n⚠️در صورت تمایل می توانید دوباره اشتراک خریداری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$User_Notify = TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Name, 'حذف اطلاعات کاربری', $Target) . "اطلاعات حساب کاربری شما توسط مدیریت پاک شد.\n\nدر صورت تمایل می توانید دوباره اشتراک خریداری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 
 if (!($User_Notify['ok'] ?? false)) {
 error_log("[Umbrella-Bot][ClearNotify] User {$Target} notification failed: " . json_encode($User_Notify));
@@ -6041,7 +6041,7 @@ if ($Delete_Error === '') $Delete_Error = trim((string)($Delete_Response['Error'
 if ($Delete_Error === '') $Delete_Error = 'خطا در ارتباط با سرور';
 $Name = self::targetDisplayName($Target, $User);
 self::notifyAdminServerError('حذف کاربر', $Target, $Name, $Delete_Status, $Delete_Error);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: حذف کاربر {$Name} از سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr($Delete_Error, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: حذف کاربر {$Name} از سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr($Delete_Error, 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('حذف کاربر', 'حذف کاربر اول')));
 return;
 }
 
@@ -6052,7 +6052,7 @@ error_log('[Umbrella-Bot][App-Account-Revocation] failed after deleting panel us
 if ($Target > 0) {
 Repository::updateUser($Target, [
 'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => null,
-'Client_Status' => '🚫حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
+'Client_Status' => 'حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
 'Deactivation_Message' => null, 'Channel_Client_Disabled_At' => null,
 'Last_Online' => null, 'Server_Comment' => null, 'Profile_Updated_At' => null,
 'Package_Duration' => null, 'Package_Start_Date' => null, 'Total_Usage_GB' => null,
@@ -6068,9 +6068,9 @@ $Target_Chat_ID = (int)($User['Chat_ID'] ?? $User['Telegram_ID'] ?? 0);
 
 if ($Target_Chat_ID > 0) {
 TelegramClient::sendSystemMessage($Target_Chat_ID,
-Helper::frame('کاربر', $Name, 'حذف اشتراک', $Target) . "🚫اشتراک شما توسط مدیریت حذف گردید.\n" .
-"➖➖➖➖➖➖➖➖➖\n" .
-"⚠️در صورت نیاز می توانید مجدداً از طریق ربات اقدام به خرید اشتراک نمایید.\n" .
+Helper::frame('کاربر', $Name, 'حذف اشتراک', $Target) . "اشتراک شما توسط مدیریت حذف گردید.\n" .
+"\n" .
+"در صورت نیاز می توانید مجدداً از طریق ربات اقدام به خرید اشتراک نمایید.\n" .
 Helper::userFooter(),
 TelegramClient::inlineKeyboard([
 Menu::userHome(),
@@ -6079,8 +6079,8 @@ Menu::userHome(),
 }
 
 $Delete_Summary = $Panel_Already_Missing
-? "ℹ️کاربر {$Name} در پنل سرور وجود نداشت؛ اطلاعات حساب از دیتابیس ربات پاک شد."
-: "👤کاربر {$Name} با شناسه کلاینت {$Client_ID} با موفقیت از پنل سرور و دیتابیس ربات حذف گردید.";
+? "ℹکاربر {$Name} در پنل سرور وجود نداشت؛ اطلاعات حساب از دیتابیس ربات پاک شد."
+: "کاربر {$Name} با شناسه کلاینت {$Client_ID} با موفقیت از پنل سرور و دیتابیس ربات حذف گردید.";
 
 TelegramClient::sendMessage($Context->ChatId,
 self::header($Context) . $Delete_Summary .
@@ -6112,7 +6112,7 @@ $HasAppTarget = $DeviceRowId > 0
 
 if ($Target <= 0) {
 if ($Mode === 'telegram' || !$HasAppTarget) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "❌خطا: شناسه تلگرام معتبر برای این کاربر ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "خطا: شناسه تلگرام معتبر برای این کاربر ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
 return;
 }
 if ($DeviceRowId <= 0) {
@@ -6120,7 +6120,7 @@ $FoundDev = self::findUserInAppDevices((string)($User['Phone'] ?? ($User['Client
 $DeviceRowId = (int)($FoundDev['App_Device_Row_ID'] ?? 0);
 }
 if ($DeviceRowId <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "❌خطا: شناسه یا دستگاه معتبری برای این کاربر یافت نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "خطا: شناسه یا دستگاه معتبری برای این کاربر یافت نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
 return;
 }
 $Target = -$DeviceRowId;
@@ -6132,8 +6132,8 @@ Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target, 'Flow' =
 $Name = $Target > 0 ? self::targetDisplayName($Target, $User) : trim((string)($User['Full_Name'] ?? 'کاربر برنامه'));
 $TargetTag = $Target > 0 ? (string)$Target : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
 $TargetUsername = self::resolveOwnerUsername($Target > 0 ? $Target : 0, (string)($User['Username'] ?? ''), $User);
-$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\n🏷نام کاربری: @{$TargetUsername}" : '';
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "👌متن اطلاع رسانی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
+$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\nنام کاربری: @{$TargetUsername}" : '';
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به کاربر') . "متن اطلاع رسانی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\nشناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
 }
 
 private static function notifyUser(Context $Context, string $Message): void {
@@ -6144,12 +6144,12 @@ private static function deliveryMenu(Context $Context, string $Scope, string $Ti
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
 $Rows = [];
-foreach (['telegram' => '📨تلگرام', 'sms' => '📱پیامک', 'app' => '💻نرم افزار/ اپلیکیشن', 'all' => '📣همه موارد'] as $Mode => $Label) {
+foreach (['telegram' => 'تلگرام', 'sms' => 'پیامک', 'app' => 'نرم افزار/ اپلیکیشن', 'all' => 'همه موارد'] as $Mode => $Label) {
 $Rows[] = [Menu::button($Label, 'delivery_mode:' . $Scope . ':' . $Mode)];
 }
 $Rows[] = Menu::back('منوی قبلی', 'منوی پیامک');
 $Rows[] = Menu::adminHome();
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, $Title) . '📨روش ارسال را انتخاب کنید:' . Helper::adminFooter(), TelegramClient::inlineKeyboard($Rows));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, $Title) . 'روش ارسال را انتخاب کنید:' . Helper::adminFooter(), TelegramClient::inlineKeyboard($Rows));
 }
 
 public static function selectDeliveryMode(Context $Context, string $Scope, string $Mode): void {
@@ -6165,7 +6165,7 @@ return;
 if (!in_array($Scope, ['broadcast', 'custom'], true)) return;
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:notify_broadcast_text', 'Broadcast_Mode' => $Mode, 'Temp_UID' => null]);
 $Parent = $Scope === 'custom' ? 'اطلاع رسانی سفارشی اول' : 'ارسال پیامک همگانی اول';
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'ارسال پیام') . '📝متن پیام (' . self::deliveryModeLabel($Mode) . ') را بفرستید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', $Parent)));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'ارسال پیام') . 'متن پیام (' . self::deliveryModeLabel($Mode) . ') را بفرستید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', $Parent)));
 }
 
 private static function deliveryModeLabel(string $Mode): string {
@@ -6189,7 +6189,7 @@ if (!$Selected) continue;
 $Ok = false;
 try {
 if ($Channel === 'telegram' && (int)($User['Chat_ID'] ?? 0) > 0) {
-$Response = TelegramClient::sendMessage((int)$User['Chat_ID'], Helper::frame('کاربر', (string)($User['Full_Name'] ?? 'کاربر'), 'اطلاع رسانی', $UserId) . "\n📨" . $Message . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$Response = TelegramClient::sendMessage((int)$User['Chat_ID'], Helper::frame('کاربر', (string)($User['Full_Name'] ?? 'کاربر'), 'اطلاع رسانی', $UserId) . "\n" . $Message . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 $Ok = ($Response['ok'] ?? false) === true;
 } elseif ($Channel === 'sms' && Helper::validatePhone($Phone)) {
 $Ok = IppanelClient::send($UserId > 0 ? $UserId : max(0, (int)($User['App_Device_Row_ID'] ?? 0)), $Phone, $Message) === true;
@@ -6210,7 +6210,7 @@ $Session = Repository::getUserSession($Context->UserId);
 $Mode = (string)($Session['Broadcast_Mode'] ?? 'telegram');
 $Target = (int)($Session['Temp_UID'] ?? 0);
 if (trim($Message) === '') {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . '⚠️متن پیام خالی است؛ دوباره بفرستید.', TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', $Parent)));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . 'متن پیام خالی است؛ دوباره بفرستید.', TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', $Parent)));
 return;
 }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -6224,14 +6224,14 @@ $User = self::findUserInAppDevices((string)$Target) ?? [];
 $User = self::appDeviceUserByRowId(-$Target) ?? [];
 }
 $Results = self::deliverMessage($User, $Message, $Mode, $Context->UserId);
-$Summary = $Results === [] ? '❌کاربر در سیستم یافت نشد یا روش ارسال معتبر نیست.' : '📋نتیجه ارسال:';
+$Summary = $Results === [] ? 'کاربر در سیستم یافت نشد یا روش ارسال معتبر نیست.' : 'نتیجه ارسال:';
 foreach ($Results as $Channel => $Ok) {
 if ($Ok) {
-$Summary .= "\n✅" . self::deliveryModeLabel($Channel) . ': ' . ($Channel === 'app' ? 'در صف دریافت برنامه ثبت شد' : 'ارسال موفق');
+$Summary .= "\n" . self::deliveryModeLabel($Channel) . ': ' . ($Channel === 'app' ? 'در صف دریافت برنامه ثبت شد' : 'ارسال موفق');
 } elseif ($Channel === 'app') {
-$Summary .= "\n❌" . self::deliveryModeLabel($Channel) . ': ' . self::appDeliveryFailureReason((int)($User['Telegram_ID'] ?? max(0, $Target)), $Context->UserId, $User);
+$Summary .= "\n" . self::deliveryModeLabel($Channel) . ': ' . self::appDeliveryFailureReason((int)($User['Telegram_ID'] ?? max(0, $Target)), $Context->UserId, $User);
 } else {
-$Summary .= "\n❌" . self::deliveryModeLabel($Channel) . ': ارسال نشد؛ مشخصات مخاطب و تنظیمات سرویس را بررسی کنید';
+$Summary .= "\n" . self::deliveryModeLabel($Channel) . ': ارسال نشد؛ مشخصات مخاطب و تنظیمات سرویس را بررسی کنید';
 }
 }
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'نتیجه ارسال') . $Summary . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', $Parent)));
@@ -6428,11 +6428,11 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:device_limit_target', 'Temp_UID' => null]);
 
 $Text = self::header($Context, 'مجوز دستگاه کاربران')
-. Menu::section('📱', 'چند دستگاه برای هر کاربر مجاز باشد؟', [
-'👌شناسه عددی تلگرام یا شماره موبایل کاربر را بفرستید.',
-'ℹ️به صورت پیش فرض هر کاربر فقط روی یک دستگاه فعال است.',
+. Menu::section('', 'چند دستگاه برای هر کاربر مجاز باشد؟', [
+'شناسه عددی تلگرام یا شماره موبایل کاربر را بفرستید.',
+'ℹبه صورت پیش فرض هر کاربر فقط روی یک دستگاه فعال است.',
 ])
-. '👇شناسه را همین حالا بفرستید:' . Helper::adminFooter();
+. 'شناسه را همین حالا بفرستید:' . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'admin_devices_menu'), Menu::adminHome(),
 ]));
@@ -6445,17 +6445,17 @@ Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => n
 
 $On = class_exists('AppTwoStep') ? AppTwoStep::globalEnabled() : true;
 $Text = self::header($Context, 'تأیید دومرحله ای برنامه')
-. Menu::section('🛡', 'وضعیت کلی تأیید دومرحله ای ورود به برنامه', [
-'🚦وضعیت فعلی: ' . ($On ? '🟢فعال' : '🔴غیرفعال'),
-'🟢 فعال: کاربران دارای حساب متصل تلگرام، ورود جدید خود را با زدن «✅خودم بودم» در تلگرام تأیید می کنند (مگر آن که خودشان خاموش کرده باشند).',
-'🔴 غیرفعال: ورود همه کاربران به برنامه تنها با کد پیامکی انجام می شود و بلافاصله بعد از هر ورود، اطلاعیه آن به تلگرامشان ارسال می گردد.',
+. Menu::section('', 'وضعیت کلی تأیید دومرحله ای ورود به برنامه', [
+'وضعیت فعلی: ' . ($On ? 'فعال' : 'غیرفعال'),
+' فعال: کاربران دارای حساب متصل تلگرام، ورود جدید خود را با زدن «خودم بودم» در تلگرام تأیید می کنند (مگر آن که خودشان خاموش کرده باشند).',
+' غیرفعال: ورود همه کاربران به برنامه تنها با کد پیامکی انجام می شود و بلافاصله بعد از هر ورود، اطلاعیه آن به تلگرامشان ارسال می گردد.',
 ])
 . Helper::adminFooter();
 
 $Rows = [
 [$On
-? Menu::button('⛔️غیرفعال کردن تأیید دومرحله ای', 'admin_2fa_off')
-: Menu::button('✅فعال کردن تأیید دومرحله ای', 'admin_2fa_on')],
+? Menu::button('غیرفعال کردن تأیید دومرحله ای', 'admin_2fa_off')
+: Menu::button('فعال کردن تأیید دومرحله ای', 'admin_2fa_on')],
 Menu::back('منوی قبلی', 'admin_devices_menu'),
 Menu::adminHome(),
 ];
@@ -6475,8 +6475,8 @@ AppTwoStep::setGlobal($Enabled);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 $Message = $Changed
-? ($Enabled ? '✅تأیید دومرحله ای برای همه کاربران فعال شد.' : '⛔️تأیید دومرحله ای برای همه کاربران غیرفعال شد.')
-: 'ℹ️وضعیت تغییری نکرد.';
+? ($Enabled ? 'تأیید دومرحله ای برای همه کاربران فعال شد.' : 'تأیید دومرحله ای برای همه کاربران غیرفعال شد.')
+: 'ℹوضعیت تغییری نکرد.';
 TelegramClient::answerCallbackQuery($Context->CallbackId, $Message, false);
 }
 
@@ -6489,7 +6489,7 @@ if (!$Context->isAdmin()) { return; }
 $User = Repository::findUserByIdentifier($Input);
 
 if ($User === null) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "❌ کاربری با این شناسه پیدا نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . " کاربری با این شناسه پیدا نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
 return;
 }
 
@@ -6507,11 +6507,11 @@ $When_Raw = trim((string)($Row['Last_Seen_At'] ?? ''));
 $When = $When_Raw !== '' && $When_Raw !== '0'
 ? (method_exists('Helper', 'formatDateTimeText') ? Helper::formatDateTimeText($When_Raw) : Helper::toPersian($When_Raw))
 : '—';
-$Device_Lines .= "├─📱" . Helper::toPersian((string)$Index) . ". {$Name} · 🕓آخرین استفاده: {$When}\n";
+$Device_Lines .= "" . Helper::toPersian((string)$Index) . ". {$Name} · آخرین استفاده: {$When}\n";
 }
 
 if ($Device_Lines === '') {
-$Device_Lines = "└─⭕️در حال حاضر دستگاه فعالی ثبت نشده است.\n";
+$Device_Lines = "در حال حاضر دستگاه فعالی ثبت نشده است.\n";
 }
 
 $Name = trim((string)($User['Full_Name'] ?? '')) ?: '—';
@@ -6520,22 +6520,22 @@ $PhoneDisplay = method_exists('Helper', 'formatPhoneDisplay')
 ? Helper::formatPhoneDisplay($Phone)
 : Helper::toPersian($Phone);
 $LimitRows = [
-'👤نام: ' . $Name,
-'🆔شناسه: `' . $Telegram_Id . '`',
+'نام: ' . $Name,
+'شناسه: `' . $Telegram_Id . '`',
 ];
 if ($DeviceLimitUsername !== '') {
-$LimitRows[] = '🏷نام کاربری: @' . $DeviceLimitUsername;
+$LimitRows[] = 'نام کاربری: @' . $DeviceLimitUsername;
 }
-$LimitRows[] = '📞شماره: ' . $PhoneDisplay;
-$LimitRows[] = '🔐مجوز فعلی: ' . Helper::toPersian((string)$Limit) . ' دستگاه';
+$LimitRows[] = 'شماره: ' . $PhoneDisplay;
+$LimitRows[] = 'مجوز فعلی: ' . Helper::toPersian((string)$Limit) . ' دستگاه';
 $Text = self::header($Context, 'مجوز دستگاه کاربران')
-. Menu::section('📱', 'کاربر انتخاب شده', $LimitRows)
-. "\n📲*دستگاه های فعال:*\n" . $Device_Lines
-. "👇چند دستگاه برای این حساب مجاز باشد؟";
+. Menu::section('', 'کاربر انتخاب شده', $LimitRows)
+. "\n*دستگاه های فعال:*\n" . $Device_Lines
+. "چند دستگاه برای این حساب مجاز باشد؟";
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:device_limit_pick', 'Temp_UID' => $Telegram_Id]);
 
-TelegramClient::sendMessage($Context->ChatId, $Text . "\n🔢یک عدد از ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
+TelegramClient::sendMessage($Context->ChatId, $Text . "\nیک عدد از ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
 }
 
 private static function deviceLimitPickInput(Context $Context, string $Text): void {
@@ -6549,7 +6549,7 @@ return;
 }
 
 if (!preg_match('/^[0-9]{1,2}$/D', $Number) || (int)$Number < 1 || (int)$Number > 99) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "⚠️فقط عددی بین ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "فقط عددی بین ۱ تا ۹۹ بفرستید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه', 'device_limit_menu')));
 return;
 }
 
@@ -6567,7 +6567,7 @@ $Session = Repository::getUserSession($Context->UserId);
 $Telegram_Id = (int)($Session['Temp_UID'] ?? 0);
 
 if ($Telegram_Id <= 0 || ($Session['Flow'] ?? '') !== 'admin:device_limit_pick') {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "⌛️این عملیات منقضی شده است؛ دوباره از منو شروع کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه کاربران', 'device_limit_menu')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران') . "این عملیات منقضی شده است؛ دوباره از منو شروع کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مجوز دستگاه کاربران', 'device_limit_menu')));
 return;
 }
 
@@ -6577,8 +6577,8 @@ Repository::logAdminAction((int)$Context->UserId, 'device_limit_set', $Telegram_
 
 $SetUsername = self::resolveOwnerUsername($Telegram_Id);
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'مجوز دستگاه کاربران')
-. "✅*انجام شد.*\n📱از این به بعد کاربر `" . $Telegram_Id . '`' . ($SetUsername !== '' ? ' (@' . $SetUsername . ')' : '') . " می تواند روی *" . Helper::toPersian((string)$Max) . " دستگاه* به طور همزمان فعال باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
-[['text' => '📲فهرست دستگاه ها', 'callback_data' => 'admin_devices']],
+. "*انجام شد.*\nاز این به بعد کاربر `" . $Telegram_Id . '`' . ($SetUsername !== '' ? ' (@' . $SetUsername . ')' : '') . " می تواند روی *" . Helper::toPersian((string)$Max) . " دستگاه* به طور همزمان فعال باشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge([
+[['text' => 'فهرست دستگاه ها', 'callback_data' => 'admin_devices']],
 ], Menu::adminNav('مجوز دستگاه', 'device_limit_menu'))));
 }
 
@@ -6590,14 +6590,14 @@ public static function startInputSingleSmsUid(Context $Context, string $Mode): v
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:sms_single_uid', 'Broadcast_Mode' => $Mode, 'Temp_UID' => null]);
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'ارسال پیامک تکی') . '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'ارسال پیامک تکی') . 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
 }
 
 public static function startInputNotifyUid(Context $Context, string $Mode): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:notify_uid', 'Broadcast_Mode' => $Mode, 'Temp_UID' => null]);
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'اطلاع رسانی به کاربر') . '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'اطلاع رسانی به کاربر') . 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اطلاع رسانی', 'اطلاع رسانی اول')));
 }
 
 public static function broadcastMenu(Context $Context): void {
@@ -6607,7 +6607,7 @@ self::deliveryMenu($Context, 'broadcast', 'ارسال پیامک همگانی');
 private static function broadcastNotify(Context $Context, string $Message, string $Mode = 'telegram'): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if (trim($Message) === '' || !in_array($Mode, ['telegram', 'sms', 'app', 'all', 'both'], true)) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . '⚠️متن یا روش ارسال معتبر نیست؛ دوباره تلاش کنید.', TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', 'ارسال پیامک همگانی اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . 'متن یا روش ارسال معتبر نیست؛ دوباره تلاش کنید.', TelegramClient::inlineKeyboard(Menu::adminNav('روش ارسال', 'ارسال پیامک همگانی اول')));
 return;
 }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
@@ -6630,12 +6630,12 @@ error_log('[Umbrella-Bot][Broadcast-App] ' . $Error->getMessage());
 $App_Queued = 0;
 }
 }
-$Summary = '👥تعداد مخاطبان: ' . Helper::toPersian((string)count($Rows));
+$Summary = 'تعداد مخاطبان: ' . Helper::toPersian((string)count($Rows));
 foreach ($Counts as $Channel => $Count) {
-$Summary .= "\n" . self::deliveryModeLabel($Channel) . ': ✅ارسال موفق: ' . Helper::toPersian((string)($Count['ok'] ?? 0)) . ' | ❌ناموفق: ' . Helper::toPersian((string)($Count['failed'] ?? 0));
+$Summary .= "\n" . self::deliveryModeLabel($Channel) . ': ارسال موفق: ' . Helper::toPersian((string)($Count['ok'] ?? 0)) . ' | ناموفق: ' . Helper::toPersian((string)($Count['failed'] ?? 0));
 }
 if ($App_Queued !== null) {
-$Summary .= "\n" . self::deliveryModeLabel('app') . ': ' . ($App_Queued > 0 ? '✅ثبت در صف دریافت برای ' . Helper::toPersian((string)$App_Queued) . ' دستگاه مجاز' : 'ℹ️هیچ دستگاه فعالی در برنامه ثبت نشده است');
+$Summary .= "\n" . self::deliveryModeLabel('app') . ': ' . ($App_Queued > 0 ? 'ثبت در صف دریافت برای ' . Helper::toPersian((string)$App_Queued) . ' دستگاه مجاز' : 'ℹهیچ دستگاه فعالی در برنامه ثبت نشده است');
 }
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'نتیجه ارسال همگانی') . $Summary . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیام رسانی', 'منوی پیامک')));
 }
@@ -6663,7 +6663,7 @@ $HasAppTarget = $DeviceRowId > 0
 
 if ($Target <= 0) {
 if ($Mode === 'telegram' || !$HasAppTarget) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "❌خطا: شناسه تلگرام معتبر برای این کاربر ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "خطا: شناسه تلگرام معتبر برای این کاربر ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
 return;
 }
 if ($DeviceRowId <= 0) {
@@ -6671,7 +6671,7 @@ $FoundDev = self::findUserInAppDevices((string)($User['Phone'] ?? ($User['Client
 $DeviceRowId = (int)($FoundDev['App_Device_Row_ID'] ?? 0);
 }
 if ($DeviceRowId <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "❌خطا: شناسه یا دستگاه معتبری برای این کاربر یافت نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "خطا: شناسه یا دستگاه معتبری برای این کاربر یافت نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
 return;
 }
 $Target = -$DeviceRowId;
@@ -6683,8 +6683,8 @@ Repository::updateUserSession($Context->UserId, ['Temp_UID' => $Target, 'Flow' =
 $Name = $Target > 0 ? self::targetDisplayName($Target, $User) : trim((string)($User['Full_Name'] ?? 'کاربر برنامه'));
 $TargetTag = $Target > 0 ? (string)$Target : Helper::toPersian((string)($User['Phone'] ?? 'کاربر برنامه'));
 $TargetUsername = self::resolveOwnerUsername($Target > 0 ? $Target : 0, (string)($User['Username'] ?? ''), $User);
-$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\n🏷نام کاربری: @{$TargetUsername}" : '';
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "👌متن پیامک تکی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\n🎯شناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
+$UnameLine = ($Target <= 0 && $TargetUsername !== '') ? "\nنام کاربری: @{$TargetUsername}" : '';
+TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'ارسال پیامک تکی') . "متن پیامک تکی ({$Mode_Label}) برای کاربر {$Name} را وارد کنید.\nشناسه: `{$TargetTag}`{$UnameLine}" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('پیامک تکی', 'ارسال پیامک تکی اول')));
 }
 
 private static function singleSmsModeRetry(Context $Context): void {
@@ -6713,7 +6713,7 @@ $Sms_Event = IppanelClient::subscriptionEvent('expired', $User);
 
 if ($Subscription === '') {
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: اشتراک فعالی برای کاربر {$Name} ثبت نشده است.\n➖➖➖➖➖➖➖➖➖\n⚠️دلیل: این کاربر در حال حاضر اشتراک فعالی ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: اشتراک فعالی برای کاربر {$Name} ثبت نشده است.\n\nدلیل: این کاربر در حال حاضر اشتراک فعالی ندارد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
 return;
 }
 
@@ -6725,13 +6725,13 @@ $Response = ServerClient::updateUser($Client_ID, ['is_active' => false, 'enable'
 if (($Response['StatusCode'] ?? 0) >= 300) {
 $Name = self::targetDisplayName($Target, Repository::getUser($Target));
 self::notifyAdminServerError('غیرفعالسازی کلاینت', $Target, $Name, $Response['StatusCode'] ?? 0, (string)($Response['Body'] ?? ''));
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "❌خطا: غیرفعالسازی کلاینت در سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "خطا: غیرفعالسازی کلاینت در سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
 return;
 }
 }
 
 Repository::updateUser($Target, [
-'Client_Status' => '🚫غیر فعال',
+'Client_Status' => 'غیر فعال',
 'Server_Is_Active' => 0,
 'Server_Enable' => 0,
 'Channel_Client_Disabled_At' => null,
@@ -6748,8 +6748,8 @@ $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
 $Chat_ID = (int)($User['Chat_ID'] ?? 0);
 
 if ($Chat_ID > 0) {
-TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $Target) . "🌹اشتراک {$Subscription} شما منقضی گردید.\n\n⚠️اتصال شما از سرور قطع گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $Target) . "اشتراک {$Subscription} شما منقضی گردید.\n\nاتصال شما از سرور قطع گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome(),
 ]));
 }
@@ -6759,18 +6759,18 @@ $Plan = Helper::smsPlan((string)($Subscription ?? ''));
 $Template = Repository::getSmsTemplate('expired');
 $Sms_Text = $Template !== null
 ? strtr($Template, ['{full_name}' => $Full_Name, '{plan}' => $Plan])
-: "{$Full_Name} گرامی ⏰اشتراک {$Plan} شما به اتمام رسید.\n🔌اتصال شما از سرور قطع گردید.\n\nسرور آمبرلا";
+: "{$Full_Name} گرامی اشتراک {$Plan} شما به اتمام رسید.\nاتصال شما از سرور قطع گردید.\n\nسرور آمبرلا";
 IppanelClient::sendOnce($Target, $Phone, $Sms_Text, $Sms_Event);
 }
 
 $Name = self::targetDisplayName($Target, $User);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "⏰اشتراک کاربر {$Name} منقضی گردید.\n➖➖➖➖➖➖➖➖➖\n⚠️وضعیت: کلاینت در سرور غیرفعال شد و اطلاعات کاربری محفوظ ماند." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
+TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "اشتراک کاربر {$Name} منقضی گردید.\n\nوضعیت: کلاینت در سرور غیرفعال شد و اطلاعات کاربری محفوظ ماند." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('منقضی کردن اشتراک', 'منقضی اشتراک اول')));
 }
 
 public static function updateAllUsages(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄بروز رسانی میزان استفاده کاربران در حال بار گذاری می باشد...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'بروز رسانی میزان استفاده کاربران در حال بار گذاری می باشد...', false);
 }
 
 $Update_Response = ServerClient::updateUserUsage();
@@ -6779,10 +6779,10 @@ $Synced = 0;
 
 if (!is_array($Update_Json) || ($Update_Response['StatusCode'] ?? 0) >= 300 || (string)($Update_Json['status'] ?? 'success') !== 'success') {
 self::notifyAdminServerError('بروزرسانی مصرف سرور', $Context->UserId, (string)$Context->profileName(), $Update_Response['StatusCode'] ?? 0, (string)($Update_Response['Body'] ?? ''));
-$Error_Text = self::header($Context) . "❌خطا: بروز رسانی میزان استفاده در سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr((string)($Update_Response['Body'] ?? ''), 0, 200) . Helper::adminFooter();
+$Error_Text = self::header($Context) . "خطا: بروز رسانی میزان استفاده در سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr((string)($Update_Response['Body'] ?? ''), 0, 200) . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Error_Text, TelegramClient::inlineKeyboard([
-[['text' => '🔁بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
+[['text' => 'بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 
@@ -6792,10 +6792,10 @@ return;
 $Synced = (int)Scheduler::refreshUsagesNow();
 
 if ($Synced <= 0) {
-$Sync_Error = self::header($Context) . "⚠️بروزرسانی مصرف در سرور انجام شد اما دریافت فهرست کاربران از سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n🔄لطفا چند لحظه دیگر دوباره تلاش کنید." . Helper::adminFooter();
+$Sync_Error = self::header($Context) . "بروزرسانی مصرف در سرور انجام شد اما دریافت فهرست کاربران از سرور ناموفق بود.\n\nلطفا چند لحظه دیگر دوباره تلاش کنید." . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Sync_Error, TelegramClient::inlineKeyboard([
-[['text' => '🔁بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
+[['text' => 'بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 
@@ -6810,10 +6810,10 @@ Repository::updateUsageSnapshotValues();
 }
 
 catch (Throwable) {}
-$Success_Text = Helper::adminGreeting($Context, 'میزان استفاده کاربران') . '✅بروز رسانی میزان استفاده کاربران از سرور با موفقیت انجام شد.' . "\n👥تعداد بروز رسانی شده: `" . Helper::toPersian((string)$Synced) . "` کاربر\n📊مجموع مصرف: `" . $Total_Usage_Human . "`\n\n" . Helper::adminFooter();
+$Success_Text = Helper::adminGreeting($Context, 'میزان استفاده کاربران') . 'بروز رسانی میزان استفاده کاربران از سرور با موفقیت انجام شد.' . "\nتعداد بروز رسانی شده: `" . Helper::toPersian((string)$Synced) . "` کاربر\nمجموع مصرف: `" . $Total_Usage_Human . "`\n\n" . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Success_Text, TelegramClient::inlineKeyboard([
-[['text' => '🔁بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
+[['text' => 'بروز رسانی مجدد', 'callback_data' => 'بروز رسانی میزان استفاده اول']],
 Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 ]));
 }
@@ -6821,24 +6821,24 @@ Menu::back('منوی قبلی', 'پیکربندی سرور'), Menu::adminHome(),
 public static function askUpdateUserData(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال بارگذاری...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال بارگذاری...', false);
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
 $Text = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران')
-. "🧾*انتخاب روش بروزرسانی داده های کاربران:*\n➖➖➖➖➖➖➖➖➖\n"
-. "🔄*بروزرسانی خودکار همه کاربران:*\n"
-. "├─دریافت مستقیم تمام کاربران از سرور آمبرلا (`API`)\n"
-. "├─بروزرسانی اطلاعات کاربران فعلی و افزودن کاربران جدید\n"
-. "└─بدون حذف داده ها، تراکنش ها، دستگاه ها و سوابق دیتابیس\n\n"
-. "👤*بروزرسانی تکی (ورود دستی):*\n"
-. "└─ثبت یا بروزرسانی یک کاربر با وارد کردن آیدی عددی (یا شماره) و `UUID`"
+. "*انتخاب روش بروزرسانی داده های کاربران:*\n\n"
+. "*بروزرسانی خودکار همه کاربران:*\n"
+. "دریافت مستقیم تمام کاربران از سرور آمبرلا (`API`)\n"
+. "بروزرسانی اطلاعات کاربران فعلی و افزودن کاربران جدید\n"
+. "بدون حذف داده ها، تراکنش ها، دستگاه ها و سوابق دیتابیس\n\n"
+. "*بروزرسانی تکی (ورود دستی):*\n"
+. "ثبت یا بروزرسانی یک کاربر با وارد کردن آیدی عددی (یا شماره) و `UUID`"
 . Helper::adminFooter();
 
 $Rows = array_merge(
 Menu::rows([
-[['🔄بروزرسانی خودکار همه کاربران', 'admin_users_auto_sync']],
-[['👤بروزرسانی تکی (ورود دستی)', 'admin_users_single_sync']],
+[['بروزرسانی خودکار همه کاربران', 'admin_users_auto_sync']],
+[['بروزرسانی تکی (ورود دستی)', 'admin_users_single_sync']],
 ]),
 [
 Menu::back('منوی قبلی', 'عملیات کلاینت سرور'),
@@ -6852,18 +6852,18 @@ TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, 
 public static function askFullServerSync(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال آماده سازی...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال آماده سازی...', false);
 }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
 $Text = Helper::adminGreeting($Context, 'همگام سازی کامل با سرور')
-. "🔁*همگام سازی کامل دیتابیس ربات با پنل سرور:*\n➖➖➖➖➖➖➖➖➖\n"
-. "├─کاربرانی که در سرور هستند، اضافه یا بروزرسانی می شوند\n"
-. "├─حساب کاربرانی که دیگر در سرور نیستند از ربات پاک می شود (شناسه کلاینت، اشتراک، کلیدها و نشست های برنامه)\n"
-. "└─تراکنش ها و سوابق مالی حذف نمی شوند\n\n"
-. "⚠️اگر فهرست سرور دریافت نشود، خالی باشد، یا بیش از نیمی از حساب ها در آن نباشند، هیچ حذفی انجام نمی شود.\n"
+. "*همگام سازی کامل دیتابیس ربات با پنل سرور:*\n\n"
+. "کاربرانی که در سرور هستند، اضافه یا بروزرسانی می شوند\n"
+. "حساب کاربرانی که دیگر در سرور نیستند از ربات پاک می شود (شناسه کلاینت، اشتراک، کلیدها و نشست های برنامه)\n"
+. "تراکنش ها و سوابق مالی حذف نمی شوند\n\n"
+. "اگر فهرست سرور دریافت نشود، خالی باشد، یا بیش از نیمی از حساب ها در آن نباشند، هیچ حذفی انجام نمی شود.\n"
 . Helper::adminFooter();
 $Rows = Menu::rows([
-[['✅بله، همگام سازی شود', 'admin_db_full_sync_go']],
+[['بله، همگام سازی شود', 'admin_db_full_sync_go']],
 ]);
 $Rows = array_merge($Rows, Menu::adminNav('منوی قبلی', 'منوی سیستم'));
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
@@ -6872,10 +6872,10 @@ TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, 
 public static function runFullServerSync(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔁در حال همگام سازی...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال همگام سازی...', false);
 }
 $SubMenu = Menu::rows([
-[['🔁همگام سازی دوباره', 'admin_db_full_sync']],
+[['همگام سازی دوباره', 'admin_db_full_sync']],
 ]);
 $SubMenu = array_merge($SubMenu, Menu::adminNav('مدیریت دیتابیس', 'منوی سیستم'));
 $Nav = TelegramClient::inlineKeyboard($SubMenu);
@@ -6883,7 +6883,7 @@ $Nav = TelegramClient::inlineKeyboard($SubMenu);
 $Fetch = self::fetchServerUserIdsForSync();
 if ($Fetch['error'] !== '') {
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور')
-. "❌خطا: " . $Fetch['error'] . "\n➖➖➖➖➖➖➖➖➖\n⚠️هیچ تغییری در دیتابیس ربات اعمال نشد."
+. "خطا: " . $Fetch['error'] . "\n\nهیچ تغییری در دیتابیس ربات اعمال نشد."
 . Helper::adminFooter(), $Nav);
 return;
 }
@@ -6892,13 +6892,13 @@ self::autoUpdateAllUsers($Context);
 
 $Prune = self::pruneLocalUsersMissingOnServer($Fetch['ids']);
 if ($Prune['aborted'] !== '') {
-$Body = "⚠️" . $Prune['aborted'] . "\n➖➖➖➖➖➖➖➖➖\n"
-. "👥حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n";
+$Body = "" . $Prune['aborted'] . "\n\n"
+. "حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n";
 } else {
-$Body = "✅همگام سازی کامل با سرور انجام شد.\n➖➖➖➖➖➖➖➖➖\n"
-. "👥حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n"
-. "🗑حساب های پاک شده (در سرور نیستند): " . Helper::toPersian((string)$Prune['removed']) . "\n"
-. "❌خطا در پاک سازی: " . Helper::toPersian((string)$Prune['failed']) . "\n";
+$Body = "همگام سازی کامل با سرور انجام شد.\n\n"
+. "حساب های بررسی شده: " . Helper::toPersian((string)$Prune['checked']) . "\n"
+. "حساب های پاک شده (در سرور نیستند): " . Helper::toPersian((string)$Prune['removed']) . "\n"
+. "خطا در پاک سازی: " . Helper::toPersian((string)$Prune['failed']) . "\n";
 }
 TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'همگام سازی کامل با سرور') . $Body . Helper::adminFooter(), $Nav);
 }
@@ -6956,7 +6956,7 @@ try {
 AppAccountRevocation::revoke($Orphan['Client_ID']);
 Repository::clearUsersByClientId($Orphan['Client_ID'], [
 'Full_Name' => null, 'Operator' => null, 'Phone' => null, 'Client_ID' => null,
-'Client_Status' => '🚫حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
+'Client_Status' => 'حذف شده', 'Server_Is_Active' => 0, 'Server_Enable' => 0,
 'Deactivation_Message' => null, 'Channel_Client_Disabled_At' => null,
 'Last_Online' => null, 'Server_Comment' => null, 'Profile_Updated_At' => null,
 'Package_Duration' => null, 'Package_Start_Date' => null, 'Total_Usage_GB' => null,
@@ -6976,18 +6976,18 @@ return $Result;
 public static function askSingleUserData(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '👤در حال آماده سازی ورود تکی...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال آماده سازی ورود تکی...', false);
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:update_uid']);
 $Text = Helper::adminGreeting($Context, 'بروزرسانی تکی داده کاربر')
-. "👌لطفا آیدی عددی (یا شماره موبایل) و شناسه کلاینت (`UUID`) *یک کاربر* را وارد کنید:\n\n"
+. "لطفا آیدی عددی (یا شماره موبایل) و شناسه کلاینت (`UUID`) *یک کاربر* را وارد کنید:\n\n"
 . "`شناسه کاربر یا شماره موبایل`\n"
 . "`شناسه کلاینت`\n\n"
 . "نمونه:\n"
 . "`۶۲۴۸۷۴۲۷۰۵`\n"
 . "`970f3fa0-3714-4d9a-a95d-8c4ddd696bfd`\n\n"
-. "⚠️توجه: این بخش فقط برای ثبت یا بروزرسانی *تکی* است؛ برای بروزرسانی گروهی همه کاربران از دکمه «🔄بروزرسانی خودکار همه کاربران» استفاده کنید."
+. "توجه: این بخش فقط برای ثبت یا بروزرسانی *تکی* است؛ برای بروزرسانی گروهی همه کاربران از دکمه «بروزرسانی خودکار همه کاربران» استفاده کنید."
 . Helper::adminFooter();
 
 TelegramClient::editOrSendMessage(
@@ -7003,12 +7003,12 @@ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null, 'Broadcast_Mode' => null]);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال دریافت کامل کاربران از سرور...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال دریافت کامل کاربران از سرور...', false);
 }
 
 $Loading_Text = self::header($Context, 'بروز رسانی داده های کاربران')
-. "🔄*در حال دریافت فهرست کاربران از سرور و همگام سازی با دیتابیس...*\n➖➖➖➖➖➖➖➖➖\n"
-. "⏳لطفا چند لحظه صبر کنید."
+. "*در حال دریافت فهرست کاربران از سرور و همگام سازی با دیتابیس...*\n\n"
+. "لطفا چند لحظه صبر کنید."
 . Helper::adminFooter();
 
 if ($Context->MessageId !== null) {
@@ -7022,7 +7022,7 @@ $Status = (int)($Response['StatusCode'] ?? 0);
 $Rows = self::unwrapServerUserRows($Response['Json'] ?? null);
 
 $Retry_Nav = [
-[Menu::button('🔁تلاش مجدد خودکار', 'admin_users_auto_sync'), Menu::button('👤بروزرسانی تکی', 'admin_users_single_sync')],
+[Menu::button('تلاش مجدد خودکار', 'admin_users_auto_sync'), Menu::button('بروزرسانی تکی', 'admin_users_single_sync')],
 Menu::back('منوی قبلی', 'عملیات کلاینت سرور'),
 Menu::adminHome(),
 ];
@@ -7033,9 +7033,9 @@ if ($Error_Detail === '') $Error_Detail = trim((string)($Response['Error'] ?? '�
 $Admin_Label = method_exists($Context, 'profileName') ? (string)$Context->profileName() : '';
 self::notifyAdminServerError('بروزرسانی خودکار کل کاربران', $Context->UserId, $Admin_Label, $Status, $Error_Detail);
 $Error_Text = self::header($Context, 'بروز رسانی داده های کاربران')
-. "❌*خطا: دریافت فهرست کاربران از سرور ناموفق بود؛ دیتابیس بدون تغییر حفظ شد.*\n➖➖➖➖➖➖➖➖➖\n"
-. "📡کد وضعیت: `" . Helper::toPersian((string)$Status) . "`\n"
-. "⚠️پاسخ سرور: " . mb_substr($Error_Detail, 0, 250)
+. "*خطا: دریافت فهرست کاربران از سرور ناموفق بود؛ دیتابیس بدون تغییر حفظ شد.*\n\n"
+. "کد وضعیت: `" . Helper::toPersian((string)$Status) . "`\n"
+. "پاسخ سرور: " . mb_substr($Error_Detail, 0, 250)
 . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Error_Text, TelegramClient::inlineKeyboard($Retry_Nav));
 return;
@@ -7043,7 +7043,7 @@ return;
 
 if ($Rows === []) {
 $Empty_Text = self::header($Context, 'بروز رسانی داده های کاربران')
-. "⚠️*فهرست دریافتی از سرور خالی بود؛ تغییری در دیتابیس اعمال نشد.*"
+. "*فهرست دریافتی از سرور خالی بود؛ تغییری در دیتابیس اعمال نشد.*"
 . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Empty_Text, TelegramClient::inlineKeyboard($Retry_Nav));
 return;
@@ -7201,7 +7201,7 @@ $Is_Active = ((int)$User_Row['Server_Is_Active'] === 1 && (int)$User_Row['Server
 if (!$Is_Active) {
 $Update_Fields['Deactivation_Message'] = $Existing_User['Deactivation_Message'] ?? null;
 if ((int)($Existing_User['Channel_Client_Disabled_At'] ?? 0) > 0) {
-$Update_Fields['Client_Status'] = '🚫قطع به دلیل عدم عضویت';
+$Update_Fields['Client_Status'] = 'قطع به دلیل عدم عضویت';
 $Update_Fields['Channel_Client_Disabled_At'] = $Existing_User['Channel_Client_Disabled_At'];
 }
 }
@@ -7256,8 +7256,8 @@ $Apply_Upsert($Db);
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Bulk-User-Sync] ' . $Error->getMessage());
 $Db_Err_Text = self::header($Context, 'بروز رسانی داده های کاربران')
-. "❌*خطا در همگام سازی دیتابیس؛ تغییرات بازگردانی (Rollback) شد و داده های قبلی حفظ ماندند.*\n➖➖➖➖➖➖➖➖➖\n"
-. "⚠️جزئیات: " . mb_substr($Error->getMessage(), 0, 220)
+. "*خطا در همگام سازی دیتابیس؛ تغییرات بازگردانی (Rollback) شد و داده های قبلی حفظ ماندند.*\n\n"
+. "جزئیات: " . mb_substr($Error->getMessage(), 0, 220)
 . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Db_Err_Text, TelegramClient::inlineKeyboard($Retry_Nav));
 return;
@@ -7305,24 +7305,24 @@ $Total_Usage_Label = method_exists('Helper', 'formatGB')
 : Helper::toPersian(number_format($Total_Used_GB, 2)) . ' گیگابایت';
 
 $Summary = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران')
-. "✅*داده های کاربران بدون حذف دیتابیس بروزرسانی و اضافه شد.*\n➖➖➖➖➖➖➖➖➖\n"
-. "📡تعداد کل دریافتی از سرور: *" . Helper::toPersian((string)count($Rows)) . "*\n"
-. "🔄بروزرسانی کاربران فعلی: *" . Helper::toPersian((string)$Updated_Count) . "*\n"
-. "➕افزودن کاربران جدید: *" . Helper::toPersian((string)$Inserted_Count) . "*\n"
-. "🟢فعال: *" . Helper::toPersian((string)$Active_Count) . "* | 🔴غیرفعال: *" . Helper::toPersian((string)$Inactive_Count) . "*\n"
-. "📊مجموع مصرف ثبت شده: *" . $Total_Usage_Label . "*\n";
+. "*داده های کاربران بدون حذف دیتابیس بروزرسانی و اضافه شد.*\n\n"
+. "تعداد کل دریافتی از سرور: *" . Helper::toPersian((string)count($Rows)) . "*\n"
+. "بروزرسانی کاربران فعلی: *" . Helper::toPersian((string)$Updated_Count) . "*\n"
+. "افزودن کاربران جدید: *" . Helper::toPersian((string)$Inserted_Count) . "*\n"
+. "فعال: *" . Helper::toPersian((string)$Active_Count) . "* | غیرفعال: *" . Helper::toPersian((string)$Inactive_Count) . "*\n"
+. "مجموع مصرف ثبت شده: *" . $Total_Usage_Label . "*\n";
 
 if ($Invalid_Rows > 0) {
-$Summary .= "⚠️رکورد نامعتبر (فاقد UUID): *" . Helper::toPersian((string)$Invalid_Rows) . "*\n";
+$Summary .= "رکورد نامعتبر (فاقد UUID): *" . Helper::toPersian((string)$Invalid_Rows) . "*\n";
 }
 
 if ($Prepared_Users !== []) {
-$Summary .= "\n📋*نمونه کاربران همگام شده:*\n";
+$Summary .= "\n*نمونه کاربران همگام شده:*\n";
 $Shown = 0;
 foreach ($Prepared_Users as $Uid => $U_Row) {
-$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '🟢' : '🔴';
+$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '' : '';
 $UnameSync = self::resolveOwnerUsername((int)$Uid);
-$Line = $Status_Icon . $U_Row['Full_Name'] . ' — 🆔`' . (int)$Uid . '`' . ($UnameSync !== '' ? ' (@' . $UnameSync . ')' : '') . "\n└─🔑`" . $U_Row['Client_ID'] . "`\n";
+$Line = $Status_Icon . $U_Row['Full_Name'] . ' — `' . (int)$Uid . '`' . ($UnameSync !== '' ? ' (@' . $UnameSync . ')' : '') . "\n`" . $U_Row['Client_ID'] . "`\n";
 if (mb_strlen($Summary . $Line) > 2600 || $Shown >= 10) {
 $Remaining_Count = count($Prepared_Users) - $Shown;
 if ($Remaining_Count > 0) {
@@ -7336,7 +7336,7 @@ $Shown++;
 }
 
 $Action_Nav = [
-[Menu::button('🔄بروزرسانی مجدد همه', 'admin_users_auto_sync'), Menu::button('👤بروزرسانی تکی', 'admin_users_single_sync')],
+[Menu::button('بروزرسانی مجدد همه', 'admin_users_auto_sync'), Menu::button('بروزرسانی تکی', 'admin_users_single_sync')],
 Menu::back('منوی قبلی', 'عملیات کلاینت سرور'),
 Menu::adminHome(),
 ];
@@ -7350,8 +7350,8 @@ TelegramClient::sendMessage($Context->ChatId, mb_substr($Summary, 0, 3200) . Hel
 
 if ($Missing_Tg_Rows !== []) {
 $Missing_Header = self::header($Context, 'کاربران فاقد آیدی عددی')
-. "⚠️*تعداد " . Helper::toPersian((string)count($Missing_Tg_Rows)) . " کاربر روی سرور بدون آیدی عددی (`telegram_id: null`) هستند و در دیتابیس ثبت نشدند:*\n"
-. "👌برای ثبت هر کدام، از دکمه «👤بروزرسانی تکی» آیدی عددی و `UUID` را وارد کنید.\n➖➖➖➖➖➖➖➖➖\n";
+. "*تعداد " . Helper::toPersian((string)count($Missing_Tg_Rows)) . " کاربر روی سرور بدون آیدی عددی (`telegram_id: null`) هستند و در دیتابیس ثبت نشدند:*\n"
+. "برای ثبت هر کدام، از دکمه «بروزرسانی تکی» آیدی عددی و `UUID` را وارد کنید.\n\n";
 $Chunk = $Missing_Header;
 
 foreach ($Missing_Tg_Rows as $Index => $Missing) {
@@ -7359,8 +7359,8 @@ $CommentRaw = (string)$Missing['comment'];
 $CommentDisplay = ($CommentRaw !== '' && method_exists('Helper', 'validatePhone') && Helper::validatePhone($CommentRaw) && method_exists('Helper', 'formatPhoneDisplay'))
 ? Helper::formatPhoneDisplay($CommentRaw)
 : Helper::toPersian($CommentRaw);
-$Phone_Note = $CommentRaw !== '' ? ' | 📱`' . $CommentDisplay . '`' : '';
-$Entry = Helper::toPersian((string)($Index + 1)) . '. 👤*' . $Missing['name'] . '*' . $Phone_Note . "\n└─🔑`" . $Missing['uuid'] . "`\n";
+$Phone_Note = $CommentRaw !== '' ? ' | `' . $CommentDisplay . '`' : '';
+$Entry = Helper::toPersian((string)($Index + 1)) . '. *' . $Missing['name'] . '*' . $Phone_Note . "\n`" . $Missing['uuid'] . "`\n";
 if (mb_strlen($Chunk . $Entry) > 2800) {
 TelegramClient::sendMessage($Context->ChatId, $Chunk . Helper::adminFooter(), TelegramClient::inlineKeyboard($Action_Nav));
 $Chunk = $Missing_Header;
@@ -7375,7 +7375,7 @@ TelegramClient::sendMessage($Context->ChatId, $Chunk . Helper::adminFooter(), Te
 
 if ($Duplicate_Tg_Rows !== []) {
 $Dup_Text = self::header($Context, 'تضاد آیدی عددی در سرور')
-. "⚠️*رکوردهای با `telegram_id` تکراری در پاسخ سرور (نسخه فعال/جدیدتر نگه داشته شد):*\n➖➖➖➖➖➖➖➖➖\n";
+. "*رکوردهای با `telegram_id` تکراری در پاسخ سرور (نسخه فعال/جدیدتر نگه داشته شد):*\n\n";
 foreach (array_slice($Duplicate_Tg_Rows, 0, 15) as $Dup) {
 $Dup_Text .= '• ' . $Dup['name'] . ' (`' . (int)$Dup['telegram_id'] . '`) — `' . $Dup['uuid'] . "`\n";
 }
@@ -7486,7 +7486,7 @@ return [
 'Phone' => $Phone,
 'Operator' => $Operator,
 'Client_ID' => $Uuid,
-'Client_Status' => ($Server_Is_Active === 1 && $Server_Enable === 1) ? '✅فعال' : '🚫غیر فعال',
+'Client_Status' => ($Server_Is_Active === 1 && $Server_Enable === 1) ? 'فعال' : 'غیر فعال',
 'Subscription' => $Subscription_Label,
 'Free_Plan_Claimed' => 0,
 'Is_Blocked' => 0,
@@ -7533,16 +7533,16 @@ $Refs[] = $Line;
 }
 
 $Single_Error_Nav = [
-[Menu::button('👤بروزرسانی تکی مجدد', 'admin_users_single_sync'), Menu::button('🔄بروزرسانی خودکار همه', 'admin_users_auto_sync')],
+[Menu::button('بروزرسانی تکی مجدد', 'admin_users_single_sync'), Menu::button('بروزرسانی خودکار همه', 'admin_users_auto_sync')],
 Menu::back('منوی قبلی', 'عملیات کلاینت سرور'),
 Menu::adminHome(),
 ];
 
 if (count($Uuids) > 1 || count($Refs) > 1) {
 $Bulk_Disabled_Text = self::header($Context, 'بروزرسانی تکی داده کاربر')
-. "❌*خطا: ورود گروهی غیرفعال شده است.*\n➖➖➖➖➖➖➖➖➖\n"
-. "⚠️در این بخش فقط مشخصات *یک کاربر* (یک آیدی/شماره + یک شناسه `UUID`) قابل ثبت است.\n"
-. "👌برای بروزرسانی همه کاربران، روی دکمه «🔄بروزرسانی خودکار همه» بزنید."
+. "*خطا: ورود گروهی غیرفعال شده است.*\n\n"
+. "در این بخش فقط مشخصات *یک کاربر* (یک آیدی/شماره + یک شناسه `UUID`) قابل ثبت است.\n"
+. "برای بروزرسانی همه کاربران، روی دکمه «بروزرسانی خودکار همه» بزنید."
 . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Bulk_Disabled_Text, TelegramClient::inlineKeyboard($Single_Error_Nav));
 return;
@@ -7550,8 +7550,8 @@ return;
 
 if (count($Uuids) !== 1 || count($Refs) !== 1) {
 $Error_Text = self::header($Context, 'بروزرسانی تکی داده کاربر')
-. "❌*خطا: فرمت وارد شده صحیح نمی باشد.*\n➖➖➖➖➖➖➖➖➖\n"
-. "⚠️لطفا آیدی عددی (یا شماره موبایل) و شناسه کلاینت (`UUID`) یک کاربر را در دو خط وارد کنید:\n\n"
+. "*خطا: فرمت وارد شده صحیح نمی باشد.*\n\n"
+. "لطفا آیدی عددی (یا شماره موبایل) و شناسه کلاینت (`UUID`) یک کاربر را در دو خط وارد کنید:\n\n"
 . "`۶۲۴۸۷۴۲۷۰۵`\n"
 . "`970f3fa0-3714-4d9a-a95d-8c4ddd696bfd`"
 . Helper::adminFooter();
@@ -7560,7 +7560,7 @@ return;
 }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال دریافت اطلاعات از سرور...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال دریافت اطلاعات از سرور...', false);
 }
 
 self::processUpdatePair($Context, (string)$Refs[0], (string)$Uuids[0]);
@@ -7578,16 +7578,16 @@ $Provided_User_Id = $Resolved_User !== null
 : ($Is_Ref_Phone ? 0 : (int)preg_replace('/[^0-9]/', '', $Provided_User_Ref));
 
 $Single_Action_Nav = [
-[Menu::button('👤بروزرسانی تکی مجدد', 'admin_users_single_sync'), Menu::button('🔄بروزرسانی خودکار همه', 'admin_users_auto_sync')],
+[Menu::button('بروزرسانی تکی مجدد', 'admin_users_single_sync'), Menu::button('بروزرسانی خودکار همه', 'admin_users_auto_sync')],
 Menu::back('منوی قبلی', 'بروز رسانی داده های کاربران اول'),
 Menu::adminHome(),
 ];
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال دریافت اطلاعات از سرور...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال دریافت اطلاعات از سرور...', false);
 }
 
-$Loading_Text = self::header($Context) . "🔄در حال دریافت اطلاعات از سرور آمبرلا...\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:این عملیات ممکن است کمی طول بکشد." . Helper::adminFooter();
+$Loading_Text = self::header($Context) . "در حال دریافت اطلاعات از سرور آمبرلا...\n\nنکته:این عملیات ممکن است کمی طول بکشد." . Helper::adminFooter();
 
 if ($Context->MessageId !== null) {
 TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Loading_Text, TelegramClient::inlineKeyboard([
@@ -7607,9 +7607,9 @@ $Data = $Response['Json'] ?? null;
 
 if (!is_array($Data) || ($Response['StatusCode'] ?? 0) >= 300 || !isset($Data['uuid'])) {
 self::notifyAdminServerError('بروزرسانی داده های کاربر', $Target_Telegram_ID, self::targetDisplayName($Target_Telegram_ID, $Local_User ?? []), $Response['StatusCode'] ?? 0, (string)($Response['Body'] ?? ''));
-$Error_Text = self::header($Context) . "❌خطا: دریافت داده های سرور ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️پاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter();
+$Error_Text = self::header($Context) . "خطا: دریافت داده های سرور ناموفق بود.\n\nپاسخ سرور: " . mb_substr((string)($Response['Body'] ?? ''), 0, 200) . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Error_Text, TelegramClient::inlineKeyboard($Single_Action_Nav));
-return "❌خطا در دریافت از سرور — `{$Client_ID}`";
+return "خطا در دریافت از سرور — `{$Client_ID}`";
 }
 
 $Server_UUID = (string)($Data['uuid'] ?? '');
@@ -7688,12 +7688,12 @@ $Local_User = Repository::getUser($Dev_Tg);
 
 if ($Target_Telegram_ID <= 0) {
 $No_Tg_Text = self::header($Context, 'بروزرسانی تکی داده کاربر')
-. "❌*خطا: آیدی عددی تلگرام برای این کاربر مشخص نشد.*\n➖➖➖➖➖➖➖➖➖\n"
-. "⚠️کاربر با شماره/شناسه وارد شده هنوز در دیتابیس ثبت نشده و روی سرور هم مقدار `telegram_id` خالی است.\n"
-. "👌لطفا *آیدی عددی تلگرام* کاربر را همراه با شناسه کلاینت (`{$Server_UUID}`) وارد کنید."
+. "*خطا: آیدی عددی تلگرام برای این کاربر مشخص نشد.*\n\n"
+. "کاربر با شماره/شناسه وارد شده هنوز در دیتابیس ثبت نشده و روی سرور هم مقدار `telegram_id` خالی است.\n"
+. "لطفا *آیدی عددی تلگرام* کاربر را همراه با شناسه کلاینت (`{$Server_UUID}`) وارد کنید."
 . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $No_Tg_Text, TelegramClient::inlineKeyboard($Single_Action_Nav));
-return "❌فاقد آیدی عددی — `{$Server_UUID}`";
+return "فاقد آیدی عددی — `{$Server_UUID}`";
 }
 
 $Remaining = max(0, $Server_Usage_Limit - $Server_Used);
@@ -7744,7 +7744,7 @@ $Last_Online_Label = Helper::gregorianToJalali($Lo_Tehran->format('Y-m-d'))
 . ' - ' . Helper::formatTime($Lo_Tehran->format('H:i:s'));
 $Lo_Diff = time() - $Lo_Stamp;
 if ($Lo_Diff >= -300 && $Lo_Diff <= 300) {
-$Last_Online_Label = '🟢آنلاین';
+$Last_Online_Label = 'آنلاین';
 } elseif ($Lo_Diff < -300) {
 $Last_Online_Label = 'زمان نامعتبر';
 }
@@ -7777,7 +7777,7 @@ $Server_Active_Effective = $Server_Is_Active && $Server_Enable;
 $Update_Payload = [
 'Client_ID' => $Server_UUID,
 'Channel_Client_Disabled_At' => null,
-'Client_Status' => $Server_Active_Effective ? '✅فعال' : '🚫غیر فعال',
+'Client_Status' => $Server_Active_Effective ? 'فعال' : 'غیر فعال',
 'Deactivation_Message' => $Server_Active_Effective ? null : ($Local_User['Deactivation_Message'] ?? null),
 'Subscription' => $Duration_Label,
 'Package_Duration' => $Server_Package_Days,
@@ -7898,40 +7898,40 @@ $End_Display = ($End_Timestamp > 0 && method_exists('Helper', 'formatExpirationD
 : $End_Date_Persian;
 
 $Target_Username = self::resolveOwnerUsername((int)$Target_Telegram_ID, '', $Local_User ?? ($Local_By_Client ?? null));
-$Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران') . "📋جزئیات کامل کاربر از سرور آمبرلا\n"
-. "➖➖➖➖➖➖➖➖➖\n\n"
-. "👤*نام کامل:* " . Helper::mention((string)$Display_Name, (int)$Target_Telegram_ID, $Target_Username) . "\n"
-. "🆔*شناسه تلگرام:* `" . (int)$Target_Telegram_ID . "`\n"
-. ($Target_Username !== '' ? "🏷*نام کاربری:* @{$Target_Username}\n" : '')
-. "📱*شماره تماس:* {$Phone_Label}\n"
-. "📶*اپراتور پایه (پیش شماره):* {$Operator_Label}\n"
-. "🔑*شناسه کلاینت:* `{$Server_UUID}`\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "💎*اطلاعات اشتراک:*\n"
-. "├─🪪نوع اشتراک: *{$Duration_Label}*\n"
-. "├─📦روزهای بسته: *{$Days_Label} روز*\n"
-. "├─📅مدت دقیق: *{$Duration_Breakdown}*\n"
-. "├─⏱️تاریخ شروع: *{$Start_Date_Persian}*\n"
-. "├─⏳ تاریخ انقضا: *{$End_Display}*\n"
-. "└─🕒زمان باقیمانده: *{$Remaining_Time_Label}*\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "📊*اطلاعات مصرف:*\n"
-. "├─📊حجم کل: *{$Usage_Limit_Label}*\n"
-. "├─📥حجم مصرف شده: *{$Used_Label}*\n"
-. "├─📤حجم باقیمانده: *{$Remaining_Label}*\n"
-. "├─📈درصد مصرف: *{$Percent_Label}٪*\n"
-. "└─📡آخرین اتصال: *{$Last_Online_Label}*\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "✅*تمام مقادیر در دیتابیس ذخیره شدند.*";
+$Detail_Text = Helper::adminGreeting($Context, 'بروز رسانی داده های کاربران') . "جزئیات کامل کاربر از سرور آمبرلا\n"
+. "\n\n"
+. "*نام کامل:* " . Helper::mention((string)$Display_Name, (int)$Target_Telegram_ID, $Target_Username) . "\n"
+. "*شناسه تلگرام:* `" . (int)$Target_Telegram_ID . "`\n"
+. ($Target_Username !== '' ? "*نام کاربری:* @{$Target_Username}\n" : '')
+. "*شماره تماس:* {$Phone_Label}\n"
+. "*اپراتور پایه (پیش شماره):* {$Operator_Label}\n"
+. "*شناسه کلاینت:* `{$Server_UUID}`\n\n"
+. "\n"
+. "*اطلاعات اشتراک:*\n"
+. "نوع اشتراک: *{$Duration_Label}*\n"
+. "روزهای بسته: *{$Days_Label} روز*\n"
+. "مدت دقیق: *{$Duration_Breakdown}*\n"
+. "تاریخ شروع: *{$Start_Date_Persian}*\n"
+. " تاریخ انقضا: *{$End_Display}*\n"
+. "زمان باقیمانده: *{$Remaining_Time_Label}*\n\n"
+. "\n"
+. "*اطلاعات مصرف:*\n"
+. "حجم کل: *{$Usage_Limit_Label}*\n"
+. "حجم مصرف شده: *{$Used_Label}*\n"
+. "حجم باقیمانده: *{$Remaining_Label}*\n"
+. "درصد مصرف: *{$Percent_Label}٪*\n"
+. "آخرین اتصال: *{$Last_Online_Label}*\n\n"
+. "\n"
+. "*تمام مقادیر در دیتابیس ذخیره شدند.*";
 
 $Detail_Text = mb_substr($Detail_Text, 0, 3800) . Helper::adminFooter();
 TelegramClient::sendMessage($Context->ChatId, $Detail_Text, TelegramClient::inlineKeyboard($Single_Action_Nav));
 
 if ($Target_Telegram_ID > 0) {
-TelegramClient::sendSystemMessage($Target_Telegram_ID, Common::greet(new Context([], $Target_Telegram_ID, $Target_Telegram_ID, $Display_Name, false, null, null, null, null), 'بروز رسانی اشتراک') . "🔄لحظاتی پیش اطلاعات اشتراک شما توسط مدیریت بروزرسانی گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Common::backTo('👤پروفایل کاربری', 'پروفایل کاربری'), Menu::userHome()]));
+TelegramClient::sendSystemMessage($Target_Telegram_ID, Common::greet(new Context([], $Target_Telegram_ID, $Target_Telegram_ID, $Display_Name, false, null, null, null, null), 'بروز رسانی اشتراک') . "لحظاتی پیش اطلاعات اشتراک شما توسط مدیریت بروزرسانی گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Common::backTo('پروفایل کاربری', 'پروفایل کاربری'), Menu::userHome()]));
 }
 
-return "✅{$Display_Name} — `{$Server_UUID}`" . ($Target_Telegram_ID > 0 ? ' (شناسه: ' . (int)$Target_Telegram_ID . ($Target_Username !== '' ? ' | @' . $Target_Username : '') . ')' : '');
+return "{$Display_Name} — `{$Server_UUID}`" . ($Target_Telegram_ID > 0 ? ' (شناسه: ' . (int)$Target_Telegram_ID . ($Target_Username !== '' ? ' | @' . $Target_Username : '') . ')' : '');
 }
 
 private static function packageLabel(int $Days): string {
@@ -7967,16 +7967,16 @@ private static function commerceStatsText(): string {
 try {
 $C = Commerce::salesStats();
 } catch (Throwable) {
-return "\n└─❌آمار تجارت در دسترس نیست";
+return "\nآمار تجارت در دسترس نیست";
 }
-return "\n├─🧾فاکتورها: *" . Helper::toPersian((string)$C['invoices_total']) . "* (" . Helper::formatCurrency((float)$C['invoices_payable_total']) . ")"
-. "\n├─🏷کد تخفیف: *" . Helper::toPersian((string)$C['discount_codes']) . "* · مصرف: *" . Helper::toPersian((string)$C['discount_redemptions']) . "*"
-. "\n├─🔥کمپین فعال: *" . Helper::toPersian((string)$C['campaigns_active']) . "*"
-. "\n├─🎁هدیه فعال/مصرف شده: *" . Helper::toPersian((string)$C['gifts_active']) . "*/*" . Helper::toPersian((string)$C['gifts_redeemed']) . "*"
-. "\n├─👥معرفی در انتظار/پاداش گرفته: *" . Helper::toPersian((string)$C['referrals_pending']) . "*/*" . Helper::toPersian((string)$C['referrals_rewarded']) . "*"
-. "\n├─⭐️امتیاز وفاداری نزد کاربران: *" . Helper::toPersian((string)$C['loyalty_points_outstanding']) . "*"
-. "\n├─💳کارت به کارت در انتظار بررسی: *" . Helper::toPersian((string)$C['card_payments_pending']) . "*"
-. "\n└─🔌درخواست پورت دستی: *" . Helper::toPersian((string)$C['port_requests_pending']) . "*";
+return "\nفاکتورها: *" . Helper::toPersian((string)$C['invoices_total']) . "* (" . Helper::formatCurrency((float)$C['invoices_payable_total']) . ")"
+. "\nکد تخفیف: *" . Helper::toPersian((string)$C['discount_codes']) . "* · مصرف: *" . Helper::toPersian((string)$C['discount_redemptions']) . "*"
+. "\nکمپین فعال: *" . Helper::toPersian((string)$C['campaigns_active']) . "*"
+. "\nهدیه فعال/مصرف شده: *" . Helper::toPersian((string)$C['gifts_active']) . "*/*" . Helper::toPersian((string)$C['gifts_redeemed']) . "*"
+. "\nمعرفی در انتظار/پاداش گرفته: *" . Helper::toPersian((string)$C['referrals_pending']) . "*/*" . Helper::toPersian((string)$C['referrals_rewarded']) . "*"
+. "\nامتیاز وفاداری نزد کاربران: *" . Helper::toPersian((string)$C['loyalty_points_outstanding']) . "*"
+. "\nکارت به کارت در انتظار بررسی: *" . Helper::toPersian((string)$C['card_payments_pending']) . "*"
+. "\nدرخواست پورت دستی: *" . Helper::toPersian((string)$C['port_requests_pending']) . "*";
 }
 
 public static function financialReport(Context $Context): void {
@@ -8000,18 +8000,18 @@ $UnameTop = self::cleanUsername((string)($U['Username'] ?? ''));
 $Name_Link = Helper::mention($Name, $TgIdTop, $UnameTop) . ($UnameTop !== '' ? ' (@' . $UnameTop . ')' : '');
 $Recharge = (float)$U['Total_Recharge'];
 $Share = $Recharge_Base > 0 ? ($Recharge / $Recharge_Base) * 100.0 : 0.0;
-$Marks = $Rank === 1 ? '👑' : '';
+$Marks = $Rank === 1 ? '' : '';
 
-if ($Share >= 25.0) $Marks .= '🔥';
+if ($Share >= 25.0) $Marks .= '';
 
-$Top_Text .= "├─" . Helper::rankLine($Rank, $Name_Link, Helper::formatCurrency($Recharge), $Share, -1.0, $Marks) . "\n";
+$Top_Text .= "" . Helper::rankLine($Rank, $Name_Link, Helper::formatCurrency($Recharge), $Share, -1.0, $Marks) . "\n";
 }
 
-if ($Top_Text === '') $Top_Text = "└─❌داده ای موجود نیست\n";
-$Text = Helper::adminGreeting($Context, 'گزارش مالی پیشرفته') . '💰*درآمد (تومان):*' . "\n├─📅امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\n├─🗓هفت روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n├─📆سی روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\n└─💎کل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n🏆*۵ کاربر برتر (مجموع شارژ):*\n" . $Top_Text . "\n💳*کیف پول:*\n├─💵مجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n├─📊میانگین: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\n└─👥دارای موجودی: *" . Helper::toPersian((string)$Stats['users_with_balance']) . "* نفر\n\n🧾*جمع کل مالی:*\n├─📥مجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\n├─📤مجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\n└─🧮کل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n\n📈*مصرف سرور:*\n├─📦سهمیه کل: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\n├─📥مصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\n└─💎اشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n\n🎁*تجارت و پاداش:*" . self::commerceStatsText() . Helper::adminFooter();
+if ($Top_Text === '') $Top_Text = "داده ای موجود نیست\n";
+$Text = Helper::adminGreeting($Context, 'گزارش مالی پیشرفته') . '*درآمد (تومان):*' . "\nامروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\nهفت روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\nسی روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\nکل: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n\n*۵ کاربر برتر (مجموع شارژ):*\n" . $Top_Text . "\n*کیف پول:*\nمجموع موجودی: *" . Helper::formatCurrency($Stats['total_balance']) . "*\nمیانگین: *" . Helper::formatCurrency($Stats['avg_balance']) . "*\nدارای موجودی: *" . Helper::toPersian((string)$Stats['users_with_balance']) . "* نفر\n\n*جمع کل مالی:*\nمجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\nمجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\nکل تراکنش ها: *" . Helper::toPersian((string)$Stats['total_transactions']) . "*\n\n*مصرف سرور:*\nسهمیه کل: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\nمصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\nاشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n\n*تجارت و پاداش:*" . self::commerceStatsText() . Helper::adminFooter();
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔁بروزرسانی', 'callback_data' => 'گزارش مالی']],
-[['text' => '📅گزارش روزانه دقیق', 'callback_data' => 'گزارش روزانه']],
+[['text' => 'بروزرسانی', 'callback_data' => 'گزارش مالی']],
+[['text' => 'گزارش روزانه دقیق', 'callback_data' => 'گزارش روزانه']],
 Menu::back('منوی قبلی', 'منوی گزارش'), Menu::adminHome(),
 ]));
 }
@@ -8028,24 +8028,24 @@ $Page = max(0, min($Page, $PageCount - 1));
 $Tickets = Repository::openTickets(8, $Page * 8);
 
 $Text = Helper::adminGreeting($Context, 'مدیریت تیکت ها')
-. Menu::section('🎫', 'آمار تیکت ها', [
-'🟡در انتظار پاسخ: *' . Helper::toPersian((string)$Waiting_Count) . '*',
-'🟢پاسخ داده شده: *' . Helper::toPersian((string)$Answered_Count) . '*',
-'⚫بسته شده: *' . Helper::toPersian((string)$Closed_Count) . '*',
-'📋کل تیکت ها: *' . Helper::toPersian((string)$Total_Count) . '*',
+. Menu::section('', 'آمار تیکت ها', [
+'در انتظار پاسخ: *' . Helper::toPersian((string)$Waiting_Count) . '*',
+'پاسخ داده شده: *' . Helper::toPersian((string)$Answered_Count) . '*',
+'بسته شده: *' . Helper::toPersian((string)$Closed_Count) . '*',
+'کل تیکت ها: *' . Helper::toPersian((string)$Total_Count) . '*',
 ]);
 
 $Buttons = [];
 
 if (empty($Tickets)) {
-$Text .= '✅*هیچ تیکت بازی وجود ندارد.*' . Helper::adminFooter();
+$Text .= '*هیچ تیکت بازی وجود ندارد.*' . Helper::adminFooter();
 }
 
 else {
-$Text .= '📌*برای مشاهده و پاسخ دادن، تیکت مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
+$Text .= '*برای مشاهده و پاسخ دادن، تیکت مورد نظر را انتخاب کنید:*' . Helper::adminFooter();
 
 foreach ($Tickets as $T) {
-$Priority_Icon = ['low' => '🟢', 'medium' => '🟡', 'high' => '🟠', 'urgent' => '🔴'][$T['Priority']] ?? '🟡';
+$Priority_Icon = ['low' => '', 'medium' => '', 'high' => '', 'urgent' => ''][$T['Priority']] ?? '';
 $Buttons[] = [['text' => "{$Priority_Icon} #{$T['ID']} - " . mb_substr((string)$T['Subject'], 0, 30), 'callback_data' => 'ticket_view:' . $T['ID']]];
 }
 }
@@ -8076,32 +8076,32 @@ $User = Repository::getUser($Ticket_User_ID);
 $User_Name = (string)($User['Full_Name'] ?? $User['First_Name'] ?? 'کاربر');
 $User_Username = self::resolveOwnerUsername($Ticket_User_ID, (string)($User['Username'] ?? ''), $User);
 $User_Display = $Ticket_User_ID > 0 ? '<a href="tg://user?id=' . $Ticket_User_ID . '">' . self::listText($User_Name) . '</a>' : self::listText($User_Name);
-$Text = Helper::adminGreeting($Context, 'تیکت #' . $Ticket_ID) . '🎫';
-$Text .= "👤کاربر: {$User_Display}\n";
+$Text = Helper::adminGreeting($Context, 'تیکت #' . $Ticket_ID) . '';
+$Text .= "کاربر: {$User_Display}\n";
 if ($Ticket_User_ID > 0) {
-$Text .= '🆔شناسه تلگرام: <code>' . $Ticket_User_ID . "</code>\n";
+$Text .= 'شناسه تلگرام: <code>' . $Ticket_User_ID . "</code>\n";
 }
 if ($User_Username !== '') {
-$Text .= '🏷نام کاربری: @' . self::listText($User_Username) . "\n";
+$Text .= 'نام کاربری: @' . self::listText($User_Username) . "\n";
 }
-$Text .= "📋موضوع: " . $Ticket['Subject'] . "\n";
+$Text .= "موضوع: " . $Ticket['Subject'] . "\n";
 $Persian_Category = Helper::ticketCategoryLabel((string)($Ticket['Category'] ?? 'other'));
 $Persian_Priority = Helper::ticketPriorityLabel((string)($Ticket['Priority'] ?? 'medium'));
-$Text .= "📂دسته: *{$Persian_Category}*\n";
-$Text .= "🚦اولویت: *{$Persian_Priority}*\n";
-$Status_Map = ['open' => '🟡باز', 'pending' => '🟠در انتظار', 'answered' => '🟢پاسخ داده شده', 'closed' => '⚫بسته شده'];
-$Persian_Status = $Status_Map[$Ticket['Status']] ?? '🟡باز';
-$Text .= "📊وضعیت: *{$Persian_Status}*\n\n";
+$Text .= "دسته: *{$Persian_Category}*\n";
+$Text .= "اولویت: *{$Persian_Priority}*\n";
+$Status_Map = ['open' => 'باز', 'pending' => 'در انتظار', 'answered' => 'پاسخ داده شده', 'closed' => 'بسته شده'];
+$Persian_Status = $Status_Map[$Ticket['Status']] ?? 'باز';
+$Text .= "وضعیت: *{$Persian_Status}*\n\n";
 $Count = 0;
 
 $Thread = '';
 foreach ($Messages as $Msg) {
 $Count++;
-$Sender = $Msg['Sender_Type'] === 'admin' ? '🛡ادمین' : '👤کاربر';
+$Sender = $Msg['Sender_Type'] === 'admin' ? 'ادمین' : 'کاربر';
 $Thread .= "{$Sender}: " . ($Msg['Message'] ?? '[مدیا]') . "\n";
 
 if (TicketMedia::decode($Msg) !== null) {
-$Thread .= "📎[پیوست؛ از دکمه پیوست های تیکت باز کنید]\n";
+$Thread .= "[پیوست؛ از دکمه پیوست های تیکت باز کنید]\n";
 }
 }
 
@@ -8110,9 +8110,9 @@ $Text .= Menu::pageLabel($Page, $PageCount) . $ThreadPage;
 
 $Text .= Helper::adminFooter();
 $Buttons = array_merge(Menu::pages($Page, $PageCount, 'admin_ticket_messages:' . $Ticket_ID . ':'), [
-[Menu::button('📎پیوست های تیکت', 'ticket_attachments:' . $Ticket_ID . ':0')],
-[['text' => '✏️پاسخ', 'callback_data' => 'ticket_reply:' . $Ticket_ID]],
-[['text' => '✅بستن تیکت', 'callback_data' => 'ticket_close:' . $Ticket_ID]],
+[Menu::button('پیوست های تیکت', 'ticket_attachments:' . $Ticket_ID . ':0')],
+[['text' => 'پاسخ', 'callback_data' => 'ticket_reply:' . $Ticket_ID]],
+[['text' => 'بستن تیکت', 'callback_data' => 'ticket_close:' . $Ticket_ID]],
 ], Menu::adminNav('مدیریت تیکت ها', 'مدیریت تیکت ها'));
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Buttons));
@@ -8121,7 +8121,7 @@ TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, 
 public static function ticketAdminReplyStart(Context $Context, int $Ticket_ID): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:ticket_reply_text', 'Temp_Ticket_ID' => $Ticket_ID]);
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, "پاسخ به تیکت #{$Ticket_ID}") . "\n➖➖➖➖➖➖➖➖➖\n✏️📝پاسخ خود را وارد کنید:" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('تیکت', 'ticket_view:' . $Ticket_ID)));
+TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Helper::adminGreeting($Context, "پاسخ به تیکت #{$Ticket_ID}") . "\n\nپاسخ خود را وارد کنید:" . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('تیکت', 'ticket_view:' . $Ticket_ID)));
 }
 
 public static function ticketAdminReplySend(Context $Context, string $Text): void {
@@ -8141,20 +8141,20 @@ $User = Repository::getUser((int)$Ticket['User_ID']);
 $Chat_ID = (int)($User['Chat_ID'] ?? 0);
 
 if ($Chat_ID > 0) {
-TelegramClient::sendReadableMessage($Chat_ID, null, Helper::frame('کاربر', (string)($User['Full_Name'] ?? ''), 'پاسخ تیکت', (int)$Ticket['User_ID']) . "📨پاسخ تیکت #{$Ticket_ID}\n➖➖➖➖➖➖➖➖➖\n{$Text}\n➖➖➖➖➖➖➖➖➖\n👇برای مشاهده و پاسخ به منوی تیکت بروید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🎫تیکت های من', 'callback_data' => 'تیکت های من']],
+TelegramClient::sendReadableMessage($Chat_ID, null, Helper::frame('کاربر', (string)($User['Full_Name'] ?? ''), 'پاسخ تیکت', (int)$Ticket['User_ID']) . "پاسخ تیکت #{$Ticket_ID}\n\n{$Text}\n\nبرای مشاهده و پاسخ به منوی تیکت بروید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تیکت های من', 'callback_data' => 'تیکت های من']],
 Menu::userHome(),
 ]));
-if ($Media !== null && !TicketMedia::send($Chat_ID, $Media)) TelegramClient::sendMessage($Context->ChatId, '⚠️ارسال پیوست به کاربر ناموفق بود؛ پیوست در تیکت ذخیره شده است.');
+if ($Media !== null && !TicketMedia::send($Chat_ID, $Media)) TelegramClient::sendMessage($Context->ChatId, 'ارسال پیوست به کاربر ناموفق بود؛ پیوست در تیکت ذخیره شده است.');
 }
 
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, "پاسخ به تیکت #{$Ticket_ID}") . "\n➖➖➖➖➖➖➖➖➖\n✅پاسخ در تیکت ثبت شد. برای افزودن پیوست بعدی آن را ارسال کنید؛ برای پایان دکمه بازگشت را بزنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مدیریت تیکت ها', 'مدیریت تیکت ها')));
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, "پاسخ به تیکت #{$Ticket_ID}") . "\n\nپاسخ در تیکت ثبت شد. برای افزودن پیوست بعدی آن را ارسال کنید؛ برای پایان دکمه بازگشت را بزنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مدیریت تیکت ها', 'مدیریت تیکت ها')));
 }
 
 public static function ticketAdminClose(Context $Context, int $Ticket_ID): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
 Repository::closeTicket($Ticket_ID);
-TelegramClient::answerCallbackQuery($Context->CallbackId, '✅تیکت بسته شد', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تیکت بسته شد', false);
 self::ticketAdminMenu($Context);
 }
 

@@ -41,11 +41,11 @@ $Remaining = 30 - $Days_Since;
 $Remaining_Fa = Helper::toPersian((string)$Remaining);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, "⛔️ویرایش پروفایل هر ۳۰ روز یکبار مجاز است.\n⚠️{$Remaining_Fa} روز تا ویرایش بعدی باقی مانده.", true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, "ویرایش پروفایل هر ۳۰ روز یکبار مجاز است.\n{$Remaining_Fa} روز تا ویرایش بعدی باقی مانده.", true);
 }
 
 else {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "⛔️ویرایش پروفایل کاربری هر ۳۰ روز یکبار مجاز می باشد.\n➖➖➖➖➖➖➖➖➖\n⚠️تعداد روزهای باقی مانده تا ویرایش بعدی: `{$Remaining_Fa}` روز." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "ویرایش پروفایل کاربری هر ۳۰ روز یکبار مجاز می باشد.\n\nتعداد روزهای باقی مانده تا ویرایش بعدی: `{$Remaining_Fa}` روز." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome(),
 ]));
 }
@@ -55,24 +55,24 @@ return;
 }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, $Profile_Is_Complete ? '✏️ویرایش پروفایل' : '📝ثبت پروفایل', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, $Profile_Is_Complete ? 'ویرایش پروفایل' : 'ثبت پروفایل', false);
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_NAME]);
 $Welcome_Text = $Profile_Is_Complete
-? "🙇‍♂️لطفا به پرسش هایی که از شما پرسیده می شود به دقت پاسخ دهید."
-: "🙇‍♂️لطفا به پرسش هایی که از شما پرسیده می شود به دقت پاسخ دهید.\n\n⚠️نکته:وارد کردن اطلاعات کاربری الزامی می باشد.";
+? "‍لطفا به پرسش هایی که از شما پرسیده می شود به دقت پاسخ دهید."
+: "‍لطفا به پرسش هایی که از شما پرسیده می شود به دقت پاسخ دهید.\n\nنکته:وارد کردن اطلاعات کاربری الزامی می باشد.";
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, Common::greet($Context, 'پروفایل کاربری') . $Welcome_Text . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 self::askName($Context);
 }
 
 private static function askName(Context $Context): void {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⁉️پرسش اول:نام و نام خانوادگی خود را وارد کنید.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:فرمت ارسالی باید حروف فارسی و حداقل دو کلمه باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⁉پرسش اول:نام و نام خانوادگی خود را وارد کنید.\n\nنکته:فرمت ارسالی باید حروف فارسی و حداقل دو کلمه باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 }
 
 public static function processName(Context $Context, string $Text): void {
 if (!Helper::validateFullName($Text)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌خطا: نام و نام خانوادگی وارد شده صحیح نمی باشد.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:فرمت ارسالی باید حروف فارسی و حداقل دو کلمه باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "خطا: نام و نام خانوادگی وارد شده صحیح نمی باشد.\n\nنکته:فرمت ارسالی باید حروف فارسی و حداقل دو کلمه باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 self::askName($Context);
 return;
 }
@@ -104,8 +104,8 @@ self::pushProfileToServer($Old_Client_ID, $Full_Name, $Old_Phone, $Context->User
 if ($Old_Has_Phone) {
 Repository::touchUserTime($Context->UserId, 'Profile_Updated_At');
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "✔️نام و نام خانوادگی وارد شده صحیح می باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "✅ویرایش نام با موفقیت انجام گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "نام و نام خانوادگی وارد شده صحیح می باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "ویرایش نام با موفقیت انجام گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()
 ]));
 
@@ -113,14 +113,14 @@ return;
 }
 
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "✔️نام و نام خانوادگی وارد شده صحیح می باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⁉️پرسش دوم:شماره موبایل معتبر خود را وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "نام و نام خانوادگی وارد شده صحیح می باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⁉پرسش دوم:شماره موبایل معتبر خود را وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 }
 
 public static function processPhone(Context $Context, string $Text): void {
 if (!Helper::validatePhone($Text)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌خطا: شماره موبایل وارد شده صحیح نمی باشد.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:فرمت ارسالی باید یکی از اپراتور های (همراه اول،ایرانسل،رایتل) باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌شماره موبایل معتبر را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "خطا: شماره موبایل وارد شده صحیح نمی باشد.\n\nنکته:فرمت ارسالی باید یکی از اپراتور های (همراه اول،ایرانسل،رایتل) باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "شماره موبایل معتبر را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 
@@ -128,29 +128,29 @@ $Phone = Helper::normalizePhone($Text);
 $Operator = Helper::detectOperator($Phone);
 
 if ($Operator === 'نامعتبر' || !in_array($Operator, ['همراه اول', 'ایرانسل', 'رایتل'], true)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌پیش شماره این شماره در فهرست سه اپراتور پشتیبانی شده نیست.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:تنها اپراتورهای مجاز (همراه اول، ایرانسل، رایتل) قابل ثبت می باشند." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌شماره موبایل معتبر را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "پیش شماره این شماره در فهرست سه اپراتور پشتیبانی شده نیست.\n\nنکته:تنها اپراتورهای مجاز (همراه اول، ایرانسل، رایتل) قابل ثبت می باشند." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "شماره موبایل معتبر را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 
 $Existing = Repository::findUserByPhone($Phone, $Context->UserId);
 
 if (!empty($Existing)) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️این شماره موبایل قبلاً در سیستم ثبت شده است و مجاز به استفاده مجدد از آن نمی باشید.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:در صورتی که فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌لطفاً شماره موبایل دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "این شماره موبایل قبلاً در سیستم ثبت شده است و مجاز به استفاده مجدد از آن نمی باشید.\n\nنکته:در صورتی که فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "لطفاً شماره موبایل دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 
 $Cooldown_Key = 'profile_otp_cooldown_' . $Context->UserId;
 if (method_exists(Repository::class, 'claimCooldown')
 && !Repository::claimCooldown($Cooldown_Key, Environment::getOtpCooldown())) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⏳کد تأیید به تازگی ارسال شده است؛ کمی بعد دوباره تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "کد تأیید به تازگی ارسال شده است؛ کمی بعد دوباره تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 $Code = (string)random_int(100000, 999999);
 if (!IppanelClient::sendPattern($Phone, $Code)) {
 Repository::setSetting($Cooldown_Key, '0');
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌ارسال پیامک تأیید ناموفق بود؛ شماره ثبت نشد. کمی بعد دوباره تلاش کنید یا به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "ارسال پیامک تأیید ناموفق بود؛ شماره ثبت نشد. کمی بعد دوباره تلاش کنید یا به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 Repository::setSetting('Profile_Otp_' . $Context->UserId, (string)json_encode([
@@ -160,7 +160,7 @@ Repository::setSetting('Profile_Otp_' . $Context->UserId, (string)json_encode([
 'attempts' => 0,
 ]));
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE_CODE]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "📩کد تأیید شش رقمی به شماره شما پیامک شد.\n👌کد را همین جا بفرستید تا شماره موبایل ثبت شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "کد تأیید شش رقمی به شماره شما پیامک شد.\nکد را همین جا بفرستید تا شماره موبایل ثبت شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 }
 
 public static function processPhoneCode(Context $Context, string $Text): void {
@@ -170,14 +170,14 @@ $Phone = is_array($Pending) ? (string)($Pending['phone'] ?? '') : '';
 if (!is_array($Pending) || $Phone === '' || (int)($Pending['expires'] ?? 0) < time()) {
 Repository::setSetting($Key, '');
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⌛️کد تأیید منقضی شده است؛ شماره موبایل را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "کد تأیید منقضی شده است؛ شماره موبایل را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 $Attempts = (int)($Pending['attempts'] ?? 0);
 if ($Attempts >= 5) {
 Repository::setSetting($Key, '');
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️تعداد تلاش ها زیاد شد؛ شماره موبایل را دوباره وارد کنید تا کد جدید ارسال شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "تعداد تلاش ها زیاد شد؛ شماره موبایل را دوباره وارد کنید تا کد جدید ارسال شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 $Code = Helper::toEnglish(trim($Text));
@@ -185,14 +185,14 @@ $Expected = (string)($Pending['hash'] ?? '');
 if (!hash_equals($Expected, hash_hmac('sha256', $Context->UserId . ':' . $Phone . ':' . $Code, AppSecret::get()))) {
 $Pending['attempts'] = $Attempts + 1;
 Repository::setSetting($Key, (string)json_encode($Pending));
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌کد وارد شده درست نیست؛ دوباره بفرستید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "کد وارد شده درست نیست؛ دوباره بفرستید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 Repository::setSetting($Key, '');
 $Existing = Repository::findUserByPhone($Phone, $Context->UserId);
 if (!empty($Existing)) {
 Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️این شماره موبایل قبلاً در سیستم ثبت شده است؛ شماره دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "این شماره موبایل قبلاً در سیستم ثبت شده است؛ شماره دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 $Operator = Helper::detectOperator($Phone);
@@ -216,8 +216,8 @@ if ($Has_Client) {
 self::pushProfileToServer($Client_ID, $Full_Name, $Phone, $Context->UserId);
 }
 
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "✔️شماره ثبت شد؛ اپراتور پایه بر اساس پیش شماره: {$Operator}.\nℹ️در شماره ترابردشده، اپراتور فعلی ممکن است متفاوت باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "✅ویرایش و ثبت پروفایل با موفقیت انجام گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "شماره ثبت شد؛ اپراتور پایه بر اساس پیش شماره: {$Operator}.\nℹدر شماره ترابردشده، اپراتور فعلی ممکن است متفاوت باشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پروفایل کاربری') . "ویرایش و ثبت پروفایل با موفقیت انجام گردید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 }
 
 private static function pushProfileToServer(string $Client_ID, string $Full_Name, string $Phone, int $Telegram_Id = 0): void {

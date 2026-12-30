@@ -710,7 +710,7 @@ return [
 public static function clientStatusDistribution(): array {
 $Now = time();
 $Expired_Cond = "(`Expiration_Time_Stamp` IS NOT NULL AND `Expiration_Time_Stamp` > 0 AND `Expiration_Time_Stamp` <= {$Now})";
-$Active = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE (`Client_Status` = 'فعال' OR `Client_Status` = '✅فعال') AND NOT {$Expired_Cond}");
+$Active = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE (`Client_Status` = 'فعال' OR `Client_Status` = 'فعال') AND NOT {$Expired_Cond}");
 $Inactive = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE (`Client_Status` LIKE '%غیر فعال%' OR `Client_Status` LIKE '%غیرفعال%') AND NOT {$Expired_Cond}");
 
 return [
@@ -812,7 +812,7 @@ public static function globalStatistics(): array {
 $Total_Users = self::totalUsers();
 $Now_For_Life = time();
 $Expired_Cond = "(`Expiration_Time_Stamp` IS NOT NULL AND `Expiration_Time_Stamp` > 0 AND `Expiration_Time_Stamp` <= {$Now_For_Life})";
-$Active_Cond = "`Client_Status` IN ('فعال', '✅فعال') AND NOT {$Expired_Cond}";
+$Active_Cond = "`Client_Status` IN ('فعال', 'فعال') AND NOT {$Expired_Cond}";
 $Active_Users = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE {$Active_Cond}");
 $Expired_Users = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE `Client_Status` LIKE '%منقضی%' OR {$Expired_Cond}");
 $Blocked_Users = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE `Is_Blocked` = 1");
@@ -1142,7 +1142,7 @@ $Clients = self::CLIENT_CONDITION;
 $Now = time();
 $Total = (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users` WHERE ' . $Clients);
 $Expired_Cond = '`Expiration_Time_Stamp` IS NOT NULL AND `Expiration_Time_Stamp` > 0 AND `Expiration_Time_Stamp` <= ' . $Now;
-$Active = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE " . $Clients . " AND (`Server_Is_Active` = 1 OR `Client_Status` = 'فعال' OR `Client_Status` = '✅فعال') AND NOT (" . $Expired_Cond . ")");
+$Active = (int)Database::getInstance()->scalar("SELECT COUNT(*) FROM `Users` WHERE " . $Clients . " AND (`Server_Is_Active` = 1 OR `Client_Status` = 'فعال' OR `Client_Status` = 'فعال') AND NOT (" . $Expired_Cond . ")");
 $Expired = (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users` WHERE ' . $Clients . ' AND ' . $Expired_Cond);
 $With_Usage = (int)Database::getInstance()->scalar('SELECT COUNT(*) FROM `Users` WHERE ' . $Clients . ' AND COALESCE(`Used_Usage_GB`, 0) > 0');
 $Total_Quota = (float)Database::getInstance()->scalar('SELECT COALESCE(SUM(`Total_Usage_GB`), 0) FROM `Users` WHERE ' . $Clients);

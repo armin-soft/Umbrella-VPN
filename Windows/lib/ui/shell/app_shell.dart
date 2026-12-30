@@ -543,105 +543,109 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: Column(
+      body: Stack(
         children: <Widget>[
-          TitleBar(
-            status: vpnStatus,
-            onDragStart: widget.windowService.startDragging,
-            onMinimize: widget.windowService.minimize,
-            onMaximize: widget.windowService.toggleMaximize,
-            onClose: () => widget.windowService.onWindowClose(),
-            unread: unreadCount,
-            onNotifications: _openNotifications,
-            onShare: _openShareDialog,
-            onToggleTheme: () => settings.toggleTheme(
-              effectiveBrightness: Theme.of(context).brightness,
-            ),
-            darkTheme: Theme.of(context).brightness == Brightness.dark,
-          ),
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                SideNav(
-                  destinations: _destinations,
-                  index: _index,
-                  onSelect: (int value) {
-                    playUiClick(context);
-                    setState(() {
-                      if (value == 3) {
-                        _settingsNavVersion++;
-                      }
-                      _index = value;
-                    });
-                    if (value == 2) {
-                      _triggerAutoSync(force: true, accountOnly: true);
-                    }
-                  },
-                  status: vpnStatus,
-                  onStatusTap: () {
-                    playUiClick(context);
-                    if (_index != 0) {
-                      setState(() => _index = 0);
-                    }
-                  },
-                  onShare: _openShareDialog,
-                  updateAvailable: hasUpdate,
+          Column(
+            children: <Widget>[
+              TitleBar(
+                status: vpnStatus,
+                onDragStart: widget.windowService.startDragging,
+                onMinimize: widget.windowService.minimize,
+                onMaximize: widget.windowService.toggleMaximize,
+                onClose: () => widget.windowService.onWindowClose(),
+                unread: unreadCount,
+                onNotifications: _openNotifications,
+                onShare: _openShareDialog,
+                onToggleTheme: () => settings.toggleTheme(
+                  effectiveBrightness: Theme.of(context).brightness,
                 ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppMetrics.maxContentWidth,
-                      ),
-                      child: SizedBox.expand(
-                        child: RepaintBoundary(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: <Widget>[
-                              if (_occasionToday != null && occasionEffects)
-                                Positioned.fill(
-                                  child: OccasionEffectLayer(
-                                    occasion: _occasionToday!,
-                                    intensity: occasionIntensity,
+                darkTheme: Theme.of(context).brightness == Brightness.dark,
+              ),
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    SideNav(
+                      destinations: _destinations,
+                      index: _index,
+                      onSelect: (int value) {
+                        playUiClick(context);
+                        setState(() {
+                          if (value == 3) {
+                            _settingsNavVersion++;
+                          }
+                          _index = value;
+                        });
+                        if (value == 2) {
+                          _triggerAutoSync(force: true, accountOnly: true);
+                        }
+                      },
+                      status: vpnStatus,
+                      onStatusTap: () {
+                        playUiClick(context);
+                        if (_index != 0) {
+                          setState(() => _index = 0);
+                        }
+                      },
+                      onShare: _openShareDialog,
+                      updateAvailable: hasUpdate,
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppMetrics.maxContentWidth,
+                          ),
+                          child: SizedBox.expand(
+                            child: RepaintBoundary(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: <Widget>[
+                                  Offstage(
+                                    offstage: _index != 1,
+                                    child: TickerMode(
+                                      enabled: _appVisible && _index == 1,
+                                      child: MenuPageBackdrop(
+                                        child: const DevicePage(),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              Offstage(
-                                offstage: _index != 1,
-                                child: TickerMode(
-                                  enabled: _appVisible && _index == 1,
-                                  child: MenuPageBackdrop(
-                                    child: const DevicePage(),
+                                  Offstage(
+                                    offstage: _index != 6,
+                                    child: TickerMode(
+                                      enabled: _appVisible && _index == 6,
+                                      child: MenuPageBackdrop(
+                                        child: const UpdatesPage(),
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  if (_index != 1 && _index != 6)
+                                    TickerMode(
+                                      enabled: _appVisible,
+                                      child: _index == 0
+                                          ? _buildActivePage(_index)
+                                          : MenuPageBackdrop(
+                                              child: _buildActivePage(_index),
+                                            ),
+                                    ),
+                                ],
                               ),
-                              Offstage(
-                                offstage: _index != 6,
-                                child: TickerMode(
-                                  enabled: _appVisible && _index == 6,
-                                  child: MenuPageBackdrop(
-                                    child: const UpdatesPage(),
-                                  ),
-                                ),
-                              ),
-                              if (_index != 1 && _index != 6)
-                                TickerMode(
-                                  enabled: _appVisible,
-                                  child: _index == 0
-                                      ? _buildActivePage(_index)
-                                      : MenuPageBackdrop(
-                                          child: _buildActivePage(_index),
-                                        ),
-                                ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          if (_occasionToday != null && occasionEffects)
+            Positioned.fill(
+              child: OccasionEffectLayer(
+                occasion: _occasionToday!,
+                intensity: occasionIntensity,
+              ),
+            ),
         ],
       ),
     );

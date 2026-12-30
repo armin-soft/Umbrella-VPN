@@ -114,7 +114,7 @@ $Greeting = method_exists('Helper', 'frame')
 : '';
 if ($Row === null || (int)$Row['Telegram_ID'] !== $UserId) {
 self::clearPendingToken($UserId);
-TelegramClient::sendMessage($TargetChat, $Greeting . '⚠️این لینک منقضی شده یا متعلق به درخواست دیگری است؛ از حساب من لینک جدید بگیرید.' . self::footerText());
+TelegramClient::sendMessage($TargetChat, $Greeting . 'این لینک منقضی شده یا متعلق به درخواست دیگری است؛ از حساب من لینک جدید بگیرید.' . self::footerText());
 return true;
 }
 if (class_exists('Repository') && method_exists('Repository', 'setSetting')) {
@@ -126,8 +126,8 @@ $Phone = (string)$Row['Phone'];
 $PhoneLabel = method_exists('Helper', 'formatPhoneDisplay')
 ? Helper::formatPhoneDisplay($Phone, true)
 : Helper::toPersian(substr($Phone, 0, 4) . '***' . substr($Phone, -4));
-TelegramClient::sendMessage($TargetChat, $Greeting . '🔗آیا اتصال حساب برنامه با شماره ' . $PhoneLabel . ' به همین حساب تلگرام را تأیید می کنید؟ اگر خودتان درخواست نداده اید، تأیید نکنید.' . self::footerText(), TelegramClient::inlineKeyboard([
-[['text' => '✅تأیید اتصال حساب', 'callback_data' => 'app_link:' . $Token]],
+TelegramClient::sendMessage($TargetChat, $Greeting . 'آیا اتصال حساب برنامه با شماره ' . $PhoneLabel . ' به همین حساب تلگرام را تأیید می کنید؟ اگر خودتان درخواست نداده اید، تأیید نکنید.' . self::footerText(), TelegramClient::inlineKeyboard([
+[['text' => 'تأیید اتصال حساب', 'callback_data' => 'app_link:' . $Token]],
 ]));
 return true;
 }
@@ -182,7 +182,7 @@ $Context->saveUser();
 if (UserFlow::membershipStatus($Context->UserId) !== 'member') {
 self::savePendingToken($Context->UserId, $Token);
 UserFlow::start($Context);
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '⏳پس از عضویت و تأیید کانال، درخواست اتصال حساب به صورت خودکار ادامه پیدا می کند.' . self::footerText());
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . 'پس از عضویت و تأیید کانال، درخواست اتصال حساب به صورت خودکار ادامه پیدا می کند.' . self::footerText());
 return;
 }
 self::savePendingToken($Context->UserId, $Token);
@@ -198,7 +198,7 @@ if ($Row === null || (int)$Row['Telegram_ID'] !== $Context->UserId) {
 if ($FromPending) {
 self::clearPendingToken($Context->UserId);
 }
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '⚠️این لینک منقضی شده یا متعلق به درخواست دیگری است؛ از حساب من لینک جدید بگیرید.' . self::footerText());
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . 'این لینک منقضی شده یا متعلق به درخواست دیگری است؛ از حساب من لینک جدید بگیرید.' . self::footerText());
 return false;
 }
 if (class_exists('Repository') && method_exists('Repository', 'setSetting')) {
@@ -210,8 +210,8 @@ $Phone = (string)$Row['Phone'];
 $PhoneLabel = method_exists('Helper', 'formatPhoneDisplay')
 ? Helper::formatPhoneDisplay($Phone, true)
 : Helper::toPersian(substr($Phone, 0, 4) . '***' . substr($Phone, -4));
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '🔗آیا اتصال حساب برنامه با شماره ' . $PhoneLabel . ' به همین حساب تلگرام را تأیید می کنید؟ اگر خودتان درخواست نداده اید، تأیید نکنید.' . self::footerText(), TelegramClient::inlineKeyboard([
-[['text' => '✅تأیید اتصال حساب', 'callback_data' => 'app_link:' . $Token]],
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . 'آیا اتصال حساب برنامه با شماره ' . $PhoneLabel . ' به همین حساب تلگرام را تأیید می کنید؟ اگر خودتان درخواست نداده اید، تأیید نکنید.' . self::footerText(), TelegramClient::inlineKeyboard([
+[['text' => 'تأیید اتصال حساب', 'callback_data' => 'app_link:' . $Token]],
 ]));
 return true;
 }
@@ -223,7 +223,7 @@ $Context->saveUser();
 }
 if (UserFlow::membershipStatus($Context->UserId) !== 'member') {
 self::savePendingToken($Context->UserId, $Token);
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '⚠️ابتدا عضویت کانال را تأیید کنید و لینک برنامه را دوباره باز کنید.' . self::footerText());
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . 'ابتدا عضویت کانال را تأیید کنید و لینک برنامه را دوباره باز کنید.' . self::footerText());
 return;
 }
 $UuidLock = ''; $UserLock = ''; $PhoneLock = '';
@@ -345,33 +345,33 @@ $Used_GB = (float)($Linked_Panel['current_usage_GB'] ?? 0);
 $Rem_GB = max(0.0, $Limit_GB - $Used_GB);
 $Exp_Stamp = is_array($Synced_User) ? (int)($Synced_User['Expiration_Time_Stamp'] ?? 0) : 0;
 if ($Sub_Label !== '' || $Limit_GB > 0 || $Exp_Stamp > 0) {
-$Summary_Lines .= "\n➖➖➖➖➖➖➖➖➖\n💎وضعیت فعلی اشتراک شما:";
+$Summary_Lines .= "\n\nوضعیت فعلی اشتراک شما:";
 if ($Sub_Label !== '') {
-$Summary_Lines .= "\n├─🪪بسته: " . $Sub_Label;
+$Summary_Lines .= "\nبسته: " . $Sub_Label;
 }
 if ($Limit_GB > 0) {
 $Fmt = static fn(float $V): string => method_exists('Helper', 'formatGB')
 ? Helper::formatGB($V)
 : Helper::toPersian(rtrim(rtrim(number_format($V, 2, '.', ''), '0'), '.')) . ' گیگابایت';
-$Summary_Lines .= "\n├─📦حجم باقیمانده: " . $Fmt($Rem_GB) . ' از ' . $Fmt($Limit_GB);
+$Summary_Lines .= "\nحجم باقیمانده: " . $Fmt($Rem_GB) . ' از ' . $Fmt($Limit_GB);
 }
 if ($Exp_Stamp > 0) {
 $Exp_Text = method_exists('Helper', 'formatExpirationDateTime')
 ? Helper::formatExpirationDateTime($Exp_Stamp)
 : (method_exists('Helper', 'formatExpirationShort') ? Helper::formatExpirationShort($Exp_Stamp) : '');
 if ($Exp_Text !== '') {
-$Summary_Lines .= "\n└─📅پایان اعتبار: " . $Exp_Text;
+$Summary_Lines .= "\nپایان اعتبار: " . $Exp_Text;
 }
 }
 }
 }
 $Link_Markup = class_exists('Menu') && method_exists('TelegramClient', 'inlineKeyboard')
 ? TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome(),
 ])
 : [];
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '✅حساب برنامه و ربات متصل شد. اطلاعات در پنل و برنامه همگام می شود.' . $Summary_Lines . self::footerText(), $Link_Markup);
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . 'حساب برنامه و ربات متصل شد. اطلاعات در پنل و برنامه همگام می شود.' . $Summary_Lines . self::footerText(), $Link_Markup);
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][App-Bot-Link] ' . $Error->getMessage());
 if ($Error->getMessage() === 'expired') {
@@ -382,7 +382,7 @@ $Message = match ($Error->getMessage()) {
 'expired' => 'لینک منقضی یا استفاده شده است؛ از برنامه لینک جدید بگیرید.',
 default => 'همگام سازی کامل نشد؛ کمی بعد دوباره با همین دکمه تلاش کنید یا با پشتیبانی تماس بگیرید.',
 };
-TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '⚠️' . $Message . self::footerText());
+TelegramClient::sendMessage($Context->ChatId, self::greetText($Context) . '' . $Message . self::footerText());
 } finally {
 if ($PhoneLock !== '') Repository::releaseCronLock($PhoneLock);
 if ($UserLock !== '') Repository::releaseCronLock($UserLock);

@@ -442,12 +442,12 @@ class _OccasionEffectPainter extends CustomPainter {
   int get _count {
     switch (effect) {
       case OccasionEffect.pomegranate:
-        return 10;
+        return 22;
       case OccasionEffect.trees:
       case OccasionEffect.crescent:
-        return 12;
-      default:
         return 26;
+      default:
+        return 64;
     }
   }
 
@@ -463,7 +463,7 @@ class _OccasionEffectPainter extends CustomPainter {
       final double startX = random.nextDouble();
       final double phase = random.nextDouble();
       final int falls = 1 + random.nextInt(2);
-      final double scale = 4.5 + random.nextDouble() * 3.5;
+      final double scale = 5.5 + random.nextDouble() * 5.0;
       final double opacity =
           (0.35 + intensity.clamp(0.0, 1.0) * 0.65) *
           (0.75 + random.nextDouble() * 0.25);

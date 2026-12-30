@@ -1095,7 +1095,7 @@ class VpnController extends ChangeNotifier {
       case SelectionMode.roundRobin:
         return 0;
       case SelectionMode.consistentHash:
-        return _stableHash(a.id).compareTo(_stableHash(b.id));
+        return _stableHash(NodeBalancer.stableIdentity(a)).compareTo(_stableHash(NodeBalancer.stableIdentity(b)));
       case SelectionMode.stickySession:
         final bool aPinned = a.id == _settings.lastNodeId;
         final bool bPinned = b.id == _settings.lastNodeId;
@@ -1500,6 +1500,12 @@ class VpnController extends ChangeNotifier {
     final List<VpnNode> normalDirect = directNodes
         .where((VpnNode n) => !n.favorite)
         .toList();
+    final List<VpnNode> hashDirect = mode == SelectionMode.consistentHash
+        ? balancer.hashOrder(
+            directNodes.where((VpnNode n) => !balancer.recentlyFailed(n)).toList(),
+            deviceSeed,
+          )
+        : const <VpnNode>[];
 
     VpnNode? pickedPool;
     if (poolNodes.isNotEmpty) {
@@ -1542,6 +1548,17 @@ class VpnController extends ChangeNotifier {
       if (pickedPool != null) {
         stages.add(pickedPool);
       }
+    } else if (mode == SelectionMode.consistentHash && hashDirect.isNotEmpty) {
+      final List<VpnNode> ranked = balancer.hashOrder(<VpnNode>[
+        if (pickedPool != null) pickedPool,
+        ...hashDirect,
+      ], deviceSeed);
+      stages.addAll(ranked);
+      stages.addAll(
+        directNodes.where(
+          (VpnNode n) => !ranked.any((VpnNode r) => r.id == n.id),
+        ),
+      );
     } else {
       if (pickedPool != null) {
         stages.add(pickedPool);
@@ -1994,8 +2011,9 @@ class VpnController extends ChangeNotifier {
         break;
       case SelectionMode.consistentHash:
         rest.sort(
-          (VpnNode a, VpnNode b) =>
-              _stableHash(a.id).compareTo(_stableHash(b.id)),
+          (VpnNode a, VpnNode b) => _stableHash(
+            NodeBalancer.stableIdentity(a),
+          ).compareTo(_stableHash(NodeBalancer.stableIdentity(b))),
         );
         break;
       case SelectionMode.stickySession:

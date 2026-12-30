@@ -154,8 +154,8 @@ $Is_Enabled = array_key_exists('enable', $Row) ? !empty($Row['enable']) : true;
 $User['Server_Is_Active'] = $Is_Active ? 1 : 0;
 $User['Server_Enable'] = $Is_Enabled ? 1 : 0;
 $User['Client_Status'] = ($Is_Active && $Is_Enabled)
-? '✅فعال'
-: (((int)($User['Channel_Client_Disabled_At'] ?? 0) > 0) ? '🚫قطع به دلیل عدم عضویت' : '🚫غیر فعال');
+? 'فعال'
+: (((int)($User['Channel_Client_Disabled_At'] ?? 0) > 0) ? 'قطع به دلیل عدم عضویت' : 'غیر فعال');
 return $User;
 }
 
@@ -392,9 +392,9 @@ return [];
             if (array_key_exists('Total_Usage_GB', $Fields)) {
                 $New_Total = (float)$Fields['Total_Usage_GB'];
                 if ($New_Total - $Prev_Total >= 0.01) {
-                    $Lines[] = '📦حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل: *' . self::gbText($New_Total) . '*';
+                    $Lines[] = 'حجم اشتراک شما ' . self::gbText($New_Total - $Prev_Total) . ' افزایش یافت؛ حجم کل: *' . self::gbText($New_Total) . '*';
                 } elseif ($Prev_Total - $New_Total >= 0.01) {
-                    $Lines[] = '📦حجم کل اشتراک شما به *' . self::gbText($New_Total) . '* کاهش یافت.';
+                    $Lines[] = 'حجم کل اشتراک شما به *' . self::gbText($New_Total) . '* کاهش یافت.';
                 }
             }
             if (array_key_exists('Used_Usage_GB', $Fields)) {
@@ -402,23 +402,23 @@ return [];
                 $New_Used = (float)$Fields['Used_Usage_GB'];
                 if ($Prev_Used - $New_Used >= 0.5) {
                     $Left = max(0.0, (float)($Fields['Remaining_Usage_GB'] ?? 0));
-                    $Lines[] = '♻️مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: *' . self::gbText($Left) . '*';
+                    $Lines[] = 'مصرف حجم شما بازنشانی شد؛ حجم باقیمانده: *' . self::gbText($Left) . '*';
                 }
             }
             if (array_key_exists('Expiration_Time_Stamp', $Fields)) {
                 $New_Expiry = (int)$Fields['Expiration_Time_Stamp'];
                 if ($Prev_Expiry > 0 && $New_Expiry > 0 && $New_Expiry - $Prev_Expiry >= 60) {
-                    $Lines[] = '📅مدت اشتراک شما تمدید شد؛ پایان اعتبار جدید: *' . self::expiryText($New_Expiry) . '*';
+                    $Lines[] = 'مدت اشتراک شما تمدید شد؛ پایان اعتبار جدید: *' . self::expiryText($New_Expiry) . '*';
                 } elseif ($Prev_Expiry > 0 && $New_Expiry > 0 && $Prev_Expiry - $New_Expiry >= 60) {
-                    $Lines[] = '📅پایان اعتبار اشتراک شما به *' . self::expiryText($New_Expiry) . '* تغییر کرد.';
+                    $Lines[] = 'پایان اعتبار اشتراک شما به *' . self::expiryText($New_Expiry) . '* تغییر کرد.';
                 }
             }
             if ($Lines === []) return;
 
             $Plan = trim((string)($User['Subscription'] ?? ''));
             $Heading = $Plan !== ''
-                ? '🔔اشتراک ' . htmlspecialchars($Plan, ENT_QUOTES, 'UTF-8') . ' شما تغییر کرد.'
-                : '🔔اشتراک شما تغییر کرد.';
+                ? 'اشتراک ' . htmlspecialchars($Plan, ENT_QUOTES, 'UTF-8') . ' شما تغییر کرد.'
+                : 'اشتراک شما تغییر کرد.';
             $Name = trim((string)($User['Full_Name'] ?? ''));
 
             $Queued = SystemNotifications::queue($User_ID, 'تغییر اشتراک', implode("\n", $Lines), 'sub-change:' . $User_ID . ':' . bin2hex(random_bytes(8)));
@@ -432,7 +432,7 @@ return [];
                     $Chat_ID,
                     Helper::frame('کاربر', $Name, 'تغییر اشتراک', $User_ID)
                     . $Heading . "\n"
-                    . '➖➖➖➖➖➖➖➖➖' . "\n"
+                    . '' . "\n"
                     . implode("\n", $Lines)
                     . Helper::userFooter()
                 );
@@ -496,7 +496,7 @@ $Clear_Fields = [
 'Used_Usage_GB' => null,
 'Remaining_Usage_GB' => null,
 'Percent_Usage' => null,
-'Client_Status' => '🚫حذف شده',
+'Client_Status' => 'حذف شده',
 'Server_Is_Active' => 0,
 'Server_Enable' => 0,
 'Deactivation_Message' => null,
@@ -597,7 +597,7 @@ $Server_Enable = array_key_exists('enable', $Server_Row)
 $Fields['Server_Is_Active'] = $Server_Is_Active;
 $Fields['Server_Enable'] = $Server_Enable;
 if ($Server_Is_Active === 1 && $Server_Enable === 1) {
-$Fields['Client_Status'] = '✅فعال';
+$Fields['Client_Status'] = 'فعال';
 if (trim((string)($User['Deactivation_Message'] ?? '')) !== '') {
 $Fields['Deactivation_Message'] = null;
 }
@@ -606,8 +606,8 @@ $Fields['Channel_Client_Disabled_At'] = null;
 }
 } else {
 $Fields['Client_Status'] = ((int)($User['Channel_Client_Disabled_At'] ?? 0) > 0)
-? '🚫قطع به دلیل عدم عضویت'
-: '🚫غیر فعال';
+? 'قطع به دلیل عدم عضویت'
+: 'غیر فعال';
 }
 }
 
@@ -699,13 +699,13 @@ return Helper::userGreeting($Context, $Section);
 public static function robotOff(Context $Context, string $Section = 'منوی خدمات ربات'): void {
 $Channel_Url = BotConfig::getChannelUrl();
 
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, $Section) . "🪫📴با عرض پوزش ربات در دسترس نمی باشد.\n⚠️علت: 🤖🔴ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📢👁مشاهده کانال اطلاع رسانی', 'url' => $Channel_Url]],
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, $Section) . "با عرض پوزش ربات در دسترس نمی باشد.\nعلت: ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'مشاهده کانال اطلاع رسانی', 'url' => $Channel_Url]],
 ]));
 }
 
 public static function isRobotOn(): bool {
-$Status = Repository::getSetting('Robot_Status', '🟢روشن');
+$Status = Repository::getSetting('Robot_Status', 'روشن');
 
 if (!is_string($Status)) {
 return false;
@@ -722,7 +722,7 @@ return !str_contains($Trimmed, 'خاموش') && $Lower !== 'off' && $Lower !== '
 }
 
 public static function offlineText(Context $Context, string $Section = 'منوی خدمات ربات'): string {
-return Helper::userGreeting($Context, $Section) . "🪫📴با عرض پوزش ربات در دسترس نمی باشد.\n\n⚠️علت:🤖🔴ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter();
+return Helper::userGreeting($Context, $Section) . "با عرض پوزش ربات در دسترس نمی باشد.\n\nعلت:ربات جهت بروز رسانی خاموش می باشد" . Helper::userFooter();
 }
 
 public static function mainButton(): array {

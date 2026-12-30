@@ -694,27 +694,27 @@ $Has_Rules = $Labels !== [] || $Domain_Count > 0;
 
 if (empty($Settings['enabled']) || !$Has_Rules) {
 $Fa_Num = static fn(int $N): string => strtr((string)$N, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
-$Text = '⚪️ کنترل محتوا خاموش است.';
+$Text = ' کنترل محتوا خاموش است.';
 if ($Labels !== [] || $Domain_Count > 0) {
 $Saved_Parts = [];
 if ($Labels !== []) $Saved_Parts[] = $Fa_Num(count($Labels)) . ' دسته';
 if ($Domain_Count > 0) $Saved_Parts[] = $Fa_Num($Domain_Count) . ' دامنه سفارشی';
-$Text .= "\n💾 آماده فعال سازی: " . implode(' و ', $Saved_Parts);
+$Text .= "\n آماده فعال سازی: " . implode(' و ', $Saved_Parts);
 }
 return $Text;
 }
 
 $Fa_Num = static fn(int $N): string => strtr((string)$N, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
-$Text = '🟢 کنترل محتوا روشن است.';
+$Text = ' کنترل محتوا روشن است.';
 
 if ($Labels !== []) {
-$Text .= "\n📂 دسته ها: " . implode('، ', $Labels);
+$Text .= "\n دسته ها: " . implode('، ', $Labels);
 }
 
 if ($Domain_Count > 0) {
 $Preview = array_slice($Domains, 0, 3);
 $Sample = implode('، ', $Preview) . ($Domain_Count > 3 ? ' و ...' : '');
-$Text .= "\n🌐 دامنه های سفارشی: " . $Fa_Num($Domain_Count) . " مورد ({$Sample})";
+$Text .= "\n دامنه های سفارشی: " . $Fa_Num($Domain_Count) . " مورد ({$Sample})";
 }
 
 return $Text;

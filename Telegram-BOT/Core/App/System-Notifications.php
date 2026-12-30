@@ -173,13 +173,13 @@ return $StripUrl($Raw);
 
 $Lines = [];
 foreach (explode("\n", $Raw) as $Line) {
-$Clean = preg_replace('/^[├└│─━═➖•·\s]+/u', '', trim($Line)) ?? trim($Line);
-$Clean = preg_replace('/[█▓▒░]{3,}/u', '', $Clean) ?? $Clean;
+$Clean = preg_replace('/^[•·\s]+/u', '', trim($Line)) ?? trim($Line);
+$Clean = preg_replace('/[]{3,}/u', '', $Clean) ?? $Clean;
 $Clean = $StripUrl($Clean);
 if ($Clean === '') continue;
-if (preg_match('/^[➖─━═_]{3,}$/u', $Clean)) continue;
-if (preg_match('/^(?:👋|🌹|🌺)?\s*(?:سلام|درود)\b.*(?:گرامی|عزیز)/u', $Clean)) continue;
-if (preg_match('/^(?:👤|🆔|📌\s*بخش|📅\s*تاریخ|🕰\s*ساعت|🌐\s*سرور آمبرلا|سرور آمبرلا$|☂|آرمین سافت|💡\s*نکته:|👇|👌برای|🔄لطفا چند لحظه|📞در صورت ادامه|⚠️?\s*در صورت ادامه)/u', $Clean)) continue;
+if (preg_match('/^[_]{3,}$/u', $Clean)) continue;
+if (preg_match('/^(?:||)?\s*(?:سلام|درود)\b.*(?:گرامی|عزیز)/u', $Clean)) continue;
+if (preg_match('/^(?:||\s*بخش|\s*تاریخ|\s*ساعت|\s*سرور آمبرلا|سرور آمبرلا$||آرمین سافت|\s*نکته:||برای|لطفا چند لحظه|در صورت ادامه|?\s*در صورت ادامه)/u', $Clean)) continue;
 $Lines[] = $Clean;
 if (count($Lines) === 3) break;
 }
@@ -222,8 +222,8 @@ return 'اعلان سیستم';
 }
 
 private static function inferLevel(string $Plain): string {
-if (str_contains($Plain, '❌') || str_contains($Plain, '⚠️') || str_contains($Plain, '⛔') || str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'به پایان رسید') || str_contains($Plain, 'به اتمام رسید')) return 'warning';
-if (str_contains($Plain, '✅') || str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'شارژ شد')) return 'success';
+if (str_contains($Plain, '') || str_contains($Plain, '') || str_contains($Plain, '') || str_contains($Plain, 'فعال نشد') || str_contains($Plain, 'به پایان رسید') || str_contains($Plain, 'به اتمام رسید')) return 'warning';
+if (str_contains($Plain, '') || str_contains($Plain, 'تمدید گردید') || str_contains($Plain, 'فعال گردید') || str_contains($Plain, 'شارژ شد')) return 'success';
 return 'info';
 }
 }

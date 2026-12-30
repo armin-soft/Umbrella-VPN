@@ -40,8 +40,8 @@ return $Text;
 }
 
 private static function normalizeLayout(string $Text): string {
-$Separator = str_repeat('➖', 9);
-$Text = preg_replace('/\s*➖{5,}(?:\s*➖{5,})*\s*/u', "\n" . $Separator . "\n", $Text) ?? $Text;
+$Separator = str_repeat('', 9);
+$Text = preg_replace('/\s*{5,}(?:\s*{5,})*\s*/u', "\n" . $Separator . "\n", $Text) ?? $Text;
 $Text = preg_replace('/\n{3,}/u', "\n\n", $Text) ?? $Text;
 return trim($Text);
 }

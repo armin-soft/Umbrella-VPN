@@ -472,11 +472,11 @@ self::ok([
 if (!AppTwoStep::enabled($Telegram_Id) && self::decide($Challenge, true, $Telegram_Id)) {
 try {
 $Buttons = [
-[['text' => '📱منوی دستگاه', 'callback_data' => 'user_device_menu']],
-[['text' => '📱دستگاه های من', 'callback_data' => 'app_devices']],
+[['text' => 'منوی دستگاه', 'callback_data' => 'user_device_menu']],
+[['text' => 'دستگاه های من', 'callback_data' => 'app_devices']],
 ];
 if (!method_exists('AppTwoStep', 'globalEnabled') || AppTwoStep::globalEnabled()) {
-$Buttons[] = [['text' => '🔐تأیید دومرحله ای', 'callback_data' => 'app_2fa']];
+$Buttons[] = [['text' => 'تأیید دومرحله ای', 'callback_data' => 'app_2fa']];
 }
 TelegramClient::sendSystemMessage($Telegram_Id, self::signedInMessage($Row), TelegramClient::inlineKeyboard($Buttons));
 }
@@ -1805,21 +1805,21 @@ $DurationLabel = $Days === 1 ? '۱ روز (۲۴ ساعت)' : (method_exists('Hel
 $StartDisplay = self::formatDateTimeLabelForTg($StartedAt);
 $ExpDisplay = self::formatDateTimeLabelForTg($ExpireStamp);
 $Text = $Frame
-. "🎉ثبت نام شما از طریق *{$Platform}* با موفقیت انجام و اشتراک رایگان خوش آمدگویی فعال گردید.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🎁نوع اشتراک: *اشتراک رایگان ۱ روزه*\n"
-. "📦حجم اشتراک: *{$GbLabel}*\n"
-. "⏳مدت اعتبار: *{$DurationLabel}*\n"
-. "🕒شروع اعتبار: *{$StartDisplay}*\n"
-. "📅پایان اعتبار: *{$ExpDisplay}*"
+. "ثبت نام شما از طریق *{$Platform}* با موفقیت انجام و اشتراک رایگان خوش آمدگویی فعال گردید.\n"
+. "\n"
+. "نوع اشتراک: *اشتراک رایگان ۱ روزه*\n"
+. "حجم اشتراک: *{$GbLabel}*\n"
+. "مدت اعتبار: *{$DurationLabel}*\n"
+. "شروع اعتبار: *{$StartDisplay}*\n"
+. "پایان اعتبار: *{$ExpDisplay}*"
 . $Footer;
 $Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
 ? TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome(),
 ])
 : TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 ]);
 TelegramClient::sendMessage($ChatId, $Text, $Buttons);
 if (class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
@@ -1865,20 +1865,20 @@ $DurationLabel = $Days === 1 ? '۱ روز (۲۴ ساعت)' : (method_exists('Hel
 $StartDisplay = self::formatDateTimeLabelForTg($StartedAt);
 $ExpDisplay = self::formatDateTimeLabelForTg($ExpireStamp);
 $Text = $Frame
-. "🎁اشتراک *{$Name}* شما از طریق *{$Platform}* با موفقیت فعال گردید.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⏳مدت اعتبار: *{$DurationLabel}*\n"
-. "📦حجم اشتراک: *{$GbLabel}*\n"
-. "🕒شروع اعتبار: *{$StartDisplay}*\n"
-. "📅پایان اعتبار: *{$ExpDisplay}*"
+. "اشتراک *{$Name}* شما از طریق *{$Platform}* با موفقیت فعال گردید.\n"
+. "\n"
+. "مدت اعتبار: *{$DurationLabel}*\n"
+. "حجم اشتراک: *{$GbLabel}*\n"
+. "شروع اعتبار: *{$StartDisplay}*\n"
+. "پایان اعتبار: *{$ExpDisplay}*"
 . $Footer;
 $Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
 ? TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome(),
 ])
 : TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 ]);
 TelegramClient::sendMessage($ChatId, $Text, $Buttons);
 
@@ -1893,14 +1893,14 @@ $AdminFrame = method_exists('Helper', 'adminGreetingNamed')
 : '';
 $AdminFooter = method_exists('Helper', 'adminFooter') ? Helper::adminFooter() : '';
 TelegramClient::sendMessage($AdminId, $AdminFrame
-. "🎁✅دریافت اشتراک *{$Name}* از *{$Platform}*\n"
-. "👤کاربر: {$Mention}\n"
-. "🆔آیدی: `" . (int)$TelegramId . "`\n"
-. ($ClaimUsername !== '' ? "🏷نام کاربری: @{$ClaimUsername}\n" : '')
-. "📦حجم: *{$GbLabel}* | ⏳مدت: *{$DurationLabel}*\n"
-. "📅انقضا: *{$ExpDisplay}*"
+. "دریافت اشتراک *{$Name}* از *{$Platform}*\n"
+. "کاربر: {$Mention}\n"
+. "آیدی: `" . (int)$TelegramId . "`\n"
+. ($ClaimUsername !== '' ? "نام کاربری: @{$ClaimUsername}\n" : '')
+. "حجم: *{$GbLabel}* | مدت: *{$DurationLabel}*\n"
+. "انقضا: *{$ExpDisplay}*"
 . $AdminFooter,
-TelegramClient::inlineKeyboard([[['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $TelegramId]]])
+TelegramClient::inlineKeyboard([[['text' => 'مشاهده کاربر', 'url' => 'tg://user?id=' . $TelegramId]]])
 );
 }
 } catch (Throwable $Error) {
@@ -1961,7 +1961,7 @@ $PanelDisabled = is_array($UpdatedOff) && $UpdatedOff !== [];
 if ($User !== []) {
 try {
 Repository::updateUser($LinkedTg, [
-'Client_Status' => '🚫غیر فعال',
+'Client_Status' => 'غیر فعال',
 'Server_Is_Active' => 0,
 'Server_Enable' => 0,
 'Expiration_Time_Stamp' => $ExpStamp,
@@ -1982,16 +1982,16 @@ $LinkedTg,
 if ($ChatId > 0 && self::claimAppSettingOnce($ExpireTgKey, '1')) {
 $Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullName, 'انقضای اشتراک', $LinkedTg) : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
-$StatusNotice = $PanelDisabled ? '⚠️اتصال شما از سرور قطع گردید.' : '⚠️اشتراک شما به اتمام رسید و به زودی از سرور قطع خواهد شد.';
+$StatusNotice = $PanelDisabled ? 'اتصال شما از سرور قطع گردید.' : 'اشتراک شما به اتمام رسید و به زودی از سرور قطع خواهد شد.';
 $Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
 ? TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome(),
 ])
 : TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 ]);
-TelegramClient::sendMessage($ChatId, $Frame . "🌹اشتراک *{$SubName}* شما به اتمام رسید.\n\n📅زمان پایان: *{$ExpDisplay}*\n{$StatusNotice}" . $Footer, $Buttons);
+TelegramClient::sendMessage($ChatId, $Frame . "اشتراک *{$SubName}* شما به اتمام رسید.\n\nزمان پایان: *{$ExpDisplay}*\n{$StatusNotice}" . $Footer, $Buttons);
 }
 return;
 }
@@ -2022,19 +2022,19 @@ $Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullNam
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
 $Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
 ? TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome(),
 ])
 : TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 ]);
 TelegramClient::sendMessage($ChatId, $Frame
-. "⚠️حجم اشتراک *{$SubName}* شما به پایان رسید و اتصال متوقف شده است.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "📦حجم کل بسته: *{$LimitLabel}*\n"
-. "📥حجم مصرف شده: *{$UsedLabel}*\n"
-. ($ExpStamp > 0 ? "📅پایان اعتبار: *{$ExpDisplay}*\n" : '')
-. "\n💡برای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
+. "حجم اشتراک *{$SubName}* شما به پایان رسید و اتصال متوقف شده است.\n"
+. "\n"
+. "حجم کل بسته: *{$LimitLabel}*\n"
+. "حجم مصرف شده: *{$UsedLabel}*\n"
+. ($ExpStamp > 0 ? "پایان اعتبار: *{$ExpDisplay}*\n" : '')
+. "\nبرای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
 . $Footer, $Buttons);
 }
 return;
@@ -2049,17 +2049,17 @@ $Frame = method_exists('Helper', 'frame') ? Helper::frame('کاربر', $FullNam
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
 $Buttons = class_exists('Menu') && method_exists('Menu', 'userHome')
 ? TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome(),
 ])
 : TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 ]);
 TelegramClient::sendMessage($ChatId, $Frame
-. "⏳کمتر از ۳ ساعت تا پایان اشتراک *{$SubName}* شما باقی مانده است.\n"
-. "├─⌛زمان باقیمانده: *{$RemText}*\n"
-. "└─📅پایان اعتبار: *{$ExpDisplay}*\n\n"
-. "💡برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
+. "کمتر از ۳ ساعت تا پایان اشتراک *{$SubName}* شما باقی مانده است.\n"
+. "زمان باقیمانده: *{$RemText}*\n"
+. "پایان اعتبار: *{$ExpDisplay}*\n\n"
+. "برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
 . $Footer, $Buttons);
 if (class_exists('SystemNotifications') && method_exists('SystemNotifications', 'queue')) {
 SystemNotifications::queue(
@@ -2087,18 +2087,18 @@ $Frame = method_exists('Helper', 'frame')
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
 $Rows = $IncludeVerifyButton
 ? [
-[['text' => '✅بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
-[['text' => '💳خرید و تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
+[['text' => 'خرید و تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 ]
 : (class_exists('Menu') && method_exists('Menu', 'userHome')
 ? [
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome(),
 ]
 : [
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 ]);
-TelegramClient::sendMessage($TelegramId, $Frame . '💳 ' . $Text . $Footer, TelegramClient::inlineKeyboard($Rows));
+TelegramClient::sendMessage($TelegramId, $Frame . ' ' . $Text . $Footer, TelegramClient::inlineKeyboard($Rows));
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][App-Payment-Notice] delivery failed: ' . $Error->getMessage());
 }
@@ -2325,9 +2325,9 @@ $ExpDisplay = self::formatDateTimeLabelForTg((int)($Result['expires_at'] ?? 0));
 self::appPaymentNotice(
 $UserId,
 "خرید *{$PlanName}* از طریق *{$Platform}* با موجودی کیف پول انجام و اشتراک فعال شد.\n"
-. "├─💰مبلغ کسرشده: *{$PriceLabel}*\n"
-. "├─💵موجودی باقیمانده: *{$NewBalanceLabel}*\n"
-. "└─📅پایان اعتبار: *{$ExpDisplay}*",
+. "مبلغ کسرشده: *{$PriceLabel}*\n"
+. "موجودی باقیمانده: *{$NewBalanceLabel}*\n"
+. "پایان اعتبار: *{$ExpDisplay}*",
 false,
 'خرید اشتراک از برنامه'
 );
@@ -2931,7 +2931,7 @@ $Fields = [
 'Used_Usage_GB' => 0.0,
 'Remaining_Usage_GB' => $UsageLimit,
 'Percent_Usage' => 0.0,
-'Client_Status' => '✅فعال',
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Channel_Client_Disabled_At' => null,
@@ -3763,11 +3763,11 @@ $ClientIp = self::clientIp();
 $SentDate = Helper::formatPersianDate($Now, true);
 
 $Lines = [];
-$Lines[] = '🆘 <b>گزارش فوری پشتیبانی از برنامه آمبرلا</b>';
-$Lines[] = '🕒 زمان ثبت: <b>' . self::supportEsc($SentDate) . '</b>';
+$Lines[] = ' <b>گزارش فوری پشتیبانی از برنامه آمبرلا</b>';
+$Lines[] = ' زمان ثبت: <b>' . self::supportEsc($SentDate) . '</b>';
 $Lines[] = '';
 
-$Lines[] = '👤 <b>مشخصات کاربر:</b>';
+$Lines[] = ' <b>مشخصات کاربر:</b>';
 if ($UserName !== '') {
 $Lines[] = '• نام: ' . ($TgId > 0 ? '<a href="tg://user?id=' . $TgId . '">' . self::supportEsc($UserName) . '</a>' : '<b>' . self::supportEsc($UserName) . '</b>');
 } else {
@@ -3788,7 +3788,7 @@ $Lines[] = '• وضعیت اشتراک: ' . self::supportEsc(trim($SubPlan . ' 
 }
 
 $Lines[] = '';
-$Lines[] = '💻 <b>مشخصات دقیق دستگاه:</b>';
+$Lines[] = ' <b>مشخصات دقیق دستگاه:</b>';
 if ($DeviceName !== '') $Lines[] = '• نام دستگاه: <b>' . self::supportEsc($DeviceName) . '</b>';
 if ($OsText !== '') $Lines[] = '• سیستم عامل: ' . self::supportEsc($OsText);
 if ($AppVersion !== '') $Lines[] = '• نسخه آمبرلا: <code>' . self::supportEsc($AppVersion) . '</code>';
@@ -3809,26 +3809,26 @@ if (!empty($VpnState['server'])) $VpnSummary[] = 'سرور: ' . (string)$VpnStat
 if (!empty($VpnState['error'])) $VpnSummary[] = 'خطای اتصال: ' . (string)$VpnState['error'];
 if ($VpnSummary !== []) {
 $Lines[] = '';
-$Lines[] = '🔌 <b>وضعیت اتصال سرویس:</b>';
+$Lines[] = ' <b>وضعیت اتصال سرویس:</b>';
 foreach ($VpnSummary as $SummaryItem) {
 $Lines[] = '• ' . self::supportEsc($SummaryItem);
 }
 }
 } elseif (is_string($VpnState) && trim($VpnState) !== '') {
 $Lines[] = '';
-$Lines[] = '🔌 <b>وضعیت اتصال:</b> ' . self::supportEsc(trim($VpnState));
+$Lines[] = ' <b>وضعیت اتصال:</b> ' . self::supportEsc(trim($VpnState));
 }
 
 if ($Note !== '') {
 $CleanNote = function_exists('mb_substr') ? mb_substr($Note, 0, 1000, 'UTF-8') : substr($Note, 0, 1000);
 $Lines[] = '';
-$Lines[] = '📝 <b>توضیح کاربر:</b>';
+$Lines[] = ' <b>توضیح کاربر:</b>';
 $Lines[] = '<blockquote>' . self::supportEsc($CleanNote) . '</blockquote>';
 }
 
 if ($Errors !== []) {
 $Lines[] = '';
-$Lines[] = '❌ <b>خطاها و هشدارهای ثبت شده (' . count($Errors) . '):</b>';
+$Lines[] = ' <b>خطاها و هشدارهای ثبت شده (' . count($Errors) . '):</b>';
 $SlicedErrors = array_slice($Errors, -25);
 $ErrorBlock = [];
 foreach ($SlicedErrors as $Err) {
@@ -3851,7 +3851,7 @@ if (function_exists('mb_strlen') && mb_strlen($RecentLogsText, 'UTF-8') > 2600) 
 $RecentLogsText = '...' . "\n" . mb_substr($RecentLogsText, -2600, null, 'UTF-8');
 }
 $Lines[] = '';
-$Lines[] = '📋 <b>آخرین گزارش های برنامه:</b>';
+$Lines[] = ' <b>آخرین گزارش های برنامه:</b>';
 $Lines[] = '<pre>' . self::supportEsc($RecentLogsText) . '</pre>';
 }
 
@@ -3859,15 +3859,15 @@ $KeyboardRows = [];
 $DeviceRowId = (int)($DeviceRow['ID'] ?? 0);
 if ($TgId > 0) {
 $KeyboardRows[] = [
-['text' => '👁رصد این کاربر', 'callback_data' => 'admin_monitor_view:t:' . $TgId . ':0:all:0'],
-['text' => '👤مشاهده کاربر', 'callback_data' => 'admin_user_view:' . $TgId . ':0'],
+['text' => 'رصد این کاربر', 'callback_data' => 'admin_monitor_view:t:' . $TgId . ':0:all:0'],
+['text' => 'مشاهده کاربر', 'callback_data' => 'admin_user_view:' . $TgId . ':0'],
 ];
 } elseif ($DeviceRowId > 0) {
 $KeyboardRows[] = [
-['text' => '👁رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
+['text' => 'رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
 ];
 }
-$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'مدیریت']];
+$KeyboardRows[] = [['text' => 'مدیریت', 'callback_data' => 'مدیریت']];
 
 $Message = implode("\n", $Lines);
 $Delivered = false;
@@ -3925,40 +3925,40 @@ $DeviceRowId = (int)(is_array($DeviceRow) ? ($DeviceRow['ID'] ?? 0) : 0);
 $Verdict = (string)$Diag['verdict'];
 
 $VerdictLabels = [
-'no_internet' => '🔴 اینترنت دستگاه یا شبکه ی محلی در دسترس نیست؛ فیلتر سرور قابل تشخیص نیست',
-'likely_filtered' => '🟠 احتمال فیلتر IP یا پورت سرور توسط اپراتور',
-'tcp_open_protocol_failed' => '🟡 TCP به سرور باز است؛ خطا احتمالاً در پروتکل یا فیلتر لایه ی بالاتر است',
-'server_refused' => '🟠 سرور اتصال را رد می کند (پورت بسته یا سرور خاموش)',
-'dns_issue' => '🟠 نام دامنه ی سرور در شبکه ی کاربر پاسخ نداد (احتمال مشکل DNS)',
+'no_internet' => ' اینترنت دستگاه یا شبکه ی محلی در دسترس نیست؛ فیلتر سرور قابل تشخیص نیست',
+'likely_filtered' => ' احتمال فیلتر IP یا پورت سرور توسط اپراتور',
+'tcp_open_protocol_failed' => ' TCP به سرور باز است؛ خطا احتمالاً در پروتکل یا فیلتر لایه ی بالاتر است',
+'server_refused' => ' سرور اتصال را رد می کند (پورت بسته یا سرور خاموش)',
+'dns_issue' => ' نام دامنه ی سرور در شبکه ی کاربر پاسخ نداد (احتمال مشکل DNS)',
 ];
-$VerdictText = $VerdictLabels[$Verdict] ?? '⚪️ نامشخص';
+$VerdictText = $VerdictLabels[$Verdict] ?? ' نامشخص';
 
 $Lines = [];
-$Lines[] = '🧪 <b>تشخیص اتصال ناموفق از برنامه آمبرلا</b>';
-$Lines[] = '🕒 زمان ثبت: <b>' . self::supportEsc(Helper::formatPersianDate($Now, true)) . '</b>';
+$Lines[] = ' <b>تشخیص اتصال ناموفق از برنامه آمبرلا</b>';
+$Lines[] = ' زمان ثبت: <b>' . self::supportEsc(Helper::formatPersianDate($Now, true)) . '</b>';
 $Lines[] = '';
-$Lines[] = '📌 <b>نتیجه:</b> ' . self::supportEsc($VerdictText);
+$Lines[] = ' <b>نتیجه:</b> ' . self::supportEsc($VerdictText);
 $Lines[] = '';
 if ($UserName !== '') {
-$Lines[] = '👤 کاربر: ' . ($TgId > 0 ? '<a href="tg://user?id=' . $TgId . '">' . self::supportEsc($UserName) . '</a>' : '<b>' . self::supportEsc($UserName) . '</b>');
+$Lines[] = ' کاربر: ' . ($TgId > 0 ? '<a href="tg://user?id=' . $TgId . '">' . self::supportEsc($UserName) . '</a>' : '<b>' . self::supportEsc($UserName) . '</b>');
 } else {
-$Lines[] = '👤 کاربر: <i>مهمان / پیش از ورود</i>';
+$Lines[] = ' کاربر: <i>مهمان / پیش از ورود</i>';
 }
 if ($TgId > 0) $Lines[] = '• آیدی تلگرام: <code>' . $TgId . '</code>';
-$Lines[] = '💻 دستگاه: ' . self::supportEsc($DeviceName !== '' ? $DeviceName : '-')
+$Lines[] = ' دستگاه: ' . self::supportEsc($DeviceName !== '' ? $DeviceName : '-')
 . ' | نسخه ' . self::supportEsc($AppVersion !== '' ? $AppVersion : '-')
 . ' | ' . self::supportEsc($Platform !== '' ? $Platform : '-');
-$Lines[] = '🌐 اینترنت دستگاه هنگام آزمایش: ' . (!empty($Diag['device_online']) ? 'متصل' : 'قطع');
+$Lines[] = ' اینترنت دستگاه هنگام آزمایش: ' . (!empty($Diag['device_online']) ? 'متصل' : 'قطع');
 
 $Lines[] = '';
-$Lines[] = '🛰 <b>نقاط کنترل:</b>';
+$Lines[] = ' <b>نقاط کنترل:</b>';
 foreach (array_slice((array)($Diag['controls'] ?? []), 0, 6) as $Control) {
 if (!is_array($Control)) continue;
 $Lines[] = '• ' . self::supportEsc((string)($Control['label'] ?? '')) . ' <code>' . self::supportEsc((string)($Control['host'] ?? '')) . ':' . (int)($Control['port'] ?? 0) . '</code> — TCP: ' . self::connectDiagOutcome((array)($Control['tcp'] ?? []));
 }
 
 $Lines[] = '';
-$Lines[] = '🎯 <b>سرورهای مقصد:</b>';
+$Lines[] = ' <b>سرورهای مقصد:</b>';
 $TargetCount = 0;
 foreach (array_slice((array)($Diag['targets'] ?? []), 0, 6) as $Target) {
 if (!is_array($Target)) continue;
@@ -3968,7 +3968,7 @@ $Lines[] = '• <code>' . self::supportEsc((string)($Target['host'] ?? '')) . ':
 . ($Protocol !== '' ? ' (' . self::supportEsc($Protocol) . ')' : '')
 . ' — DNS: ' . self::connectDiagOutcome((array)($Target['dns'] ?? []))
 . ' | TCP: ' . self::connectDiagOutcome((array)($Target['tcp'] ?? []))
-. ' → ' . self::connectDiagTargetVerdict((string)($Target['verdict'] ?? ''));
+. '  ' . self::connectDiagTargetVerdict((string)($Target['verdict'] ?? ''));
 }
 if ($TargetCount === 0) $Lines[] = '• <i>سرور غیراضطراری برای آزمایش وجود نداشت.</i>';
 
@@ -3976,22 +3976,22 @@ $LastError = trim((string)($Diag['last_error'] ?? ''));
 if ($LastError !== '') {
 $Clip = function_exists('mb_substr') ? mb_substr($LastError, 0, 300, 'UTF-8') : substr($LastError, 0, 300);
 $Lines[] = '';
-$Lines[] = '❌ <b>خطای نهایی برنامه:</b>';
+$Lines[] = ' <b>خطای نهایی برنامه:</b>';
 $Lines[] = '<pre>' . self::supportEsc($Clip) . '</pre>';
 }
 
 $KeyboardRows = [];
 if ($TgId > 0) {
 $KeyboardRows[] = [
-['text' => '👁رصد این کاربر', 'callback_data' => 'admin_monitor_view:t:' . $TgId . ':0:all:0'],
-['text' => '👤مشاهده کاربر', 'callback_data' => 'admin_user_view:' . $TgId . ':0'],
+['text' => 'رصد این کاربر', 'callback_data' => 'admin_monitor_view:t:' . $TgId . ':0:all:0'],
+['text' => 'مشاهده کاربر', 'callback_data' => 'admin_user_view:' . $TgId . ':0'],
 ];
 } elseif ($DeviceRowId > 0) {
 $KeyboardRows[] = [
-['text' => '👁رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
+['text' => 'رصد این دستگاه', 'callback_data' => 'admin_monitor_view:d:' . $DeviceRowId . ':0:all:0'],
 ];
 }
-$KeyboardRows[] = [['text' => '🏠مدیریت', 'callback_data' => 'مدیریت']];
+$KeyboardRows[] = [['text' => 'مدیریت', 'callback_data' => 'مدیریت']];
 
 $Message = implode("\n", $Lines);
 $Delivered = false;
@@ -4019,17 +4019,17 @@ self::ok([
 
 private static function connectDiagOutcome(array $Step): string {
 $Labels = [
-'ok' => '✅ برقرار',
-'timeout' => '⏱ تایم اوت',
-'reset' => '⛔️ ریست شد',
-'refused' => '🚫 رد شد',
-'unreachable' => '🚫 مسیر نیست',
-'dns_failed' => '❌ DNS ناموفق',
+'ok' => ' برقرار',
+'timeout' => ' تایم اوت',
+'reset' => ' ریست شد',
+'refused' => ' رد شد',
+'unreachable' => ' مسیر نیست',
+'dns_failed' => ' DNS ناموفق',
 'skipped' => '— انجام نشد',
-'error' => '❓ خطا',
+'error' => ' خطا',
 ];
 $Key = (string)($Step['outcome'] ?? '');
-$Text = $Labels[$Key] ?? '❓';
+$Text = $Labels[$Key] ?? '';
 if (isset($Step['ms']) && (int)$Step['ms'] > 0) {
 $Text .= ' (' . (int)$Step['ms'] . ' ms)';
 }
@@ -4132,7 +4132,7 @@ return [
 'enabled' => true,
 'version' => 1,
 'title' => 'به کانال رسمی آمبرلا بپیوندید',
-'body' => '☂️ فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.',
+'body' => ' فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.',
 'button_text' => 'عضویت در کانال رسمی',
 'button_url' => $Channel,
 'interval_hours' => 168,
@@ -4499,26 +4499,26 @@ $TimeLabel = method_exists('Helper', 'formatPersianDate') ? Helper::formatPersia
 
 $MsgLines = [
 Helper::frame('کاربر', $UserName, 'هشدار امنیتی دستگاه', $TelegramId),
-'🛡 <b>گزارش فوری سپر امنیتی آمبرلا</b>',
-'💻 دستگاه: <b>' . self::supportEsc($DevLabel) . '</b>',
-'🕒 زمان: <b>' . self::supportEsc($TimeLabel) . '</b>',
+' <b>گزارش فوری سپر امنیتی آمبرلا</b>',
+' دستگاه: <b>' . self::supportEsc($DevLabel) . '</b>',
+' زمان: <b>' . self::supportEsc($TimeLabel) . '</b>',
 ];
 
 if ($ToNotifyNeutralized !== []) {
 $MsgLines[] = '';
-$MsgLines[] = '✅ <b>موارد خطرناک زیر شناسایی و فوراً حذف / مسدود شدند:</b>';
+$MsgLines[] = ' <b>موارد خطرناک زیر شناسایی و فوراً حذف / مسدود شدند:</b>';
 foreach (array_slice($ToNotifyNeutralized, 0, 8) as $Item) {
 $ActionPrefix = match($Item['action']) {
-'blocked_connection', 'blocked_url' => '🚫 مسدودسازی لینک / دامنه تروجانی',
-'quarantined' => '🛡 قرنطینه امنیتی فایل',
-default => '🗑 حذف خودکار فایل / بدافزار آلوده',
+'blocked_connection', 'blocked_url' => ' مسدودسازی لینک / دامنه تروجانی',
+'quarantined' => ' قرنطینه امنیتی فایل',
+default => ' حذف خودکار فایل / بدافزار آلوده',
 };
 $MsgLines[] = '• <b>' . $ActionPrefix . ':</b> ' . self::supportEsc($Item['name']);
 if ($Item['target'] !== '') {
-$MsgLines[] = '  مسیر/نشانی: <code>' . self::supportEsc(mb_substr($Item['target'], 0, 120)) . '</code>';
+$MsgLines[] = ' مسیر/نشانی: <code>' . self::supportEsc(mb_substr($Item['target'], 0, 120)) . '</code>';
 }
 if ($Item['detail'] !== '') {
-$MsgLines[] = '  توضیح: ' . self::supportEsc(mb_substr($Item['detail'], 0, 140));
+$MsgLines[] = ' توضیح: ' . self::supportEsc(mb_substr($Item['detail'], 0, 140));
 }
 }
 if (count($ToNotifyNeutralized) > 8) {
@@ -4528,7 +4528,7 @@ $MsgLines[] = '… و ' . Helper::toPersian((string)(count($ToNotifyNeutralized)
 
 if ($ToNotify !== []) {
 $MsgLines[] = '';
-$MsgLines[] = '⚠️ <b>موارد مخرب یا ناسازگار نیازمند پاکسازی روی دستگاه:</b>';
+$MsgLines[] = ' <b>موارد مخرب یا ناسازگار نیازمند پاکسازی روی دستگاه:</b>';
 foreach (array_slice($ToNotify, 0, 8) as $Item) {
 $CatText = match($Item['category']) {
 'conflicting_vpn' => 'فیلترشکن ناسازگار / رقیب',
@@ -4540,19 +4540,19 @@ default => 'بدافزار / ابزار مخرب',
 };
 $MsgLines[] = '• <b>' . self::supportEsc($Item['name']) . '</b> (' . $CatText . ')';
 if ($Item['target'] !== '') {
-$MsgLines[] = '  مسیر/شناسه: <code>' . self::supportEsc(mb_substr($Item['target'], 0, 120)) . '</code>';
+$MsgLines[] = ' مسیر/شناسه: <code>' . self::supportEsc(mb_substr($Item['target'], 0, 120)) . '</code>';
 }
 }
 if (count($ToNotify) > 8) {
 $MsgLines[] = '… و ' . Helper::toPersian((string)(count($ToNotify) - 8)) . ' مورد دیگر';
 }
 $MsgLines[] = '';
-$MsgLines[] = '🔒 برای محافظت از امنیت حساب و جلوگیری از تداخل شبکه، اتصال آمبرلا تا پاکسازی موارد فعال بالا مسدود است. از بخش <b>سپر امنیتی</b> داخل برنامه آمبرلا نسبت به حذف اقدام کنید.';
+$MsgLines[] = ' برای محافظت از امنیت حساب و جلوگیری از تداخل شبکه، اتصال آمبرلا تا پاکسازی موارد فعال بالا مسدود است. از بخش <b>سپر امنیتی</b> داخل برنامه آمبرلا نسبت به حذف اقدام کنید.';
 }
 
 $Message = implode("\n", $MsgLines);
 $Security_Rows = [
-[['text' => '🛡گزارش کامل سپر امنیتی', 'callback_data' => 'user_security_shield']],
+[['text' => 'گزارش کامل سپر امنیتی', 'callback_data' => 'user_security_shield']],
 ];
 if (class_exists('Menu') && method_exists('Menu', 'userHome')) {
 $Security_Rows[] = Menu::userHome();
@@ -4682,8 +4682,8 @@ TelegramClient::sendSystemMessage(
 $Telegram_Id,
 self::deviceMessage($Row),
 TelegramClient::inlineKeyboard([[
-['text' => '✅ خودم بودم', 'callback_data' => 'app_approve:' . $Challenge],
-['text' => '⛔️ نبودم', 'callback_data' => 'app_deny:' . $Challenge],
+['text' => ' خودم بودم', 'callback_data' => 'app_approve:' . $Challenge],
+['text' => ' نبودم', 'callback_data' => 'app_deny:' . $Challenge],
 ]])
 );
 }
@@ -4790,7 +4790,7 @@ Repository::updateUser($Telegram_Id, [
 'Used_Usage_GB' => 0.0,
 'Remaining_Usage_GB' => $FreeLimit,
 'Percent_Usage' => 0.0,
-'Client_Status' => '✅فعال',
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Channel_Client_Disabled_At' => null,
@@ -4887,28 +4887,28 @@ $Admin_Name = (string)(Repository::getSetting('Admin_Full_Name') ?: Environment:
 foreach ($Admin_Ids as $Admin_Id) {
 $Lines = [
 Helper::adminGreetingNamed($Admin_Name, 'ثبت نام کاربر جدید (اپلیکیشن)', (int)$Admin_Id),
-'🎉 <b>اشتراک رایگان کاربر فعال شد</b>',
-'🆕 <b>ثبت نام کاربر جدید از طریق برنامه آمبرلا</b>',
-'➖➖➖➖➖➖➖➖➖',
-'👤 <b>نام و نام خانوادگی:</b> ' . self::supportEsc($Display_Name),
+' <b>اشتراک رایگان کاربر فعال شد</b>',
+' <b>ثبت نام کاربر جدید از طریق برنامه آمبرلا</b>',
+'',
+' <b>نام و نام خانوادگی:</b> ' . self::supportEsc($Display_Name),
 ];
 if ($SignupUsername !== '') {
-$Lines[] = '🏷 <b>نام کاربری:</b> @' . self::supportEsc($SignupUsername);
+$Lines[] = ' <b>نام کاربری:</b> @' . self::supportEsc($SignupUsername);
 }
-$Lines[] = '📱 <b>شماره موبایل:</b> <code>' . self::supportEsc($Phone) . '</code>';
-$Lines[] = '📲 <b>پلتفرم / نسخه:</b> ' . self::supportEsc($Platform_Fa . ($App_Version !== '' ? ' · نسخه ' . Helper::toPersian($App_Version) : ''));
+$Lines[] = ' <b>شماره موبایل:</b> <code>' . self::supportEsc($Phone) . '</code>';
+$Lines[] = ' <b>پلتفرم / نسخه:</b> ' . self::supportEsc($Platform_Fa . ($App_Version !== '' ? ' · نسخه ' . Helper::toPersian($App_Version) : ''));
 if ($Device_Name !== '') {
-$Lines[] = '💻 <b>دستگاه:</b> ' . self::supportEsc($Device_Name);
+$Lines[] = ' <b>دستگاه:</b> ' . self::supportEsc($Device_Name);
 }
 if ($Ip !== '') {
-$Lines[] = '🌐 <b>آی پی:</b> <code>' . self::supportEsc($Ip) . '</code>';
+$Lines[] = ' <b>آی پی:</b> <code>' . self::supportEsc($Ip) . '</code>';
 }
-$Lines[] = "🎁 <b>اشتراک فعال شده:</b> اشتراک رایگان ({$Gb_Fa} گیگابایت · {$Days_Fa} روز)";
-$Lines[] = '🤖 <b>حساب تلگرام:</b> ' . $Tg_Label;
+$Lines[] = " <b>اشتراک فعال شده:</b> اشتراک رایگان ({$Gb_Fa} گیگابایت · {$Days_Fa} روز)";
+$Lines[] = ' <b>حساب تلگرام:</b> ' . $Tg_Label;
 if ($UUID !== '') {
-$Lines[] = '🆔 <b>شناسه کلاینت:</b> <code>' . self::supportEsc($UUID) . '</code>';
+$Lines[] = ' <b>شناسه کلاینت:</b> <code>' . self::supportEsc($UUID) . '</code>';
 }
-$Lines[] = '🕒 <b>زمان ثبت نام:</b> ' . self::supportEsc($Now_Label);
+$Lines[] = ' <b>زمان ثبت نام:</b> ' . self::supportEsc($Now_Label);
 $Lines[] = Helper::adminFooter();
 
 $Markup = class_exists('Menu') && method_exists('Menu', 'adminHome')
@@ -5093,14 +5093,14 @@ $At = \Helper::formatPersianDate(time(), true);
 $Telegram_Id = (int)($Row['Telegram_ID'] ?? 0);
 
 return \Helper::frame('کاربر', $Name, 'فیلترشکن آمبرلا', $Telegram_Id > 0 ? $Telegram_Id : null)
-. "🔐 درخواست ورود به فیلترشکن آمبرلا\n"
-. "👤 نام: " . ($Name !== '' ? $Name : '—') . "\n"
-. "📱 دستگاه: {$Device}\n"
-. ($Platform !== '' ? "🖥 سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
-. ($Version !== '' ? "🏷 نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
-. ($IP !== '' ? "🌐 آی پی: " . \Helper::toPersian($IP) . "\n" : '')
-. "🕐 زمان: {$At}\n"
-. "➖➖➖➖➖➖➖➖➖\n"
+. " درخواست ورود به فیلترشکن آمبرلا\n"
+. " نام: " . ($Name !== '' ? $Name : '—') . "\n"
+. " دستگاه: {$Device}\n"
+. ($Platform !== '' ? " سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
+. ($Version !== '' ? " نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
+. ($IP !== '' ? " آی پی: " . \Helper::toPersian($IP) . "\n" : '')
+. " زمان: {$At}\n"
+. "\n"
 . "اگر این درخواست از طرف خودتان است «خودم بودم» را بزنید؛ در غیر این صورت «نبودم» را بزنید تا ورود مسدود شود."
 . \Helper::userFooter();
 }
@@ -5114,15 +5114,15 @@ $Version = trim((string)($Row['App_Version'] ?? ''));
 $Telegram_Id = (int)($Row['Telegram_ID'] ?? 0);
 
 return \Helper::frame('کاربر', $Name, 'فیلترشکن آمبرلا', $Telegram_Id > 0 ? $Telegram_Id : null)
-. "✅ ورود به فیلترشکن آمبرلا انجام شد\n"
-. "👤 نام: " . ($Name !== '' ? $Name : '—') . "\n"
-. "📱 دستگاه: " . ($Device !== '' ? $Device : 'دستگاه ناشناس') . "\n"
-. ($Platform !== '' ? "🖥 سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
-. ($Version !== '' ? "🏷 نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
-. ($IP !== '' ? "🌐 آی پی: " . \Helper::toPersian($IP) . "\n" : '')
-. "🕐 زمان: " . \Helper::formatPersianDate(time(), true) . "\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "تأیید دومرحله ای خاموش است، بنابراین دستگاه بدون پرسش تأیید شد. اگر این ورود از طرف شما نبود، همین حالا از «📱دستگاه من» در منوی خدمات ربات آن دستگاه را حذف کنید و تأیید دومرحله ای را روشن کنید."
+. " ورود به فیلترشکن آمبرلا انجام شد\n"
+. " نام: " . ($Name !== '' ? $Name : '—') . "\n"
+. " دستگاه: " . ($Device !== '' ? $Device : 'دستگاه ناشناس') . "\n"
+. ($Platform !== '' ? " سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
+. ($Version !== '' ? " نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
+. ($IP !== '' ? " آی پی: " . \Helper::toPersian($IP) . "\n" : '')
+. " زمان: " . \Helper::formatPersianDate(time(), true) . "\n"
+. "\n"
+. "تأیید دومرحله ای خاموش است، بنابراین دستگاه بدون پرسش تأیید شد. اگر این ورود از طرف شما نبود، همین حالا از «دستگاه من» در منوی خدمات ربات آن دستگاه را حذف کنید و تأیید دومرحله ای را روشن کنید."
 . \Helper::userFooter();
 }
 
@@ -5159,18 +5159,18 @@ $IP = self::clientIp();
 TelegramClient::sendSystemMessage(
 $Telegram_Id,
 \Helper::frame('کاربر', $Name, 'فیلترشکن آمبرلا', $Telegram_Id)
-. "⚠️ ورود ناموفق به فیلترشکن آمبرلا\n"
-. "📱 دستگاه: " . ($Device !== '' ? $Device : 'دستگاه ناشناس') . "\n"
-. ($Platform !== '' ? "🖥 سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
-. ($Version !== '' ? "🏷 نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
-. "🌐 آی پی: " . \Helper::toPersian($IP) . "\n"
-. "🕐 زمان: " . \Helper::formatPersianDate(time(), true) . "\n"
-. "🔎 دلیل: " . ($Labels[$Reason] ?? $Reason) . "\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "**اگر این تلاش از طرف شما نبود، کد تأیید را برای کسی نفرستید و از «📱دستگاه من» در منوی خدمات ربات، دستگاه های ناشناس را حذف کنید.**"
+. " ورود ناموفق به فیلترشکن آمبرلا\n"
+. " دستگاه: " . ($Device !== '' ? $Device : 'دستگاه ناشناس') . "\n"
+. ($Platform !== '' ? " سیستم عامل: " . (method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform) : $Platform) . "\n" : '')
+. ($Version !== '' ? " نسخه برنامه: " . \Helper::toPersian($Version) . "\n" : '')
+. " آی پی: " . \Helper::toPersian($IP) . "\n"
+. " زمان: " . \Helper::formatPersianDate(time(), true) . "\n"
+. " دلیل: " . ($Labels[$Reason] ?? $Reason) . "\n"
+. "\n"
+. "**اگر این تلاش از طرف شما نبود، کد تأیید را برای کسی نفرستید و از «دستگاه من» در منوی خدمات ربات، دستگاه های ناشناس را حذف کنید.**"
 . \Helper::userFooter(),
 TelegramClient::inlineKeyboard([[
-['text' => '📱 دستگاه من', 'callback_data' => 'app_devices'],
+['text' => ' دستگاه من', 'callback_data' => 'app_devices'],
 ]])
 );
 }

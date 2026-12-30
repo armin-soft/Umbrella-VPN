@@ -149,7 +149,7 @@ error_log('[Umbrella-Bot][Dispatch-' . $Type . '] ' . get_class($Error) . ': ' .
 
 if ($Context->ChatId > 0) {
 try {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'خطا') . "⚠️خطای موقت در پردازش درخواست رخ داد.\n➖➖➖➖➖➖➖➖➖\n🔁لطفاً چند لحظه دیگر دوباره تلاش کنید." . Helper::userFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'خطا') . "خطای موقت در پردازش درخواست رخ داد.\n\nلطفاً چند لحظه دیگر دوباره تلاش کنید." . Helper::userFooter());
 }
 
 catch (Throwable) {
@@ -164,7 +164,7 @@ $User = Repository::getUser($Context->UserId);
 $Client_ID = (string)($User['Client_ID'] ?? '');
 $Has_Client = $Client_ID !== '' && $Client_ID !== '_';
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '📢عضویت در کانال', 'url' => $Channel_Url]],
+[['text' => 'عضویت در کانال', 'url' => $Channel_Url]],
 ]);
 if (class_exists('ChannelMembership') && method_exists('ChannelMembership', 'markPendingJoin')) {
 ChannelMembership::markPendingJoin(
@@ -176,9 +176,9 @@ $Context->ChatId,
 
 if (!$Has_Client) {
 $Text = $Greeting . Helper::noticeBlock(
-'📢جهت استفاده از امکانات ربات باید عضو کانال شوید.',
-'⚠️علت:🚫عدم عضویت در کانال اطلاع رسانی',
-'✨پس از عضویت در کانال، ربات به صورت خودکار عضویت شما را بررسی و دسترسی را فعال می کند.'
+'جهت استفاده از امکانات ربات باید عضو کانال شوید.',
+'علت:عدم عضویت در کانال اطلاع رسانی',
+'پس از عضویت در کانال، ربات به صورت خودکار عضویت شما را بررسی و دسترسی را فعال می کند.'
 ) . Helper::userFooter();
 }
 
@@ -200,10 +200,10 @@ $Remaining_Label = $Hours > 0
 ? Helper::toPersian((string)$Hours) . " ساعت و " . Helper::toPersian((string)$Mins) . " دقیقه"
 : Helper::toPersian((string)$Minutes) . " دقیقه";
 $Text = $Greeting . Helper::noticeBlock(
-'⛔️شما از کانال اطلاع رسانی خارج شده اید.',
-"⚠️علت:🚫عدم عضویت در کانال اطلاع رسانی\n"
-. "⏳مهلت باقیمانده: *{$Remaining_Label}*\n"
-. '✨پس از عضویت مجدد، ربات خودش به صورت خودکار دسترسی شما را فعال می کند؛ در غیر این صورت کلاینت شما به طور خودکار قطع خواهد شد.'
+'شما از کانال اطلاع رسانی خارج شده اید.',
+"علت:عدم عضویت در کانال اطلاع رسانی\n"
+. "مهلت باقیمانده: *{$Remaining_Label}*\n"
+. 'پس از عضویت مجدد، ربات خودش به صورت خودکار دسترسی شما را فعال می کند؛ در غیر این صورت کلاینت شما به طور خودکار قطع خواهد شد.'
 ) . Helper::userFooter();
 }
 
@@ -211,7 +211,7 @@ if (!method_exists(Repository::class, 'claimDailyNotice') || Repository::claimDa
 SystemNotifications::queue($Context->UserId, 'عضویت کانال', 'شما عضو کانال اطلاع رسانی نیستید؛ برای جلوگیری از قطع سرویس عضو شوید.', 'channel-warning:' . (int)($Grace_Started_At ?? 0) . ':first', 'warning');
 }
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️ابتدا عضو کانال شوید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'ابتدا عضو کانال شوید.', true);
 }
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
@@ -228,16 +228,16 @@ TelegramClient::sendMessage($Context->ChatId, $Text, $Markup);
 private static function robotOffNotice(Context $Context): void {
 $Text = Helper::userGreeting($Context, 'وضعیت ربات')
 . Helper::noticeBlock(
-'🪫📴ربات در دسترس نمی باشد.',
-'⚠️علت:🤖🔴ربات جهت بروزرسانی موقتاً خاموش می باشد.',
-'ℹ️لطفاً کمی بعد دوباره تلاش کنید.'
+'ربات در دسترس نمی باشد.',
+'علت:ربات جهت بروزرسانی موقتاً خاموش می باشد.',
+'ℹلطفاً کمی بعد دوباره تلاش کنید.'
 ) . Helper::userFooter();
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
+[['text' => '‍ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
 ]);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '📴ربات خاموش است.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'ربات خاموش است.', true);
 }
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
@@ -257,17 +257,17 @@ $Name = $Context->profileName();
 
 $Text = Helper::userGreeting($Context, 'وضعیت حساب کاربری')
 . Helper::noticeBlock(
-'⛔️با عرض پوزش کاربر ' . $Name . ' به طور دائمی مسدود شده اید.',
-'⚠️علت:🚫ارسال کلمات رکیک و نقض قوانین اخلاقی',
-'ℹ️اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید.'
+'با عرض پوزش کاربر ' . $Name . ' به طور دائمی مسدود شده اید.',
+'علت:ارسال کلمات رکیک و نقض قوانین اخلاقی',
+'ℹاگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید.'
 ) . Helper::userFooter();
 
 $Markup = TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
+[['text' => '‍ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
 ]);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️شما مسدود شده اید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'شما مسدود شده اید.', true);
 }
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
@@ -288,7 +288,7 @@ self::routeCallbackInner($Context);
 
 catch (Throwable $E) {
 error_log('[Umbrella-Bot][Callback] ' . $E->getMessage());
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'خطا') . "❌خطایی در پردازش درخواست رخ داد.\n➖➖➖➖➖➖➖➖➖\n🔁لطفاً چند لحظه دیگر دوباره تلاش کنید." . Helper::userFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'خطا') . "خطایی در پردازش درخواست رخ داد.\n\nلطفاً چند لحظه دیگر دوباره تلاش کنید." . Helper::userFooter());
 }
 }
 
@@ -340,15 +340,15 @@ $Matched = match($Data) {
 'پرداخت کسری کیف پول' => SubscriptionFlow::payTopup($Context),
 'شارژ اعتبار حساب کاربری' => SubscriptionFlow::walletTopupStart($Context),
 'لغو شارژ اعتبار' => SubscriptionFlow::walletTopupCancel($Context),
-'افزایش اعتبار اول' => AdminFlow::startInput($Context, 'admin:credit_add_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'کسر اعتبار اول' => AdminFlow::startInput($Context, 'admin:credit_sub_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'مشاهده اعتبار اول' => AdminFlow::startInput($Context, 'admin:view_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'افزایش اعتبار اول' => AdminFlow::startInput($Context, 'admin:credit_add_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'کسر اعتبار اول' => AdminFlow::startInput($Context, 'admin:credit_sub_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'مشاهده اعتبار اول' => AdminFlow::startInput($Context, 'admin:view_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
 'مشاهده مسدودی ها' => AdminFlow::blockedList($Context),
-'مسدودیت اول' => AdminFlow::startInput($Context, 'admin:block_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'رفع مسدودیت اول' => AdminFlow::startInput($Context, 'admin:unblock_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'فعالسازی کلاینت اول' => AdminFlow::startInput($Context, 'admin:activate_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'غیر فعالسازی کلاینت اول' => AdminFlow::startInput($Context, 'admin:deactivate_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
-'حذف کاربر اول' => AdminFlow::startInput($Context, 'admin:delete_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'مسدودیت اول' => AdminFlow::startInput($Context, 'admin:block_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'رفع مسدودیت اول' => AdminFlow::startInput($Context, 'admin:unblock_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'فعالسازی کلاینت اول' => AdminFlow::startInput($Context, 'admin:activate_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'غیر فعالسازی کلاینت اول' => AdminFlow::startInput($Context, 'admin:deactivate_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'حذف کاربر اول' => AdminFlow::startInput($Context, 'admin:delete_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
 'تایید حذف کاربر' => AdminFlow::deleteUserConfirm($Context),
 'بروز رسانی داده های کاربران اول' => AdminFlow::askUpdateUserData($Context),
 'admin_users_auto_sync' => AdminFlow::autoUpdateAllUsers($Context),
@@ -358,16 +358,16 @@ $Matched = match($Data) {
 'ارسال پیامک همگانی اول' => AdminFlow::broadcastMenu($Context),
 'پیام همگانی' => AdminFlow::broadcastMenu($Context),
 'اطلاع رسانی همگانی اول' => AdminFlow::broadcastMenu($Context),
-'ارسال پیامک همگانی تلگرام اول' => AdminFlow::startInputBroadcast($Context, 'telegram', '👌متن ارسال پیامک همگانی (تلگرام) را وارد کنید.'),
-'ارسال پیامک همگانی پیامک اول' => AdminFlow::startInputBroadcast($Context, 'sms', '👌متن ارسال پیامک همگانی (پیامک) را وارد کنید.'),
-'ارسال پیامک همگانی هر دو اول' => AdminFlow::startInputBroadcast($Context, 'both', '👌متن ارسال پیامک همگانی (تلگرام + پیامک) را وارد کنید.'),
+'ارسال پیامک همگانی تلگرام اول' => AdminFlow::startInputBroadcast($Context, 'telegram', 'متن ارسال پیامک همگانی (تلگرام) را وارد کنید.'),
+'ارسال پیامک همگانی پیامک اول' => AdminFlow::startInputBroadcast($Context, 'sms', 'متن ارسال پیامک همگانی (پیامک) را وارد کنید.'),
+'ارسال پیامک همگانی هر دو اول' => AdminFlow::startInputBroadcast($Context, 'both', 'متن ارسال پیامک همگانی (تلگرام + پیامک) را وارد کنید.'),
 'ارسال پیامک تکی تلگران اول' => AdminFlow::startInputSingleSmsUid($Context, 'telegram'),
 'ارسال پیامک تکی پیامک اول' => AdminFlow::startInputSingleSmsUid($Context, 'sms'),
 'ارسال پیامک تکی هر دو اول' => AdminFlow::startInputSingleSmsUid($Context, 'both'),
 'اطلاع رسانی تلگران اول' => AdminFlow::startInputNotifyUid($Context, 'telegram'),
 'اطلاع رسانی پیامک اول' => AdminFlow::startInputNotifyUid($Context, 'sms'),
 'اطلاع رسانی هر دو اول' => AdminFlow::startInputNotifyUid($Context, 'both'),
-'افزودن نسخه جدید اول' => AdminFlow::startInput($Context, 'admin:version_number', '👌شماره نسخه جدید ربات را وارد کنید.'),
+'افزودن نسخه جدید اول' => AdminFlow::startInput($Context, 'admin:version_number', 'شماره نسخه جدید ربات را وارد کنید.'),
 'اطلاع رسانی اول' => AdminFlow::notifySingleMenu($Context),
 'اطلاع رسانی سرور' => AdminFlow::serverNotifyMenu($Context),
 'اطلاع رسانی' => AdminFlow::serverNotifyMenu($Context),
@@ -388,7 +388,7 @@ $Matched = match($Data) {
 'مدیریت تیکت ها' => AdminFlow::ticketAdminMenu($Context),
 'لیست تیکت باز' => AdminFlow::ticketAdminList($Context),
 'ارسال پیامک تکی اول' => AdminFlow::singleSmsMenu($Context),
-'منقضی اشتراک اول' => AdminFlow::startInput($Context, 'admin:expire_uid', '👌شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
+'منقضی اشتراک اول' => AdminFlow::startInput($Context, 'admin:expire_uid', 'شناسه عددی یا شماره موبایل کاربر مورد نظر را وارد کنید.'),
 'بروز رسانی میزان استفاده اول' => AdminFlow::updateAllUsages($Context),
 'وضعیت سرور' => AdminFlow::serverStatus($Context),
 'سرویس های سرور' => AdminFlow::serverServices($Context),
@@ -836,8 +836,8 @@ if ($Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
 $Ok
-? ($Approved ? '✅ ورود تأیید شد' : '⛔️ ورود مسدود شد')
-: '⌛️این درخواست معتبر نیست یا منقضی شده است.',
+? ($Approved ? ' ورود تأیید شد' : ' ورود مسدود شد')
+: 'این درخواست معتبر نیست یا منقضی شده است.',
 !$Ok
 );
 }
@@ -845,9 +845,9 @@ $Ok
 $Section = 'تأیید دستگاه';
 $Text = $Ok
 ? ($Approved
-? Helper::userGreeting($Context, $Section) . "✅ورود شما به برنامه تأیید شد.\n➖➖➖➖➖➖➖➖➖\nحالا برنامه به صورت خودکار وارد می شود." . Helper::userFooter()
-: Helper::userGreeting($Context, $Section) . "⛔️ورود شما به برنامه مسدود شد.\n➖➖➖➖➖➖➖➖➖\n⚠️اگر خودتان نبودید، حتماً در ربات پشتیبانی را خبر کنید." . Helper::userFooter())
-: Helper::userGreeting($Context, $Section) . "⌛️این درخواست دیگر معتبر نیست.\n➖➖➖➖➖➖➖➖➖\n🔁از برنامه دوباره وارد شوید." . Helper::userFooter();
+? Helper::userGreeting($Context, $Section) . "ورود شما به برنامه تأیید شد.\n\nحالا برنامه به صورت خودکار وارد می شود." . Helper::userFooter()
+: Helper::userGreeting($Context, $Section) . "ورود شما به برنامه مسدود شد.\n\nاگر خودتان نبودید، حتماً در ربات پشتیبانی را خبر کنید." . Helper::userFooter())
+: Helper::userGreeting($Context, $Section) . "این درخواست دیگر معتبر نیست.\n\nاز برنامه دوباره وارد شوید." . Helper::userFooter();
 
 $Markup = TelegramClient::inlineKeyboard([
 Menu::userHome(),
@@ -873,7 +873,7 @@ $Has_Media = TicketMedia::extract($Context) !== null;
 if (!$Has_Media && $Text === '') {
 $InputFlow = (string)(Repository::getUserSession($Context->UserId)['Flow'] ?? '');
 if (str_contains($InputFlow, 'ticket')) {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'تیکت پشتیبانی') . '⚠️این نوع پیام قابل ثبت در تیکت نیست؛ آن را به صورت عکس، فایل یا متن ارسال کنید.' . Helper::userFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'تیکت پشتیبانی') . 'این نوع پیام قابل ثبت در تیکت نیست؛ آن را به صورت عکس، فایل یا متن ارسال کنید.' . Helper::userFooter());
 }
 return;
 }
@@ -892,7 +892,7 @@ $CleanText = trim((string)$CleanText);
 if (!$Context->isAdmin() && Helper::containsProfanity($CleanText)) {
 try { Repository::setBlocked($Context->UserId, true); } catch (Throwable $E) {
 error_log('[Umbrella-Bot][Profanity-Block] setBlocked failed: ' . $E->getMessage());
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'هشدار سیستم') . '⚠️این پیام قابل پردازش نیست؛ خطای موقت در ثبت وضعیت حساب رخ داد.' . Helper::userFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'هشدار سیستم') . 'این پیام قابل پردازش نیست؛ خطای موقت در ثبت وضعیت حساب رخ داد.' . Helper::userFooter());
 return;
 }
 
@@ -908,16 +908,16 @@ $BlockUname = ltrim(trim((string)($Context->Username ?? ($BlockRow['Username'] ?
 $BlockUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $BlockUname) === 1 ? $BlockUname : '';
 $BlockMeta = (int)$Context->UserId . ($BlockUname !== '' ? ' | @' . $BlockUname : '');
 TelegramClient::sendMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'مسدودیت خودکار', $Admin)
-. "🚫کاربر {$Name_Mention} (`{$BlockMeta}`) به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\n📝متن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
+. "کاربر {$Name_Mention} (`{$BlockMeta}`) به دلیل ارسال کلمات رکیک به طور خودکار مسدود شد.\nمتن ارسالی: " . mb_substr($CleanText, 0, 100) . Helper::adminFooter());
 }
 
 catch (Throwable) {}
 }
 
 TelegramClient::sendSystemMessage($Context->ChatId, Helper::userGreeting($Context, 'وضعیت حساب کاربری')
-. "⛔️با عرض پوزش به دلیل رعایت نکردن اصول اخلاقی، حساب کاربری شما به طور دائمی مسدود شد.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." . Helper::userFooter(),
+. "با عرض پوزش به دلیل رعایت نکردن اصول اخلاقی، حساب کاربری شما به طور دائمی مسدود شد.\n\nنکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." . Helper::userFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
+[['text' => '‍ارتباط با پشتیبانی (آرمین سافت)', 'url' => BotConfig::getSupportUrl()]],
 ]));
 return;
 }
@@ -930,12 +930,12 @@ AdminFlow::menu($Context);
 
 catch (Throwable $E) {
 error_log('[Umbrella-Bot][AdminMenu-Error] ' . $E->getMessage());
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'منوی مدیریت') . "❌خطا در بارگذاری منوی مدیریت: " . mb_substr($E->getMessage(), 0, 200) . Helper::adminFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'منوی مدیریت') . "خطا در بارگذاری منوی مدیریت: " . mb_substr($E->getMessage(), 0, 200) . Helper::adminFooter());
 }
 }
 
 else {
-TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'منوی مدیریت') . "⛔️شما دسترسی به این بخش ندارید." . Helper::userFooter());
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'منوی مدیریت') . "شما دسترسی به این بخش ندارید." . Helper::userFooter());
 }
 
 return;
@@ -965,7 +965,7 @@ AdminFlow::handleInput($Context, $Flow, $Text);
 
 catch (Throwable $E) {
 error_log('[Umbrella-Bot][Admin-Input] Flow=' . $Flow . ' | ' . $E->getMessage());
-TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'خطای ورودی') . '❌خطا در پردازش ورودی مدیریتی؛ لطفاً دوباره تلاش کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'خطای ورودی') . 'خطا در پردازش ورودی مدیریتی؛ لطفاً دوباره تلاش کنید.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
 Menu::adminHome(),
 ]));
 }

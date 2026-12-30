@@ -1024,7 +1024,7 @@ class VpnController extends ChangeNotifier {
       case SelectionMode.roundRobin:
         return 0;
       case SelectionMode.consistentHash:
-        return _stableHash(a.id).compareTo(_stableHash(b.id));
+        return _stableHash(NodeBalancer.stableIdentity(a)).compareTo(_stableHash(NodeBalancer.stableIdentity(b)));
       case SelectionMode.stickySession:
         final bool aPinned = a.id == _settings.lastNodeId;
         final bool bPinned = b.id == _settings.lastNodeId;
@@ -1371,11 +1371,17 @@ class VpnController extends ChangeNotifier {
       }
 
       add(picked);
-      for (final VpnNode node in direct.where((VpnNode n) => n.favorite)) {
-        add(node);
-      }
-      for (final VpnNode node in direct.where((VpnNode n) => !n.favorite)) {
-        add(node);
+      if (mode == SelectionMode.consistentHash) {
+        for (final VpnNode node in balancer.hashOrder(direct, deviceSeed)) {
+          add(node);
+        }
+      } else {
+        for (final VpnNode node in direct.where((VpnNode n) => n.favorite)) {
+          add(node);
+        }
+        for (final VpnNode node in direct.where((VpnNode n) => !n.favorite)) {
+          add(node);
+        }
       }
       final List<VpnNode> restPool =
           pool.where((VpnNode n) => !queued.contains(n.id)).toList()
@@ -1386,6 +1392,11 @@ class VpnController extends ChangeNotifier {
               if (failed != 0) return failed;
               final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
               if (favorite != 0) return favorite;
+              if (mode == SelectionMode.consistentHash) {
+                return balancer
+                    .hashScore(b, deviceSeed)
+                    .compareTo(balancer.hashScore(a, deviceSeed));
+              }
               return _byPing(a, b);
             });
       for (final VpnNode node in restPool) {
@@ -1933,8 +1944,9 @@ class VpnController extends ChangeNotifier {
         break;
       case SelectionMode.consistentHash:
         rest.sort(
-          (VpnNode a, VpnNode b) =>
-              _stableHash(a.id).compareTo(_stableHash(b.id)),
+          (VpnNode a, VpnNode b) => _stableHash(
+            NodeBalancer.stableIdentity(a),
+          ).compareTo(_stableHash(NodeBalancer.stableIdentity(b))),
         );
         break;
       case SelectionMode.stickySession:

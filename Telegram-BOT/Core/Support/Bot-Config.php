@@ -340,7 +340,7 @@ public const KEY_ANN_STARTS_AT = 'App_Ann_Starts_At';
 public const KEY_ANN_UPDATED_AT = 'App_Ann_Updated_At';
 
 public const DEFAULT_ANN_TITLE = 'به کانال رسمی آمبرلا بپیوندید';
-public const DEFAULT_ANN_BODY = '☂️ فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.';
+public const DEFAULT_ANN_BODY = ' فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.';
 public const DEFAULT_ANN_BTN_TEXT = 'عضویت در کانال رسمی';
 public const DEFAULT_ANN_INTERVAL_HOURS = 168;
 

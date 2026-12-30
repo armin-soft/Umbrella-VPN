@@ -60,10 +60,10 @@ if ($Admin_Id > 0 && Repository::claimDailyNotice('autorenew_price_missing', $Pl
 TelegramClient::sendSystemMessage(
 $Admin_Id,
 Helper::adminGreetingNamed('', 'تمدید خودکار')
-. "⚠️*تمدید خودکار انجام نشد.*\n"
-. "├─📦پلن: {$Plan_Name}\n"
-. "├─🔑کلید تنظیمات: تعرفه اشتراک در پنل\n"
-. "└─ℹ️قیمت این پلن در پنل مدیریت (⚙️تنظیمات ربات ← 💰تعرفه اشتراک) ثبت نشده است."
+. "*تمدید خودکار انجام نشد.*\n"
+. "پلن: {$Plan_Name}\n"
+. "کلید تنظیمات: تعرفه اشتراک در پنل\n"
+. "ℹقیمت این پلن در پنل مدیریت (تنظیمات ربات  تعرفه اشتراک) ثبت نشده است."
 . Helper::adminFooter()
 );
 }
@@ -81,11 +81,11 @@ if ($User_Chat_ID > 0 && Repository::claimDailyNotice('renewal_tg', $User_ID)) {
 TelegramClient::sendSystemMessage(
 $User_Chat_ID,
 Helper::frame('کاربر', (string)($User_Now['Full_Name'] ?? ''), 'تمدید خودکار', $User_ID)
-. "⚠️*تمدید خودکار ناموفق بود.*\n"
-. "├─📦پلن: {$Plan_Name}\n"
-. "├─💰مبلغ لازم: " . Helper::formatCurrency($Final_Price) . "\n"
-. "└─💵موجودی کیف پول: " . Helper::formatCurrency($Balance) . "\n"
-. "⚠️لطفا کیف پول خود را شارژ کنید تا تمدید خودکار انجام شود."
+. "*تمدید خودکار ناموفق بود.*\n"
+. "پلن: {$Plan_Name}\n"
+. "مبلغ لازم: " . Helper::formatCurrency($Final_Price) . "\n"
+. "موجودی کیف پول: " . Helper::formatCurrency($Balance) . "\n"
+. "لطفا کیف پول خود را شارژ کنید تا تمدید خودکار انجام شود."
 . Helper::userFooter()
 );
 }
@@ -128,7 +128,7 @@ $Renew_Fields = [
 'Used_Usage_GB' => 0.0,
 'Remaining_Usage_GB' => (float)self::PLAN_GB,
 'Percent_Usage' => 0.0,
-'Client_Status' => '✅فعال',
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Deactivation_Message' => null,
@@ -172,12 +172,12 @@ $Expire_Display = method_exists(Helper::class, 'formatExpirationDateTime')
 TelegramClient::sendSystemMessage(
 (int)(($User_Now['Chat_ID'] ?? 0) ?: $User_ID),
 Helper::frame('کاربر', $Full_Name, 'تمدید خودکار', $User_ID)
-. "✨*تمدید خودکار اشتراک با موفقیت انجام شد.*\n"
-. "├─📦پلن: {$Plan_Name}\n"
-. "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
-. "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
-. "├─💵موجودی کیف پول: " . Helper::formatCurrency((float)(Repository::getBalance($User_ID))) . "\n"
-. "└─📅تاریخ انقضای جدید: " . $Expire_Display
+. "*تمدید خودکار اشتراک با موفقیت انجام شد.*\n"
+. "پلن: {$Plan_Name}\n"
+. "حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
+. "مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
+. "موجودی کیف پول: " . Helper::formatCurrency((float)(Repository::getBalance($User_ID))) . "\n"
+. "تاریخ انقضای جدید: " . $Expire_Display
 . Helper::userFooter(),
 TelegramClient::inlineKeyboard([Common::mainButton()])
 );
@@ -188,18 +188,18 @@ $Admin_Name = trim((string)($Admin_User['Full_Name'] ?? '')) ?: (trim((string)($
 $Renew_Username = ltrim(trim((string)($User_Now['Username'] ?? '')), '@');
 $Renew_Username = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Renew_Username) === 1 ? $Renew_Username : '';
 $Admin_Text = Helper::adminGreetingNamed($Admin_Name, 'تمدید خودکار', Environment::getAdminUserId())
-. "💰✅تمدید خودکار انجام شد.\n"
-. "├─👤کاربر: " . Helper::mention($Full_Name, $User_ID, $Renew_Username) . "\n"
-. "├─🆔آیدی: `" . (int)$User_ID . "`\n"
-. ($Renew_Username !== '' ? "├─🏷نام کاربری: @{$Renew_Username}\n" : '')
-. "├─📦پلن: {$Plan_Name}\n"
-. "├─📊حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
-. "├─💰مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
-. "└─📅انقضای جدید: " . $Expire_Display
+. "تمدید خودکار انجام شد.\n"
+. "کاربر: " . Helper::mention($Full_Name, $User_ID, $Renew_Username) . "\n"
+. "آیدی: `" . (int)$User_ID . "`\n"
+. ($Renew_Username !== '' ? "نام کاربری: @{$Renew_Username}\n" : '')
+. "پلن: {$Plan_Name}\n"
+. "حجم پلن: " . Helper::formatGB((float)self::PLAN_GB) . "\n"
+. "مبلغ کسرشده: " . Helper::formatCurrency($Final_Price) . "\n"
+. "انقضای جدید: " . $Expire_Display
 . Helper::adminFooter();
 
 TelegramClient::sendSystemMessage(Environment::getAdminUserId(), $Admin_Text, TelegramClient::inlineKeyboard([
-[['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
+[['text' => 'مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
 ]));
 }
 

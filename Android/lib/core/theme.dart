@@ -445,7 +445,7 @@ class AppTheme {
     )!;
     final Color primary = _readableOn(skin.primary, surface, dark);
     final Color secondary = _readableOn(skin.secondary, surface, dark);
-    final Color accent = _readableOn(skin.accent, surface, dark);
+    final Color accent = skin.accent;
     final Color soft = dark
         ? Color.lerp(background, primary, 0.28)!
         : Color.lerp(Colors.white, primary, 0.12)!;
@@ -457,7 +457,7 @@ class AppTheme {
       surfaceHigh: surfaceHigh,
       border: border,
       textSecondary: _readableOn(
-        Color.lerp(base.textSecondary, skin.accent, 0.25)!,
+        base.textSecondary,
         surface,
         dark,
         ratio: 4.5,
@@ -467,7 +467,7 @@ class AppTheme {
       accent: accent,
       primarySoft: soft,
       primaryDeep: deep,
-      info: accent,
+      info: _readableOn(skin.accent, surface, dark),
       onPrimary: _onSkinColor(primary),
     );
     final ColorScheme scheme = (dark ? _darkCache : _lightCache).colorScheme
@@ -496,11 +496,13 @@ class AppTheme {
     bool dark, {
     double ratio = 4.5,
   }) {
-    Color result = color;
-    for (int i = 0; i < 40 && _contrast(result, surface) < ratio; i++) {
-      result = Color.lerp(result, dark ? Colors.white : Colors.black, 0.06)!;
+    HSLColor hsl = HSLColor.fromColor(color);
+    for (int i = 0; i < 40 && _contrast(hsl.toColor(), surface) < ratio; i++) {
+      final double next = (hsl.lightness + (dark ? 0.03 : -0.03)).clamp(0.0, 1.0);
+      if (next == hsl.lightness) break;
+      hsl = hsl.withLightness(next);
     }
-    return result;
+    return hsl.toColor();
   }
 
   static Color _onSkinColor(Color color) =>

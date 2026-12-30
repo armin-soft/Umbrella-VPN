@@ -63,7 +63,7 @@ $Ok = $Media !== null && self::send($Context->ChatId, $Media);
 if (!$Ok) {
 $Greeting = method_exists('Helper', 'userGreeting') ? Helper::userGreeting($Context, 'پیوست تیکت') : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
-TelegramClient::sendMessage($Context->ChatId, $Greeting . '⚠️پیوست در دسترس نیست؛ لطفاً فرستنده دوباره ارسال کند.' . $Footer);
+TelegramClient::sendMessage($Context->ChatId, $Greeting . 'پیوست در دسترس نیست؛ لطفاً فرستنده دوباره ارسال کند.' . $Footer);
 }
 }
 
@@ -74,7 +74,7 @@ $Page = max(0, min($Page, $Count - 1));
 $Rows = [];
 foreach (array_slice($Items, $Page * 5, 5) as $M) {
 $Num = method_exists('Helper', 'toPersian') ? Helper::toPersian((string)$M['ID']) : (string)$M['ID'];
-$Rows[] = [Menu::button('📎نمایش پیوست شماره ' . $Num, 'ticket_attachment:' . $M['ID'])];
+$Rows[] = [Menu::button('نمایش پیوست شماره ' . $Num, 'ticket_attachment:' . $M['ID'])];
 }
 return [$Rows, $Page, $Count];
 }

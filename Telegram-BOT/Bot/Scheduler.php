@@ -341,14 +341,14 @@ $Telegram_Key = 'ExpiryNotice_' . hash('sha256', $Event . ':telegram');
 if (!self::hasSetting($Telegram_Key) && self::claimDaily('renewal_tg', $User_ID, $Today)) {
 if (self::claimOnce($Telegram_Key, '1')) {
 Repository::setSetting($Telegram_Key, '1');
-$Expire_Line = $Exp_Display !== '' ? "\n📅پایان اعتبار: *{$Exp_Display}*" : '';
-$Message = "⚠️اشتراک {$Subscription} شما " . Helper::toPersian((string)$Days)
-. " روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}" . ($Offer_Text !== '' ? "\n🎁" . $Offer_Text : '') . "\n\n⏳برای جلوگیری از قطع، همین الان تمدید کنید.";
+$Expire_Line = $Exp_Display !== '' ? "\nپایان اعتبار: *{$Exp_Display}*" : '';
+$Message = "اشتراک {$Subscription} شما " . Helper::toPersian((string)$Days)
+. " روز دیگر به اتمام می رسد.\nزمان باقیمانده: *{$Remaining_Label}*{$Expire_Line}" . ($Offer_Text !== '' ? "\n" . $Offer_Text : '') . "\n\nبرای جلوگیری از قطع، همین الان تمدید کنید.";
 $Result = TelegramClient::sendMessage(
 $Chat_ID,
-Helper::frame('کاربر', $Full_Name, 'تمدید اشتراک', $User_ID) . "📨{$Message}" . Helper::userFooter(),
+Helper::frame('کاربر', $Full_Name, 'تمدید اشتراک', $User_ID) . "{$Message}" . Helper::userFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Common::mainButton(),
 ])
 );
@@ -436,7 +436,7 @@ Repository::releaseCronLock('payment_queue');
 }
 }
 
-const SEPARATOR = "➖➖➖➖➖➖➖➖➖\n";
+const SEPARATOR = "\n";
 
 private static function reportTime(): string {
 $Configured = trim((string)Repository::getSetting('Daily_Report_Time', self::REPORT_TIME));
@@ -482,34 +482,34 @@ $Day_Usage = Repository::usageSnapshotTotals($Report_Date);
 $Yesterday_Usage = Repository::usageSnapshotTotals($Yesterday);
 $Day_Top = Repository::topUsageGainers($Report_Date, 5);
 $Usage_Percent = ((float)$Stats['server_quota']) > 0 ? ((float)$Stats['server_used'] / (float)$Stats['server_quota']) * 100.0 : 0.0;
-$Text = "📊*گزارش روزانه سرور آمبرلا*\n" . self::SEPARATOR;
-$Text .= "🗓بازه گزارش: *" . Helper::gregorianToJalali($Report_Date) . "*\n";
-$Text .= "👥کل اعضای ربات: *" . Helper::toPersian((string)$Stats['total_users']) . "* نفر\n";
-$Text .= "🌐کاربران واقعی سرور: *" . Helper::toPersian((string)$Stats['server_clients']) . "* نفر\n";
-$Text .= "├─🟢فعال: *" . Helper::toPersian((string)$Stats['server_clients_active']) . "*\n";
-$Text .= "├─🔴غیرفعال: *" . Helper::toPersian((string)$Stats['server_clients_disabled']) . "*\n";
-$Text .= "└─⏰منقضی شده: *" . Helper::toPersian((string)$Stats['server_clients_expired']) . "*\n";
-$Text .= "💎اشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n";
-$Text .= "⏳انقضای امروز: *" . Helper::toPersian((string)$Stats['expiring_today']) . "* |📅تا ۳ روز: *" . Helper::toPersian((string)$Stats['expiring_3days']) . "* |🗓تا ۷ روز: *" . Helper::toPersian((string)$Stats['expiring_7days']) . "*\n";
-$Text .= "🆕ثبت نام (امروز/هفته/ماه): *" . Helper::toPersian((string)$Stats['new_today']) . "*/*" . Helper::toPersian((string)$Stats['new_week']) . "*/*" . Helper::toPersian((string)$Stats['new_month']) . "*\n";
+$Text = "*گزارش روزانه سرور آمبرلا*\n" . self::SEPARATOR;
+$Text .= "بازه گزارش: *" . Helper::gregorianToJalali($Report_Date) . "*\n";
+$Text .= "کل اعضای ربات: *" . Helper::toPersian((string)$Stats['total_users']) . "* نفر\n";
+$Text .= "کاربران واقعی سرور: *" . Helper::toPersian((string)$Stats['server_clients']) . "* نفر\n";
+$Text .= "فعال: *" . Helper::toPersian((string)$Stats['server_clients_active']) . "*\n";
+$Text .= "غیرفعال: *" . Helper::toPersian((string)$Stats['server_clients_disabled']) . "*\n";
+$Text .= "منقضی شده: *" . Helper::toPersian((string)$Stats['server_clients_expired']) . "*\n";
+$Text .= "اشتراک های فعال: *" . Helper::toPersian((string)$Stats['active_subscriptions']) . "*\n";
+$Text .= "انقضای امروز: *" . Helper::toPersian((string)$Stats['expiring_today']) . "* |تا ۳ روز: *" . Helper::toPersian((string)$Stats['expiring_3days']) . "* |تا ۷ روز: *" . Helper::toPersian((string)$Stats['expiring_7days']) . "*\n";
+$Text .= "ثبت نام (امروز/هفته/ماه): *" . Helper::toPersian((string)$Stats['new_today']) . "*/*" . Helper::toPersian((string)$Stats['new_week']) . "*/*" . Helper::toPersian((string)$Stats['new_month']) . "*\n";
 $Text .= self::SEPARATOR;
-$Text .= "📈*مصرف شبکه:*\n";
+$Text .= "*مصرف شبکه:*\n";
 $Text .= $Day_Usage['available']
-? "├─📊مصرف روز گزارش: *" . Helper::formatGB((float)$Day_Usage['used']) . "*\n"
-: "├─📊مصرف روز گزارش: *نامشخص (رصد از امروز آغاز شد)*\n";
+? "مصرف روز گزارش: *" . Helper::formatGB((float)$Day_Usage['used']) . "*\n"
+: "مصرف روز گزارش: *نامشخص (رصد از امروز آغاز شد)*\n";
 
 if ($For_Yesterday === false && $Yesterday_Usage['available'] && $Yesterday !== $Report_Date) {
-$Text .= "├─📅مصرف دیروز: *" . Helper::formatGB((float)$Yesterday_Usage['used']) . "*\n";
+$Text .= "مصرف دیروز: *" . Helper::formatGB((float)$Yesterday_Usage['used']) . "*\n";
 }
 
-$Text .= "├─📦سهمیه کل کاربران: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\n";
-$Text .= "├─📥مصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\n";
-$Text .= "├─📤باقیمانده کل: *" . Helper::formatGB((float)$Stats['server_remaining']) . "*\n";
-$Text .= "├─📈درصد مصرف شبکه: *" . Helper::formatPercent($Usage_Percent) . "٪*\n";
-$Text .= "└─🧮میانگین مصرف هر کاربر: *" . Helper::formatGB((float)$Stats['server_avg_used']) . "*\n";
+$Text .= "سهمیه کل کاربران: *" . Helper::formatGB((float)$Stats['server_quota']) . "*\n";
+$Text .= "مصرف کل: *" . Helper::formatGB((float)$Stats['server_used']) . "*\n";
+$Text .= "باقیمانده کل: *" . Helper::formatGB((float)$Stats['server_remaining']) . "*\n";
+$Text .= "درصد مصرف شبکه: *" . Helper::formatPercent($Usage_Percent) . "٪*\n";
+$Text .= "میانگین مصرف هر کاربر: *" . Helper::formatGB((float)$Stats['server_avg_used']) . "*\n";
 
 if ($Day_Top !== []) {
-$Text .= "🏆*پرمصرف ترین های روز:*\n";
+$Text .= "*پرمصرف ترین های روز:*\n";
 $Index = 0;
 
 $Day_Top_Max = 0.0;
@@ -529,33 +529,33 @@ $RowUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $RowUname) === 1 ? $Row
 $Name_Link = Helper::mention($Name, $RowTgId, $RowUname) . ($RowUname !== '' ? ' (@' . $RowUname . ')' : '');
 $Gain = (float)($Row['Gain'] ?? 0);
 $Gain_Bar = $Day_Top_Max > 0 ? min(100.0, ($Gain / $Day_Top_Max) * 100.0) : 0.0;
-$Gain_Marks = $Index === 1 ? '👑' : '';
+$Gain_Marks = $Index === 1 ? '' : '';
 
-if ($Gain >= 100.0) $Gain_Marks .= '💎';
+if ($Gain >= 100.0) $Gain_Marks .= '';
 
-$Text .= "├─" . Helper::rankLine($Index, $Name_Link, Helper::formatGB($Gain), -1.0, $Gain_Bar, $Gain_Marks) . "\n";
+$Text .= "" . Helper::rankLine($Index, $Name_Link, Helper::formatGB($Gain), -1.0, $Gain_Bar, $Gain_Marks) . "\n";
 }
 }
 
 else {
-$Text .= "🏆پرمصرف ترین های روز: *" . ($For_Yesterday ? 'داده ای ثبت نشده' : 'رصد از امروز آغاز شد، فردا گزارش کامل نمایش داده می شود') . "*\n";
+$Text .= "پرمصرف ترین های روز: *" . ($For_Yesterday ? 'داده ای ثبت نشده' : 'رصد از امروز آغاز شد، فردا گزارش کامل نمایش داده می شود') . "*\n";
 }
 
 $Text .= self::SEPARATOR;
-$Text .= "💰*درآمد (تومان):*\n";
-$Text .= "├─📅امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\n";
-$Text .= "├─🗓۷ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n";
-$Text .= "├─📆۳۰ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\n";
-$Text .= "└─💎کل درآمد: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n";
-$Text .= "🧾مجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\n";
-$Text .= "💸مجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\n";
-$Text .= "👛مجموع موجودی کیف پول: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n";
+$Text .= "*درآمد (تومان):*\n";
+$Text .= "امروز: *" . Helper::formatCurrency($Stats['revenue_today']) . "* (" . Helper::toPersian((string)$Stats['revenue_today_count']) . " تراکنش)\n";
+$Text .= "۷ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_week']) . "*\n";
+$Text .= "۳۰ روز اخیر: *" . Helper::formatCurrency($Stats['revenue_month']) . "* (" . Helper::toPersian((string)$Stats['revenue_month_count']) . " تراکنش)\n";
+$Text .= "کل درآمد: *" . Helper::formatCurrency($Stats['revenue_total']) . "*\n";
+$Text .= "مجموع شارژ کاربران: *" . Helper::formatCurrency($Stats['total_recharge']) . "*\n";
+$Text .= "مجموع خرید اشتراک: *" . Helper::formatCurrency($Stats['total_spent']) . "*\n";
+$Text .= "مجموع موجودی کیف پول: *" . Helper::formatCurrency($Stats['total_balance']) . "*\n";
 $Text .= self::SEPARATOR;
-$Text .= "📩*پیامک:*\n";
-$Text .= "├─✅امروز موفق: *" . Helper::toPersian((string)$Stats['sms_today_success']) . "*\n";
-$Text .= "├─❌امروز ناموفق: *" . Helper::toPersian((string)$Stats['sms_today_failed']) . "*\n";
-$Text .= "└─📊کل: *" . Helper::toPersian((string)$Stats['total_sms']) . "* (✅" . Helper::toPersian((string)$Stats['sms_success']) . " |❌" . Helper::toPersian((string)$Stats['sms_failed']) . ")\n";
-$Text .= "🎫تیکت های باز: *" . Helper::toPersian((string)$Stats['open_tickets']) . "* |🚫مسدود: *" . Helper::toPersian((string)$Stats['blocked_users']) . "* |👥دارای پروفایل: *" . Helper::toPersian((string)$Stats['has_profile']) . "*";
+$Text .= "*پیامک:*\n";
+$Text .= "امروز موفق: *" . Helper::toPersian((string)$Stats['sms_today_success']) . "*\n";
+$Text .= "امروز ناموفق: *" . Helper::toPersian((string)$Stats['sms_today_failed']) . "*\n";
+$Text .= "کل: *" . Helper::toPersian((string)$Stats['total_sms']) . "* (" . Helper::toPersian((string)$Stats['sms_success']) . " |" . Helper::toPersian((string)$Stats['sms_failed']) . ")\n";
+$Text .= "تیکت های باز: *" . Helper::toPersian((string)$Stats['open_tickets']) . "* |مسدود: *" . Helper::toPersian((string)$Stats['blocked_users']) . "* |دارای پروفایل: *" . Helper::toPersian((string)$Stats['has_profile']) . "*";
 return $Text;
 }
 
@@ -613,7 +613,7 @@ $Client = trim((string)($User['Client_ID'] ?? ''));
 if ((int)($User['Is_Blocked'] ?? 1) !== 0
 || trim((string)($User['Subscription'] ?? '')) === ''
 || (int)($User['Expiration_Time_Stamp'] ?? 0) <= time()
-|| !in_array((string)($User['Client_Status'] ?? ''), ['فعال', '✅فعال'], true)
+|| !in_array((string)($User['Client_Status'] ?? ''), ['فعال', 'فعال'], true)
 || trim((string)($User['Deactivation_Message'] ?? '')) !== ''
 || (int)($User['Channel_Client_Disabled_At'] ?? 0) > 0
 || $Client === '' || $Client === '_' || $Live === null) return false;
@@ -656,7 +656,7 @@ $Rows = Database::getInstance()->fetchAll(
 `Expiration_Time_Stamp`
 FROM `Users`
 WHERE `Is_Blocked` = 0
-AND `Client_Status` IN ('فعال', '✅فعال')
+AND `Client_Status` IN ('فعال', 'فعال')
 AND (`Deactivation_Message` IS NULL OR `Deactivation_Message` = '')
 AND (`Channel_Client_Disabled_At` IS NULL OR `Channel_Client_Disabled_At` = 0)
 AND `Subscription` IS NOT NULL AND `Subscription` != ''
@@ -710,22 +710,22 @@ $Percent = $Total > 0 ? min(100.0, ($Used / $Total) * 100.0) : 0.0;
 $Bar = Helper::usageBar($Percent, 12);
 $My_Rank = (int)($Rank_Map[$User_ID] ?? 0);
 $Rank_Line = $My_Rank > 0
-? "🏆رتبه شما در مصرف: " . Helper::rankEmoji($My_Rank) . " " . Helper::rankTitle($My_Rank) . "\n"
-. "📊سهم شما از مصرف شبکه: *" . Helper::percentShare($Used, $Board_Total) . "*\n"
+? "رتبه شما در مصرف: " . Helper::rankEmoji($My_Rank) . " " . Helper::rankTitle($My_Rank) . "\n"
+. "سهم شما از مصرف شبکه: *" . Helper::percentShare($Used, $Board_Total) . "*\n"
 : '';
 $Status_Icon = Helper::rankStatusIcon($Percent);
 $Status_Label = Helper::rankStatusLabel($Percent);
 $Exp_Stamp = (int)($U['Expiration_Time_Stamp'] ?? 0);
-$Expire_Line = "⏳زمان باقیمانده اشتراک: *" . Helper::remainingDuration($Exp_Stamp) . "*\n";
+$Expire_Line = "زمان باقیمانده اشتراک: *" . Helper::remainingDuration($Exp_Stamp) . "*\n";
 
 if ($Exp_Stamp > 0) {
 $Expire_Str = method_exists(Helper::class, 'formatExpirationDateTime')
 ? Helper::formatExpirationDateTime($Exp_Stamp)
 : Helper::formatExpirationShort($Exp_Stamp);
-$Expire_Line .= "📅تاریخ انقضا: *" . $Expire_Str . "*\n";
+$Expire_Line .= "تاریخ انقضا: *" . $Expire_Str . "*\n";
 }
 
-$Last_Online_Line = "📡آخرین اتصال: *" . ($Live === null ? 'نامشخص (دادهٔ زنده در دسترس نیست)' : 'نامشخص') . "*\n";
+$Last_Online_Line = "آخرین اتصال: *" . ($Live === null ? 'نامشخص (دادهٔ زنده در دسترس نیست)' : 'نامشخص') . "*\n";
 $Last_Online = $Live !== null ? (string)($Live['Last_Online'] ?? '') : '';
 
 if ($Last_Online !== '' && $Last_Online !== '0001-01-01 00:00:00') {
@@ -735,8 +735,8 @@ $Last_Stamp = \Helper::parseServerTimeSafe($Last_Online);
 if ($Last_Stamp > 0) {
 $Age_Seconds = time() - $Last_Stamp;
 $Last_Online_Line = $Age_Seconds >= 0
-? "📡آخرین اتصال: *" . Helper::humanAgo($Last_Stamp) . " پیش*\n"
-: "📡آخرین اتصال: *" . Helper::humanAgo($Last_Stamp) . "*\n";
+? "آخرین اتصال: *" . Helper::humanAgo($Last_Stamp) . " پیش*\n"
+: "آخرین اتصال: *" . Helper::humanAgo($Last_Stamp) . "*\n";
 }
 }
 
@@ -744,18 +744,18 @@ catch (Throwable) {}
 }
 
 $Text = Helper::frame('کاربر', $Name, 'گزارش شبانه مصرف', $User_ID)
-. "📈<b>گزارش شبانه مصرف شما</b>\n"
+. "<b>گزارش شبانه مصرف شما</b>\n"
 . self::SEPARATOR . "\n"
 . $Rank_Line
-. "📊<b>وضعیت مصرف:</b>\n"
+. "<b>وضعیت مصرف:</b>\n"
 . "`{$Bar}` " . Helper::formatPercent($Percent) . "٪ " . "{$Status_Icon} {$Status_Label}\n"
-. "├─📦<b>سهمیه کل:</b> <b>" . Helper::formatGB($Total) . "</b>\n"
-. "├─📥<b>مصرف شده:</b> <b>" . Helper::formatGB($Used) . "</b>\n"
-. "└─📤<b>باقیمانده:</b> <b>" . Helper::formatGB($Remaining) . "</b>\n"
+. "<b>سهمیه کل:</b> <b>" . Helper::formatGB($Total) . "</b>\n"
+. "<b>مصرف شده:</b> <b>" . Helper::formatGB($Used) . "</b>\n"
+. "<b>باقیمانده:</b> <b>" . Helper::formatGB($Remaining) . "</b>\n"
 . $Expire_Line
 . $Last_Online_Line
 . self::SEPARATOR
-. "\n💡<b>نکته:</b> با مدیریت هوشمند مصرف، اتصال پایدارتری خواهید داشت."
+. "\n<b>نکته:</b> با مدیریت هوشمند مصرف، اتصال پایدارتری خواهید داشت."
 . Helper::userFooter();
 
 $Fresh_User = Repository::getUser($User_ID) ?? [];
@@ -774,8 +774,8 @@ if ($Chat_ID > 0) $Seen_Chats[$Chat_ID] = true;
 if ($Client_Key !== '' && $Client_Key !== '_') $Seen_Clients[$Client_Key] = true;
 if ($Chat_ID <= 0) continue;
 $Result = TelegramClient::sendMessage($Chat_ID, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔕خاموش کردن گزارش شبانه', 'callback_data' => 'nightly_message_toggle']],
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری'], ['text' => '📊گزارش مصرف', 'callback_data' => 'گزارش مصرف']],
+[['text' => 'خاموش کردن گزارش شبانه', 'callback_data' => 'nightly_message_toggle']],
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری'], ['text' => 'گزارش مصرف', 'callback_data' => 'گزارش مصرف']],
 Common::mainButton(),
 ]));
 
@@ -842,7 +842,7 @@ $Message = strtr($Template, ['{full_name}' => $Full_Name]);
 SystemNotifications::queue($Uid, 'تبریک سال نو', $Message, 'nowruz:' . $Current_Year);
 
 if ($Chat_ID > 0) {
-TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'تبریک سال نو', $Uid) . "🌷{$Message}" . Helper::userFooter());
+TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'تبریک سال نو', $Uid) . "{$Message}" . Helper::userFooter());
 }
 
 if (Helper::validatePhone($Phone)) {
@@ -935,19 +935,19 @@ $Chat_ID = (int)(($User['Chat_ID'] ?? 0) ?: $User_ID);
 if ($Chat_ID > 0 && !self::hasSetting($Tg_Key) && self::claimOnce($Tg_Key, '1')) {
 Repository::setSetting($Tg_Key, '1');
 $Full_Name = (string)($User['Full_Name'] ?? 'کاربر');
-$Exp_Line = $Exp_Display !== '' ? "📅پایان اعتبار: *{$Exp_Display}*\n" : '';
+$Exp_Line = $Exp_Display !== '' ? "پایان اعتبار: *{$Exp_Display}*\n" : '';
 TelegramClient::sendMessage(
 $Chat_ID,
 Helper::frame('کاربر', $Full_Name, 'اتمام حجم اشتراک', $User_ID)
-. "⚠️حجم اشتراک *{$Subscription}* شما به پایان رسید و اتصال متوقف شده است.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "📦حجم کل بسته: *{$Limit_Label}*\n"
-. "📥حجم مصرف شده: *{$Used_Label}*\n"
+. "حجم اشتراک *{$Subscription}* شما به پایان رسید و اتصال متوقف شده است.\n"
+. "\n"
+. "حجم کل بسته: *{$Limit_Label}*\n"
+. "حجم مصرف شده: *{$Used_Label}*\n"
 . $Exp_Line
-. "\n💡برای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
+. "\nبرای ادامه استفاده، اشتراک خود را تمدید یا بسته جدید تهیه کنید."
 . Helper::userFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Common::mainButton(),
 ])
 );
@@ -1034,13 +1034,13 @@ if ($Chat_ID > 0) {
 TelegramClient::sendMessage(
 $Chat_ID,
 Helper::frame('کاربر', $Full_Name, 'یادآور پایان اشتراک', $User_ID)
-. "⏳کمتر از ۳ ساعت تا پایان اشتراک *{$Subscription}* شما باقی مانده است.\n"
-. "├─⌛زمان باقیمانده: *{$Rem_Label}*\n"
-. "└─📅پایان اعتبار: *{$Exp_Display}*\n\n"
-. "💡برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
+. "کمتر از ۳ ساعت تا پایان اشتراک *{$Subscription}* شما باقی مانده است.\n"
+. "زمان باقیمانده: *{$Rem_Label}*\n"
+. "پایان اعتبار: *{$Exp_Display}*\n\n"
+. "برای جلوگیری از قطع شدن اتصال، همین الان تمدید کنید."
 . Helper::userFooter(),
 TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Common::mainButton(),
 ])
 );
@@ -1203,8 +1203,8 @@ if (method_exists('ChannelMembership', 'markPendingJoin')) {
 ChannelMembership::markPendingJoin($User_ID, $Chat_ID);
 }
 $Greeting = Common::greet(new Context([], $User_ID, $Chat_ID, $Full_Name, false, null, null, null, null), 'عضویت در کانال');
-TelegramClient::sendMessage($Chat_ID, "{$Greeting}⛔️مهلت عضویت شما به اتمام رسید.\n\n⚠️کلاینت شما به دلیل عدم عضویت در کانال اطلاع رسانی قطع گردید.\n✨جهت اتصال مجدد کافی است عضو کانال شوید؛ ربات خودش به صورت خودکار اتصال شما را فعال می کند." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📢عضویت در کانال', 'url' => $Channel_Url]],
+TelegramClient::sendMessage($Chat_ID, "{$Greeting}مهلت عضویت شما به اتمام رسید.\n\nکلاینت شما به دلیل عدم عضویت در کانال اطلاع رسانی قطع گردید.\nجهت اتصال مجدد کافی است عضو کانال شوید؛ ربات خودش به صورت خودکار اتصال شما را فعال می کند." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'عضویت در کانال', 'url' => $Channel_Url]],
 Common::mainButton(),
 ]));
 }
@@ -1242,11 +1242,11 @@ ChannelMembership::markPendingJoin($User_ID, $Chat_ID);
 }
 $Greeting = Common::greet(new Context([], $User_ID, $Chat_ID, $Full_Name, false, null, null, null, null), 'عضویت در کانال');
 $Title = $First
-? "⚠️شما از کانال اطلاع رسانی خارج شده اید."
-: "🔔یادآور: هنوز عضو کانال نشده اید.";
-$Body = "⚠️شما از کانال اطلاع رسانی خارج شده اید.\n🕒مهلت باقیمانده: *" . self::graceLabel(max(0, $Minutes) * 60) . "*\n⛔️در غیر این صورت کلاینت شما قطع می گردد.\n✨پس از عضویت مجدد، ربات خودکار عضویت شما را بررسی و وضعیت را عادی می کند.";
+? "شما از کانال اطلاع رسانی خارج شده اید."
+: "یادآور: هنوز عضو کانال نشده اید.";
+$Body = "شما از کانال اطلاع رسانی خارج شده اید.\nمهلت باقیمانده: *" . self::graceLabel(max(0, $Minutes) * 60) . "*\nدر غیر این صورت کلاینت شما قطع می گردد.\nپس از عضویت مجدد، ربات خودکار عضویت شما را بررسی و وضعیت را عادی می کند.";
 TelegramClient::sendMessage($Chat_ID, $Greeting . $Title . "\n" . $Body . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📢عضویت در کانال', 'url' => $Channel_Url]],
+[['text' => 'عضویت در کانال', 'url' => $Channel_Url]],
 Common::mainButton(),
 ]));
 }
@@ -1344,7 +1344,7 @@ AdminFlow::notifyAdminServerError('منقضی اشتراک (خودکار)', $Use
 
 if ($Server_Disabled) {
 Repository::updateUser($User_ID, [
-'Client_Status' => '🚫غیر فعال',
+'Client_Status' => 'غیر فعال',
 'Server_Is_Active' => 0,
 'Server_Enable' => 0,
 'Channel_Client_Disabled_At' => null,
@@ -1364,11 +1364,11 @@ $Expire_Tg_Key = 'ExpireNotice_' . hash('sha256', $User_ID . ':' . $Expired_Even
 if (!self::hasSetting($Expire_Tg_Key) && self::claimDaily('expired_tg', $User_ID) && self::claimOnce($Expire_Tg_Key, '1')) {
 $Exp_Stamp_For_Notice = (int)($Row['Expiration_Time_Stamp'] ?? 0);
 $Exp_Line = ($Exp_Stamp_For_Notice > 0 && method_exists(Helper::class, 'formatExpirationDateTime'))
-? "\n📅زمان پایان: *" . Helper::formatExpirationDateTime($Exp_Stamp_For_Notice) . "*"
+? "\nزمان پایان: *" . Helper::formatExpirationDateTime($Exp_Stamp_For_Notice) . "*"
 : '';
-$Status_Notice = $Server_Disabled ? '⚠️اتصال شما از سرور قطع گردید.' : '⚠️سرور موقتا در دسترس نیست. اشتراک شما به زودی در سرور نیز غیرفعال خواهد شد.';
-TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $User_ID) . "🌹اشتراک {$Subscription} شما به اتمام رسید.{$Exp_Line}\n\n{$Status_Notice}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+$Status_Notice = $Server_Disabled ? 'اتصال شما از سرور قطع گردید.' : 'سرور موقتا در دسترس نیست. اشتراک شما به زودی در سرور نیز غیرفعال خواهد شد.';
+TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Full_Name, 'انقضای اشتراک', $User_ID) . "اشتراک {$Subscription} شما به اتمام رسید.{$Exp_Line}\n\n{$Status_Notice}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'خرید یا تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Common::mainButton(),
 ]));
 }
@@ -1432,10 +1432,10 @@ if (!self::claimDaily('usage_sync_alert', $Admin, $Today)) return;
 Repository::setSetting('Usage_Sync_Alert_At', $Today);
 
 TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'خطای سرور', $Admin)
-. '❌خطای همگام سازی مصرف کاربران' . "\n\n"
-. '📡وضعیت: ' . ($Status > 0 ? 'کد وضعیت ' . Helper::toPersian((string)$Status) : 'خطا در ارتباط') . "\n"
-. '⚠️پاسخ: ' . mb_substr($Detail !== '' ? $Detail : 'نامشخص', 0, 500) . "\n"
-. '➖➖➖➖➖➖➖➖➖' . "\n"
+. 'خطای همگام سازی مصرف کاربران' . "\n\n"
+. 'وضعیت: ' . ($Status > 0 ? 'کد وضعیت ' . Helper::toPersian((string)$Status) : 'خطا در ارتباط') . "\n"
+. 'پاسخ: ' . mb_substr($Detail !== '' ? $Detail : 'نامشخص', 0, 500) . "\n"
+. '' . "\n"
 . Helper::adminFooter());
 }
 catch (Throwable) {

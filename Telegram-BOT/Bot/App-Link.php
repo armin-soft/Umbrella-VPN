@@ -23,9 +23,9 @@ $Account = self::account($Context);
 if ($Account === null) {
 $Text = \Helper::userGreeting($Context, 'فیلترشکن آمبرلا')
 . \Helper::noticeBlock(
-'📱 اتصال برنامه به تلگرام',
+' اتصال برنامه به تلگرام',
 'برای دیدن اطلاعات حساب و تنظیمات فیلتر، ابتدا در برنامه با همین شماره وارد شوید و ربات را باز کنید.',
-'ℹ️ بعد از ورود اول، همه چیز به صورت خودکار اینجا نمایش داده می شود.'
+'ℹ بعد از ورود اول، همه چیز به صورت خودکار اینجا نمایش داده می شود.'
 ) . \Helper::userFooter();
 self::reply($Context, $Text, TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome()]));
 return;
@@ -43,11 +43,11 @@ $AccountPhoneDisplay = method_exists('Helper', 'formatPhoneDisplay')
 ? \Helper::formatPhoneDisplay($AccountPhone)
 : \Helper::toPersian($AccountPhone);
 $Text = \Helper::userGreeting($Context, 'حساب آمبرلا')
-. Menu::section('👤', 'حساب کاربری', [
-'🧑نام: ' . $Name,
-'📞شماره: ' . $AccountPhoneDisplay,
-'📊مصرف: ' . $Usage . ' از ' . $Limit,
-'🚦وضعیت: ' . ($Active ? 'فعال ✅' : 'غیرفعال ⛔️'),
+. Menu::section('', 'حساب کاربری', [
+'نام: ' . $Name,
+'شماره: ' . $AccountPhoneDisplay,
+'مصرف: ' . $Usage . ' از ' . $Limit,
+'وضعیت: ' . ($Active ? 'فعال ' : 'غیرفعال '),
 ])
 . $Summary
 . \Helper::userFooter();
@@ -61,15 +61,15 @@ $Session = Repository::getUserSession($Context->UserId);
 if (($Session['Flow'] ?? '') === 'app:bypass_domains') Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Settings = AppBypass::load((string)$Account['uuid']);
 $Text = \Helper::userGreeting($Context, 'عبور مستقیم سایت ها')
-. '⚠️ سایت های این فهرست از اینترنت عادی و خارج از فیلترشکن باز می شوند؛ نشانی واقعی شما برای آن ها قابل مشاهده است.' . "\n"
-. 'سایت های ایرانی: ' . ($Settings['iran'] ? '🟢روشن' : '🔴خاموش') . "\n"
+. ' سایت های این فهرست از اینترنت عادی و خارج از فیلترشکن باز می شوند؛ نشانی واقعی شما برای آن ها قابل مشاهده است.' . "\n"
+. 'سایت های ایرانی: ' . ($Settings['iran'] ? 'روشن' : 'خاموش') . "\n"
 . 'تعداد دامنه: ' . count($Settings['domains']) . ' از ' . AppBypass::MAX_DOMAINS . "\n";
 foreach (array_slice($Settings['domains'], 0, 20) as $Domain) $Text .= '• ' . self::safeDomainLabel($Domain) . "\n";
 if (count($Settings['domains']) > 20) $Text .= '… بقیه در برنامه قابل مشاهده اند.' . "\n";
 $Text .= 'کنترل محتوای فعال بر مسیر مستقیم اولویت دارد.' . \Helper::userFooter();
 self::reply($Context, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🌐وارد کردن یا حذف لینک', 'callback_data' => 'app_bypass_add']],
-[['text' => $Settings['iran'] ? '🇮🇷سایت های ایرانی: روشن' : '🇮🇷سایت های ایرانی: خاموش', 'callback_data' => 'app_bypass_iran']],
+[['text' => 'وارد کردن یا حذف لینک', 'callback_data' => 'app_bypass_add']],
+[['text' => $Settings['iran'] ? 'سایت های ایرانی: روشن' : 'سایت های ایرانی: خاموش', 'callback_data' => 'app_bypass_iran']],
 Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
 ]));
 }
@@ -99,14 +99,14 @@ if ($Account === null) return;
 if (in_array(trim($Text), ['/cancel', 'انصراف', 'بازگشت'], true)) { self::bypassMenu($Context); return; }
 $parsed = AppBypass::parseTargetsInput($Text);
 if ($parsed['add'] === [] && $parsed['remove'] === []) {
-TelegramClient::sendMessage($Context->ChatId, \Helper::userGreeting($Context, 'عبور مستقیم سایت ها') . '⚠️دامنه یا IP معتبر پیدا نشد؛ دوباره بفرستید.' . \Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('انصراف', 'app_bypass'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, \Helper::userGreeting($Context, 'عبور مستقیم سایت ها') . 'دامنه یا IP معتبر پیدا نشد؛ دوباره بفرستید.' . \Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('انصراف', 'app_bypass'), Menu::userHome()]));
 return;
 }
 $UUID = (string)$Account['uuid'];
 $settings = AppBypass::load($UUID);
 $next = array_values(array_unique(array_merge(array_diff($settings['domains'], $parsed['remove']), $parsed['add'])));
 if (count($next) > AppBypass::MAX_DOMAINS || $parsed['invalid'] !== []) {
-TelegramClient::sendMessage($Context->ChatId, \Helper::userGreeting($Context, 'عبور مستقیم سایت ها') . '⚠️دامنه نامعتبر یا تعداد بیش از ۲۰۰ است؛ هیچ تغییری ذخیره نشد.' . \Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('انصراف', 'app_bypass'), Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, \Helper::userGreeting($Context, 'عبور مستقیم سایت ها') . 'دامنه نامعتبر یا تعداد بیش از ۲۰۰ است؛ هیچ تغییری ذخیره نشد.' . \Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('انصراف', 'app_bypass'), Menu::userHome()]));
 return;
 }
 $settings['domains'] = $next;
@@ -127,7 +127,7 @@ $Row = [];
 
 foreach (AppFilter::BOT_CATEGORIES as $Key => $Label) {
 $On = in_array($Key, $Settings['categories'], true);
-$Row[] = ['text' => ($On ? '✅ ' : '⚪️ ') . $Label, 'callback_data' => 'app_filter_toggle:' . $Key];
+$Row[] = ['text' => ($On ? ' ' : ' ') . $Label, 'callback_data' => 'app_filter_toggle:' . $Key];
 
 if (count($Row) === 2) {
 $Rows[] = $Row;
@@ -139,14 +139,14 @@ if ($Row !== []) $Rows[] = $Row;
 
 $Domain_Count = count($Settings['custom_domains']);
 $Domain_Button = $Domain_Count > 0
-? '🌐 دامنه های سفارشی (' . $Domain_Count . ')'
-: '🌐 دامنه های سفارشی';
+? ' دامنه های سفارشی (' . $Domain_Count . ')'
+: ' دامنه های سفارشی';
 $Rows[] = [['text' => $Domain_Button, 'callback_data' => 'app_filter_domains']];
 
 $Has_Rules = $Settings['categories'] !== [] || $Domain_Count > 0;
 $Active = !empty($Settings['enabled']) && $Has_Rules;
 $Rows[] = [[
-'text' => $Active ? '🔴خاموش کردن کنترل محتوا' : '🟢روشن کردن کنترل محتوا',
+'text' => $Active ? 'خاموش کردن کنترل محتوا' : 'روشن کردن کنترل محتوا',
 'callback_data' => 'app_filter_toggle:enabled',
 ]];
 $Rows[] = Menu::back('منوی قبلی', 'user_device_menu');
@@ -154,8 +154,8 @@ $Rows[] = Menu::userHome();
 
 $Text = \Helper::userGreeting($Context, 'کنترل محتوا')
 . AppFilter::summary($Settings)
-. "\n➖➖➖➖➖➖➖➖➖\n"
-. "ℹ️ دسته ها و دامنه های سفارشی ذخیره می شوند و فقط وقتی کلید اصلی کنترل محتوا روشن باشد روی اتصال برنامه اعمال می شوند؛ تغییر دسته یا دامنه کلید اصلی را روشن نمی کند."
+. "\n\n"
+. "ℹ دسته ها و دامنه های سفارشی ذخیره می شوند و فقط وقتی کلید اصلی کنترل محتوا روشن باشد روی اتصال برنامه اعمال می شوند؛ تغییر دسته یا دامنه کلید اصلی را روشن نمی کند."
 . \Helper::userFooter();
 
 self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));
@@ -201,7 +201,7 @@ AppFilter::toggle($UUID, $Category, 'bot');
 }
 
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, 'ذخیره شد ✅');
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'ذخیره شد ');
 }
 
 self::filterMenu($Context);
@@ -226,36 +226,36 @@ $Text = \Helper::userGreeting($Context, 'دامنه های سفارشی کنتر
 . Menu::pageLabel($Page, $Page_Count);
 
 if ($Notice !== '') {
-$Text .= $Notice . "\n➖➖➖➖➖➖➖➖➖\n";
+$Text .= $Notice . "\n\n";
 }
 
-$Status_Line = !empty($Settings['enabled']) ? '🟢فعال روی اتصال' : '⚪️ذخیره شده (کنترل محتوا خاموش)';
-$Text .= "🚦وضعیت: {$Status_Line}\n"
-. "🔢تعداد ثبت شده: {$Total} از " . AppFilter::MAX_CUSTOM_DOMAINS . " دامنه\n"
-. "➖➖➖➖➖➖➖➖➖\n";
+$Status_Line = !empty($Settings['enabled']) ? 'فعال روی اتصال' : 'ذخیره شده (کنترل محتوا خاموش)';
+$Text .= "وضعیت: {$Status_Line}\n"
+. "تعداد ثبت شده: {$Total} از " . AppFilter::MAX_CUSTOM_DOMAINS . " دامنه\n"
+. "\n";
 
 if ($Slice === []) {
-$Text .= "📭هنوز دامنه سفارشی ثبت نشده است.\n"
-. "با زدن «➕ افزودن دامنه»، هر سایت دلخواه را همراه با تمام زیردامنه هایش مسدود کنید.\n";
+$Text .= "هنوز دامنه سفارشی ثبت نشده است.\n"
+. "با زدن « افزودن دامنه»، هر سایت دلخواه را همراه با تمام زیردامنه هایش مسدود کنید.\n";
 } else {
 $Start_Index = $Page * $Per_Page;
 foreach ($Slice as $Offset => $Domain) {
 $Safe_Domain = self::safeDomainLabel($Domain);
 $Text .= ($Start_Index + $Offset + 1) . ". {$Safe_Domain}\n";
 }
-$Text .= "\nℹ️ برای حذف هر دامنه، دکمه 🗑 همان دامنه را بزنید.\n";
+$Text .= "\nℹ برای حذف هر دامنه، دکمه  همان دامنه را بزنید.\n";
 }
 
 $Text .= \Helper::userFooter();
 
 $Rows = [];
-$Rows[] = [['text' => '➕ افزودن دامنه جدید', 'callback_data' => 'app_fdom_add']];
+$Rows[] = [['text' => ' افزودن دامنه جدید', 'callback_data' => 'app_fdom_add']];
 
 foreach ($Slice as $Domain) {
 $Token = AppFilter::domainToken($Domain);
 $Label = strlen($Domain) > 34 ? substr($Domain, 0, 31) . '...' : $Domain;
 $Rows[] = [[
-'text' => '🗑 حذف ' . $Label,
+'text' => ' حذف ' . $Label,
 'callback_data' => 'app_fdom_del:' . $Token . ':' . $Page,
 ]];
 }
@@ -265,7 +265,7 @@ $Rows = array_merge($Rows, Menu::pages($Page, $Page_Count, 'app_fdom_page:'));
 }
 
 if ($Total > 0) {
-$Rows[] = [['text' => '🧹 حذف همه دامنه ها', 'callback_data' => 'app_fdom_clear']];
+$Rows[] = [['text' => ' حذف همه دامنه ها', 'callback_data' => 'app_fdom_clear']];
 }
 
 $Rows[] = Menu::back('منوی قبلی', 'app_filter');
@@ -299,8 +299,8 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, 'دامنه مورد �
 }
 
 $Text = \Helper::userGreeting($Context, 'افزودن دامنه سفارشی')
-. "🌐 دامنه یا نشانی سایتی که می خواهید در اتصال مسدود شود را ارسال کنید:\n"
-. "➖➖➖➖➖➖➖➖➖\n"
+. " دامنه یا نشانی سایتی که می خواهید در اتصال مسدود شود را ارسال کنید:\n"
+. "\n"
 . "• نمونه تکی: example.com\n"
 . "• نمونه چندتایی: هر دامنه در یک خط یا جداشده با ویرگول\n"
 . "• برای حذف سریع با متن، پیش از دامنه علامت - بگذارید (مانند -example.com)\n"
@@ -334,7 +334,7 @@ return;
 $Parsed = AppFilter::parseDomainsInput($Trimmed);
 if ($Parsed['add'] === [] && $Parsed['remove'] === []) {
 $Hint = \Helper::userGreeting($Context, 'دامنه نامعتبر')
-. "⚠️ هیچ دامنه معتبری در پیام شما شناسایی نشد.\n"
+. " هیچ دامنه معتبری در پیام شما شناسایی نشد.\n"
 . "لطفاً نام دامنه را به صورت استاندارد ارسال کنید (مانند example.com یا site.org)."
 . \Helper::userFooter();
 TelegramClient::sendMessage(
@@ -358,26 +358,26 @@ self::clearFilterDomainFlow($Context);
 
 $Lines = [];
 if ($Result['added'] !== []) {
-$Lines[] = '✅ ' . count($Result['added']) . ' دامنه اضافه شد: '
+$Lines[] = ' ' . count($Result['added']) . ' دامنه اضافه شد: '
 . implode('، ', array_map([self::class, 'safeDomainLabel'], array_slice($Result['added'], 0, 5)))
 . (count($Result['added']) > 5 ? ' و ...' : '');
 }
 if ($Result['removed'] !== []) {
-$Lines[] = '🗑 ' . count($Result['removed']) . ' دامنه حذف شد: '
+$Lines[] = ' ' . count($Result['removed']) . ' دامنه حذف شد: '
 . implode('، ', array_map([self::class, 'safeDomainLabel'], array_slice($Result['removed'], 0, 5)))
 . (count($Result['removed']) > 5 ? ' و ...' : '');
 }
 if ($Result['duplicates'] !== []) {
-$Lines[] = 'ℹ️ ' . count($Result['duplicates']) . ' مورد از قبل در فهرست وجود داشت.';
+$Lines[] = 'ℹ ' . count($Result['duplicates']) . ' مورد از قبل در فهرست وجود داشت.';
 }
 if ($Result['skipped_limit'] !== []) {
-$Lines[] = '⚠️ ' . count($Result['skipped_limit']) . ' مورد به دلیل پر شدن سقف ' . AppFilter::MAX_CUSTOM_DOMAINS . ' دامنه ثبت نشد.';
+$Lines[] = ' ' . count($Result['skipped_limit']) . ' مورد به دلیل پر شدن سقف ' . AppFilter::MAX_CUSTOM_DOMAINS . ' دامنه ثبت نشد.';
 }
 if ($Parsed['invalid'] !== []) {
-$Lines[] = '⚠️ ' . count($Parsed['invalid']) . ' مورد نامعتبر نادیده گرفته شد.';
+$Lines[] = ' ' . count($Parsed['invalid']) . ' مورد نامعتبر نادیده گرفته شد.';
 }
 if ($Lines === []) {
-$Lines[] = 'ℹ️ تغییری در فهرست دامنه ها ایجاد نشد (دامنه مورد نظر در فهرست نبود).';
+$Lines[] = 'ℹ تغییری در فهرست دامنه ها ایجاد نشد (دامنه مورد نظر در فهرست نبود).';
 }
 
 self::filterDomainsMenu($Context, 0, implode("\n", $Lines));
@@ -397,7 +397,7 @@ $Removed = $Result['removed'];
 if ($Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-$Removed !== null ? "دامنه {$Removed} حذف شد ✅" : 'این دامنه قبلاً حذف شده بود.',
+$Removed !== null ? "دامنه {$Removed} حذف شد " : 'این دامنه قبلاً حذف شده بود.',
 false
 );
 }
@@ -422,7 +422,7 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, 'تأیید حذف ه�
 }
 
 $Text = \Helper::userGreeting($Context, 'تأیید حذف همه دامنه ها')
-. "⚠️ آیا مطمئن هستید تمام {$Count} دامنه سفارشی حذف شوند؟\n"
+. " آیا مطمئن هستید تمام {$Count} دامنه سفارشی حذف شوند؟\n"
 . "این تغییر بلافاصله با برنامه ویندوز همگام می شود."
 . \Helper::userFooter();
 
@@ -431,7 +431,7 @@ $Context,
 $Text,
 TelegramClient::inlineKeyboard([
 [
-['text' => '🧹 بله، همه حذف شوند', 'callback_data' => 'app_fdom_clear_ok'],
+['text' => ' بله، همه حذف شوند', 'callback_data' => 'app_fdom_clear_ok'],
 ['text' => 'انصراف', 'callback_data' => 'app_filter_domains'],
 ],
 Menu::userHome(),
@@ -446,9 +446,9 @@ if ($Account === null) return;
 
 AppFilter::clearDomains((string)$Account['uuid'], 'bot');
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام دامنه های سفارشی حذف شدند ✅');
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تمام دامنه های سفارشی حذف شدند ');
 }
-self::filterDomainsMenu($Context, 0, '🧹 تمام دامنه های سفارشی حذف شدند.');
+self::filterDomainsMenu($Context, 0, ' تمام دامنه های سفارشی حذف شدند.');
 }
 
 private static function clearFilterDomainFlow(Context $Context): void {
@@ -484,7 +484,7 @@ if ($Total <= 0) {
 self::reply(
 $Context,
 \Helper::userGreeting($Context, 'دستگاه های من')
-. '📱هیچ دستگاه تایید شده ای ثبت نشده است.' . \Helper::userFooter(),
+. 'هیچ دستگاه تایید شده ای ثبت نشده است.' . \Helper::userFooter(),
 TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome()])
 );
 return;
@@ -503,8 +503,8 @@ ORDER BY `Last_Seen_At` DESC LIMIT ? OFFSET ?',
 
 $Text = \Helper::userGreeting($Context, 'دستگاه های من');
 if ($PageCount > 1) {
-$Text .= '📄صفحه ' . \Helper::toPersian((string)($Page + 1))
-. ' از ' . \Helper::toPersian((string)$PageCount) . "\n➖➖➖➖➖➖➖➖➖\n";
+$Text .= 'صفحه ' . \Helper::toPersian((string)($Page + 1))
+. ' از ' . \Helper::toPersian((string)$PageCount) . "\n\n";
 }
 
 foreach ($Rows as $Index => $Row) {
@@ -512,20 +512,20 @@ $Platform_Raw = (string)($Row['Platform'] ?? '');
 $Platform_Label = method_exists('Helper', 'formatPlatform') ? \Helper::formatPlatform($Platform_Raw) : $Platform_Raw;
 $Ip_Label = \Helper::toPersian((string)($Row['Last_IP'] ?? ''));
 $Text .= (\Helper::toPersian((string)($Offset + $Index + 1))) . ') '
-. '📱 ' . (string)($Row['Device_Name'] ?? 'دستگاه')
-. "\n 🖥 " . $Platform_Label
-. ($Ip_Label !== '' ? "\n 🌐 " . $Ip_Label : '')
-. "\n ✅ تایید شده"
-. "\n➖➖➖➖➖➖➖➖➖\n";
+. ' ' . (string)($Row['Device_Name'] ?? 'دستگاه')
+. "\n  " . $Platform_Label
+. ($Ip_Label !== '' ? "\n  " . $Ip_Label : '')
+. "\n  تایید شده"
+. "\n\n";
 }
 
-$Text .= 'ℹ️ برای لغو اعتماد یک دستگاه، دکمه آن را بزنید.' . \Helper::userFooter();
+$Text .= 'ℹ برای لغو اعتماد یک دستگاه، دکمه آن را بزنید.' . \Helper::userFooter();
 $Buttons = [];
 
 foreach ($Rows as $Row) {
 $Id = (string)$Row['Device_ID'];
 $Buttons[] = [[
-'text' => '⛔️ لغو اعتماد ' . mb_substr((string)($Row['Device_Name'] ?? $Id), 0, 20),
+'text' => ' لغو اعتماد ' . mb_substr((string)($Row['Device_Name'] ?? $Id), 0, 20),
 'callback_data' => 'app_device_revoke:' . substr($Id, 0, 24) . ':' . $Page,
 ]];
 }
@@ -533,10 +533,10 @@ $Buttons[] = [[
 if ($PageCount > 1) {
 $Navigation = [];
 if ($Page > 0) {
-$Navigation[] = ['text' => '⬅️صفحه قبل', 'callback_data' => 'app_devices_page:' . ($Page - 1)];
+$Navigation[] = ['text' => 'صفحه قبل', 'callback_data' => 'app_devices_page:' . ($Page - 1)];
 }
 if ($Page + 1 < $PageCount) {
-$Navigation[] = ['text' => 'صفحه بعد➡️', 'callback_data' => 'app_devices_page:' . ($Page + 1)];
+$Navigation[] = ['text' => 'صفحه بعد', 'callback_data' => 'app_devices_page:' . ($Page + 1)];
 }
 $Buttons[] = $Navigation;
 }
@@ -590,7 +590,7 @@ $Database->execute(
 if ($Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery(
 $Context->CallbackId,
-$Devices !== [] ? '🗑 دستگاه لغو اعتمادشده حذف شد.' : 'دستگاه از فهرست حذف شده است.'
+$Devices !== [] ? ' دستگاه لغو اعتمادشده حذف شد.' : 'دستگاه از فهرست حذف شده است.'
 );
 }
 
@@ -618,11 +618,11 @@ TelegramClient::answerCallbackQuery($Context->CallbackId, 'برای لغو دس�
 self::reply(
 $Context,
 \Helper::userGreeting($Context, 'تأیید لغو دستگاه')
-. "⚠️آیا مطمئن هستید دسترسی این دستگاه را لغو کنید؟\n"
+. "آیا مطمئن هستید دسترسی این دستگاه را لغو کنید؟\n"
 . "با تأیید، برنامه از حساب خارج می شود و برای استفاده دوباره باید مجدداً وارد شوید."
 . \Helper::userFooter(),
 TelegramClient::inlineKeyboard([[
-['text' => '⛔️ بله، لغو دسترسی', 'callback_data' => 'app_device_revoke_confirm:' . $Prefix . ':' . $Page],
+['text' => ' بله، لغو دسترسی', 'callback_data' => 'app_device_revoke_confirm:' . $Prefix . ':' . $Page],
 ['text' => 'انصراف', 'callback_data' => 'app_devices_page:' . $Page],
 ], Menu::userHome()])
 );
@@ -701,12 +701,12 @@ $Page = max(0, min($Page, $PageCount - 1));
 $Rows = $Database->fetchAll('SELECT `ID`, `Title`, `Body`, `Level`, `Sent_At` FROM `App_Notifications` ' . $Where . ' ORDER BY `ID` DESC LIMIT ? OFFSET ?', [$Context->UserId, 3, $Page * 3]);
 $Text = Helper::userGreeting($Context, 'اعلان های برنامه') . Menu::pageLabel($Page, $PageCount);
 $Buttons = [];
-if ($Rows === []) $Text .= '🔔اعلانی برای برنامه شما ثبت نشده است.';
+if ($Rows === []) $Text .= 'اعلانی برای برنامه شما ثبت نشده است.';
 foreach ($Rows as $Row) {
 $Body = (string)($Row['Body'] ?? '');
 $Text .= self::notificationText($Row, mb_substr($Body, 0, 650) . (mb_strlen($Body) > 650 ? '…' : ''));
 if (mb_strlen($Body) > 650) {
-$Buttons[] = [Menu::button('📄متن کامل اعلان #' . Helper::toPersian((string)$Row['ID']), 'app_notification:' . $Row['ID'] . ':' . $Page . ':0')];
+$Buttons[] = [Menu::button('متن کامل اعلان #' . Helper::toPersian((string)$Row['ID']), 'app_notification:' . $Row['ID'] . ':' . $Page . ':0')];
 }
 }
 $Buttons = array_merge($Buttons, Menu::pages($Page, $PageCount, 'app_notifications_page:'));
@@ -732,11 +732,11 @@ self::reply($Context, $Text, TelegramClient::inlineKeyboard($Buttons));
 
 private static function notificationText(array $Row, string $Body): string {
 $Safe = static fn(string $Value): string => htmlspecialchars(str_replace(['*', '`', '[', ']'], ['＊', '｀', '［', '］'], $Value), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$Icon = match((string)($Row['Level'] ?? '')) { 'warning' => '⚠️', 'error' => '⛔️', 'success' => '✅', default => '🔔' };
+$Icon = match((string)($Row['Level'] ?? '')) { 'warning' => '', 'error' => '', 'success' => '', default => '' };
 $Sent_Raw = (string)($Row['Sent_At'] ?? '');
 $Sent_Label = method_exists('Helper', 'formatDateTimeText') ? \Helper::formatDateTimeText($Sent_Raw) : \Helper::toPersian($Sent_Raw);
 return $Icon . ' ' . $Safe(mb_substr((string)($Row['Title'] ?? ''), 0, 190)) . "\n"
-. $Safe($Body) . "\n🕐 " . $Safe($Sent_Label) . "\n➖➖➖➖➖➖➖➖➖\n";
+. $Safe($Body) . "\n " . $Safe($Sent_Label) . "\n\n";
 }
 
 public static function twoStepMenu(Context $Context): void {
@@ -750,7 +750,7 @@ self::renderTwoStep($Context);
 public static function setTwoStep(Context $Context, bool $Enabled): void {
 if (!AppTwoStep::globalEnabled()) {
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️تأیید دومرحله ای از پنل مدیریت غیرفعال شده است.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تأیید دومرحله ای از پنل مدیریت غیرفعال شده است.', true);
 }
 self::renderTwoStep($Context);
 return;
@@ -764,8 +764,8 @@ AppTwoStep::set($Context->UserId, $Enabled);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 $Message = $Changed
-? ($Enabled ? '✅تأیید دومرحله ای روشن شد.' : '⛔️تأیید دومرحله ای خاموش شد.')
-: 'ℹ️وضعیت تغییری نکرد.';
+? ($Enabled ? 'تأیید دومرحله ای روشن شد.' : 'تأیید دومرحله ای خاموش شد.')
+: 'ℹوضعیت تغییری نکرد.';
 TelegramClient::answerCallbackQuery($Context->CallbackId, $Message, false);
 }
 
@@ -776,10 +776,10 @@ private static function renderTwoStep(Context $Context): void {
 $Global_On = AppTwoStep::globalEnabled();
 if (!$Global_On) {
 $Text = \Helper::userGreeting($Context, 'تأیید دومرحله ای ورود')
-. "🔐 *تأیید دومرحله ای ورود به برنامه*\n"
-. "🚦وضعیت: 🔴غیرفعال (تنظیم شده از پنل مدیریت)\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "ℹ️ در حال حاضر تأیید دومرحله ای تلگرامی از سوی مدیریت غیرفعال است و ورود به برنامه تنها با کد پیامکی انجام می شود؛ پس از هر ورود، اطلاعیه آن به تلگرام شما ارسال می گردد."
+. " *تأیید دومرحله ای ورود به برنامه*\n"
+. "وضعیت: غیرفعال (تنظیم شده از پنل مدیریت)\n"
+. "\n"
+. "ℹ در حال حاضر تأیید دومرحله ای تلگرامی از سوی مدیریت غیرفعال است و ورود به برنامه تنها با کد پیامکی انجام می شود؛ پس از هر ورود، اطلاعیه آن به تلگرام شما ارسال می گردد."
 . \Helper::userFooter();
 
 $Rows = [
@@ -792,19 +792,19 @@ return;
 
 $On = AppTwoStep::enabled($Context->UserId);
 $Text = \Helper::userGreeting($Context, 'تأیید دومرحله ای ورود')
-. "🔐 *تأیید دومرحله ای ورود به برنامه*\n"
-. '🚦وضعیت: ' . ($On ? '🟢فعال' : '🔴غیرفعال') . "\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🟢 فعال: بعد از کد پیامکی، جزئیات دستگاه (نام، سیستم عامل، آی پی و زمان) همین جا به تلگرام شما می آید و ورود فقط با زدن «✅خودم بودم» کامل می شود.\n\n"
-. "🔴 غیرفعال: فقط کد پیامکی کافی است و دستگاه بلافاصله تأیید می شود؛ بعد از هر ورود، نتیجه به تلگرام شما اطلاع داده می شود.\n\n"
+. " *تأیید دومرحله ای ورود به برنامه*\n"
+. 'وضعیت: ' . ($On ? 'فعال' : 'غیرفعال') . "\n"
+. "\n"
+. " فعال: بعد از کد پیامکی، جزئیات دستگاه (نام، سیستم عامل، آی پی و زمان) همین جا به تلگرام شما می آید و ورود فقط با زدن «خودم بودم» کامل می شود.\n\n"
+. " غیرفعال: فقط کد پیامکی کافی است و دستگاه بلافاصله تأیید می شود؛ بعد از هر ورود، نتیجه به تلگرام شما اطلاع داده می شود.\n\n"
 . ($On
-? 'ℹ️ پیشنهاد می شود این گزینه روشن بماند.'
-: '⚠️ با خاموش بودن این گزینه، هر کسی که کد پیامکی را ببیند می تواند وارد حساب شود.')
+? 'ℹ پیشنهاد می شود این گزینه روشن بماند.'
+: ' با خاموش بودن این گزینه، هر کسی که کد پیامکی را ببیند می تواند وارد حساب شود.')
 . \Helper::userFooter();
 
 $Rows = $On
-? [[['text' => '⛔️غیرفعال کردن تأیید دومرحله ای', 'callback_data' => 'app_2fa_off']]]
-: [[['text' => '✅فعال کردن تأیید دومرحله ای', 'callback_data' => 'app_2fa_on']]];
+? [[['text' => 'غیرفعال کردن تأیید دومرحله ای', 'callback_data' => 'app_2fa_off']]]
+: [[['text' => 'فعال کردن تأیید دومرحله ای', 'callback_data' => 'app_2fa_on']]];
 $Rows[] = Menu::back('منوی قبلی', 'user_device_menu');
 $Rows[] = Menu::userHome();
 self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));
@@ -839,7 +839,7 @@ self::reply(
 $Context,
 \Helper::userGreeting($Context, 'حساب آمبرلا')
 . \Helper::noticeBlock(
-'📱 حسابی پیدا نشد',
+' حسابی پیدا نشد',
 'برای دیدن این بخش، شماره موبایل شما باید در برنامه یا پنل ثبت شده باشد.'
 ) . \Helper::userFooter(),
 TelegramClient::inlineKeyboard(Menu::userNav('منوی قبلی', $Parent))

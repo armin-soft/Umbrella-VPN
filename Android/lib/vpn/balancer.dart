@@ -225,6 +225,20 @@ class NodeBalancer {
     ].join('|');
   }
 
+  int hashScore(VpnNode node, String seed) =>
+      _fnv1a('$seed|${stableIdentity(node)}');
+
+  List<VpnNode> hashOrder(List<VpnNode> nodes, String seed) {
+    final List<VpnNode> ordered = List<VpnNode>.of(nodes)
+      ..sort((VpnNode a, VpnNode b) {
+        final int cmp = hashScore(b, seed).compareTo(hashScore(a, seed));
+        return cmp != 0
+            ? cmp
+            : stableIdentity(a).compareTo(stableIdentity(b));
+      });
+    return ordered;
+  }
+
   VpnNode _consistentHash(List<VpnNode> nodes, String seed) {
     VpnNode? best;
     int bestScore = -1;

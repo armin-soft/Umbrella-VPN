@@ -7,9 +7,9 @@ require_once __DIR__ . '/Http.php';
 final class Helper {
 private const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 private const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-private const SEPARATOR = '➖➖➖➖➖➖➖➖➖';
+private const SEPARATOR = '';
 
-public const SEPARATOR_LINE = '➖➖➖➖➖➖➖➖➖';
+public const SEPARATOR_LINE = '';
 private const OPERATORS = [
 '0910' => 'همراه اول', '0911' => 'همراه اول', '0912' => 'همراه اول', '0913' => 'همراه اول',
 '0914' => 'همراه اول', '0915' => 'همراه اول', '0916' => 'همراه اول', '0917' => 'همراه اول',
@@ -126,14 +126,14 @@ return self::hasTechnicalPayload($Inner) ? $Keep($M[0]) : $M[0];
 }, $Text);
 $IdDigits = '[1-9\x{06F1}-\x{06F9}\x{0661}-\x{0669}][0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}]*';
 $IdWrapped = '(?:`' . $IdDigits . '`|<code>' . $IdDigits . '<\/code>|' . $IdDigits . ')';
-$IdLabel = '(?:👤|🆔|🎯|•|\*|<\/?(?:b|strong|i|em)>|\s)*(?:آیدی(?:\s+(?:عددی|تلگرام))?|شناسه(?:\s+(?:تلگرام|عددی|حساب|کاربر|مدیر))?)(?:\s*(?:<\/?(?:b|strong|i|em)>|\*))*\s*[:：]?\s*(?:<\/?(?:b|strong|i|em)>|\*)*\s*';
+$IdLabel = '(?:|||•|\*|<\/?(?:b|strong|i|em)>|\s)*(?:آیدی(?:\s+(?:عددی|تلگرام))?|شناسه(?:\s+(?:تلگرام|عددی|حساب|کاربر|مدیر))?)(?:\s*(?:<\/?(?:b|strong|i|em)>|\*))*\s*[:：]?\s*(?:<\/?(?:b|strong|i|em)>|\*)*\s*';
 $Text = (string)preg_replace_callback(
 '~(' . $IdLabel . ')(' . $IdWrapped . ')(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
 static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])),
 $Text
 );
 $Text = (string)preg_replace_callback(
-'~(🆔\s*)(' . $IdWrapped . ')(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
+'~(\s*)(' . $IdWrapped . ')(?![0-9\x{06F0}-\x{06F9}\x{0660}-\x{0669}.\/\-])~u',
 static fn (array $M): string => $M[1] . $Keep(static::toEnglish($M[2])),
 $Text
 );
@@ -374,15 +374,15 @@ $Part_Emoji = trim((string)($Service_Data['Time_Based_Emoji'] ?? ''));
 if ($Season === '') [$Season_Emoji, $Season] = static::seasonLabel((int)$Date->format('n'));
 if ($Part === '') [$Part_Emoji, $Part] = static::dayPartLabel((int)$Date->format('G'));
 
-$Text = "📆تاریخ شمسی:*" . static::gregorianToJalali($Date->format('Y-m-d')) . "*\n";
+$Text = "تاریخ شمسی:*" . static::gregorianToJalali($Date->format('Y-m-d')) . "*\n";
 
 if ($Hijri !== '') {
-$Text .= "🕌تاریخ قمری:*{$Hijri}*\n";
+$Text .= "تاریخ قمری:*{$Hijri}*\n";
 }
 
-$Text .= "🌍تاریخ میلادی:*" . static::toPersian($Date->format('Y-m-d')) . "*\n\n";
-$Text .= "🌎فصل:*{$Season_Emoji}{$Season}*\n";
-$Text .= "🕰زمان:*" . static::toPersian($Date->format('H:i:s')) . " {$Part_Emoji}{$Part}*";
+$Text .= "تاریخ میلادی:*" . static::toPersian($Date->format('Y-m-d')) . "*\n\n";
+$Text .= "فصل:*{$Season_Emoji}{$Season}*\n";
+$Text .= "زمان:*" . static::toPersian($Date->format('H:i:s')) . " {$Part_Emoji}{$Part}*";
 return $Text;
 }
 
@@ -417,10 +417,10 @@ $Clock = static::toPersian($Date->format('H:i:s'));
 }
 
 catch (Throwable) {
-return "📆تاریخ شمسی:*نامعلوم*\n🌍تاریخ میلادی:*نامعلوم*\n\n🌎فصل:*❓نامعلوم*\n🕰زمان:*--:--:--*";
+return "تاریخ شمسی:*نامعلوم*\nتاریخ میلادی:*نامعلوم*\n\nفصل:*نامعلوم*\nزمان:*--:--:--*";
 }
 
-return "📆تاریخ شمسی:*{$Shamsi}*\n🌍تاریخ میلادی:*{$Gregorian}*\n\n🌎فصل:*{$Season_Emoji}{$Season}*\n🕰زمان:*{$Clock} {$Part_Emoji}{$Part}*";
+return "تاریخ شمسی:*{$Shamsi}*\nتاریخ میلادی:*{$Gregorian}*\n\nفصل:*{$Season_Emoji}{$Season}*\nزمان:*{$Clock} {$Part_Emoji}{$Part}*";
 }
 
 public static function daysFromToday(int $Time_Stamp): int {
@@ -440,18 +440,18 @@ return (int)round(($Target->getTimestamp() - $Today->getTimestamp()) / 86400);
 }
 
 private static function dayPartLabel(int $Hour): array {
-if ($Hour >= 5 && $Hour < 12) return ['🌅', 'صبح'];
-if ($Hour >= 12 && $Hour < 16) return ['☀️', 'ظهر'];
-if ($Hour >= 16 && $Hour < 20) return ['🌇', 'عصر'];
-if ($Hour >= 20) return ['🌙', 'شب'];
-return ['🌌', 'بامداد'];
+if ($Hour >= 5 && $Hour < 12) return ['', 'صبح'];
+if ($Hour >= 12 && $Hour < 16) return ['', 'ظهر'];
+if ($Hour >= 16 && $Hour < 20) return ['', 'عصر'];
+if ($Hour >= 20) return ['', 'شب'];
+return ['', 'بامداد'];
 }
 
 private static function seasonLabel(int $Month): array {
-if ($Month >= 3 && $Month <= 5) return ['🌸', 'بهار'];
-if ($Month >= 6 && $Month <= 8) return ['☀️', 'تابستان'];
-if ($Month >= 9 && $Month <= 11) return ['🍂', 'پاییز'];
-return ['❄️', 'زمستان'];
+if ($Month >= 3 && $Month <= 5) return ['', 'بهار'];
+if ($Month >= 6 && $Month <= 8) return ['', 'تابستان'];
+if ($Month >= 9 && $Month <= 11) return ['', 'پاییز'];
+return ['', 'زمستان'];
 }
 
 public static function formatPersianDate(int $Time_Stamp, bool $Include_Time = false): string {
@@ -507,11 +507,11 @@ if (($Data['Time_Based_Emoji'] ?? '') !== '') $Part_Emoji = (string)$Data['Time_
 catch (Throwable) {
 }
 
-$Text = "📆تاریخ شمسی:*{$Shamsi}*\n";
-if ($Hijri !== '') $Text .= "🕌تاریخ قمری:*{$Hijri}*\n";
-$Text .= "🌍تاریخ میلادی:*{$Gregorian}*\n\n";
-$Text .= "🌎فصل:*{$Season_Emoji}{$Season}*\n";
-$Text .= "🕰زمان:*{$Clock} {$Part_Emoji}{$Part}*";
+$Text = "تاریخ شمسی:*{$Shamsi}*\n";
+if ($Hijri !== '') $Text .= "تاریخ قمری:*{$Hijri}*\n";
+$Text .= "تاریخ میلادی:*{$Gregorian}*\n\n";
+$Text .= "فصل:*{$Season_Emoji}{$Season}*\n";
+$Text .= "زمان:*{$Clock} {$Part_Emoji}{$Part}*";
 return $Text;
 }
 
@@ -750,7 +750,7 @@ return $Parts === [] ? 'نامشخص' : implode(' و ', $Parts);
 public static function usageBar(float $Percent, int $Length = 12): string {
 $Length = max(4, $Length);
 $Filled = (int)round(max(0.0, min(100.0, $Percent)) / 100.0 * $Length);
-return str_repeat('▰', $Filled) . str_repeat('▱', $Length - $Filled);
+return str_repeat('', $Filled) . str_repeat('', $Length - $Filled);
 }
 
 public static function percentShare(float $Part, float $Total, int $Precision = 1): string {
@@ -916,7 +916,7 @@ $Section = static::digitsToPersian($Section);
 
 $Date_Time_Block = static::dateTimeBlock();
 
-return "🌹" . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
+return "" . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
 . self::SEPARATOR . "\n"
 . $Date_Time_Block . "\n"
 . self::SEPARATOR . "\n";
@@ -967,40 +967,40 @@ return $Lines . "\n";
 }
 
 public static function adminFooter(): string {
-return "\n➖➖➖➖➖➖➖➖➖\n👌جهت استفاده از امکانات مدیریت بر روی منوی مورد نظر کلیک کنید.";
+return "\n\nجهت استفاده از امکانات مدیریت بر روی منوی مورد نظر کلیک کنید.";
 }
 
 public static function userFooter(): string {
-return "\n" . self::SEPARATOR . "\n👌جهت استفاده از امکانات ربات بر روی منوی مورد نظر کلیک کنید.";
+return "\n" . self::SEPARATOR . "\nجهت استفاده از امکانات ربات بر روی منوی مورد نظر کلیک کنید.";
 }
 
 public static function ticketCategories(): array {
 return [
-'financial' => '💰مالی و شارژ',
-'technical' => '🔧فنی و اتصال',
-'sales' => '💬فروش و مشاوره',
-'account' => '👤حساب کاربری',
-'other' => '📦سایر',
+'financial' => 'مالی و شارژ',
+'technical' => 'فنی و اتصال',
+'sales' => 'فروش و مشاوره',
+'account' => 'حساب کاربری',
+'other' => 'سایر',
 ];
 }
 
 public static function ticketPriorities(): array {
 return [
-'low' => '🟢کم',
-'medium' => '🟡متوسط',
-'high' => '🟠زیاد',
-'urgent' => '🔴فوری',
+'low' => 'کم',
+'medium' => 'متوسط',
+'high' => 'زیاد',
+'urgent' => 'فوری',
 ];
 }
 
 public static function ticketCategoryLabel(string $Category): string {
 $Map = static::ticketCategories();
-return $Map[strtolower(trim($Category))] ?? '📦سایر';
+return $Map[strtolower(trim($Category))] ?? 'سایر';
 }
 
 public static function ticketPriorityLabel(string $Priority): string {
 $Map = static::ticketPriorities();
-return $Map[strtolower(trim($Priority))] ?? '🟡متوسط';
+return $Map[strtolower(trim($Priority))] ?? 'متوسط';
 }
 
 public static function isTicketCategory(string $Category): bool {
@@ -1015,51 +1015,51 @@ public static function sourceLabel(string $Source, string $Type = ''): string {
 $Key = strtolower(trim($Source));
 
 return match (true) {
-$Key === 'gateway', $Key === 'payment', $Key === 'zarinpal' => '🌐درگاه پرداخت اینترنتی',
-$Key === 'card', $Key === 'card_to_card', $Key === 'offline' => '💳کارت به کارت',
-$Key === 'wallet', $Key === 'balance' => '👛کیف پول',
-$Key === 'admin', $Key === 'manager' => '🛠️مدیریت',
-$Key === 'bot' => '🤖ربات (استفاده خودکار)',
-$Key === 'auto_renew', $Key === 'autorenew' => '🔄تمدید خودکار',
-$Key === 'scheduler', $Key === 'cron', $Key === 'system' => '⚙️سیستم (زمان بند)',
-$Key === 'channel', $Key === 'channel_check' => '📢قانون کانال',
-$Key === 'server', $Key === 'api' => '🖥️سرور',
-$Key === 'user', $Key === 'self' => '👤خود کاربر',
-$Key === 'refund' => '↩️بازگشت وجه',
-default => $Key !== '' ? ('🧾' . $Key) : '🧾نامشخص',
+$Key === 'gateway', $Key === 'payment', $Key === 'zarinpal' => 'درگاه پرداخت اینترنتی',
+$Key === 'card', $Key === 'card_to_card', $Key === 'offline' => 'کارت به کارت',
+$Key === 'wallet', $Key === 'balance' => 'کیف پول',
+$Key === 'admin', $Key === 'manager' => 'مدیریت',
+$Key === 'bot' => 'ربات (استفاده خودکار)',
+$Key === 'auto_renew', $Key === 'autorenew' => 'تمدید خودکار',
+$Key === 'scheduler', $Key === 'cron', $Key === 'system' => 'سیستم (زمان بند)',
+$Key === 'channel', $Key === 'channel_check' => 'قانون کانال',
+$Key === 'server', $Key === 'api' => 'سرور',
+$Key === 'user', $Key === 'self' => 'خود کاربر',
+$Key === 'refund' => 'بازگشت وجه',
+default => $Key !== '' ? ('' . $Key) : 'نامشخص',
 };
 }
 
 public static function actionLabel(string $Action): string {
 return match (strtolower(trim($Action))) {
-'activate' => '✅فعالسازی اشتراک',
-'renew' => '🔄تمدید اشتراک',
-'expire' => '⏰انقضای اشتراک',
-'deactivate' => '🚫غیرفعال سازی کلاینت',
-'admin_update' => '🛠️بروزرسانی توسط مدیریت',
-'link' => '🔗اتصال به سرور',
-'payment_success' => '💳پرداخت موفق درگاه',
-'topup' => '💵شارژ کیف پول',
-'credit_add' => '➕افزایش اعتبار',
-'credit_sub' => '➖کسر اعتبار',
-'wallet_topup' => '👛شارژ کیف پول',
-'purchase' => '🛒خرید اشتراک',
-'refund' => '↩️بازگشت وجه',
-default => '🧾' . $Action,
+'activate' => 'فعالسازی اشتراک',
+'renew' => 'تمدید اشتراک',
+'expire' => 'انقضای اشتراک',
+'deactivate' => 'غیرفعال سازی کلاینت',
+'admin_update' => 'بروزرسانی توسط مدیریت',
+'link' => 'اتصال به سرور',
+'payment_success' => 'پرداخت موفق درگاه',
+'topup' => 'شارژ کیف پول',
+'credit_add' => 'افزایش اعتبار',
+'credit_sub' => 'کسر اعتبار',
+'wallet_topup' => 'شارژ کیف پول',
+'purchase' => 'خرید اشتراک',
+'refund' => 'بازگشت وجه',
+default => '' . $Action,
 };
 }
 
 public static function rankMedal(int $Rank): string {
-if ($Rank <= 0) return '🔹';
+if ($Rank <= 0) return '';
 $Medals = [
-1 => '🥇', 2 => '🥈', 3 => '🥉',
-4 => '🏅', 5 => '🎖️', 6 => '🌟', 7 => '⭐️', 8 => '✨', 9 => '💫', 10 => '🔥',
-11 => '⚡️', 12 => '💎', 13 => '🚀', 14 => '🎯', 15 => '🏆', 16 => '🎗️', 17 => '🎀', 18 => '🧿', 19 => '🌈', 20 => '☄️',
-21 => '🪐', 22 => '🌠', 23 => '🔮', 24 => '🛡️', 25 => '🧩', 26 => '🪄', 27 => '🎐', 28 => '📌', 29 => '🔖', 30 => '🌱',
+1 => '', 2 => '', 3 => '',
+4 => '', 5 => '', 6 => '', 7 => '', 8 => '', 9 => '', 10 => '',
+11 => '', 12 => '', 13 => '', 14 => '', 15 => '', 16 => '', 17 => '', 18 => '', 19 => '', 20 => '',
+21 => '', 22 => '', 23 => '', 24 => '', 25 => '', 26 => '', 27 => '', 28 => '', 29 => '', 30 => '',
 ];
 
 if (isset($Medals[$Rank])) return $Medals[$Rank];
-$Cycle = ['🔹', '🔷', '🔸', '🔶', '💠', '🌀', '🌊', '🌙', '🌿', '🍀'];
+$Cycle = ['', '', '', '', '', '', '', '', '', ''];
 return $Cycle[($Rank - 31) % count($Cycle)];
 }
 
@@ -1094,7 +1094,7 @@ default => 'عادی',
 }
 
 public static function rankEmoji(int $Rank): string {
-if ($Rank <= 0) return '🔹';
+if ($Rank <= 0) return '';
 return static::rankMedal($Rank);
 }
 
@@ -1120,11 +1120,11 @@ return $Stamp > 0 ? $Stamp : 0;
 }
 
 public static function rankStatusIcon(float $Percent): string {
-if ($Percent >= 95) return '🚨';
-if ($Percent >= 85) return '🔴';
-if ($Percent >= 60) return '🟠';
-if ($Percent > 0) return '🟢';
-return '⚪️';
+if ($Percent >= 95) return '';
+if ($Percent >= 85) return '';
+if ($Percent >= 60) return '';
+if ($Percent > 0) return '';
+return '';
 }
 
 public static function rankStatusLabel(float $Percent): string {

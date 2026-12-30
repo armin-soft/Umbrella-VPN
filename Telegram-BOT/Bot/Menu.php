@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 final class Menu {
-public const BACK_LABEL = '🔙بازگشت به منوی قبل';
+public const BACK_LABEL = 'بازگشت به منوی قبل';
 
-public const HOME_LABEL = '🏠بازگشت به منوی اصلی';
-public const ADMIN_HOME_LABEL = '🏠بازگشت به منوی مدیریت';
+public const HOME_LABEL = 'بازگشت به منوی اصلی';
+public const ADMIN_HOME_LABEL = 'بازگشت به منوی مدیریت';
 
 private function __construct() {
 }
@@ -93,8 +93,8 @@ return [self::back($Back_Title, $Back_Call), self::userHome()];
 
 public static function pages(int $Page, int $PageCount, string $Prefix): array {
 $Rows = [];
-if ($Page > 0) $Rows[] = [self::button('⬅️صفحه قبل', $Prefix . ($Page - 1))];
-if ($Page + 1 < $PageCount) $Rows[] = [self::button('صفحه بعد➡️', $Prefix . ($Page + 1))];
+if ($Page > 0) $Rows[] = [self::button('صفحه قبل', $Prefix . ($Page - 1))];
+if ($Page + 1 < $PageCount) $Rows[] = [self::button('صفحه بعد', $Prefix . ($Page + 1))];
 return $Rows;
 }
 
@@ -107,7 +107,7 @@ return [htmlspecialchars($Part, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), $Page, 
 }
 
 public static function pageLabel(int $Page, int $PageCount): string {
-return "\n📄صفحه " . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount) . "\n";
+return "\nصفحه " . Helper::toPersian((string)($Page + 1)) . ' از ' . Helper::toPersian((string)$PageCount) . "\n";
 }
 
 public static function bullets(array $Items): string {
@@ -116,7 +116,7 @@ $Last = count($Items) - 1;
 $Out = '';
 
 foreach ($Items as $Index => $Item) {
-$Out .= ($Index === $Last ? '└─' : '├─') . $Item . "\n";
+$Out .= ($Index === $Last ? '' : '') . $Item . "\n";
 }
 
 return $Out;
@@ -150,7 +150,7 @@ if ($Text === '') continue;
 $Seen++;
 
 if (isset($Button['url']) || isset($Button['web_app'])) return false;
-if (str_contains($Text, '🏠')) continue;
+if (str_contains($Text, '')) continue;
 if (str_contains($Text, 'بازگشت')) continue;
 if (str_contains($Text, 'انصراف')) continue;
 if (str_contains($Text, 'لغو')) continue;
@@ -164,8 +164,8 @@ return $Seen > 0;
 }
 
 public static function stripFooter(string $Text): string {
-$Stripped = (string)preg_replace('/\n*[➖—\-]{3,}\s*\n+\s*👌\s*جهت استفاده از امکانات[^\n]*/u', '', $Text);
-$Stripped = (string)preg_replace('/\n*(?:[➖—\-]{3,}\s*)+$/u', '', $Stripped);
+$Stripped = (string)preg_replace('/\n*[—\-]{3,}\s*\n+\s*\s*جهت استفاده از امکانات[^\n]*/u', '', $Text);
+$Stripped = (string)preg_replace('/\n*(?:[—\-]{3,}\s*)+$/u', '', $Stripped);
 $Stripped = rtrim($Stripped, " \t\n*");
 
 return $Stripped === '' ? $Text : $Stripped;

@@ -420,7 +420,7 @@ class _TelegramChannelDialogState extends State<TelegramChannelDialog>
     );
     final String bodyText = Fa.num(
       ann?.body ??
-          '☂️ فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.',
+          'فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.',
     );
     final String buttonText = Fa.num(ann?.buttonText ?? 'عضویت در کانال رسمی');
     final bool isTelegramTarget = ann == null ||

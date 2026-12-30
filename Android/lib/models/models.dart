@@ -3864,7 +3864,7 @@ class AppAnnouncement {
 
   static const String defaultTitle = 'به کانال رسمی آمبرلا بپیوندید';
   static const String defaultBody =
-      '☂️ فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.';
+      'فیلترشکن آمبرلا؛ برای دریافت به روز رسانی ها و اخبار، عضو کانال رسمی تلگرام شوید.';
   static const String defaultButtonText = 'عضویت در کانال رسمی';
 
   static AppAnnouncement fallback() => AppAnnouncement(

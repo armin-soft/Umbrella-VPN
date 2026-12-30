@@ -40,23 +40,23 @@ $Plan_Price = BotConfig::getPlanPrice((int)$Month_Key);
 if ($Plan_Price <= 0) continue;
 
 $Price_Label = Helper::formatCurrency($Plan_Price);
-$Rows[] = [['text' => "💎{$Plan_Name} — {$Price_Label}", 'callback_data' => "خرید اشتراک {$Month_Key}"]];
+$Rows[] = [['text' => "{$Plan_Name} — {$Price_Label}", 'callback_data' => "خرید اشتراک {$Month_Key}"]];
 }
 
 if ($Rows === []) {
-error_log('[Umbrella-Bot][Pricing] no plan has a price; the ready-plans menu is empty. Set them in ⚙️تنظیمات ربات ← 💰تعرفه اشتراک.');
+error_log('[Umbrella-Bot][Pricing] no plan has a price; the ready-plans menu is empty. Set them in تنظیمات ربات  تعرفه اشتراک.');
 $Support_Url = BotConfig::getSupportUrl();
 $Empty_Buttons = [];
-if ($Support_Url !== '') $Empty_Buttons[] = [['text' => '🎧پشتیبانی', 'url' => $Support_Url]];
+if ($Support_Url !== '') $Empty_Buttons[] = [['text' => 'پشتیبانی', 'url' => $Support_Url]];
 $Empty_Buttons[] = Menu::back('منوی قبلی', 'user_subscriptions_menu');
 $Empty_Buttons[] = Menu::userHome();
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک های آماده') . "⚠️در حال حاضر هیچ اشتراکی برای فروش تعریف نشده است.\n➖➖➖➖➖➖➖➖➖\n👌لطفاً بعداً مراجعه کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard($Empty_Buttons));
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک های آماده') . "در حال حاضر هیچ اشتراکی برای فروش تعریف نشده است.\n\nلطفاً بعداً مراجعه کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard($Empty_Buttons));
 return;
 }
 
 $Rows[] = Menu::back('منوی قبلی', 'user_subscriptions_menu');
 $Rows[] = Menu::userHome();
-$Text = Common::greet($Context, 'اشتراک های آماده') . "📌همه اشتراک های آماده با حجم *نامحدود* ارائه می شوند.\n\n💳اعتبار کنونی: *{$Money}*\n\n👇پلن مورد نظر را انتخاب کنید:" . Helper::userFooter();
+$Text = Common::greet($Context, 'اشتراک های آماده') . "همه اشتراک های آماده با حجم *نامحدود* ارائه می شوند.\n\nاعتبار کنونی: *{$Money}*\n\nپلن مورد نظر را انتخاب کنید:" . Helper::userFooter();
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
 try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows)); return; } catch (Throwable) {}
@@ -78,12 +78,12 @@ $Min_GB_Label = Helper::formatGB($Min_GB);
 $Max_GB_Label = Helper::formatGB($Max_GB);
 Repository::updateUserSession($Context->UserId, ['Flow' => 'custom_plan_days']);
 $Text = Common::greet($Context, 'اشتراک دلخواه') . ""
-. "📌در این بخش می توانید *تعداد روز* و *حجم* اشتراک را خودتان انتخاب کنید.\n\n"
-. "💰*نرخ هر روز: {$Day_Label}* تومان\n"
-. "🧮محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)BotConfig::getPlanPrice('1')) . "* تومان ÷ ۳۰\n"
-. "📦*حجم:* بین {$Min_GB_Label} تا {$Max_GB_Label} — *هزینه ای جداگانه ندارد* و فقط سهمیه شماست.\n\n"
-. "📏*محدوده مجاز:* *{$Min_Label}* تا *{$Max_Label}* روز\n\n"
-. "👇مرحله ۱ از ۲ — *تعداد روز* اشتراک را به عدد وارد کنید:" . Helper::userFooter();
+. "در این بخش می توانید *تعداد روز* و *حجم* اشتراک را خودتان انتخاب کنید.\n\n"
+. "*نرخ هر روز: {$Day_Label}* تومان\n"
+. "محاسبه بر اساس پلن ۱ ماهه: *" . Helper::formatCurrency((float)BotConfig::getPlanPrice('1')) . "* تومان ÷ ۳۰\n"
+. "*حجم:* بین {$Min_GB_Label} تا {$Max_GB_Label} — *هزینه ای جداگانه ندارد* و فقط سهمیه شماست.\n\n"
+. "*محدوده مجاز:* *{$Min_Label}* تا *{$Max_Label}* روز\n\n"
+. "مرحله ۱ از ۲ — *تعداد روز* اشتراک را به عدد وارد کنید:" . Helper::userFooter();
 
 $Keyboard = TelegramClient::inlineKeyboard([
 Menu::back('منوی قبلی', 'user_subscriptions_menu'), Menu::userHome(),
@@ -109,11 +109,11 @@ $Days = (int)(Repository::getUserSession($Context->UserId)['Custom_Days'] ?? 0);
 $Days_Label = Helper::toPersian((string)max(1, $Days));
 Repository::updateUserSession($Context->UserId, ['Flow' => 'custom_plan_gb']);
 $Text = Common::greet($Context, 'اشتراک دلخواه') . ""
-. "👇مرحله ۲ از ۲ — *حجم* اشتراک را به گیگابایت وارد کنید:\n\n"
-. "📅مدت انتخاب شده: *{$Days_Label} روز*\n"
-. "📦محدوده مجاز حجم: *{$Min_GB_Label}* تا *{$Max_GB_Label}*\n\n"
-. "ℹ️فقط عدد را تایپ و ارسال کنید؛ مثال: ۵۰\n"
-. "⚠️جهت انصراف «لغو» را ارسال کنید."
+. "مرحله ۲ از ۲ — *حجم* اشتراک را به گیگابایت وارد کنید:\n\n"
+. "مدت انتخاب شده: *{$Days_Label} روز*\n"
+. "محدوده مجاز حجم: *{$Min_GB_Label}* تا *{$Max_GB_Label}*\n\n"
+. "ℹفقط عدد را تایپ و ارسال کنید؛ مثال: ۵۰\n"
+. "جهت انصراف «لغو» را ارسال کنید."
 . Helper::userFooter();
 $Keyboard = TelegramClient::inlineKeyboard([
 Menu::back('اشتراک دلخواه', 'اشتراک دلخواه'),
@@ -145,7 +145,7 @@ $Max_GB = BotConfig::getCustomMaxGB();
 $GB = (float)Helper::toEnglish(str_replace([' ', ',', '٬', '٫'], ['', '', '', '.'], trim($Raw_GB)));
 
 if ($GB < $Min_GB || $GB > $Max_GB) {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "❌خطا: حجم وارد شده معتبر نیست.\n➖➖➖➖➖➖➖➖➖\n⚠️لطفاً عددی بین *" . Helper::formatGB($Min_GB) . "* تا *" . Helper::formatGB($Max_GB) . "* وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "خطا: حجم وارد شده معتبر نیست.\n\nلطفاً عددی بین *" . Helper::formatGB($Min_GB) . "* تا *" . Helper::formatGB($Max_GB) . "* وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('اشتراک دلخواه', 'اشتراک دلخواه'),
 Menu::userHome(),
 ]));
@@ -181,7 +181,7 @@ $Max = BotConfig::getCustomMaxDays();
 $Days = (int)Helper::toEnglish(trim($Text));
 
 if ($Days < $Min || $Days > $Max) {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "❌خطا: تعداد روز وارد شده معتبر نیست.\n➖➖➖➖➖➖➖➖➖\n⚠️لطفاً عددی بین *" . Helper::toPersian((string)$Min) . "* تا *" . Helper::toPersian((string)$Max) . "* وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "خطا: تعداد روز وارد شده معتبر نیست.\n\nلطفاً عددی بین *" . Helper::toPersian((string)$Min) . "* تا *" . Helper::toPersian((string)$Max) . "* وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('اشتراک دلخواه', 'اشتراک دلخواه'),
 Menu::userHome(),
 ]));
@@ -222,7 +222,7 @@ $Days_Label = Helper::toPersian((string)$Days);
 $GB_Label = Helper::formatGB($GB);
 $Day_Price_Label = Helper::formatCurrency($Day_Rate);
 $Total_Label = Helper::formatCurrency($Total);
-$Name = "💎اشتراک {$Days_Label} روزه - {$GB_Label}";
+$Name = "اشتراک {$Days_Label} روزه - {$GB_Label}";
 $Balance = Repository::getBalance($Context->UserId);
 $Balance_Label = Helper::formatCurrency($Balance);
 $Phone = (string)(Repository::getUser($Context->UserId)['Phone'] ?? '');
@@ -246,9 +246,9 @@ $Shortage_Label = Helper::formatCurrency($Shortage);
 $Min_Label = Helper::formatCurrency($Min_Payment);
 $Extra_Days = (int)ceil($Shortage / max(1.0, BotConfig::getCustomDayRate()));
 $Extra_Days_Label = Helper::toPersian((string)$Extra_Days);
-$Text = Common::greet($Context, 'اشتراک دلخواه') . "❌مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n➖➖➖➖➖➖➖➖➖\n⚠️حداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\n💵کسری شما: *{$Shortage_Label}*\n\n👌پیشنهاد می شود حداقل {$Extra_Days_Label} روز دیگر اضافه کنید تا بتوانید پرداخت را تکمیل کنید." . Helper::userFooter();
+$Text = Common::greet($Context, 'اشتراک دلخواه') . "مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n\nحداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\nکسری شما: *{$Shortage_Label}*\n\nپیشنهاد می شود حداقل {$Extra_Days_Label} روز دیگر اضافه کنید تا بتوانید پرداخت را تکمیل کنید." . Helper::userFooter();
 $Rows = [
-[['text' => '➕افزایش روز', 'callback_data' => 'اشتراک دلخواه']],
+[['text' => 'افزایش روز', 'callback_data' => 'اشتراک دلخواه']],
 Menu::userHome(),
 ];
 
@@ -297,27 +297,27 @@ Repository::updateUserSession($Context->UserId, [
 
 $Final_Amount_Label = $Final_Amount > 0 ? self::paymentAmount($Final_Amount) : $Need_Label;
 $Pay_Button = $Direct_Url !== ''
-? [['text' => '💳پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
-: [['text' => '💳پرداخت ' . $Need_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
-$Fee_Line = $Fee_Label !== '' ? "├─💸کارمزد: *{$Fee_Label}*\n" : '';
-$Text = Common::greet($Context, 'اشتراک دلخواه') . "⚠️موجودی کیف پول شما برای خرید کافی نیست.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "💎*جزئیات اشتراک سفارشی:*\n"
-. "├─🪪اشتراک: *{$Name}*\n"
-. "├─🕰تعداد روز: *" . Helper::toPersian((string)$Days) . "* روز\n"
-. "├─📦حجم (سهمیه): *{$GB_Label}*\n"
-. "├─💵نرخ هر روز: *{$Day_Price_Label}*\n"
-. "├─💰مبلغ کل: *{$Total_Label}*\n"
-. "├─💳موجودی کیف پول: *{$Balance_Label}*\n"
+? [['text' => 'پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
+: [['text' => 'پرداخت ' . $Need_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
+$Fee_Line = $Fee_Label !== '' ? "کارمزد: *{$Fee_Label}*\n" : '';
+$Text = Common::greet($Context, 'اشتراک دلخواه') . "موجودی کیف پول شما برای خرید کافی نیست.\n"
+. "\n"
+. "*جزئیات اشتراک سفارشی:*\n"
+. "اشتراک: *{$Name}*\n"
+. "تعداد روز: *" . Helper::toPersian((string)$Days) . "* روز\n"
+. "حجم (سهمیه): *{$GB_Label}*\n"
+. "نرخ هر روز: *{$Day_Price_Label}*\n"
+. "مبلغ کل: *{$Total_Label}*\n"
+. "موجودی کیف پول: *{$Balance_Label}*\n"
 . $Fee_Line
-. "└─🏦مبلغ قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🔄*مراحل تکمیل خرید:*\n"
+. "مبلغ قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
+. "\n"
+. "*مراحل تکمیل خرید:*\n"
 . "۱. پرداخت از طریق درگاه امن زرین پال\n"
 . "۲. شارژ خودکار کیف پول به مبلغ {$Need_Label}\n"
 . "۳. فعالسازی خودکار اشتراک {$Name}" . Helper::userFooter();
 
-$Rows = [$Pay_Button, Common::backTo('🔙انصراف', 'اشتراک دلخواه'), Menu::userHome()];
+$Rows = [$Pay_Button, Common::backTo('انصراف', 'اشتراک دلخواه'), Menu::userHome()];
 $Is_Callback = $Context->IsCallback && $Context->MessageId !== null;
 
 if ($Is_Callback) {
@@ -345,7 +345,7 @@ $Days = (int)($Session['Custom_Days'] ?? 0);
 $GB = max(0.0, (float)($Session['Custom_GB'] ?? 0.0));
 
 if ($Days <= 0) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️جلسه منقضی شده.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'جلسه منقضی شده.', true);
 self::customPlansMenu($Context);
 return;
 }
@@ -354,8 +354,8 @@ $Day_Rate = BotConfig::getCustomDayRate();
 $Total = (int)round($Days * $Day_Rate);
 $Days_Label = Helper::toPersian((string)$Days);
 $Name = $GB > 0
-? "💎اشتراک {$Days_Label} روزه - " . Helper::formatGB($GB)
-: "💎اشتراک {$Days_Label} روزه";
+? "اشتراک {$Days_Label} روزه - " . Helper::formatGB($GB)
+: "اشتراک {$Days_Label} روزه";
 self::purchaseCustom($Context, $Name, $Days, $Total, $GB);
 }
 
@@ -367,11 +367,11 @@ $Full_Name_Stored = trim((string)($User['Full_Name'] ?? ''));
 
 if ($Phone === '' || $Full_Name_Stored === '') {
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️پروفایل را تکمیل کنید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'پروفایل را تکمیل کنید.', true);
 }
 
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⛔️برای فعال سازی اشتراک ابتدا پروفایل کاربری خود را تکمیل کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👤ویرایش و ثبت پروفایل', 'callback_data' => 'ویرایش و ثبت پروفایل']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "برای فعال سازی اشتراک ابتدا پروفایل کاربری خود را تکمیل کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'ویرایش و ثبت پروفایل', 'callback_data' => 'ویرایش و ثبت پروفایل']],
 Menu::userHome(),
 ]));
 return;
@@ -382,7 +382,7 @@ $Total_Label = Helper::formatCurrency($Amount);
 
 if ($Balance >= $Amount) {
 if (!Repository::removeMoney($Context->UserId, $Amount, 'خرید اشتراک - پرداخت از کیف پول', 'bot')) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌خطا: کسر اعتبار ناموفق بود." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "خطا: کسر اعتبار ناموفق بود." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('مدیریت اشتراک', 'user_subscriptions_menu'),
 Menu::userHome(),
 ]));
@@ -407,8 +407,8 @@ $Min_Label = Helper::formatCurrency($Min_Payment);
 $Days_Label_Fix = Helper::toPersian((string)$Days);
 $Extra_Days = (int)ceil($Shortage / max(1.0, BotConfig::getCustomDayRate()));
 $Extra_Days_Label = Helper::toPersian((string)$Extra_Days);
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n➖➖➖➖➖➖➖➖➖\n⚠️حداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\n💵کسری شما: *{$Shortage_Label}*\n\n👌پیشنهاد می شود حداقل {$Extra_Days_Label} روز دیگر اضافه کنید تا بتوانید پرداخت را تکمیل کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '➕افزایش روز', 'callback_data' => 'اشتراک دلخواه']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n\nحداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\nکسری شما: *{$Shortage_Label}*\n\nپیشنهاد می شود حداقل {$Extra_Days_Label} روز دیگر اضافه کنید تا بتوانید پرداخت را تکمیل کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'افزایش روز', 'callback_data' => 'اشتراک دلخواه']],
 Menu::userHome()
 ]));
 return;
@@ -448,23 +448,23 @@ Repository::updateUserSession($Context->UserId, [
 
 $Final_Amount_Label = $Final_Amount > 0 ? self::paymentAmount($Final_Amount) : $Need_Label;
 $Pay_Button = $Direct_Url !== ''
-? [['text' => '💳پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
-: [['text' => '💳پرداخت ' . $Need_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
-$Fee_Line = $Fee_Label !== '' ? "├─💸کارمزد: *{$Fee_Label}*\n" : '';
-$Text = $Greeting . "⚠️موجودی کیف پول برای خرید کافی نیست.\n\n"
-. "💎*جزئیات پرداخت:*\n"
-. "├─🪪اشتراک: *{$Name}*\n"
-. "├─💰مبلغ کل: *{$Total_Label}*\n"
-. "├─💳موجودی: *{$Balance_Label}*\n"
-. "├─📉کسری: *{$Need_Label}*\n"
+? [['text' => 'پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
+: [['text' => 'پرداخت ' . $Need_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
+$Fee_Line = $Fee_Label !== '' ? "کارمزد: *{$Fee_Label}*\n" : '';
+$Text = $Greeting . "موجودی کیف پول برای خرید کافی نیست.\n\n"
+. "*جزئیات پرداخت:*\n"
+. "اشتراک: *{$Name}*\n"
+. "مبلغ کل: *{$Total_Label}*\n"
+. "موجودی: *{$Balance_Label}*\n"
+. "کسری: *{$Need_Label}*\n"
 . $Fee_Line
-. "└─🏦قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🔄*مراحل تکمیل خرید:*\n"
+. "قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
+. "\n"
+. "*مراحل تکمیل خرید:*\n"
 . "۱. پرداخت از طریق درگاه امن زرین پال\n"
 . "۲. شارژ خودکار کیف پول به مبلغ {$Need_Label}\n"
 . "۳. فعالسازی خودکار اشتراک {$Name}" . Helper::userFooter();
-$Rows = [$Pay_Button, Common::backTo('🔙انصراف', 'اشتراک دلخواه'), Menu::userHome()];
+$Rows = [$Pay_Button, Common::backTo('انصراف', 'اشتراک دلخواه'), Menu::userHome()];
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
 try { TelegramClient::editMessageText($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows)); return; } catch (Throwable) {}
@@ -516,8 +516,8 @@ $Api_Error = mb_substr((string)$Response['Body'], 0, 300);
 }
 
 AdminFlow::notifyAdminServerError('ایجاد اشتراک سفارشی', $User_ID, $Name, $Response['StatusCode'] ?? 0, $Api_Error);
-TelegramClient::sendSystemMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "❌اشتراک {$Name} شما فعال نشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔄تلاش مجدد', 'callback_data' => 'تایید اشتراک دلخواه']],
+TelegramClient::sendSystemMessage($Context->ChatId, Common::greet($Context, 'اشتراک دلخواه') . "اشتراک {$Name} شما فعال نشد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تلاش مجدد', 'callback_data' => 'تایید اشتراک دلخواه']],
 Menu::userHome(),
 ]));
 }
@@ -530,7 +530,7 @@ self::purchase($Context, 'free');
 public static function nowruzPlan(Context $Context): void {
 if (!BotConfig::isNowruzMenuEnabled()) {
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️اشتراک نوروزی در حال حاضر فعال نیست.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'اشتراک نوروزی در حال حاضر فعال نیست.', true);
 }
 return;
 }
@@ -540,7 +540,7 @@ $Uuid = (string)($User['Client_ID'] ?? '');
 
 if (BotConfig::hasClaimedNowruz($Context->UserId, $Uuid)) {
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '❌اشتراک نوروزی را قبلاً دریافت کرده اید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'اشتراک نوروزی را قبلاً دریافت کرده اید.', true);
 }
 return;
 }
@@ -559,7 +559,7 @@ $Expires_At = (int)($User['Expiration_Time_Stamp'] ?? 0);
 
 if ($Subscription !== '' && ($Expires_At <= 0 || $Expires_At > time())) {
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️شما در حال حاضر اشتراک فعال دارید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'شما در حال حاضر اشتراک فعال دارید.', true);
 }
 return true;
 }
@@ -852,7 +852,7 @@ try { Repository::updateUser($Context->UserId, ['Free_Plan_Claimed' => 1]); }
 catch (Throwable $Error) { error_log('[Umbrella-Bot][Subscription] app free plan flag sync failed: ' . $Error->getMessage()); }
 }
 if ($Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '❌اشتراک رایگان را دریافت کرده اید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'اشتراک رایگان را دریافت کرده اید.', true);
 }
 
 return true;
@@ -891,15 +891,15 @@ $Amount = 0;
 
 if ($Phone === '' || $Full_Name_Stored === '') {
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⛔️ابتدا پروفایل کاربری را تکمیل کنید.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'ابتدا پروفایل کاربری را تکمیل کنید.', true);
 }
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
 TelegramClient::deleteMessage($Context->ChatId, $Context->MessageId);
 }
 
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⛔️برای فعالسازی اشتراک ابتدا باید پروفایل کاربری خود را تکمیل کنید.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:وارد کردن نام و شماره موبایل معتبر الزامی می باشد.\n👇از دکمه زیر استفاده کنید:" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👤ویرایش و ثبت پروفایل', 'callback_data' => 'ویرایش و ثبت پروفایل']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "برای فعالسازی اشتراک ابتدا باید پروفایل کاربری خود را تکمیل کنید.\n\nنکته:وارد کردن نام و شماره موبایل معتبر الزامی می باشد.\nاز دکمه زیر استفاده کنید:" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'ویرایش و ثبت پروفایل', 'callback_data' => 'ویرایش و ثبت پروفایل']],
 Menu::userHome(),
 ]));
 return;
@@ -918,8 +918,8 @@ else {
 $Amount = BotConfig::getPlanPrice($Month_Key);
 
 if ($Amount <= 0 && !$Direct_Charge) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⚠️این اشتراک هنوز قیمت گذاری نشده است و قابل خرید نیست.\n➖➖➖➖➖➖➖➖➖\n👌لطفاً یکی از اشتراک های دیگر را انتخاب کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💎خرید اشتراک', 'callback_data' => 'اشتراک آماده']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "این اشتراک هنوز قیمت گذاری نشده است و قابل خرید نیست.\n\nلطفاً یکی از اشتراک های دیگر را انتخاب کنید یا با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'خرید اشتراک', 'callback_data' => 'اشتراک آماده']],
 Menu::userHome(),
 ]));
 return;
@@ -931,7 +931,7 @@ $Balance = Repository::getBalance($Context->UserId);
 
 if ($Balance >= $Amount) {
 if (!Repository::removeMoney($Context->UserId, $Amount, 'خرید اشتراک - پرداخت از کیف پول', 'bot')) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌خطا: کسر اعتبار از کیف پول ناموفق بود.\n➖➖➖➖➖➖➖➖➖\n⚠️لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "خطا: کسر اعتبار از کیف پول ناموفق بود.\n\nلطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('اشتراک آماده', 'اشتراک آماده'),
 Menu::userHome()
 ]));
@@ -961,7 +961,7 @@ if ($Need_Gateway_Amount < $Min_Payment) {
 $Shortage = $Min_Payment - $Need_Gateway_Amount;
 $Shortage_Label = Helper::formatCurrency($Shortage);
 $Min_Label = Helper::formatCurrency($Min_Payment);
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n➖➖➖➖➖➖➖➖➖\n⚠️حداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\n💵کسری شما: *{$Shortage_Label}*\n\n👌پیشنهاد می شود اشتراکی با مدت بیشتر انتخاب کنید یا ابتدا کیف پول خود را شارژ کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "مبلغ قابل پرداخت از درگاه کمتر از حد مجاز است.\n\nحداقل مبلغ پرداخت از درگاه: *{$Min_Label}*\nکسری شما: *{$Shortage_Label}*\n\nپیشنهاد می شود اشتراکی با مدت بیشتر انتخاب کنید یا ابتدا کیف پول خود را شارژ کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
 Menu::back('اشتراک آماده', 'اشتراک آماده'),
 Menu::userHome()
 ]));
@@ -969,7 +969,7 @@ return;
 }
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '⚠️موجودی کیف پول کافی نیست.', true);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'موجودی کیف پول کافی نیست.', true);
 }
 
 if ($Context->IsCallback && $Context->MessageId !== null) {
@@ -977,7 +977,7 @@ TelegramClient::deleteMessage($Context->ChatId, $Context->MessageId);
 }
 
 if (!Zarinpal::isConfigured()) {
-$Text = $Greeting . "🙏با عرض پوزش اعتبار شما کافی نیست.\n➖➖➖➖➖➖➖➖➖\n⚠️برای اشتراک " . Helper::formatCurrency($Amount) . " نیاز دارید.\n\n👛اعتبار کنونی: " . Helper::formatCurrency($Balance) . Helper::userFooter();
+$Text = $Greeting . "با عرض پوزش اعتبار شما کافی نیست.\n\nبرای اشتراک " . Helper::formatCurrency($Amount) . " نیاز دارید.\n\nاعتبار کنونی: " . Helper::formatCurrency($Balance) . Helper::userFooter();
 TelegramClient::sendMessage($Context->ChatId, $Text, TelegramClient::inlineKeyboard([
 Menu::back('اشتراک آماده', 'اشتراک آماده'),
 Menu::userHome()
@@ -1013,28 +1013,28 @@ Repository::updateUserSession($Context->UserId, ['Pending_Payment' => $Month_Key
 
 $Final_Amount_Label = $Final_Amount > 0 ? self::paymentAmount($Final_Amount) : Helper::formatCurrency($Need_Gateway_Amount);
 $Pay_Button = $Direct_Url !== ''
-? [['text' => '💳پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
-: [['text' => '💳پرداخت ' . $Final_Amount_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
-$Fee_Line = $Fee_Label !== '' ? "├─💸کارمزد: *{$Fee_Label}*\n" : '';
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⚠️موجودی کیف پول شما برای خرید کافی نیست.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "💎*جزئیات پرداخت:*\n"
-. "├─🪪اشتراک انتخابی: *{$Name}*\n"
-. "├─💰مبلغ کل اشتراک: *" . Helper::formatCurrency($Amount) . "*\n"
-. "├─💳موجودی کیف پول: *{$Balance_Label}*\n"
-. "├─📉کسری از کیف پول: *" . Helper::formatCurrency($Need_Gateway_Amount) . "*\n"
+? [['text' => 'پرداخت ' . $Final_Amount_Label . ' از درگاه', 'url' => $Direct_Url]]
+: [['text' => 'پرداخت ' . $Final_Amount_Label . ' از درگاه', 'callback_data' => 'پرداخت کسری کیف پول']];
+$Fee_Line = $Fee_Label !== '' ? "کارمزد: *{$Fee_Label}*\n" : '';
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "موجودی کیف پول شما برای خرید کافی نیست.\n"
+. "\n"
+. "*جزئیات پرداخت:*\n"
+. "اشتراک انتخابی: *{$Name}*\n"
+. "مبلغ کل اشتراک: *" . Helper::formatCurrency($Amount) . "*\n"
+. "موجودی کیف پول: *{$Balance_Label}*\n"
+. "کسری از کیف پول: *" . Helper::formatCurrency($Need_Gateway_Amount) . "*\n"
 . $Fee_Line
-. "└─🏦مبلغ قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🔄*مراحل تکمیل خرید:*\n"
+. "مبلغ قابل پرداخت از درگاه: *{$Final_Amount_Label}* (شامل کارمزد خریدار)\n\n"
+. "\n"
+. "*مراحل تکمیل خرید:*\n"
 . "۱. پرداخت از طریق درگاه امن زرین پال\n"
 . "۲. شارژ خودکار کیف پول به مبلغ " . Helper::formatCurrency($Need_Gateway_Amount) . "\n"
 . "۳. فعالسازی خودکار اشتراک {$Name}\n\n"
 . ($Direct_Url !== ''
-? "👌برای ورود مستقیم به درگاه پرداخت، روی دکمه زیر کلیک کنید."
-: "⚠️نکته: پس از پرداخت موفق، کیف پول شما شارژ و اشتراک {$Name} به صورت خودکار فعال می گردد.") . Helper::userFooter(), TelegramClient::inlineKeyboard([
+? "برای ورود مستقیم به درگاه پرداخت، روی دکمه زیر کلیک کنید."
+: "نکته: پس از پرداخت موفق، کیف پول شما شارژ و اشتراک {$Name} به صورت خودکار فعال می گردد.") . Helper::userFooter(), TelegramClient::inlineKeyboard([
 $Pay_Button,
-Common::backTo('🔙انصراف', 'اشتراک آماده'),
+Common::backTo('انصراف', 'اشتراک آماده'),
 Menu::userHome()
 ]));
 return;
@@ -1096,9 +1096,9 @@ $Api_Error = mb_substr((string)$Response['Body'], 0, 300);
 }
 
 AdminFlow::notifyAdminServerError('ایجاد اشتراک', $Context->UserId, $Name, $Response['StatusCode'] ?? 0, $Api_Error);
-TelegramClient::sendSystemMessage($Context->ChatId, $Greeting . "❌اشتراک {$Name} شما فعال نشد.\n\n🔄لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n⚠️در صورت ادامه مشکل با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی', 'url' => BotConfig::getSupportUrl()]],
-[['text' => '🔄تلاش مجدد', 'callback_data' => 'ایجاد کلاینت']],
+TelegramClient::sendSystemMessage($Context->ChatId, $Greeting . "اشتراک {$Name} شما فعال نشد.\n\nلطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\nدر صورت ادامه مشکل با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => '‍ارتباط با پشتیبانی', 'url' => BotConfig::getSupportUrl()]],
+[['text' => 'تلاش مجدد', 'callback_data' => 'ایجاد کلاینت']],
 Menu::userHome()
 ]));
 
@@ -1134,17 +1134,17 @@ return Helper::toPersian(number_format($Rial / 10, $Rial % 10 === 0 ? 0 : 1, '.'
 }
 
 private static function paymentSummary(array $Payment): string {
-return "💰مبلغ اصلی: " . self::paymentAmount((float)$Payment['Original_Amount'])
-. "\n💸کارمزد پرداختی خریدار: " . self::paymentAmount((float)$Payment['Fee'])
-. "\n💳جمع پرداخت: " . self::paymentAmount((float)$Payment['Amount'])
-. "\nℹ️کارمزد در همین جمع لحاظ شده و نباید در صفحه درگاه دوباره اضافه شود.\n";
+return "مبلغ اصلی: " . self::paymentAmount((float)$Payment['Original_Amount'])
+. "\nکارمزد پرداختی خریدار: " . self::paymentAmount((float)$Payment['Fee'])
+. "\nجمع پرداخت: " . self::paymentAmount((float)$Payment['Amount'])
+. "\nℹکارمزد در همین جمع لحاظ شده و نباید در صفحه درگاه دوباره اضافه شود.\n";
 }
 
 private static function preflightGateway(Context $Context, float $Amount, string $Callback, string $Description, string $Phone): ?array {
 $Payment = Zarinpal::request($Amount, $Callback, $Description, $Phone);
 if ($Payment === null) {
 TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال')
-. '⚠️ساخت درخواست پرداخت انجام نشد: ' . Zarinpal::requestErrorMessage() . Helper::userFooter());
+. 'ساخت درخواست پرداخت انجام نشد: ' . Zarinpal::requestErrorMessage() . Helper::userFooter());
 } else {
 TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . self::paymentSummary($Payment) . Helper::userFooter());
 }
@@ -1155,7 +1155,7 @@ private static function startGatewayPayment(Context $Context, string $Month_Key,
 $Call_Back_Base = Environment::getPaymentCallbackUrl();
 
 if ($Call_Back_Base === '') {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'مدیریت اشتراک') . "⚠️درگاه پرداخت هنوز پیکربندی نشده است. لطفا بعدا تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'مدیریت اشتراک') . "درگاه پرداخت هنوز پیکربندی نشده است. لطفا بعدا تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 return;
 }
 
@@ -1169,12 +1169,12 @@ $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '
 $Payment = Zarinpal::request($Amount, $Call_Back_Url, 'خرید اشتراک ' . $Name . ' - سرور آمبرلا', Helper::normalizePhone($Phone));
 
 if ($Payment === null) {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'مدیریت اشتراک') . "❌خطا: اتصال به درگاه پرداخت ناموفق بود.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⚠️علت: " . Zarinpal::requestErrorMessage() . "\n"
-. "🔄لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n"
-. "📞در صورت ادامه مشکل با پشتیبانی تماس بگیرید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔄تلاش مجدد', 'callback_data' => 'پرداخت کسری کیف پول']],
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'مدیریت اشتراک') . "خطا: اتصال به درگاه پرداخت ناموفق بود.\n"
+. "\n"
+. "علت: " . Zarinpal::requestErrorMessage() . "\n"
+. "لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n"
+. "در صورت ادامه مشکل با پشتیبانی تماس بگیرید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تلاش مجدد', 'callback_data' => 'پرداخت کسری کیف پول']],
 Menu::back('مدیریت اشتراک', 'user_subscriptions_menu'),
 Menu::userHome(),
 ]));
@@ -1183,9 +1183,9 @@ return;
 
 $Final_Amount = (float)($Payment['Amount'] ?? $Amount);
 Repository::updateUserSession($Context->UserId, ['Pending_Payment' => $Month_Key . '|' . $Final_Amount . '|' . $Payment['Authority']]);
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "➖➖➖➖➖➖➖➖➖\n💎اشتراک انتخابی: {$Name}\n" . self::paymentSummary($Payment) . "\n➖➖➖➖➖➖➖➖➖\n👌برای تکمیل خرید بر روی دکمه پرداخت کلیک کنید.\n⚠️نکته:پس از بازگشت از درگاه،اشتراک شما به صورت خودکار فعال می گردد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳پرداخت امن', 'url' => Zarinpal::payLink($Payment)]],
-[['text' => '✅بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "\nاشتراک انتخابی: {$Name}\n" . self::paymentSummary($Payment) . "\n\nبرای تکمیل خرید بر روی دکمه پرداخت کلیک کنید.\nنکته:پس از بازگشت از درگاه،اشتراک شما به صورت خودکار فعال می گردد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'پرداخت امن', 'url' => Zarinpal::payLink($Payment)]],
+[['text' => 'بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
 Menu::userHome(),
 ]));
 }
@@ -1218,7 +1218,7 @@ $Frame = method_exists('Helper', 'frame')
 ? Helper::frame('کاربر', $User_Name !== '' ? $User_Name : 'کاربر', 'بازگشت پرداخت', $User_ID)
 : '';
 $Footer = method_exists('Helper', 'userFooter') ? Helper::userFooter() : '';
-TelegramClient::sendSystemMessage($User_ID, $Frame . '💳 پرداخت دیرهنگام سفارش لغوشده تأیید شد و مبلغ بدون کارمزد به کیف پول مشترک شما اضافه شد. اشتراک لغوشده خودکار فعال نمی شود.' . $Footer);
+TelegramClient::sendSystemMessage($User_ID, $Frame . ' پرداخت دیرهنگام سفارش لغوشده تأیید شد و مبلغ بدون کارمزد به کیف پول مشترک شما اضافه شد. اشتراک لغوشده خودکار فعال نمی شود.' . $Footer);
 } catch (Throwable $Error) { error_log('[Umbrella-Bot][Cancelled-Payment-Notice] ' . $Error->getMessage()); }
 return true;
 }
@@ -1277,8 +1277,8 @@ $Pending_Custom = (string)($Session['Pending_Custom_Plan'] ?? '');
 $Pending_Topup = (string)($Session['Pending_Topup'] ?? '');
 
 if ($Pending_Payment === '') {
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت') . "❌خطا: سفارش پرداخت فعالی یافت نشد.\n➖➖➖➖➖➖➖➖➖\nℹ️ممکن است سفارش قبلاً پردازش شده باشد؛ موجودی و اشتراک خود را بررسی کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳خرید و تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت') . "خطا: سفارش پرداخت فعالی یافت نشد.\n\nℹممکن است سفارش قبلاً پردازش شده باشد؛ موجودی و اشتراک خود را بررسی کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'خرید و تمدید اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome(),
 ]));
 return false;
@@ -1300,23 +1300,23 @@ $Code = (int)($Verify['Code'] ?? 0);
 $Reason = self::zarinpalErrorMessage($Code);
 if ($Code === Zarinpal::CODE_NOT_PAID) {
 TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت')
-. "⏳پرداخت این سفارش هنوز توسط درگاه تأیید نشده است.
+. "پرداخت این سفارش هنوز توسط درگاه تأیید نشده است.
 "
 . "اگر پرداخت را انجام نداده اید از دکمه پرداخت استفاده کنید. اگر مبلغ کسر شده، دوباره پرداخت نکنید؛ کمی بعد بررسی مجدد را بزنید و در صورت ادامه مشکل با پشتیبانی تماس بگیرید."
 . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳ادامه پرداخت', 'url' => Zarinpal::payLink(['BridgeUrl' => Zarinpal::bridgeUrl($Authority, $Context->UserId), 'RedirectUrl' => Zarinpal::startPayUrl($Authority)])]],
-[['text' => '✅بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']],
+[['text' => 'ادامه پرداخت', 'url' => Zarinpal::payLink(['BridgeUrl' => Zarinpal::bridgeUrl($Authority, $Context->UserId), 'RedirectUrl' => Zarinpal::startPayUrl($Authority)])]],
+[['text' => 'بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']],
 Menu::userHome(),
 ]));
 return false;
 }
 
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت') . "⚠️تأیید پرداخت انجام نشد.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⚠️علت: {$Reason}\n"
-. "⚠️اگر مبلغ کسر شده، دوباره پرداخت نکنید؛ بررسی مجدد یا پیگیری از پشتیبانی لازم است.\n"
-. "🧾کد خطا: `" . Helper::toPersian((string)$Code) . "`" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '✅بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']],
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت') . "تأیید پرداخت انجام نشد.\n"
+. "\n"
+. "علت: {$Reason}\n"
+. "اگر مبلغ کسر شده، دوباره پرداخت نکنید؛ بررسی مجدد یا پیگیری از پشتیبانی لازم است.\n"
+. "کد خطا: `" . Helper::toPersian((string)$Code) . "`" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']],
 Menu::back('مدیریت اشتراک', 'user_subscriptions_menu'),
 Menu::userHome(),
 ]));
@@ -1330,14 +1330,14 @@ if (!Repository::settleGatewayFunds($Context->UserId, $Session, $Amount, (string
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Payment-Settlement] User=' . $Context->UserId . ' | ' . $Error->getMessage());
 TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت')
-. '⚠️درگاه پرداخت را تأیید کرده اما ثبت داخلی کامل نشد. دوباره پرداخت نکنید؛ بررسی مجدد پرداخت را بزنید یا با پشتیبانی تماس بگیرید.'
+. 'درگاه پرداخت را تأیید کرده اما ثبت داخلی کامل نشد. دوباره پرداخت نکنید؛ بررسی مجدد پرداخت را بزنید یا با پشتیبانی تماس بگیرید.'
 . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '✅بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']], Menu::userHome(),
+[['text' => 'بررسی مجدد پرداخت', 'callback_data' => 'بررسی پرداخت']], Menu::userHome(),
 ]));
 return false;
 }
 $Success_Notes = [];
-if ($Topup_Amount > 0) $Success_Notes[] = "💳شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount);
+if ($Topup_Amount > 0) $Success_Notes[] = "شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount);
 
 $Plan_Name = 'اشتراک';
 $Is_Custom = false;
@@ -1424,7 +1424,7 @@ $Wallet_Balance = max(0.0, $Wallet_Balance - $Wallet_Share);
 else {
 error_log('[Umbrella-Bot][Payment-Wallet] کسر ' . $Wallet_Share . ' تومان از کیف پول کاربر ' . $Context->UserId . ' انجام نشد؛ بررسی دستی لازم است.');
 TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'بررسی پرداخت')
-. '⚠️پرداخت درگاه ثبت شد، اما کسر هزینه اشتراک از کیف پول انجام نشد؛ اشتراک فعال نشد. دوباره از درگاه پرداخت نکنید و موجودی را بررسی یا با پشتیبانی پیگیری کنید.'
+. 'پرداخت درگاه ثبت شد، اما کسر هزینه اشتراک از کیف پول انجام نشد؛ اشتراک فعال نشد. دوباره از درگاه پرداخت نکنید و موجودی را بررسی یا با پشتیبانی پیگیری کنید.'
 . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 return false;
 }
@@ -1440,24 +1440,24 @@ catch (Throwable) {}
 }
 
 $Payment_Type_Label = $Is_Pure_Topup
-? '💳شارژ کیف پول'
-: '💎خرید اشتراک (درگاه زرین پال)';
+? 'شارژ کیف پول'
+: 'خرید اشتراک (درگاه زرین پال)';
 $Ref_Label = Helper::toPersian((string)$Verify['RefId']);
 $Card_Label = $Verify['CardPan'] !== '' ? Helper::toPersian((string)$Verify['CardPan']) : '';
-TelegramClient::sendSystemMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "✅پرداخت شما با موفقیت انجام شد.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "🧾نوع تراکنش: {$Payment_Type_Label}\n"
-. "🧾کد رهگیری: `{$Ref_Label}`\n"
-. ($Card_Label !== '' ? "💳شماره کارت: `{$Card_Label}`\n" : '')
-. "💰مبلغ پرداختی: " . Helper::formatCurrency((float)$Amount) . "\n"
-. ($Topup_Amount > 0 ? "💳شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount) . "\n" : '')
-. ($Topup_Amount > 0 ? "💵موجودی کیف پول: " . Helper::formatCurrency($Wallet_Balance) . "\n" : '')
-. ($Wallet_Charged > 0 ? "💳کسر از کیف پول: " . Helper::formatCurrency($Wallet_Charged) . "\n" : '')
+TelegramClient::sendSystemMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "پرداخت شما با موفقیت انجام شد.\n"
+. "\n"
+. "نوع تراکنش: {$Payment_Type_Label}\n"
+. "کد رهگیری: `{$Ref_Label}`\n"
+. ($Card_Label !== '' ? "شماره کارت: `{$Card_Label}`\n" : '')
+. "مبلغ پرداختی: " . Helper::formatCurrency((float)$Amount) . "\n"
+. ($Topup_Amount > 0 ? "شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount) . "\n" : '')
+. ($Topup_Amount > 0 ? "موجودی کیف پول: " . Helper::formatCurrency($Wallet_Balance) . "\n" : '')
+. ($Wallet_Charged > 0 ? "کسر از کیف پول: " . Helper::formatCurrency($Wallet_Charged) . "\n" : '')
 . (count($Success_Notes) > 0 ? implode("\n", $Success_Notes) . "\n" : '')
-. ($Is_Custom ? "📅مدت اشتراک: " . Helper::toPersian((string)$Custom_Days) . " روز\n" : '')
-. ($Is_Pure_Topup ? "✅اعتبار کیف پول شما با موفقیت شارژ شد." : "🔄در حال فعالسازی {$Plan_Name}...") . Helper::userFooter(),
+. ($Is_Custom ? "مدت اشتراک: " . Helper::toPersian((string)$Custom_Days) . " روز\n" : '')
+. ($Is_Pure_Topup ? "اعتبار کیف پول شما با موفقیت شارژ شد." : "در حال فعالسازی {$Plan_Name}...") . Helper::userFooter(),
 TelegramClient::inlineKeyboard([
-Common::backTo('👤پروفایل کاربری', 'پروفایل کاربری'),
+Common::backTo('پروفایل کاربری', 'پروفایل کاربری'),
 Menu::userHome(),
 ]));
 
@@ -1468,37 +1468,37 @@ $Uname_Admin = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Uname_Admin_Raw) ==
 $Phone_Admin_Label = $Phone_Admin !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone_Admin) : Helper::toPersian($Phone_Admin))
 : '';
-$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId())) . "💳✅پرداخت موفق زرین پال\n\n"
-. "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
-. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
-. ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
-. "💎اشتراک: {$Plan_Name}\n"
-. "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
-. "🧾کد رهگیری: `{$Ref_Label}`\n"
-. ($Card_Label !== '' ? "💳کارت: `{$Card_Label}`\n" : '')
+$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId())) . "پرداخت موفق زرین پال\n\n"
+. "کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
+. "آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "نام کاربری: @{$Uname_Admin}\n" : '')
+. ($Phone_Admin_Label !== '' ? "موبایل: `{$Phone_Admin_Label}`\n" : '')
+. "اشتراک: {$Plan_Name}\n"
+. "مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
+. "کد رهگیری: `{$Ref_Label}`\n"
+. ($Card_Label !== '' ? "کارت: `{$Card_Label}`\n" : '')
 . ""
-. "➖➖➖➖➖➖➖➖➖\n"
-. "*🔄اشتراک {$Plan_Name} در حال فعال سازی...*"
+. "\n"
+. "*اشتراک {$Plan_Name} در حال فعال سازی...*"
 . Helper::adminFooter();
 $Admin_ID = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 
 if ($Admin_ID <= 0) $Admin_ID = Environment::getAdminUserId();
 if ($Admin_ID > 0) {
 try {
-$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin_ID) . "💳✅پرداخت موفق زرین پال\n\n"
-. "👤کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
-. "🆔آیدی: `" . (int)$Context->UserId . "`\n"
-. ($Uname_Admin !== '' ? "🏷نام کاربری: @{$Uname_Admin}\n" : '')
-. ($Phone_Admin_Label !== '' ? "📞موبایل: `{$Phone_Admin_Label}`\n" : '')
-. ($Is_Pure_Topup ? "🧾نوع تراکنش:💳شارژ اعتبار کیف پول\n" : "💎اشتراک: {$Plan_Name}\n")
-. "💰مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
-. ($Topup_Amount > 0 ? "💳شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount) . "\n" : '')
-. ($Is_Pure_Topup ? "💵موجودی جدید کیف پول: " . Helper::formatCurrency($Wallet_Balance) . "\n" : '')
-. "🧾کد رهگیری: `{$Ref_Label}`\n"
-. ($Card_Label !== '' ? "💳کارت: `{$Card_Label}`\n" : '')
-. "➖➖➖➖➖➖➖➖➖\n"
-. ($Is_Pure_Topup ? "*✅اعتبار کیف پول کاربر شارژ شد.*" : "*🔄اشتراک {$Plan_Name} در حال فعال سازی...*")
+$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin_ID) . "پرداخت موفق زرین پال\n\n"
+. "کاربر: [{$Context->profileName()}](tg://user?id={$Context->UserId})\n"
+. "آیدی: `" . (int)$Context->UserId . "`\n"
+. ($Uname_Admin !== '' ? "نام کاربری: @{$Uname_Admin}\n" : '')
+. ($Phone_Admin_Label !== '' ? "موبایل: `{$Phone_Admin_Label}`\n" : '')
+. ($Is_Pure_Topup ? "نوع تراکنش:شارژ اعتبار کیف پول\n" : "اشتراک: {$Plan_Name}\n")
+. "مبلغ: " . Helper::formatCurrency((float)$Amount) . "\n"
+. ($Topup_Amount > 0 ? "شارژ کیف پول: " . Helper::formatCurrency($Topup_Amount) . "\n" : '')
+. ($Is_Pure_Topup ? "موجودی جدید کیف پول: " . Helper::formatCurrency($Wallet_Balance) . "\n" : '')
+. "کد رهگیری: `{$Ref_Label}`\n"
+. ($Card_Label !== '' ? "کارت: `{$Card_Label}`\n" : '')
+. "\n"
+. ($Is_Pure_Topup ? "*اعتبار کیف پول کاربر شارژ شد.*" : "*اشتراک {$Plan_Name} در حال فعال سازی...*")
 . Helper::adminFooter();
 
 $Admin_Result = TelegramClient::sendSystemMessage($Admin_ID, $Admin_Text);
@@ -1590,7 +1590,7 @@ $Pending_Plan = (string)($Session['Pending_Plan'] ?? '');
 $Pending_Custom = (string)($Session['Pending_Custom_Plan'] ?? '');
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '🔄در حال انتقال به درگاه پرداخت...', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال انتقال به درگاه پرداخت...', false);
 }
 
 if ($Pending_Topup === '' || ($Pending_Plan === '' && $Pending_Custom === '')) {
@@ -1598,8 +1598,8 @@ if ($Context->IsCallback && $Context->MessageId !== null) {
 try { TelegramClient::deleteMessage($Context->ChatId, $Context->MessageId); } catch (Throwable) {}
 }
 
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⛔️جلسه پرداخت منقضی شده است یا نامعتبر است.\n⚠️لطفا دوباره از بخش مدیریت اشتراک پلن خود را انتخاب کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💎انتخاب اشتراک', 'callback_data' => 'user_subscriptions_menu']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "جلسه پرداخت منقضی شده است یا نامعتبر است.\nلطفا دوباره از بخش مدیریت اشتراک پلن خود را انتخاب کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'انتخاب اشتراک', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome()
 ]));
 
@@ -1615,8 +1615,8 @@ try { TelegramClient::deleteMessage($Context->ChatId, $Context->MessageId); } ca
 }
 
 TelegramClient::sendMessage($Context->ChatId, $Greeting . "برای پرداخت از دکمه زیر استفاده کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳پرداخت امن', 'url' => $Custom['Url']]],
-[['text' => '✅بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']], Menu::userHome(),
+[['text' => 'پرداخت امن', 'url' => $Custom['Url']]],
+[['text' => 'بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']], Menu::userHome(),
 ]));
 }
 
@@ -1663,16 +1663,16 @@ $User = Repository::getUser($Context->UserId);
 $Balance = (float)($User['Balance'] ?? 0);
 Repository::updateUserSession($Context->UserId, ['Flow' => 'wallet_topup_amount']);
 $Text = Common::greet($Context, 'شارژ اعتبار حساب کاربری')
-. "💰موجودی فعلی کیف پول: " . Helper::formatCurrency($Balance) . "\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "👌لطفاً مبلغ شارژ مورد نظر را به *تومان* وارد کرده و ارسال کنید.\n"
-. "⚠️حداقل مبلغ شارژ: " . Helper::formatCurrency((float)self::MIN_TOPUP) . "\n"
-. "💳پس از ثبت مبلغ، به درگاه امن زرین پال هدایت می شوید.\n"
-. "💡نکته: مبلغ وارد شده به عنوان اعتبار کیف پول شما ثبت می گردد و کارمزد دقیق از زرین پال استعلام و پیش از پرداخت به مبلغ اضافه می شود؛ کارمزد به اعتبار کیف پول اضافه نمی شود."
+. "موجودی فعلی کیف پول: " . Helper::formatCurrency($Balance) . "\n"
+. "\n"
+. "لطفاً مبلغ شارژ مورد نظر را به *تومان* وارد کرده و ارسال کنید.\n"
+. "حداقل مبلغ شارژ: " . Helper::formatCurrency((float)self::MIN_TOPUP) . "\n"
+. "پس از ثبت مبلغ، به درگاه امن زرین پال هدایت می شوید.\n"
+. "نکته: مبلغ وارد شده به عنوان اعتبار کیف پول شما ثبت می گردد و کارمزد دقیق از زرین پال استعلام و پیش از پرداخت به مبلغ اضافه می شود؛ کارمزد به اعتبار کیف پول اضافه نمی شود."
 . Helper::userFooter();
 
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard([
-[['text' => '🔙انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
+[['text' => 'انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
 Menu::back('منوی قبلی', 'user_wallet_menu'), Menu::userHome(),
 ]));
 }
@@ -1689,16 +1689,16 @@ $Amount = (float)preg_replace('/[^0-9]/', '', $Digits);
 $Greeting = Common::greet($Context, 'شارژ اعتبار حساب کاربری');
 
 if ($Amount <= 0) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌خطا: مبلغ وارد شده نامعتبر است.\n➖➖➖➖➖➖➖➖➖\n⚠️علت: فقط عدد به تومان وارد کنید مانند: `۱۰۰۰۰۰`\n👌مجددا مبلغ را ارسال کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔙انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "خطا: مبلغ وارد شده نامعتبر است.\n\nعلت: فقط عدد به تومان وارد کنید مانند: `۱۰۰۰۰۰`\nمجددا مبلغ را ارسال کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
 Menu::userHome(),
 ]));
 return;
 }
 
 if ($Amount < (float)self::MIN_TOPUP) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌خطا: مبلغ وارد شده کمتر از حد مجاز است.\n➖➖➖➖➖➖➖➖➖\n⚠️حداقل مبلغ شارژ: " . Helper::formatCurrency((float)self::MIN_TOPUP) . "\n📥مبلغ وارد شده: " . Helper::formatCurrency($Amount) . "\n👌مجدداً مبلغ صحیح را ارسال کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔙انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "خطا: مبلغ وارد شده کمتر از حد مجاز است.\n\nحداقل مبلغ شارژ: " . Helper::formatCurrency((float)self::MIN_TOPUP) . "\nمبلغ وارد شده: " . Helper::formatCurrency($Amount) . "\nمجدداً مبلغ صحیح را ارسال کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'انصراف از شارژ', 'callback_data' => 'لغو شارژ اعتبار']],
 Menu::userHome(),
 ]));
 return;
@@ -1712,7 +1712,7 @@ public static function walletTopupCancel(Context $Context): void {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
-TelegramClient::answerCallbackQuery($Context->CallbackId, '❌عملیات شارژ اعتبار لغو شد.', false);
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'عملیات شارژ اعتبار لغو شد.', false);
 }
 
 UserFlow::walletMenu($Context);
@@ -1723,7 +1723,7 @@ $Call_Back_Base = Environment::getPaymentCallbackUrl();
 $Greeting = Common::greet($Context, 'شارژ اعتبار حساب کاربری');
 
 if ($Call_Back_Base === '') {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "⚠️درگاه پرداخت هنوز پیکربندی نشده است. لطفا بعدا تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "درگاه پرداخت هنوز پیکربندی نشده است. لطفا بعدا تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
 return;
 }
 
@@ -1733,12 +1733,12 @@ $Call_Back_Url = $Call_Back_Base . (str_contains($Call_Back_Base, '?') ? '&' : '
 $Payment = Zarinpal::request($Amount, $Call_Back_Url, 'شارژ اعتبار کیف پول - سرور آمبرلا', Helper::normalizePhone($Phone));
 
 if ($Payment === null) {
-TelegramClient::sendMessage($Context->ChatId, $Greeting . "❌خطا: اتصال به درگاه پرداخت ناموفق بود.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⚠️علت: " . Zarinpal::requestErrorMessage() . "\n"
-. "🔄لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n"
-. "📞در صورت ادامه مشکل با پشتیبانی تماس بگیرید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '🔄تلاش مجدد', 'callback_data' => 'شارژ اعتبار حساب کاربری']],
+TelegramClient::sendMessage($Context->ChatId, $Greeting . "خطا: اتصال به درگاه پرداخت ناموفق بود.\n"
+. "\n"
+. "علت: " . Zarinpal::requestErrorMessage() . "\n"
+. "لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n"
+. "در صورت ادامه مشکل با پشتیبانی تماس بگیرید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'تلاش مجدد', 'callback_data' => 'شارژ اعتبار حساب کاربری']],
 Menu::userHome(),
 ]));
 return;
@@ -1752,9 +1752,9 @@ Repository::updateUserSession($Context->UserId, [
 'Pending_Custom_Plan' => null,
 ]);
 
-TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "➖➖➖➖➖➖➖➖➖\n💳شارژ اعتبار کیف پول\n💰مبلغ شارژ: " . Helper::formatCurrency($Amount) . "\n" . self::paymentSummary($Payment) . "\n➖➖➖➖➖➖➖➖➖\n👌برای تکمیل شارژ بر روی دکمه پرداخت کلیک کنید.\n⚠️نکته:پس از بازگشت از درگاه، اعتبار شما به صورت خودکار شارژ می گردد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '💳پرداخت امن', 'url' => Zarinpal::payLink($Payment)]],
-[['text' => '✅بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
+TelegramClient::sendMessage($Context->ChatId, Common::greet($Context, 'پرداخت زرین پال') . "\nشارژ اعتبار کیف پول\nمبلغ شارژ: " . Helper::formatCurrency($Amount) . "\n" . self::paymentSummary($Payment) . "\n\nبرای تکمیل شارژ بر روی دکمه پرداخت کلیک کنید.\nنکته:پس از بازگشت از درگاه، اعتبار شما به صورت خودکار شارژ می گردد." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'پرداخت امن', 'url' => Zarinpal::payLink($Payment)]],
+[['text' => 'بررسی پرداخت', 'callback_data' => 'بررسی پرداخت']],
 Menu::userHome(),
 ]));
 }
@@ -1783,26 +1783,26 @@ $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAd
 $Phone_Label = $Phone !== ''
 ? (method_exists('Helper', 'formatPhoneDisplay') ? Helper::formatPhoneDisplay($Phone) : Helper::toPersian($Phone))
 : '';
-$User_Label = "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n🆔آیدی: `" . (int)$User_ID . "`" . ($Uname_Clean !== '' ? "\n🏷نام کاربری: @{$Uname_Clean}" : '') . ($Phone_Label !== '' ? "\n📞موبایل: `{$Phone_Label}`" : '');
+$User_Label = "کاربر: [{$Display_Name}](tg://user?id={$User_ID})\nآیدی: `" . (int)$User_ID . "`" . ($Uname_Clean !== '' ? "\nنام کاربری: @{$Uname_Clean}" : '') . ($Phone_Label !== '' ? "\nموبایل: `{$Phone_Label}`" : '');
 
 if (strtoupper($Status) !== 'OK') {
 if (method_exists(Repository::class, 'claimOnceNotice')
 && !Repository::claimOnceNotice('gateway_nok_' . hash('sha256', $Authority), (string)time())) {
 return;
 }
-TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Display_Name, 'پرداخت زرین پال', $User_ID) . "⚠️بازگشت از درگاه با وضعیت ناموفق یا لغوشده دریافت شد.\n➖➖➖➖➖➖➖➖➖\n⚠️اگر وجه کسر شده، دوباره پرداخت نکنید؛ وضعیت را از درگاه یا پشتیبانی پیگیری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
-$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin) . "❌پرداخت ناموفق / لغو شده توسط کاربر\n\n"
-. "👤کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n"
-. "🆔آیدی: `" . (int)$User_ID . "`\n"
-. ($Uname_Clean !== '' ? "🏷نام کاربری: @{$Uname_Clean}\n" : '')
-. ($Phone_Label !== '' ? "📞موبایل: `{$Phone_Label}`\n" : '')
-. "🚦وضعیت: *ناموفق*\n"
+TelegramClient::sendSystemMessage($Chat_ID, Helper::frame('کاربر', $Display_Name, 'پرداخت زرین پال', $User_ID) . "بازگشت از درگاه با وضعیت ناموفق یا لغوشده دریافت شد.\n\nاگر وجه کسر شده، دوباره پرداخت نکنید؛ وضعیت را از درگاه یا پشتیبانی پیگیری کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::userHome()]));
+$Admin_Text = Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'گزارش پرداخت', $Admin) . "پرداخت ناموفق / لغو شده توسط کاربر\n\n"
+. "کاربر: [{$Display_Name}](tg://user?id={$User_ID})\n"
+. "آیدی: `" . (int)$User_ID . "`\n"
+. ($Uname_Clean !== '' ? "نام کاربری: @{$Uname_Clean}\n" : '')
+. ($Phone_Label !== '' ? "موبایل: `{$Phone_Label}`\n" : '')
+. "وضعیت: *ناموفق*\n"
 . ""
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⚠️کاربر پرداخت را لغو کرده یا تراکنش ناموفق بوده است."
+. "\n"
+. "کاربر پرداخت را لغو کرده یا تراکنش ناموفق بوده است."
 . Helper::adminFooter();
 TelegramClient::sendSystemMessage($Admin, $Admin_Text, TelegramClient::inlineKeyboard([
-[['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
+[['text' => 'مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
 ]));
 return;
 }
@@ -1827,25 +1827,25 @@ $Phone = (string)($User['Phone'] ?? '');
 $Admin = (int)Repository::getSetting('Administrator', (string)Environment::getAdminUserId());
 
 Repository::updateUser($User_ID, [
-'Client_ID'  => (string)($Data['uuid'] ?? ''),
-'Subscription'  => $Name,
-'Package_Duration'   => self::durationLabel($Days),
-'Package_Start_Date'  => $Package_Start,
+'Client_ID' => (string)($Data['uuid'] ?? ''),
+'Subscription' => $Name,
+'Package_Duration'  => self::durationLabel($Days),
+'Package_Start_Date' => $Package_Start,
 'Expiration_Date'=> $Expiration_Text,
-'Expiration_Time_Stamp'   => $Expire_Time_Stamp,
-'Total_Usage_GB'  => (float)$Gb,
-'Used_Usage_GB'   => 0.0,
-'Remaining_Usage_GB'  => (float)$Gb,
-'Percent_Usage'  => 0.0,
-'Client_Status'  => '✅فعال',
+'Expiration_Time_Stamp'  => $Expire_Time_Stamp,
+'Total_Usage_GB' => (float)$Gb,
+'Used_Usage_GB'  => 0.0,
+'Remaining_Usage_GB' => (float)$Gb,
+'Percent_Usage' => 0.0,
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Deactivation_Message' => null,
 'Channel_Client_Disabled_At' => null,
 'Server_Comment' => $Phone !== '' ? $Phone : (string)($Data['comment'] ?? ''),
 'ED_25519_Private_Key' => (string)($Data['ed25519_private_key'] ?? '-'),
-'ED_25519_Public_Key'  => (string)($Data['ed25519_public_key'] ?? '-'),
-'WireGuard_Private_Key'   => (string)($Data['wg_pk'] ?? '-'),
+'ED_25519_Public_Key' => (string)($Data['ed25519_public_key'] ?? '-'),
+'WireGuard_Private_Key'  => (string)($Data['wg_pk'] ?? '-'),
 'WireGuard_Public_Key'=> (string)($Data['wg_pub'] ?? '-'),
 'WireGuard_PSK' => (string)($Data['wg_psk'] ?? '-'),
 ]);
@@ -1874,13 +1874,13 @@ $Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
 : Helper::formatExpirationShort($Expire_Time_Stamp);
 $Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB((float)$Gb) : Helper::toPersian((string)$Gb) . ' گیگابایت';
 
-TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت فعال گردید.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
-. "📦حجم اشتراک: *{$Gb_Label}*\n"
-. "🕒شروع اعتبار: *{$Start_Display}*\n"
-. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}اشتراک {$Name} شما با موفقیت فعال گردید.\n"
+. "\n"
+. "مدت اعتبار: *{$Duration_Badge}*\n"
+. "حجم اشتراک: *{$Gb_Label}*\n"
+. "شروع اعتبار: *{$Start_Display}*\n"
+. "پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
 
@@ -1892,8 +1892,8 @@ $Phone_Admin_Display = $Phone !== ''
 : 'ثبت نشده';
 $Act_Uname_Raw = ltrim(trim((string)($Context->Username ?? ($User['Username'] ?? ''))), '@');
 $Act_Uname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $Act_Uname_Raw) === 1 ? $Act_Uname_Raw : '';
-TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "🎁✅لحظاتی پیش اشتراک {$Name} فعال گردید.\n👤نام: " . Helper::mention((string)$Full_Name, (int)$User_ID, $Act_Uname) . "\n" . ($Act_Uname !== '' ? "🏷نام کاربری: @{$Act_Uname}\n" : '') . "📞شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\n🆔آیدی: `" . (int)$User_ID . "`\n🚀شناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\n📆تاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👁👤مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
+TelegramClient::sendSystemMessage($Admin, Helper::adminGreetingNamed((string)(Repository::getSetting('Admin_Full_Name') ?: Environment::getAdminFullName()), 'فعالسازی اشتراک', $Admin) . "لحظاتی پیش اشتراک {$Name} فعال گردید.\nنام: " . Helper::mention((string)$Full_Name, (int)$User_ID, $Act_Uname) . "\n" . ($Act_Uname !== '' ? "نام کاربری: @{$Act_Uname}\n" : '') . "شماره موبایل: {$Phone_Admin_Display} (" . Helper::detectOperator($Phone) . ")\nآیدی: `" . (int)$User_ID . "`\nشناسه کلاینت: `" . ($Data['uuid'] ?? '') . "`\nتاریخ انقضا:\n{$Expiration_Text}" . Helper::adminFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'مشاهده کاربر', 'url' => 'tg://user?id=' . $User_ID]],
 ]));
 
 if (Helper::validatePhone($Phone)) {
@@ -1901,7 +1901,7 @@ $Plan = Helper::smsPlan($Name);
 $Template = Repository::getSmsTemplate('activate');
 $Sms_Text = $Template !== null
 ? strtr($Template, ['{full_name}' => $Full_Name, '{plan}' => $Plan, '{remaining}' => Helper::durationLabel($Days)])
-: "{$Full_Name} گرامی 🎉اشتراک {$Plan} شما با موفقیت فعال گردید.\n⏳مدت اعتبار: " . Helper::durationLabel($Days) . "\n\nسرور آمبرلا";
+: "{$Full_Name} گرامی اشتراک {$Plan} شما با موفقیت فعال گردید.\nمدت اعتبار: " . Helper::durationLabel($Days) . "\n\nسرور آمبرلا";
 \IppanelClient::sendOnce($User_ID, $Phone, $Sms_Text, IppanelClient::subscriptionEvent('subscription-started', Repository::getUser($User_ID)));
 }
 
@@ -1957,9 +1957,9 @@ $Api_Error = mb_substr((string)$Response['Body'], 0, 300);
 }
 
 AdminFlow::notifyAdminServerError('تمدید اشتراک', $User_ID, $Full_Name, $Response['StatusCode'] ?? 0, $Api_Error);
-TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}🎁❌اشتراک {$Name} شما با موفقیت تمدید نشد.\n\n🔄لطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\n⚠️در صورت ادامه مشکل با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '📞🧑‍💻ارتباط با پشتیبانی', 'url' => BotConfig::getSupportUrl()]],
-[['text' => '🔄تلاش مجدد', 'callback_data' => 'user_subscriptions_menu']],
+TelegramClient::sendSystemMessage($Context->ChatId, "{$Greeting}اشتراک {$Name} شما با موفقیت تمدید نشد.\n\nلطفا چند لحظه دیگر با دکمه «تلاش مجدد» اقدام فرمایید.\nدر صورت ادامه مشکل با پشتیبانی در تماس باشید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => '‍ارتباط با پشتیبانی', 'url' => BotConfig::getSupportUrl()]],
+[['text' => 'تلاش مجدد', 'callback_data' => 'user_subscriptions_menu']],
 Menu::userHome()
 ]));
 return;
@@ -1971,21 +1971,21 @@ if ($Resolved_Uuid !== '' && class_exists('Common') && method_exists('Common', '
 Common::recordSubscriptionTiming($Resolved_Uuid, $Now_Tehran->getTimestamp(), $Days, $Today);
 }
 $User_Fields = [
-'Client_ID'  => $Resolved_Uuid,
-'Subscription'  => $Name,
-'Package_Duration'   => self::durationLabel($Days),
-'Package_Start_Date'  => $Package_Start,
+'Client_ID' => $Resolved_Uuid,
+'Subscription' => $Name,
+'Package_Duration'  => self::durationLabel($Days),
+'Package_Start_Date' => $Package_Start,
 'Expiration_Date'=> $Expiration_Text,
-'Expiration_Time_Stamp'   => $Expire_Time_Stamp,
-'Total_Usage_GB'  => $Usage_Limit,
-'Used_Usage_GB'   => 0.0,
-'Remaining_Usage_GB'  => $Usage_Limit,
-'Percent_Usage'  => 0.0,
-'Client_Status'  => '✅فعال',
+'Expiration_Time_Stamp'  => $Expire_Time_Stamp,
+'Total_Usage_GB' => $Usage_Limit,
+'Used_Usage_GB'  => 0.0,
+'Remaining_Usage_GB' => $Usage_Limit,
+'Percent_Usage' => 0.0,
+'Client_Status' => 'فعال',
 'Server_Is_Active' => 1,
 'Server_Enable' => 1,
 'Channel_Client_Disabled_At' => null,
-'Deactivation_Message'   => null,
+'Deactivation_Message'  => null,
 ];
 if ($Phone !== '' || isset($Data['comment'])) {
 $User_Fields['Server_Comment'] = $Phone !== '' ? $Phone : trim((string)($Data['comment'] ?? ''));
@@ -2023,13 +2023,13 @@ $Exp_Display = method_exists(Helper::class, 'formatExpirationDateTime')
 : Helper::formatExpirationShort($Expire_Time_Stamp);
 $Gb_Label = method_exists(Helper::class, 'formatGB') ? Helper::formatGB($Usage_Limit) : Helper::toPersian((string)$Usage_Limit) . ' گیگابایت';
 
-TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}🎁اشتراک {$Name} شما با موفقیت تمدید گردید.\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "⏳مدت اعتبار: *{$Duration_Badge}*\n"
-. "📦حجم اشتراک: *{$Gb_Label}*\n"
-. "🕒شروع اعتبار: *{$Start_Display}*\n"
-. "📅پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-[['text' => '👤پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
+TelegramClient::sendSystemMessage($Chat_ID, "{$Greeting}اشتراک {$Name} شما با موفقیت تمدید گردید.\n"
+. "\n"
+. "مدت اعتبار: *{$Duration_Badge}*\n"
+. "حجم اشتراک: *{$Gb_Label}*\n"
+. "شروع اعتبار: *{$Start_Display}*\n"
+. "پایان اعتبار: *{$Exp_Display}*" . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => 'پروفایل کاربری', 'callback_data' => 'پروفایل کاربری']],
 Menu::userHome()
 ]));
 
@@ -2041,7 +2041,7 @@ $Template = Repository::getSmsTemplate('renew');
 $Duration_Label = Helper::durationLabel($Days);
 $Sms_Text = $Template !== null
 ? strtr($Template, ['{full_name}' => $Full_Name, '{plan}' => $Plan, '{remaining}' => $Duration_Label])
-: "{$Full_Name} گرامی 🎉اشتراک {$Plan} شما با موفقیت تمدید گردید.\n⏳مدت اعتبار: {$Duration_Label}\n\nسرور آمبرلا";
+: "{$Full_Name} گرامی اشتراک {$Plan} شما با موفقیت تمدید گردید.\nمدت اعتبار: {$Duration_Label}\n\nسرور آمبرلا";
 IppanelClient::sendOnce($User_ID, $Phone, $Sms_Text, IppanelClient::subscriptionEvent('subscription-renewed', Repository::getUser($User_ID)));
 }
 

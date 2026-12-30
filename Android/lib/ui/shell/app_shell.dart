@@ -627,13 +627,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                if (_occasionToday != null && occasionEffects)
-                  Positioned.fill(
-                    child: OccasionEffectLayer(
-                      occasion: _occasionToday!,
-                      intensity: occasionIntensity,
-                    ),
-                  ),
                 Offstage(
                   offstage: _index != 1,
                   child: TickerMode(
@@ -671,41 +664,52 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: colors.background,
-        body: Column(
+        body: Stack(
           children: <Widget>[
-            TitleBar(
-              status: vpnStatus,
-              unread: unreadCount,
-              onNotifications: _openNotifications,
-              onToggleTheme: () => settings.toggleTheme(
-                effectiveBrightness: Theme.of(context).brightness,
-              ),
-              darkTheme: Theme.of(context).brightness == Brightness.dark,
-            ),
-            Expanded(
-              child: compact
-                  ? pageStack
-                  : Row(
-                      children: <Widget>[
-                        SideNav(
-                          destinations: _destinations,
-                          index: _index,
-                          onSelect: _selectTab,
-                          status: vpnStatus,
-                          onStatusTap: () {
-                            if (_index != 0) {
-                              _selectTab(0);
-                            } else {
-                              playUiClick(context);
-                            }
-                          },
-                          onShare: _openShareDialog,
-                          updateAvailable: hasUpdate,
+            Column(
+              children: <Widget>[
+                TitleBar(
+                  status: vpnStatus,
+                  unread: unreadCount,
+                  onNotifications: _openNotifications,
+                  onToggleTheme: () => settings.toggleTheme(
+                    effectiveBrightness: Theme.of(context).brightness,
+                  ),
+                  darkTheme: Theme.of(context).brightness == Brightness.dark,
+                ),
+                Expanded(
+                  child: compact
+                      ? pageStack
+                      : Row(
+                          children: <Widget>[
+                            SideNav(
+                              destinations: _destinations,
+                              index: _index,
+                              onSelect: _selectTab,
+                              status: vpnStatus,
+                              onStatusTap: () {
+                                if (_index != 0) {
+                                  _selectTab(0);
+                                } else {
+                                  playUiClick(context);
+                                }
+                              },
+                              onShare: _openShareDialog,
+                              updateAvailable: hasUpdate,
+                            ),
+                            Expanded(child: pageStack),
+                          ],
                         ),
-                        Expanded(child: pageStack),
-                      ],
-                    ),
+                ),
+              ],
             ),
+            if (_occasionToday != null && occasionEffects)
+              Positioned.fill(
+                child: OccasionEffectLayer(
+                  occasion: _occasionToday!,
+                  intensity: occasionIntensity,
+                ),
+              ),
           ],
         ),
         bottomNavigationBar: compact && !keyboardOpen

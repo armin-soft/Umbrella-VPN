@@ -26,9 +26,9 @@
       "day": 25,
       "days": 12,
       "icon": "christmas_tree",
-      "tint": "#1B5E20",
-      "secondary_tint": "#B71C1C",
-      "accent_tint": "#F9A825",
+      "tint": "#0B6E2F",
+      "secondary_tint": "#C8102E",
+      "accent_tint": "#FFC72C",
       "effect": "snow"
     },
     {
@@ -84,9 +84,9 @@
       "day": 10,
       "days": 6,
       "icon": "favorite",
-      "tint": "#A67C00",
+      "tint": "#B26A00",
       "effect": "leaves",
-      "secondary_tint": "#6D4C41",
+      "secondary_tint": "#E65100",
       "accent_tint": "#FFCA28"
     },
     {
@@ -129,10 +129,10 @@
       "day": 10,
       "days": 3,
       "icon": "celebration",
-      "tint": "#7C4A12",
+      "tint": "#146B5D",
       "effect": "crescent",
-      "secondary_tint": "#5D4037",
-      "accent_tint": "#FFCA28"
+      "secondary_tint": "#0B5563",
+      "accent_tint": "#E3B505"
     },
     {
       "id": "laylat_qadr",
@@ -162,7 +162,7 @@
       "tint": "#212121",
       "effect": "rain",
       "secondary_tint": "#37474F",
-      "accent_tint": "#8D6E63"
+      "accent_tint": "#B0BEC5"
     },
     {
       "id": "arbaeen",
@@ -177,7 +177,7 @@
       "tint": "#263238",
       "effect": "rain",
       "secondary_tint": "#37474F",
-      "accent_tint": "#A1887F"
+      "accent_tint": "#90A4AE"
     },
     {
       "id": "mothers_day",
@@ -266,8 +266,8 @@
       "icon": "local_fire_department",
       "tint": "#D84315",
       "effect": "sparks",
-      "secondary_tint": "#6D4C41",
-      "accent_tint": "#FFB300"
+      "secondary_tint": "#FF8F00",
+      "accent_tint": "#FFD54F"
     },
     {
       "id": "tirgan",
@@ -309,10 +309,10 @@
       "day": 31,
       "days": 1,
       "icon": "nightlight",
-      "tint": "#4A148C",
+      "tint": "#3B1163",
       "effect": "sparks",
-      "secondary_tint": "#212121",
-      "accent_tint": "#FF6D00"
+      "secondary_tint": "#FF6D00",
+      "accent_tint": "#FFD54F"
     },
     {
       "id": "valentine",

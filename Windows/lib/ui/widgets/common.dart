@@ -1040,8 +1040,8 @@ class _StatusOrbState extends State<StatusOrb>
                   enabled: true,
                   child: Image.asset(
                     widget.image,
-                    width: widget.size * 0.84,
-                    height: widget.size * 0.84,
+                    width: widget.size * 0.98,
+                    height: widget.size * 0.98,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
                     filterQuality: FilterQuality.medium,

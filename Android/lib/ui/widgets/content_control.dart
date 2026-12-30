@@ -386,7 +386,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
             Padding(
               padding: const EdgeInsets.only(top: AppMetrics.space2),
               child: Text(
-                '🛡 بخشی از این قوانین به صورت سراسری توسط مدیریت برای همه کاربران اعمال شده و از اینجا قابل خاموش کردن نیست.',
+                'بخشی از این قوانین به صورت سراسری توسط مدیریت برای همه کاربران اعمال شده و از اینجا قابل خاموش کردن نیست.',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: colors.warning,
                       fontWeight: FontWeight.w600,

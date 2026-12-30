@@ -365,15 +365,15 @@ self::seedSettings();
 private static function seedDefaultSmsTemplates(): void {
 $Database = Database::getInstance();
 $Defaults = [
-['activate', 'فعال سازی اشتراک', "{full_name} گرامی اشتراک {plan} شما با موفقیت فعال گردید.\n⏳مدت اعتبار: {remaining}\n\nسرور آمبرلا"],
-['renew', 'تمدید اشتراک', "{full_name} گرامی اشتراک {plan} شما با موفقیت تمدید گردید.\n⏳مدت اعتبار: {remaining}\n\nسرور آمبرلا"],
+['activate', 'فعال سازی اشتراک', "{full_name} گرامی اشتراک {plan} شما با موفقیت فعال گردید.\nمدت اعتبار: {remaining}\n\nسرور آمبرلا"],
+['renew', 'تمدید اشتراک', "{full_name} گرامی اشتراک {plan} شما با موفقیت تمدید گردید.\nمدت اعتبار: {remaining}\n\nسرور آمبرلا"],
 ['client_activate', 'فعال سازی کلاینت', "{full_name} گرامی کلاینت شما در سرور فعال گردید.\n\nسرور آمبرلا"],
 ['client_deactivate', 'غیرفعال سازی کلاینت', "{full_name} گرامی کلاینت شما در سرور غیرفعال گردید.\nعلت: {reason}\n\nسرور آمبرلا"],
-['channel_leave_warning', 'هشدار خروج از کانال', "{full_name} گرامی، شما از کانال اطلاع رسانی خارج شده اید.\n⏳مهلت باقیمانده: {remaining}\nدر غیر این صورت کلاینت شما قطع می گردد.\nلطفا از طریق ربات عضو کانال اطلاع رسانی شوید.\n\nسرور آمبرلا"],
+['channel_leave_warning', 'هشدار خروج از کانال', "{full_name} گرامی، شما از کانال اطلاع رسانی خارج شده اید.\nمهلت باقیمانده: {remaining}\nدر غیر این صورت کلاینت شما قطع می گردد.\nلطفا از طریق ربات عضو کانال اطلاع رسانی شوید.\n\nسرور آمبرلا"],
 ['channel_disabled', 'قطع کلاینت به دلیل خروج از کانال', "{full_name} گرامی، مهلت عضویت شما در کانال به اتمام رسید.\nکلاینت شما به دلیل عدم عضویت قطع گردید.\nبرای اتصال مجدد از طریق ربات عضو کانال اطلاع رسانی شوید.\n\nسرور آمبرلا"],
-['expire_warn_3', 'هشدار ۳ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
-['expire_warn_2', 'هشدار ۲ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
-['expire_warn_1', 'هشدار ۱ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\n⏳زمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
+['expire_warn_3', 'هشدار ۳ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\nزمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
+['expire_warn_2', 'هشدار ۲ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\nزمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
+['expire_warn_1', 'هشدار ۱ روز قبل از انقضا', "{full_name} گرامی اشتراک {plan} شما {days} روز دیگر به اتمام می رسد.\nزمان باقیمانده: {remaining}\n\nسرور آمبرلا"],
 ['expire_today', 'هشدار روز انقضا', "{full_name} گرامی اشتراک {plan} شما امروز ({remaining} دیگر) به اتمام می رسد.\n\nسرور آمبرلا"],
 ['expired', 'انقضای اشتراک', "{full_name} گرامی اشتراک {plan} شما به اتمام رسید.\nاتصال شما از سرور قطع گردید.\n\nسرور آمبرلا"],
 ['exhausted', 'اتمام حجم اشتراک', "{full_name} گرامی حجم اشتراک {plan} ({limit}) شما به پایان رسید. برای ادامه، اشتراک خود را تمدید کنید.\n\nسرور آمبرلا"],
@@ -399,7 +399,7 @@ error_log("[Umbrella-Bot][Schema-Seed] SMS template failed: " . $Error->getMessa
 private static function seedSettings(): void {
 $Database = Database::getInstance();
 $Settings = [
-['Robot_Status', '🟢روشن'],
+['Robot_Status', 'روشن'],
 ['Daily_Report_Enabled', '1'],
 ['Daily_Report_Time', '00:00'],
 ['Expiry_Warning_3Days', '1'],
@@ -426,10 +426,10 @@ $Clean = trim(method_exists('Helper', 'repairMojibake') ? Helper::repairMojibake
 $Lower = strtolower($Clean);
 
 if ($Clean !== '' && (str_contains($Clean, 'خاموش') || $Lower === 'off' || $Lower === '0' || $Lower === 'false')) {
-return '🔴خاموش';
+return 'خاموش';
 }
 
-return '🟢روشن';
+return 'روشن';
 }
 
 private static function migrateUtf8AndMojibake(): void {
@@ -519,7 +519,7 @@ $Database->execute('UPDATE `Settings` SET `Value` = ? WHERE `Key` = ?', [$Normal
 }
 
 else {
-$Database->execute('INSERT IGNORE INTO `Settings` (`Key`, `Value`) VALUES (?, ?)', ['Robot_Status', '🟢روشن']);
+$Database->execute('INSERT IGNORE INTO `Settings` (`Key`, `Value`) VALUES (?, ?)', ['Robot_Status', 'روشن']);
 }
 
 $Database->execute(
