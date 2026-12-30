@@ -153,7 +153,7 @@ jobs:
           if ($cronet.Count -ne 1) { throw "Expected exactly one libcronet.dll in archive, found $($cronet.Count)" }
           Copy-Item $cronet[0].FullName "$bundle/cores/umbrella/libcronet.dll"
           Copy-Item THIRD-PARTY-NOTICES.txt "$bundle/THIRD-PARTY-NOTICES.txt"
-          Copy-Item licenses "$bundle/licenses" -Recurse
+          New-Item -ItemType Directory -Force "$bundle/licenses" | Out-Null; if (Test-Path licenses) { Copy-Item licenses/* "$bundle/licenses" -Recurse }; Copy-Item THIRD-PARTY-NOTICES.txt "$bundle/licenses/THIRD-PARTY-NOTICES.txt" -Force
           Write-Host "Core engine $($core.version) verified and bundled under cores/umbrella."
 
       - name: Fetch VC++ redistributable for the installer
