@@ -1,5 +1,6 @@
 name: temp-gen-gifs
 on:
+
   push:
     branches: [Default]
     paths: ['.github/workflows/temp-gen-gifs.yml']
