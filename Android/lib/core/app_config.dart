@@ -151,6 +151,7 @@ class AppConfig {
     'app/announcement',
     'app/security-alert',
     'app/ping',
+    'app/resilience',
     'filter/get',
     'filter/save',
     'subscription/offers',

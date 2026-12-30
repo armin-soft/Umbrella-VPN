@@ -6,7 +6,7 @@ require_once __DIR__ . '/../Support/Helper.php';
 require_once __DIR__ . '/../Storage/Repository.php';
 
 final class ReleaseCatalog {
-private const CACHE_KEY = 'App_Release_Catalog_Multi_v1';
+private const CACHE_KEY = 'App_Release_Catalog_Multi_v2';
 private const CACHE_TTL = 900;
 private const PRIMARY_SOURCE = 'armin-soft/Umbrella-VPN-Releases';
 private const FALLBACK_SOURCE = 'armin-soft/Umbrella-VPN';
@@ -27,6 +27,194 @@ $Catalog = self::catalog();
 return $Catalog[$Platform] ?? ['stable' => null, 'beta' => null];
 }
 
+public static function mirrorConfig(): array {
+return [
+'emergency_urls' => self::emergencyUrls(),
+'asset_mirror_templates' => self::assetMirrorTemplates(),
+'metadata_urls' => self::metadataUrls(),
+'updated_at' => gmdate('c'),
+];
+}
+
+public static function resiliencePayload(): array {
+$Payload = self::mirrorConfig();
+$Releases = [];
+foreach (self::PLATFORMS as $Platform) {
+$Catalog = self::forPlatform($Platform);
+$Releases[$Platform] = [
+'stable' => self::resilienceEntry($Catalog['stable'] ?? null),
+'beta' => self::resilienceEntry($Catalog['beta'] ?? null),
+];
+}
+$Payload['releases'] = $Releases;
+return $Payload;
+}
+
+private static function resilienceEntry(?array $Entry): ?array {
+if (!is_array($Entry)) return null;
+$Tag = trim((string)($Entry['tag'] ?? ''));
+if ($Tag === '') return null;
+$Version = preg_replace('/^v/i', '', $Tag) ?? $Tag;
+$Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
+$Templates = self::assetMirrorTemplates();
+$Assets = [];
+foreach ((array)($Entry['assets'] ?? []) as $Asset) {
+if (!is_array($Asset)) continue;
+$Name = trim((string)($Asset['name'] ?? ''));
+$Url = trim((string)($Asset['url'] ?? ''));
+if ($Name === '' || $Url === '') continue;
+$Mirror_Urls = [];
+foreach ($Templates as $Template) {
+$Mirror_Urls[] = str_replace(
+['{tag}', '{version}', '{asset}'],
+[rawurlencode($Tag), rawurlencode($Version), rawurlencode($Name)],
+$Template
+);
+}
+$Assets[] = [
+'name' => $Name,
+'url' => $Url,
+'size' => max(0, (int)($Asset['size'] ?? 0)),
+'sha256' => self::cleanSha256((string)($Asset['sha256'] ?? '')),
+'mirror_urls' => $Mirror_Urls,
+];
+}
+return [
+'platform' => (string)($Entry['platform'] ?? ''),
+'channel' => (string)($Entry['channel'] ?? ''),
+'tag' => $Tag,
+'version' => $Version,
+'prerelease' => ((string)($Entry['channel'] ?? '')) === 'beta',
+'url' => (string)($Entry['url'] ?? ''),
+'published_at' => (string)($Entry['published_at'] ?? ''),
+'notes' => mb_substr((string)($Entry['notes'] ?? ''), 0, 4000),
+'assets' => $Assets,
+];
+}
+
+private static function emergencyUrls(): array {
+return self::sanitizeHttpsUrls(array_merge(
+[
+'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/All.txt',
+'https://cdn.jsdelivr.net/gh/armin-soft/Umbrella-Emergency@main/All.txt',
+'https://cdn.statically.io/gh/armin-soft/Umbrella-Emergency/main/All.txt',
+],
+self::configuredList('UMBRELLA_EMERGENCY_MIRROR_URLS', 'Umbrella_Emergency_Mirror_Urls')
+), false);
+}
+
+private static function assetMirrorTemplates(): array {
+return self::sanitizeHttpsUrls(
+self::configuredList('UMBRELLA_ASSET_MIRROR_TEMPLATES', 'Umbrella_Asset_Mirror_Templates'),
+true
+);
+}
+
+private static function metadataUrls(): array {
+return self::sanitizeHttpsUrls(array_merge(
+self::configuredList('UMBRELLA_METADATA_MIRROR_URLS', 'Umbrella_Metadata_Mirror_Urls'),
+[
+'https://cdn.jsdelivr.net/gh/armin-soft/Umbrella-Emergency@main/update.json',
+'https://cdn.statically.io/gh/armin-soft/Umbrella-Emergency/main/update.json',
+'https://raw.githubusercontent.com/armin-soft/Umbrella-Emergency/main/update.json',
+]
+), false);
+}
+
+private static function configuredList(string $Env_Key, string $Setting_Key): array {
+$Values = [];
+$Env_Value = '';
+if (class_exists('Environment') && method_exists('Environment', 'get')) {
+$Env_Value = trim((string)Environment::get($Env_Key));
+}
+if ($Env_Value === '') {
+$Raw_Env = getenv($Env_Key);
+$Env_Value = is_string($Raw_Env) ? trim($Raw_Env) : '';
+}
+if ($Env_Value !== '') $Values[] = $Env_Value;
+try {
+$Setting = Repository::getSetting($Setting_Key, '');
+if (is_string($Setting) && trim($Setting) !== '') $Values[] = trim($Setting);
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Release-Catalog] mirror setting: ' . $Error->getMessage());
+}
+$Out = [];
+foreach ($Values as $Value) {
+$Decoded = json_decode($Value, true);
+if (is_array($Decoded)) {
+foreach ($Decoded as $Item) {
+if (is_string($Item) && trim($Item) !== '') $Out[] = trim($Item);
+}
+continue;
+}
+foreach (preg_split('/[\r\n,]+/', $Value) ?: [] as $Item) {
+$Item = trim((string)$Item);
+if ($Item !== '') $Out[] = $Item;
+}
+}
+return $Out;
+}
+
+private static function sanitizeHttpsUrls(array $Urls, bool $Allow_Templates): array {
+$Out = [];
+foreach ($Urls as $Url) {
+$Url = trim((string)$Url);
+if ($Url === '' || strlen($Url) > 2048 || in_array($Url, $Out, true)) continue;
+$Probe = $Allow_Templates
+? str_replace(['{tag}', '{version}', '{asset}'], ['v0.0.0', '0.0.0', 'asset.bin'], $Url)
+: $Url;
+$Parts = parse_url($Probe);
+if (!is_array($Parts)
+|| strtolower((string)($Parts['scheme'] ?? '')) !== 'https'
+|| trim((string)($Parts['host'] ?? '')) === ''
+|| isset($Parts['user']) || isset($Parts['pass'])) continue;
+$Out[] = $Url;
+if (count($Out) >= 12) break;
+}
+return $Out;
+}
+
+private static function cleanSha256(string $Value): string {
+$Value = trim($Value);
+if (preg_match('/^(?:sha256:)?([0-9a-fA-F]{64})$/D', $Value, $Match) !== 1) return '';
+return strtolower((string)$Match[1]);
+}
+
+private static function sha256SumsForRelease(array $Assets): array {
+$Sums_Url = '';
+$Needs_Sha = false;
+foreach ($Assets as $Asset) {
+$Name = strtolower(trim((string)($Asset['name'] ?? '')));
+if ($Name === 'sha256sums.txt') {
+$Sums_Url = trim((string)($Asset['url'] ?? ''));
+}
+if ((str_ends_with($Name, '.apk') || str_ends_with($Name, '.exe'))
+&& self::cleanSha256((string)($Asset['sha256'] ?? '')) === '') {
+$Needs_Sha = true;
+}
+}
+if (!$Needs_Sha || $Sums_Url === '') return [];
+try {
+$Response = HttpClient::get($Sums_Url, [
+'Accept' => 'text/plain',
+'User-Agent' => 'Umbrella-VPN-Telegram-Bot',
+], 10);
+if ((int)($Response['StatusCode'] ?? 0) !== 200) return [];
+$Map = [];
+foreach (preg_split('/\r?\n/', (string)($Response['Body'] ?? '')) ?: [] as $Line) {
+if (preg_match('/^\s*([0-9a-fA-F]{64})(?:\s+\*?(.+))?$/', trim((string)$Line), $Match) !== 1) continue;
+$File = strtolower(trim((string)($Match[2] ?? '')));
+if ($File !== '') $Map[basename($File)] = strtolower((string)$Match[1]);
+}
+return $Map;
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Release-Catalog] sha256sums: ' . $Error->getMessage());
+return [];
+}
+}
+
 private static function catalog(): array {
 if (self::$Catalog !== null) return self::$Catalog;
 $Cached = self::cachedCatalog();
@@ -39,10 +227,15 @@ return self::$Catalog;
 $Fresh = self::fetchCatalog();
 if ($Fresh !== null && self::hasAnyRelease($Fresh)) {
 self::$Catalog = $Fresh;
+try {
 Repository::setSetting(self::CACHE_KEY, json_encode([
 'fetched_at' => time(),
 'releases' => $Fresh,
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Release-Catalog] cache write: ' . $Error->getMessage());
+}
 return self::$Catalog;
 }
 
@@ -65,7 +258,13 @@ return false;
 }
 
 private static function cachedCatalog(): ?array {
+try {
 $Raw = Repository::getSetting(self::CACHE_KEY, '');
+}
+catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Release-Catalog] cache read: ' . $Error->getMessage());
+return null;
+}
 if (!is_string($Raw) || $Raw === '') return null;
 $Decoded = json_decode($Raw, true);
 if (!is_array($Decoded) || !is_array($Decoded['releases'] ?? null)) return null;
@@ -131,6 +330,15 @@ if (!empty($Release['draft'])) continue;
 $Tag = trim((string)($Release['tag_name'] ?? ''));
 if ($Tag === '' || !self::isSupportedVersionTag($Tag)) continue;
 $Assets = self::normalizeAssets($Release['assets'] ?? []);
+$Sums = self::sha256SumsForRelease($Assets);
+if ($Sums !== []) {
+foreach ($Assets as $Asset_Index => $Asset) {
+$Asset_Name = strtolower(trim((string)($Asset['name'] ?? '')));
+if (self::cleanSha256((string)($Asset['sha256'] ?? '')) === '' && isset($Sums[$Asset_Name])) {
+$Assets[$Asset_Index]['sha256'] = $Sums[$Asset_Name];
+}
+}
+}
 $Platforms = self::platformsForRelease($Tag, $Assets);
 if ($Platforms === []) continue;
 $Is_Beta = !empty($Release['prerelease'])
@@ -308,6 +516,7 @@ $Normalized[] = [
 'name' => $Name,
 'url' => $Url,
 'size' => max(0, (int)($Asset['size'] ?? 0)),
+'sha256' => self::cleanSha256((string)($Asset['sha256'] ?? $Asset['digest'] ?? '')),
 ];
 }
 return $Normalized;
