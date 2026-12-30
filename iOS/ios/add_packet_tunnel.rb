@@ -12,7 +12,7 @@ unless project.targets.any? { |t| t.name == 'PacketTunnel' }
   group = project.main_group.find_subpath('PacketTunnel', true)
   group.set_source_tree('<group>')
   group.set_path('PacketTunnel')
-  %w[PacketTunnelProvider.swift Info.plist PacketTunnel.entitlements].each do |name|
+  %w[PacketTunnelProvider.swift ExtensionPlatformInterface.swift Info.plist PacketTunnel.entitlements].each do |name|
     ref = group.new_reference(name)
     extension.add_file_references([ref]) if name.end_with?('.swift')
   end
@@ -25,6 +25,15 @@ unless project.targets.any? { |t| t.name == 'PacketTunnel' }
     config.build_settings['MARKETING_VERSION'] = '1.1.8'
     config.build_settings['CURRENT_PROJECT_VERSION'] = '28'
     config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+  end
+  core = group.new_reference('../Frameworks/HiddifyCore.xcframework')
+  extension.frameworks_build_phase.add_file_reference(core)
+  embed_core = extension.new_copy_files_build_phase('Embed Frameworks')
+  embed_core.symbol_dst_subfolder_spec = :frameworks
+  embed_core.add_file_reference(core)
+  extension.build_configurations.each do |config|
+    config.build_settings['FRAMEWORK_SEARCH_PATHS'] = '$(inherited) $(PROJECT_DIR)/Frameworks'
+    config.build_settings['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'
   end
   runner.add_dependency(extension)
   embed = runner.new_copy_files_build_phase('Embed Foundation Extensions')

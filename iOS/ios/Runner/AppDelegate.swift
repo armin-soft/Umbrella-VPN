@@ -62,6 +62,15 @@ import UserNotifications
           "name": "فیلترشکن آمبرلا",
           "isSystem": false,
         ])
+      case "startCore":
+        let args = call.arguments as? [String: Any]
+        UmbrellaTunnel.start(
+          configPath: args?["configPath"] as? String ?? "",
+          settingsJson: args?["settingsJson"] as? String ?? "",
+          result: result
+        )
+      case "getCoreStatus":
+        UmbrellaTunnel.status(result: result)
       case "stopCore":
         NETunnelProviderManager.loadAllFromPreferences { managers, _ in
           managers?.forEach { $0.connection.stopVPNTunnel() }
@@ -117,5 +126,91 @@ final class UmbrellaEventHandler: NSObject, FlutterStreamHandler {
     observer = nil
     sink = nil
     return nil
+  }
+}
+
+enum UmbrellaTunnel {
+  static let appGroup = "group.ir.umbrella.vpn"
+  static let providerBundleId = "ir.umbrella.vpn.PacketTunnel"
+
+  static func start(configPath: String, settingsJson: String,
+                    result: @escaping FlutterResult) {
+    guard let shared = FileManager.default.containerURL(
+      forSecurityApplicationGroupIdentifier: appGroup
+    ) else {
+      result(["ok": false, "error": "app_group_missing",
+              "message": "App Group در دسترس نیست"])
+      return
+    }
+    do {
+      let config = try String(contentsOfFile: configPath, encoding: .utf8)
+      if config.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        result(["ok": false, "error": "empty_config",
+                "message": "پیکربندی خالی است"])
+        return
+      }
+      try config.write(
+        to: shared.appendingPathComponent("umbrella-config.txt"),
+        atomically: true, encoding: .utf8
+      )
+      try settingsJson.write(
+        to: shared.appendingPathComponent("umbrella-settings.json"),
+        atomically: true, encoding: .utf8
+      )
+    } catch {
+      result(["ok": false, "error": "config_write_failed",
+              "message": error.localizedDescription])
+      return
+    }
+    NETunnelProviderManager.loadAllFromPreferences { managers, loadError in
+      if let loadError {
+        result(["ok": false, "error": "vpn_permission_denied",
+                "message": loadError.localizedDescription])
+        return
+      }
+      let manager = managers?.first ?? NETunnelProviderManager()
+      let proto = NETunnelProviderProtocol()
+      proto.providerBundleIdentifier = providerBundleId
+      proto.serverAddress = "Umbrella"
+      proto.providerConfiguration = ["appGroup": appGroup]
+      manager.protocolConfiguration = proto
+      manager.localizedDescription = "فیلترشکن آمبرلا"
+      manager.isEnabled = true
+      manager.saveToPreferences { saveError in
+        if let saveError {
+          result(["ok": false, "error": "vpn_permission_denied",
+                  "message": saveError.localizedDescription])
+          return
+        }
+        manager.loadFromPreferences { reloadError in
+          if let reloadError {
+            result(["ok": false, "error": "vpn_permission_denied",
+                    "message": reloadError.localizedDescription])
+            return
+          }
+          do {
+            try manager.connection.startVPNTunnel()
+            result(["ok": true, "error": "", "message": ""])
+          } catch {
+            result(["ok": false, "error": "tunnel_start_failed",
+                    "message": error.localizedDescription])
+          }
+        }
+      }
+    }
+  }
+
+  static func status(result: @escaping FlutterResult) {
+    NETunnelProviderManager.loadAllFromPreferences { managers, _ in
+      let status = managers?.first?.connection.status ?? .invalid
+      let running = status == .connected || status == .connecting
+        || status == .reasserting
+      result([
+        "ok": true,
+        "running": running,
+        "connected": status == .connected,
+        "status": String(describing: status),
+      ])
+    }
   }
 }
