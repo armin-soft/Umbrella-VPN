@@ -215,7 +215,7 @@ class TitleBar extends StatelessWidget {
     final double windowWidth = MediaQuery.sizeOf(context).width;
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
     final bool showAppName = windowWidth >= AppMetrics.breakpointCompact &&
-        !(textScale > 1.5 && windowWidth < AppMetrics.breakpointNav);
+        !(textScale > 1.0 && windowWidth < AppMetrics.breakpointNav);
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(

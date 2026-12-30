@@ -214,6 +214,9 @@ class TitleBar extends StatelessWidget {
     final Size viewport = MediaQuery.sizeOf(context);
     final bool tightWidth = viewport.width < 380;
     final bool compactHeader = viewport.width < 520;
+    final bool largeText =
+        MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
+    final bool showStatusPill = !(largeText && compactHeader);
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
 
     return Container(
@@ -262,27 +265,23 @@ class TitleBar extends StatelessWidget {
                       ),
                       const SizedBox(width: AppMetrics.space2),
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
+                        child: Text(
                           Fa.num(compactHeader
                               ? AppConfig.shortName
                               : AppConfig.appName),
-                          maxLines: 1,
-                          softWrap: false,
+                          softWrap: true,
                           style:
                               Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     color: colors.textPrimary,
                                   ),
-                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+              if (showStatusPill)
               Flexible(
                 flex: 2,
                 child: Center(
@@ -325,10 +324,7 @@ class TitleBar extends StatelessWidget {
                                 ),
                                 const SizedBox(width: AppMetrics.space2),
                                 Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
+                                  child: Text(
                                     Fa.num(current == VpnStatus.connected
                                         ? (compactHeader
                                             ? 'متصل'
@@ -336,8 +332,7 @@ class TitleBar extends StatelessWidget {
                                                 .connectedTitleBar(
                                                     current.label))
                                         : current.label),
-                                    maxLines: 1,
-                                    softWrap: false,
+                                    softWrap: true,
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelMedium
@@ -345,7 +340,6 @@ class TitleBar extends StatelessWidget {
                                           fontWeight: FontWeight.w800,
                                           color: tone,
                                         ),
-                                    ),
                                   ),
                                 ),
                               ],
@@ -699,8 +693,11 @@ class SideNav extends StatelessWidget {
                           ),
                         ),
                       ),
-                    const SizedBox(height: AppMetrics.space3),
-                    if (compact)
+                    if (!landscapePhone)
+                      const SizedBox(height: AppMetrics.space3),
+                    if (compact && landscapePhone)
+                      const SizedBox.shrink()
+                    else if (compact)
                       Center(
                         child: Tooltip(
                           message: Fa.num(AppConfig.versionLabel),

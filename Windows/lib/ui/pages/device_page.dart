@@ -520,9 +520,9 @@ class _DevicePageState extends State<DevicePage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(
-              left: AppMetrics.space6,
-              right: AppMetrics.space6,
+            padding: EdgeInsets.only(
+              left: AppMetrics.responsivePagePadding(context).left,
+              right: AppMetrics.responsivePagePadding(context).right,
               bottom: AppMetrics.space3,
             ),
             child: LayoutBuilder(
@@ -601,10 +601,10 @@ class _DevicePageState extends State<DevicePage> {
                 heading,
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(
-                left: AppMetrics.space6,
-                right: AppMetrics.space6,
-                bottom: AppMetrics.space6,
+              padding: EdgeInsets.only(
+                left: AppMetrics.responsivePagePadding(context).left,
+                right: AppMetrics.responsivePagePadding(context).right,
+                bottom: AppMetrics.responsivePagePadding(context).bottom,
               ),
               child: TabBarView(
                 children: <Widget>[

@@ -388,16 +388,11 @@ class _LogsPageState extends State<LogsPage> {
     );
     return Padding(
       padding: AppMetrics.responsivePagePadding(context),
-      child: LayoutBuilder(builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-        final compactHeight = constraints.maxHeight < 500 * scale;
+      child: LayoutBuilder(builder: (context, _) {
         return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (compactHeight)
-            Flexible(child: SingleChildScrollView(child: headingAndFilters))
-          else
-            headingAndFilters,
+          Flexible(child: SingleChildScrollView(child: headingAndFilters)),
           const SizedBox(height: AppMetrics.space3),
           Expanded(
             child: GlassCard(

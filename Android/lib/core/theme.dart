@@ -247,7 +247,7 @@ class AppMetrics {
 
   static const double radiusPill = 999;
 
-  static const double fontMicro = 10;
+  static const double fontMicro = 11;
   static const double fontCaption = 11;
   static const double fontSmall = 12;
   static const double fontBody = 14;

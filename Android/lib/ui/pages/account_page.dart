@@ -546,7 +546,10 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         },
       ),
     );
-    controller.dispose();
+    unawaited(Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      controller.dispose,
+    ));
     if (amount == null || !mounted) return;
     final result = await auth.startWalletTopup(amount);
     if (!mounted) return;
@@ -1797,7 +1800,7 @@ class _WalletCard extends StatelessWidget {
                       Text(
                         'موجودی فعلی',
                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.8),
+                              color: colors.onPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -1812,7 +1815,7 @@ class _WalletCard extends StatelessWidget {
                             .textTheme
                             .headlineMedium
                             ?.copyWith(
-                              color: Colors.white,
+                              color: colors.onPrimary,
                               fontWeight: FontWeight.w900,
                             ),
                       ),
@@ -1822,7 +1825,7 @@ class _WalletCard extends StatelessWidget {
                             ? 'تومان • همگام با کیف پول ربات'
                             : 'برای مشاهده موجودی، کیف پول را تازه سازی کنید',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.8),
+                              color: colors.onPrimary,
                             ),
                       ),
                     ],
@@ -1839,9 +1842,9 @@ class _WalletCard extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.22),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.account_balance_wallet_rounded,
-                    color: Colors.white,
+                    color: colors.onPrimary,
                     size: AppMetrics.iconXl,
                   ),
                 ),

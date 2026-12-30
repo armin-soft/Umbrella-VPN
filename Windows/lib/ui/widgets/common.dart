@@ -239,8 +239,8 @@ class MenuPageBackdrop extends StatelessWidget {
         Positioned(
           top: -AppMetrics.space10 * 3,
           right: -AppMetrics.space10 * 2,
-          width: 540,
-          height: 540,
+          width: AppMetrics.backdropGlow,
+          height: AppMetrics.backdropGlow,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: DecoratedBox(
@@ -261,8 +261,8 @@ class MenuPageBackdrop extends StatelessWidget {
         Positioned(
           bottom: -AppMetrics.space10 * 4,
           left: -AppMetrics.space10 * 3,
-          width: 620,
-          height: 620,
+          width: AppMetrics.backdropGlowLarge,
+          height: AppMetrics.backdropGlowLarge,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: DecoratedBox(
@@ -400,6 +400,9 @@ class PageHeader extends StatelessWidget {
         final double textScale = MediaQuery.textScalerOf(context).scale(1);
         final bool narrow = constraints.maxWidth <
             math.max(AppMetrics.breakpointCompact, 620 * textScale);
+        final bool phone = constraints.maxWidth < AppMetrics.breakpointCompact;
+        final double markBox =
+            phone ? AppMetrics.iconBoxLg : AppMetrics.iconBoxHero;
         final Widget text = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -436,11 +439,14 @@ class PageHeader extends StatelessWidget {
             const SizedBox(height: AppMetrics.space1),
             Text(
               Fa.num(title),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w900,
-                    height: 1.2,
-                  ),
+              style: (phone
+                      ? Theme.of(context).textTheme.titleLarge
+                      : Theme.of(context).textTheme.headlineSmall)
+                  ?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w900,
+                height: 1.2,
+              ),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppMetrics.space1),
@@ -457,11 +463,13 @@ class PageHeader extends StatelessWidget {
         final Widget mark = icon == null
             ? const SizedBox.shrink()
             : Container(
-                width: AppMetrics.iconBoxHero,
-                height: AppMetrics.iconBoxHero,
+                width: markBox,
+                height: markBox,
                 decoration: BoxDecoration(
                   gradient: context.brandGradient,
-                  borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
+                  borderRadius: BorderRadius.circular(
+                    phone ? AppMetrics.radiusMd : AppMetrics.radiusLg,
+                  ),
                   border: Border.all(
                     color: Colors.white.withValues(alpha: 0.22),
                   ),
@@ -475,7 +483,7 @@ class PageHeader extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: AppMetrics.iconXl,
+                  size: phone ? AppMetrics.iconLg : AppMetrics.iconXl,
                   color: colors.onPrimary,
                 ),
               );
@@ -483,15 +491,15 @@ class PageHeader extends StatelessWidget {
           children: <Widget>[
             if (icon != null) ...<Widget>[
               mark,
-              const SizedBox(width: AppMetrics.space4),
+              SizedBox(width: phone ? AppMetrics.space3 : AppMetrics.space4),
             ],
             Expanded(child: text),
           ],
         );
         if (actions.isEmpty) {
           return ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppMetrics.iconBoxHero,
+            constraints: BoxConstraints(
+              minHeight: markBox,
             ),
             child: heading,
           );
@@ -511,8 +519,8 @@ class PageHeader extends StatelessWidget {
           );
         }
         return ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppMetrics.iconBoxHero,
+          constraints: BoxConstraints(
+            minHeight: markBox,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -677,7 +685,14 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final Color tone = color ?? colors.textSecondary;
-    return Container(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: math.min(
+          AppMetrics.pillMaxWidth,
+          MediaQuery.sizeOf(context).width * 0.64,
+        ),
+      ),
+      child: Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
         vertical: AppMetrics.space1,
@@ -710,6 +725,7 @@ class Pill extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1296,7 +1312,13 @@ class _AnchoredSelectFieldState<T> extends State<AnchoredSelectField<T>> {
                   Size(menuWidth, 0),
                 ),
                 maximumSize: WidgetStatePropertyAll<Size>(
-                  Size(menuWidth, AppMetrics.dialogMaxHeight),
+                  Size(
+                    menuWidth,
+                    math.min(
+                      AppMetrics.dialogMaxHeight,
+                      MediaQuery.sizeOf(context).height * 0.8,
+                    ),
+                  ),
                 ),
                 padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
                   EdgeInsets.all(AppMetrics.space2),
@@ -1460,7 +1482,10 @@ class _SelectMenuItem<T> extends StatelessWidget {
           onTap: option.enabled ? _withClick(context, onSelect) : null,
           child: Opacity(
             opacity: option.enabled ? 1 : 0.45,
-            child: Padding(
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.minTouchTarget,
+              ),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppMetrics.space3,
                 vertical: AppMetrics.space2,

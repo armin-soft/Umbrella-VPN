@@ -329,6 +329,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 .clamp(200.0, 2000.0);
         final bool landscapeSplit =
             innerWidth >= 480 && innerHeight < 470;
+        final bool shortHeight = !landscapeSplit && outer.maxHeight < 700;
         final bool veryNarrow = innerWidth < 290;
 
         final Widget greetingBlock = Column(
@@ -362,7 +363,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 ),
               ],
             ),
-            if (!landscapeSplit) ...<Widget>[
+            if (!landscapeSplit && !shortHeight) ...<Widget>[
               const SizedBox(height: AppMetrics.space1 / 2),
               LiveDateTimeLine(
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -596,8 +597,12 @@ class _ConnectPageState extends State<ConnectPage> {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              SizedBox(
-                width: AppMetrics.controlMaxWidth,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppMetrics.controlMaxWidth,
+                ),
+                child: SizedBox(
+                width: double.infinity,
                 child: status.busy
                     ? GradientButton(
                         label: status == VpnStatus.disconnecting
@@ -619,6 +624,7 @@ class _ConnectPageState extends State<ConnectPage> {
                         onPressed: () =>
                             _toggleConnection(vpn, subs, toasts),
                       ),
+                ),
               ),
               if (!account.canConnect)
                 Padding(
@@ -633,8 +639,12 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                 ),
               SizedBox(height: gapAfterPrimary),
-              SizedBox(
-                width: AppMetrics.controlMaxWidth,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppMetrics.controlMaxWidth,
+                ),
+                child: SizedBox(
+                width: double.infinity,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: secondaryHeight),
                   child: OutlinedButton.icon(
@@ -666,6 +676,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   ),
                   label: const Text('تنظیمات اتصال'),
                   ),
+                ),
                 ),
               ),
             ],
@@ -790,13 +801,19 @@ class _ConnectPageState extends State<ConnectPage> {
                           AppMetrics.controlHeightSmall;
                       final double gapStatus = desktopSized
                           ? AppMetrics.space3
-                          : AppMetrics.space2;
+                          : (shortHeight
+                              ? AppMetrics.space1
+                              : AppMetrics.space2);
                       final double gapButton = desktopSized
                           ? AppMetrics.space5
-                          : AppMetrics.space3;
+                          : (shortHeight
+                              ? AppMetrics.space2
+                              : AppMetrics.space3);
                       final double gapPrimary = desktopSized
                           ? AppMetrics.space4
-                          : AppMetrics.space2 + 2;
+                          : (shortHeight
+                              ? AppMetrics.space2
+                              : AppMetrics.space2 + 2);
                       final double reserved =
                           (desktopSized ? 72 : 66) +
                           buttonHeight +
@@ -809,9 +826,11 @@ class _ConnectPageState extends State<ConnectPage> {
                       final double maxOrb = desktopSized
                           ? (cH < 560 ? 250 : (cH < 640 ? 290 : 330))
                           : 224;
+                      final double minOrb =
+                          outer.maxHeight < 630 ? 96.0 : 126.0;
                       final double orb = (cH - reserved)
-                          .clamp(126.0, maxOrb)
-                          .clamp(126.0, (cW - 12).clamp(126.0, 330.0));
+                          .clamp(minOrb, maxOrb)
+                          .clamp(minOrb, (cW - 12).clamp(minOrb, 330.0));
 
                       return Center(
                             child: FittedBox(
@@ -823,7 +842,7 @@ class _ConnectPageState extends State<ConnectPage> {
                               children: <Widget>[
                                 buildOrbWidget(orb),
                                 SizedBox(height: gapStatus),
-                                buildStatusTexts(dense: false),
+                                buildStatusTexts(dense: shortHeight),
                                 SizedBox(height: gapButton),
                                 buildControls(
                                   buttonHeight: buttonHeight,
@@ -845,7 +864,7 @@ class _ConnectPageState extends State<ConnectPage> {
                   vpn: vpn,
                   connected: connected,
                   compact: phoneSized,
-                  dense: false,
+                  dense: shortHeight,
                 ),
               ],
             ),
@@ -1017,32 +1036,22 @@ class _ConnectionStatTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
+                Text(
                   Fa.num(label),
-                  maxLines: 1,
-                  softWrap: false,
+                  softWrap: true,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: colors.textSecondary,
                         fontSize: dense ? AppMetrics.fontMicro : null,
                       ),
-                  ),
                 ),
                 SizedBox(height: dense || compact ? 1 : AppMetrics.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
+                Text(
                   Fa.num(value),
-                  maxLines: 1,
-                  softWrap: false,
+                  softWrap: true,
                   style: (dense
                           ? Theme.of(context).textTheme.labelMedium
                           : Theme.of(context).textTheme.titleSmall)
                       ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
                 ),
               ],
             ),
@@ -1165,6 +1174,8 @@ class _UpdateBanner extends StatelessWidget {
     final bool active = updates.downloading || updates.installing;
     final bool hasError = updates.error.isNotEmpty;
     final Color accent = hasError ? colors.danger : colors.primary;
+    final Color heroForeground =
+        AppTheme.gradientForeground(accent, colors.primaryDeep);
     final List<String> changelog = info.changelogItems;
     final String badge = info.preRelease ? 'نسخه آزمایشی' : 'بروزرسانی';
     final String subtitle = hasError
@@ -1235,10 +1246,10 @@ class _UpdateBanner extends StatelessWidget {
             tooltip: 'بستن',
             visualDensity: VisualDensity.standard,
             onPressed: withUiClick(context, updates.dismissBanner),
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: AppMetrics.iconMd,
-              color: Colors.white,
+              color: heroForeground,
             ),
           )
         : null;
@@ -1282,13 +1293,13 @@ class _UpdateBanner extends StatelessWidget {
                 vertical: AppMetrics.space1,
               ),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.22),
+                color: colors.primaryDeep.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
               ),
               child: Text(
                 badge,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: heroForeground,
                   fontSize: AppMetrics.fontCaption,
                   fontWeight: FontWeight.w900,
                 ),

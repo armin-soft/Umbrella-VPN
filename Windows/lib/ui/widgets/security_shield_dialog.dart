@@ -229,7 +229,7 @@ class SecurityShieldDialog extends StatelessWidget {
           maxWidth: AppMetrics.dialogMaxWidth,
           maxHeight: AppMetrics.dialogMaxHeight,
         ),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: AppMetrics.responsiveCardPadding(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,9 +275,7 @@ class SecurityShieldDialog extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppMetrics.space3),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
+              Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
               Wrap(
@@ -458,8 +456,6 @@ class SecurityShieldDialog extends StatelessWidget {
                         ],
                       ],
                     ],
-                  ),
-                ),
               ),
               const SizedBox(height: AppMetrics.space3),
               Wrap(

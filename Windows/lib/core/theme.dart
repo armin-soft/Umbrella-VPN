@@ -247,7 +247,7 @@ class AppMetrics {
 
   static const double radiusPill = 999;
 
-  static const double fontMicro = 10;
+  static const double fontMicro = 11;
   static const double fontCaption = 11;
   static const double fontSmall = 12;
   static const double fontBody = 14;
@@ -255,6 +255,23 @@ class AppMetrics {
   static const double fontEmphasis = 17;
   static const double fontDisplay = 28;
   static const double fontHero = 40;
+
+  static const double fontDisplayLarge = 57;
+  static const double fontDisplayMedium = 45;
+  static const double fontDisplaySmall = 36;
+  static const double fontHeadlineLarge = 32;
+  static const double fontHeadlineMedium = 28;
+  static const double fontHeadlineSmall = 24;
+  static const double fontTitleLarge = 22;
+  static const double fontTitle = 20;
+  static const double fontTitleMedium = 16;
+  static const double fontTitleSmall = 14;
+  static const double fontBodyLarge = 16;
+  static const double fontLabelLarge = 14;
+  static const double fontLabelMedium = 12;
+  static const double fontLabelSmall = 11;
+  static const double fontStatus = 26;
+  static const double fontStatusDense = 21;
 
   static const double iconXs = 14;
   static const double iconSm = 16;
@@ -308,18 +325,25 @@ class AppMetrics {
   static const double telegramAvatarSize = 84;
 
   static const double badgeMinWidth = 14;
+  static const double pillMaxWidth = 460;
 
   static const double logoMd = 64;
   static const double logoLg = 80;
 
   static const double flagWidth = 32;
   static const double flagWidthSmall = 28;
+
+  static const double backdropGlow = 540;
+  static const double backdropGlowLarge = 620;
+  static const double overlayIcon = 72;
 }
 
 class AppTheme {
   const AppTheme._();
 
   static const String fontFamily = 'Vazirmatn';
+
+  static const Color qrSurface = Color(0xFF151822);
 
   static Color gradientForeground(Color start, Color end) {
     double contrast(Color a, Color b) {
@@ -413,21 +437,21 @@ class AppTheme {
     required ColorScheme scheme,
   }) {
     final TextTheme text = TextTheme(
-      displayLarge: TextStyle(fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
-      displayMedium: TextStyle(fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
-      displaySmall: TextStyle(fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
-      headlineLarge: TextStyle(fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
-      headlineMedium: TextStyle(fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
-      headlineSmall: TextStyle(fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      titleLarge: TextStyle(fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      titleMedium: TextStyle(fontWeight: FontWeight.w600, color: palette.textPrimary, height: 1.5),
-      titleSmall: TextStyle(fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.5),
-      bodyLarge: TextStyle(fontWeight: FontWeight.w500, color: palette.textPrimary, height: 1.7),
-      bodyMedium: TextStyle(fontWeight: FontWeight.w400, color: palette.textPrimary, height: 1.75),
-      bodySmall: TextStyle(fontWeight: FontWeight.w400, color: palette.textSecondary, height: 1.7),
-      labelLarge: TextStyle(fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      labelMedium: TextStyle(fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.4),
-      labelSmall: TextStyle(fontWeight: FontWeight.w500, color: palette.textSecondary, height: 1.4),
+      displayLarge: TextStyle(fontSize: AppMetrics.fontDisplayLarge, fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
+      displayMedium: TextStyle(fontSize: AppMetrics.fontDisplayMedium, fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
+      displaySmall: TextStyle(fontSize: AppMetrics.fontDisplaySmall, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
+      headlineLarge: TextStyle(fontSize: AppMetrics.fontHeadlineLarge, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
+      headlineMedium: TextStyle(fontSize: AppMetrics.fontHeadlineMedium, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
+      headlineSmall: TextStyle(fontSize: AppMetrics.fontHeadlineSmall, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
+      titleLarge: TextStyle(fontSize: AppMetrics.fontTitleLarge, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
+      titleMedium: TextStyle(fontSize: AppMetrics.fontTitleMedium, fontWeight: FontWeight.w600, color: palette.textPrimary, height: 1.5),
+      titleSmall: TextStyle(fontSize: AppMetrics.fontTitleSmall, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.5),
+      bodyLarge: TextStyle(fontSize: AppMetrics.fontBodyLarge, fontWeight: FontWeight.w500, color: palette.textPrimary, height: 1.7),
+      bodyMedium: TextStyle(fontSize: AppMetrics.fontBody, fontWeight: FontWeight.w400, color: palette.textPrimary, height: 1.75),
+      bodySmall: TextStyle(fontSize: AppMetrics.fontSmall, fontWeight: FontWeight.w400, color: palette.textSecondary, height: 1.7),
+      labelLarge: TextStyle(fontSize: AppMetrics.fontLabelLarge, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
+      labelMedium: TextStyle(fontSize: AppMetrics.fontLabelMedium, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.4),
+      labelSmall: TextStyle(fontSize: AppMetrics.fontLabelSmall, fontWeight: FontWeight.w500, color: palette.textSecondary, height: 1.4),
     );
 
     return ThemeData(
@@ -464,8 +488,8 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
           side: BorderSide(color: palette.border),
         ),
-        titleTextStyle: text.titleLarge?.copyWith(fontFamily: fontFamily, fontSize: 20),
-        contentTextStyle: text.bodyMedium?.copyWith(fontFamily: fontFamily, fontSize: 14),
+        titleTextStyle: text.titleLarge?.copyWith(fontFamily: fontFamily, fontSize: AppMetrics.fontTitle),
+        contentTextStyle: text.bodyMedium?.copyWith(fontFamily: fontFamily, fontSize: AppMetrics.fontBody),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: palette.surface,
@@ -672,6 +696,10 @@ class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppMetrics.space2,
+          vertical: AppMetrics.space2,
+        ),
         backgroundColor: palette.surfaceHigh,
         selectedColor: palette.primarySoft,
         disabledColor: palette.surfaceHigh.withValues(alpha: 0.5),

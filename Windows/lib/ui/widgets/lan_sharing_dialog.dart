@@ -787,7 +787,7 @@ class _ShareQrBox extends StatelessWidget {
               ),
               dataModuleStyle: const QrDataModuleStyle(
                 dataModuleShape: QrDataModuleShape.square,
-                color: Color(0xFF151822),
+                color: AppTheme.qrSurface,
               ),
             ),
             Container(

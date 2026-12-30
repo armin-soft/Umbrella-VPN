@@ -799,8 +799,9 @@ class _CustomDomainChip extends StatelessWidget {
                 key: ValueKey<String>('delete-domain-$domain'),
                 customBorder: const CircleBorder(),
                 onTap: enabled ? withUiClick(context, onDelete) : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppMetrics.space3),
+                child: SizedBox(
+                  width: AppMetrics.minTouchTarget,
+                  height: AppMetrics.minTouchTarget,
                   child: Icon(
                     Icons.close_rounded,
                     size: AppMetrics.iconSm,

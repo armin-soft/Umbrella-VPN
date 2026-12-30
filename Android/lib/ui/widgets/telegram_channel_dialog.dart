@@ -587,9 +587,17 @@ class _TelegramHeader extends StatelessWidget {
       colors,
       theme.brightness,
     );
-    final double headerHeight = (MediaQuery.sizeOf(context).height * 0.42)
-        .clamp(AppMetrics.space10 * 3, AppMetrics.telegramHeaderHeight)
+    final double textScale = MediaQuery.textScalerOf(context)
+        .scale(1)
+        .clamp(1.0, 1.5)
         .toDouble();
+    final double headerHeight = math.min(
+      260.0,
+      (MediaQuery.sizeOf(context).height * 0.42)
+              .clamp(AppMetrics.space10 * 3, AppMetrics.telegramHeaderHeight)
+              .toDouble() *
+          textScale,
+    );
     final double avatarSize = math.min(
       AppMetrics.telegramAvatarSize,
       headerHeight -
@@ -738,7 +746,15 @@ class _TelegramHeader extends StatelessWidget {
                                     : SystemMouseCursors.basic,
                                 child: GestureDetector(
                                   key: handleBadgeKey,
+                                  behavior: HitTestBehavior.opaque,
                                   onTap: onTapHandle,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: AppMetrics.minTouchTarget,
+                                    ),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      heightFactor: 1,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: AppMetrics.space3,
@@ -755,15 +771,13 @@ class _TelegramHeader extends StatelessWidget {
                                             .withValues(alpha: 0.36),
                                       ),
                                     ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
+                                    child: Text(
                                       channelHandle,
                                       textDirection: ltrHandle
                                           ? TextDirection.ltr
                                           : TextDirection.rtl,
-                                      maxLines: 1,
-                                      softWrap: false,
+                                      softWrap: true,
+                                      textAlign: TextAlign.center,
                                       style: theme.textTheme.labelLarge
                                           ?.copyWith(
                                         color: colors.onPrimary,
@@ -776,6 +790,7 @@ class _TelegramHeader extends StatelessWidget {
                                 ),
                                 ),
                               ),
+                            ),
                             ),
                             ),
                           ],
