@@ -259,6 +259,7 @@ class StoreKeys {
   static const String appAnnouncementState = 'app.announcement.state.v1';
   static const String promoAnnouncementState = 'app.promo_announcement.state.v1';
   static const String nodesCache = 'nodes-cache.json';
+  static const String lastGoodNodes = 'last-good-nodes.json';
 
   static const String showCli = 'cli.show';
 

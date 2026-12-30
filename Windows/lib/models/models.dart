@@ -2961,6 +2961,7 @@ class AppSettings {
     this.batteryOptimization = true,
     this.selectionMode = SelectionMode.auto,
     this.autoFailover = true,
+    this.antiShutdownMode = true,
     this.stickyMinutes = 30,
     this.tunStack = TunStack.auto,
     this.mtu = AppConfig.defaultMtu,
@@ -3034,6 +3035,7 @@ class AppSettings {
   final SelectionMode selectionMode;
 
   final bool autoFailover;
+  final bool antiShutdownMode;
   final int stickyMinutes;
   final TunStack tunStack;
   final int mtu;
@@ -3105,6 +3107,7 @@ class AppSettings {
     bool? batteryOptimization,
     SelectionMode? selectionMode,
     bool? autoFailover,
+    bool? antiShutdownMode,
     int? stickyMinutes,
     TunStack? tunStack,
     int? mtu,
@@ -3183,6 +3186,7 @@ class AppSettings {
       batteryOptimization: batteryOptimization ?? this.batteryOptimization,
       selectionMode: selectionMode ?? this.selectionMode,
       autoFailover: autoFailover ?? this.autoFailover,
+      antiShutdownMode: antiShutdownMode ?? this.antiShutdownMode,
       stickyMinutes: stickyMinutes ?? this.stickyMinutes,
       tunStack: tunStack ?? this.tunStack,
       mtu: mtu ?? this.mtu,
@@ -3285,6 +3289,7 @@ class AppSettings {
     'batteryOptimization': batteryOptimization,
     'selectionMode': selectionMode.name,
     'autoFailover': autoFailover,
+    'antiShutdownMode': antiShutdownMode,
     'stickyMinutes': stickyMinutes,
     'tunStack': tunStack.name,
     'mtu': mtu,
@@ -3428,6 +3433,8 @@ class AppSettings {
         pick(SelectionMode.values, json['selectionMode'], SelectionMode.auto),
       ),
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
+      antiShutdownMode:
+          JsonX.boolean(json['antiShutdownMode'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
       mtu: _migratedMtu(json),

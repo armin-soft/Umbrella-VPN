@@ -181,6 +181,10 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(autoConnect: value));
   }
 
+  Future<void> setAntiShutdownMode(bool value) async {
+    await update(_settings.copyWith(antiShutdownMode: value));
+  }
+
   Future<void> setFreeCorePorts(bool value) async {
     await update(_settings.copyWith(freeCorePorts: value));
   }

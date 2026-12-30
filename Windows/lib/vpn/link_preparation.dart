@@ -77,6 +77,8 @@ class LinkPreparation {
     Duration budget = const Duration(seconds: 8),
     Duration perHostTimeout = const Duration(milliseconds: 1500),
     bool resolveEndpoints = true,
+    bool expandEndpoints = false,
+    Future<List<String>> Function(String host)? dohLookup,
   }) async {
     final List<_EndpointLink?> parsed = links.map(_EndpointLink.parse).toList();
     final List<String> hosts = parsed
@@ -87,42 +89,92 @@ class LinkPreparation {
             host.isNotEmpty && InternetAddress.tryParse(host) == null)
         .toSet()
         .toList();
-    final Map<String, String> addresses = <String, String>{};
+    final List<_JsonEndpointLink?> jsonParsed =
+        links.map(_JsonEndpointLink.parse).toList();
+    if (expandEndpoints) {
+      for (final _JsonEndpointLink? jsonLink in jsonParsed) {
+        final String host = jsonLink?.host.toLowerCase() ?? '';
+        if (host.isNotEmpty &&
+            InternetAddress.tryParse(host) == null &&
+            !hosts.contains(host)) {
+          hosts.add(host);
+        }
+      }
+    }
+    final Map<String, List<String>> addresses = <String, List<String>>{};
     final Stopwatch clock = Stopwatch()..start();
     int next = 0;
     bool finished = false;
     final Future<List<InternetAddress>> Function(String) resolve =
         lookup ?? InternetAddress.lookup;
+
+    bool usableAddress(String address) {
+      final InternetAddress? ip = InternetAddress.tryParse(address);
+      return ip != null &&
+          !ip.isLoopback &&
+          !ip.isLinkLocal &&
+          !ip.isMulticast &&
+          address != '0.0.0.0' &&
+          address != '::' &&
+          !address.startsWith('10.10.34.') &&
+          !address.toLowerCase().startsWith('2001:4188:2:600:10:10:34:');
+    }
+
+    void addAddresses(String host, Iterable<String> values) {
+      if (finished) return;
+      final List<String> list = addresses.putIfAbsent(host, () => <String>[]);
+      for (final String value in values) {
+        if (usableAddress(value) && !list.contains(value)) {
+          list.add(value);
+        }
+      }
+      list.sort((String a, String b) {
+        final bool aV4 =
+            InternetAddress.tryParse(a)?.type == InternetAddressType.IPv4;
+        final bool bV4 =
+            InternetAddress.tryParse(b)?.type == InternetAddressType.IPv4;
+        if (aV4 != bV4) return aV4 ? -1 : 1;
+        return a.compareTo(b);
+      });
+      if (list.length > 4) {
+        list.removeRange(4, list.length);
+      }
+      if (list.isEmpty) {
+        addresses.remove(host);
+      }
+    }
+
     Future<void> worker() async {
       while (!finished && next < hosts.length && clock.elapsed < budget) {
         final String host = hosts[next++];
+        final Duration remaining = budget - clock.elapsed;
+        if (remaining <= Duration.zero) break;
+        final Duration lookupLimit =
+            perHostTimeout > Duration.zero && perHostTimeout < remaining
+                ? perHostTimeout
+                : remaining;
         try {
-          final Duration remaining = budget - clock.elapsed;
-          if (remaining <= Duration.zero) break;
-          final Duration lookupLimit =
-              perHostTimeout > Duration.zero && perHostTimeout < remaining
-                  ? perHostTimeout
-                  : remaining;
           final List<InternetAddress> result =
               await resolve(host).timeout(lookupLimit);
-          final List<InternetAddress> usable = result
-              .where((InternetAddress ip) =>
-                  !ip.isLoopback &&
-                  !ip.isLinkLocal &&
-                  ip.address != '0.0.0.0' &&
-                  ip.address != '::' &&
-                  !ip.address.startsWith('10.10.34.') &&
-                  !ip.address
-                      .toLowerCase()
-                      .startsWith('2001:4188:2:600:10:10:34:'))
-              .toList()
-            ..sort((InternetAddress a, InternetAddress b) =>
-                (a.type == InternetAddressType.IPv4 ? 0 : 1)
-                    .compareTo(b.type == InternetAddressType.IPv4 ? 0 : 1));
-          if (!finished && usable.isNotEmpty) {
-            addresses[host] = usable.first.address;
-          }
+          addAddresses(
+            host,
+            result.map((InternetAddress ip) => ip.address),
+          );
         } on Exception {
+        }
+        if (expandEndpoints && dohLookup != null && !finished) {
+          final Duration dohRemaining = budget - clock.elapsed;
+          if (dohRemaining > Duration.zero) {
+            try {
+              final List<String> viaDoh = await dohLookup(host).timeout(
+                dohRemaining < const Duration(seconds: 3)
+                    ? dohRemaining
+                    : const Duration(seconds: 3),
+              );
+              addAddresses(host, viaDoh);
+            } on Object {
+            }
+          }
         }
       }
     }
@@ -132,12 +184,58 @@ class LinkPreparation {
           .timeout(budget, onTimeout: () => <void>[]);
     }
     finished = true;
+    if (!expandEndpoints) {
+      return PreparedLinks(
+        <String>[
+          for (int i = 0; i < links.length; i++)
+            parsed[i]?.render(
+                  (addresses[parsed[i]!.host.toLowerCase()]?.isNotEmpty ??
+                          false)
+                      ? addresses[parsed[i]!.host.toLowerCase()]!.first
+                      : null,
+                ) ??
+                links[i],
+        ],
+        resolvedHosts: addresses.length,
+        unresolvedHosts: resolveEndpoints ? hosts.length - addresses.length : 0,
+      );
+    }
+    final List<String> expanded = <String>[];
+    final Set<String> seen = <String>{};
+    void addLink(String link) {
+      final String clean = link.trim();
+      if (clean.isEmpty || expanded.length >= 60) return;
+      if (seen.add(canonicalTarget(clean))) {
+        expanded.add(clean);
+      }
+    }
+
+    for (int i = 0; i < links.length; i++) {
+      final _EndpointLink? endpoint = parsed[i];
+      if (endpoint == null) {
+        final _JsonEndpointLink? jsonLink = jsonParsed[i];
+        if (jsonLink == null) {
+          addLink(links[i]);
+          continue;
+        }
+        final List<String> jsonVariants =
+            addresses[jsonLink.host.toLowerCase()] ?? const <String>[];
+        for (final String address in jsonVariants) {
+          addLink(jsonLink.render(address));
+        }
+        addLink(jsonLink.render(null));
+        continue;
+      }
+      final List<String> variants =
+          addresses[endpoint.host.toLowerCase()] ?? const <String>[];
+      for (final String address in variants) {
+        addLink(endpoint.render(address));
+      }
+      addLink(endpoint.render(null));
+      if (expanded.length >= 60) break;
+    }
     return PreparedLinks(
-      <String>[
-        for (int i = 0; i < links.length; i++)
-          parsed[i]?.render(addresses[parsed[i]!.host.toLowerCase()]) ??
-              links[i],
-      ],
+      expanded,
       resolvedHosts: addresses.length,
       unresolvedHosts: resolveEndpoints ? hosts.length - addresses.length : 0,
     );
@@ -406,5 +504,77 @@ class _EndpointLink {
         values['host'] = host;
       }
     }
+  }
+}
+
+class _JsonEndpointLink {
+  _JsonEndpointLink(this.data, this.host);
+
+  final Map<String, dynamic> data;
+  final String host;
+
+  static _JsonEndpointLink? parse(String link) {
+    final String trimmed = link.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      final Object? decoded = jsonDecode(trimmed);
+      if (decoded is! Map<String, dynamic>) return null;
+      String host = '';
+      final Object? endpoints = decoded['endpoints'];
+      if (endpoints is List) {
+        for (final Object? endpoint in endpoints) {
+          if (endpoint is! Map) continue;
+          final Object? peers = endpoint['peers'];
+          if (peers is List) {
+            for (final Object? peer in peers) {
+              if (peer is Map && peer['address'] is String) {
+                host = peer['address'] as String;
+              }
+            }
+          }
+        }
+      }
+      final Object? outbounds = decoded['outbounds'];
+      if (host.isEmpty && outbounds is List) {
+        for (final Object? outbound in outbounds) {
+          if (outbound is Map && outbound['server'] is String) {
+            host = outbound['server'] as String;
+          }
+        }
+      }
+      if (host.isEmpty) return null;
+      return _JsonEndpointLink(decoded, host);
+    } on Object {
+      return null;
+    }
+  }
+
+  String render(String? address) {
+    if (address == null) return jsonEncode(data);
+    final Map<String, dynamic> copy =
+        jsonDecode(jsonEncode(data)) as Map<String, dynamic>;
+    final Object? endpoints = copy['endpoints'];
+    if (endpoints is List) {
+      for (final Object? endpoint in endpoints) {
+        if (endpoint is! Map) continue;
+        final Object? peers = endpoint['peers'];
+        if (peers is List) {
+          for (final Object? peer in peers) {
+            if (peer is Map && peer['address'] == host) {
+              peer['address'] = address;
+            }
+          }
+        }
+      }
+    }
+    final Object? outbounds = copy['outbounds'];
+    if (outbounds is List) {
+      for (final Object? outbound in outbounds) {
+        if (outbound is Map && outbound['server'] == host) {
+          outbound['server'] = address;
+        }
+      }
+    }
+    return jsonEncode(copy);
   }
 }

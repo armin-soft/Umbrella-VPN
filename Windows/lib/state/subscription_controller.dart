@@ -20,6 +20,7 @@ import '../vpn/core_fetch.dart';
 import '../vpn/cores.dart';
 import '../vpn/umbrella_core.dart';
 import 'auth_controller.dart';
+import '../vpn/anti_shutdown.dart';
 import '../vpn/vpn_controller.dart';
 
 class SourceState {
@@ -88,6 +89,14 @@ class SubscriptionController extends ChangeNotifier {
 
   late List<SourceState> _sources;
   String _signature = '';
+  String _lastAccountKey = '';
+
+  String get _accountKey {
+    final String uuid = _auth.account.uuid.trim();
+    final String identity =
+        uuid.isNotEmpty ? uuid : _auth.account.subscriptionUrl.trim();
+    return AntiShutdown.ownerHash(identity);
+  }
   String _personalFetchedFor = '';
   String _lastLoggedNodesSignature = '';
   Future<void>? _syncInFlight;
@@ -238,6 +247,8 @@ class SubscriptionController extends ChangeNotifier {
     final bool changed = _rebuildSources();
     _syncEmergencyFlag();
     if (!_auth.signedIn) {
+      _lastAccountKey = '';
+      unawaited(_vpn.clearLastGoodNodes());
       if (_vpn.nodes.isNotEmpty) {
         unawaited(_vpn.applyNodes(<VpnNode>[], measure: false));
       }
@@ -246,12 +257,17 @@ class SubscriptionController extends ChangeNotifier {
       }
       return;
     }
+    final String accountKey = _accountKey;
+    _vpn.setCacheOwner(accountKey);
     if (changed) {
-      if (_vpn.nodes.isNotEmpty) {
+      final bool accountSwitched =
+          _lastAccountKey.isNotEmpty && _lastAccountKey != accountKey;
+      if (accountSwitched && _vpn.nodes.isNotEmpty) {
         unawaited(_vpn.applyNodes(<VpnNode>[], measure: false));
       }
       notifyListeners();
     }
+    _lastAccountKey = accountKey;
     if (!hasPersonal || personalLoading) {
       return;
     }
@@ -268,10 +284,16 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> loadCached() async {
     await _vpn.bootstrap();
     if (!_auth.signedIn) {
+      await _vpn.clearLastGoodNodes();
       if (_vpn.nodes.isNotEmpty) {
         await _vpn.applyNodes(<VpnNode>[], measure: false);
       }
       return;
+    }
+    _lastAccountKey = _accountKey;
+    _vpn.setCacheOwner(_accountKey);
+    if (_vpn.nodes.isEmpty) {
+      await _vpn.restoreLastGoodNodes(_accountKey);
     }
     if (_vpn.nodes.isNotEmpty) {
       final Set<String> allowedIds = personalSources
@@ -384,6 +406,9 @@ class SubscriptionController extends ChangeNotifier {
     if (_disposed || !_auth.signedIn || _signature != syncSignature) return;
 
     if (fetched.isEmpty) {
+      if (_vpn.nodes.isEmpty) {
+        await _vpn.restoreLastGoodNodes(_accountKey);
+      }
       _needsLogin = personal.every((SourceState item) => item.unauthorized);
       final SourceState state = personal.first;
       if (!_auth.account.canConnect) {
@@ -419,6 +444,7 @@ class SubscriptionController extends ChangeNotifier {
     }
 
     _needsLogin = false;
+    _vpn.setCacheOwner(_accountKey);
     final int uniqueCount = await _applyNodes(
       fetched,
       refreshedSourceIds: batch.settledSourceIds,

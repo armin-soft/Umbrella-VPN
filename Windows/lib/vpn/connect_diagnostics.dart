@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../core/app_config.dart';
 import '../models/models.dart';
+import 'anti_shutdown.dart';
 
 class ProbeStep {
   const ProbeStep({
@@ -139,13 +140,31 @@ class ConnectDiagnostics {
     return 'error';
   }
 
+  static bool _isDomestic(ConnectEndpointCheck check) =>
+      check.label.startsWith('domestic') || check.label == 'panel';
+
   static String overallVerdict(
     List<ConnectEndpointCheck> controls,
-    List<ConnectEndpointCheck> targets,
-  ) {
-    if (!controls.any((ConnectEndpointCheck c) => c.tcp.ok)) return 'no_internet';
+    List<ConnectEndpointCheck> targets, {
+    bool deviceOnline = true,
+  }) {
+    final bool domesticOk =
+        controls.where(_isDomestic).any((ConnectEndpointCheck c) => c.tcp.ok);
+    final bool foreignOk = controls
+        .where((ConnectEndpointCheck c) => !_isDomestic(c))
+        .any((ConnectEndpointCheck c) => c.tcp.ok);
     if (targets.any((ConnectEndpointCheck t) => t.tcp.ok)) {
       return 'tcp_open_protocol_failed';
+    }
+    if (!deviceOnline ||
+        (!domesticOk &&
+            !foreignOk &&
+            !targets.any((ConnectEndpointCheck t) => t.tcp.ok))) {
+      return 'full_cut_suspect';
+    }
+    if (domesticOk && !foreignOk) return 'whitelist_suspect';
+    if (!controls.any((ConnectEndpointCheck c) => c.tcp.ok)) {
+      return 'no_internet';
     }
     if (targets.any((ConnectEndpointCheck t) => t.verdict == 'tcp_blocked_suspect')) {
       return 'likely_filtered';
@@ -172,11 +191,44 @@ class ConnectDiagnostics {
     final Future<List<ConnectEndpointCheck>> targetFuture = Future.wait(
       targets.map((_Endpoint e) => _check(e, io)),
     );
+    final Future<List<String>> dohFuture = AntiShutdown.resolveViaDoh(
+      'example.com',
+      timeout: const Duration(seconds: 3),
+    );
     final List<ConnectEndpointCheck> controlChecks = await controlFuture;
     final List<ConnectEndpointCheck> targetChecks = await targetFuture;
+    final List<String> dohAddresses = await dohFuture;
+    final bool domesticOk =
+        controlChecks.where(_isDomestic).any((ConnectEndpointCheck c) => c.tcp.ok);
+    final bool foreignOk = controlChecks
+        .where((ConnectEndpointCheck c) => !_isDomestic(c))
+        .any((ConnectEndpointCheck c) => c.tcp.ok);
+    final bool serverOk =
+        targetChecks.any((ConnectEndpointCheck t) => t.tcp.ok);
+    final ShutdownDiagnosis diagnosis = AntiShutdown.classify(
+      interfaceOnline: deviceOnline,
+      domesticOk: domesticOk,
+      foreignOk: foreignOk,
+      dnsOk: dohAddresses.isNotEmpty ||
+          targetChecks.any(
+            (ConnectEndpointCheck t) => t.dns.outcome == 'ok',
+          ),
+      serverOk: serverOk,
+      attempted: nodes.length,
+    );
     return <String, dynamic>{
-      'version': 1,
-      'verdict': overallVerdict(controlChecks, targetChecks),
+      'version': 2,
+      'verdict': overallVerdict(
+        controlChecks,
+        targetChecks,
+        deviceOnline: deviceOnline,
+      ),
+      'shutdown_kind': diagnosis.kind.name,
+      'shutdown_message_fa': diagnosis.messageFa,
+      'domestic_ok': domesticOk,
+      'foreign_ok': foreignOk,
+      'dns_ok': diagnosis.dnsOk,
+      'server_ok': serverOk,
       'device_online': deviceOnline,
       'node_count': nodes.length,
       'last_error': _short(lastError, maxLastErrorLength),
@@ -194,6 +246,8 @@ class ConnectDiagnostics {
     final List<_Endpoint> list = <_Endpoint>[
       const _Endpoint(label: 'cloudflare', host: '1.1.1.1', port: 443),
       const _Endpoint(label: 'google-dns', host: '8.8.8.8', port: 443),
+      const _Endpoint(label: 'domestic-aparat', host: 'www.aparat.com', port: 443),
+      const _Endpoint(label: 'domestic-digikala', host: 'www.digikala.com', port: 443),
     ];
     final String panelHost =
         Uri.tryParse(AppConfig.gatewayBase)?.host.toLowerCase() ?? '';
@@ -315,7 +369,17 @@ class ConnectDiagnostics {
   }
 
   static String summaryFor(Map<String, dynamic> report) {
+    final String shutdownMessage = '${report['shutdown_message_fa'] ?? ''}'.trim();
+    if (shutdownMessage.isNotEmpty &&
+        (report['verdict'] == 'whitelist_suspect' ||
+            report['verdict'] == 'full_cut_suspect')) {
+      return shutdownMessage;
+    }
     switch (report['verdict']) {
+      case 'whitelist_suspect':
+        return 'به نظر می رسد اینترنت به فهرست سفید محدود شده است؛ سایت داخلی باز می شود ولی سرور خارجی آمبرلا در دسترس نیست و با یک سرور خارجی در این حالت اتصال ممکن نیست.';
+      case 'full_cut_suspect':
+        return 'به نظر می رسد اینترنت به طور کامل قطع است؛ با یک سرور خارجی در قطع کامل اتصال ممکن نیست.';
       case 'no_internet':
         return 'بررسی شبکه: اینترنت این دستگاه در دسترس نیست؛ مشکل از سرور نیست.';
       case 'likely_filtered':

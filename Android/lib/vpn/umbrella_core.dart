@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../core/app_config.dart';
 import '../models/models.dart';
+import 'anti_shutdown.dart';
 
 class UmbrellaCore {
   const UmbrellaCore._();
@@ -1131,10 +1132,14 @@ class UmbrellaCore {
       'strict-route': networkSettings?.strictRoute ?? true,
       'auto-redirect': true,
       'router-mode': false,
-      'remote-dns-address': networkSettings == null
+      'remote-dns-address': (networkSettings?.antiShutdownMode ?? false)
+          ? AntiShutdown.remoteDoh
+          : networkSettings == null
           ? remoteDns
           : NetworkDns.normalizeRemote(networkSettings.remoteDns),
-      'direct-dns-address': networkSettings == null
+      'direct-dns-address': (networkSettings?.antiShutdownMode ?? false)
+          ? AntiShutdown.directDoh
+          : networkSettings == null
           ? directDns
           : NetworkDns.normalizeDirect(networkSettings.directDns),
       'remote-dns-domain-strategy':
@@ -1166,8 +1171,15 @@ class UmbrellaCore {
       'clash-api-port': AppConfig.coreClashPort,
       'web-secret': AppConfig.coreClashSecret,
       'connection-test-url': AppConfig.connectionTestUrls.first,
-      'connection-test-urls': AppConfig.connectionTestUrls,
-      'url-test-interval': batterySaving ? 1800 : 600,
+      'connection-test-urls': (networkSettings?.antiShutdownMode ?? false)
+          ? <String>[
+              'https://www.gstatic.com/generate_204',
+              ...AppConfig.connectionTestUrls,
+            ]
+          : AppConfig.connectionTestUrls,
+      'url-test-interval': (networkSettings?.antiShutdownMode ?? false)
+          ? (batterySaving ? 180 : 60)
+          : (batterySaving ? 1800 : 600),
       'ipinfo-url': '',
       'keep-top': -1,
       'keep-top-quick': true,

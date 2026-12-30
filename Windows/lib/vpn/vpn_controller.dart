@@ -20,6 +20,7 @@ import '../data/emergency_feeds.dart';
 import '../models/models.dart';
 import '../platform/native.dart';
 import '../platform/services.dart';
+import 'anti_shutdown.dart';
 import 'balancer.dart';
 import 'connection_profiles.dart';
 import 'clash_api.dart';
@@ -788,8 +789,8 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<void> _cacheNodes() async {
-    if (_disposed) {
+  Future<void> _cacheNodes({String lastGoodNodeId = ''}) async {
+    if (_disposed || _nodes.isEmpty) {
       return;
     }
     final String raw = jsonEncode(
@@ -799,9 +800,30 @@ class VpnController extends ChangeNotifier {
       return;
     }
     await LocalStore.instance.writeFile(StoreKeys.nodesCache, raw);
+    if (_cacheOwner.isNotEmpty &&
+        (!_usingCachedNodes || lastGoodNodeId.isNotEmpty)) {
+      if (lastGoodNodeId.isNotEmpty) {
+        _lastGoodNodeId = lastGoodNodeId;
+      }
+      _lastGoodSavedAt = DateTime.now().toUtc();
+      final LastGoodCache cache = LastGoodCache(
+        owner: _cacheOwner,
+        savedAt: _lastGoodSavedAt!,
+        nodes: List<VpnNode>.of(_nodes),
+        lastGoodNodeId: _lastGoodNodeId,
+      );
+      await LocalStore.instance.writeFile(
+        StoreKeys.lastGoodNodes,
+        jsonEncode(cache.toJson()),
+      );
+    }
   }
 
-  Future<void> applyNodes(List<VpnNode> nodes, {bool measure = true}) async {
+  Future<void> applyNodes(
+    List<VpnNode> nodes, {
+    bool measure = true,
+    bool fromCache = false,
+  }) async {
     if (_disposed) {
       return;
     }
@@ -821,6 +843,7 @@ class VpnController extends ChangeNotifier {
         favorite: old.favorite,
       );
     }).toList();
+    _usingCachedNodes = fromCache && _nodes.isNotEmpty;
     await _cacheNodes();
     if (_disposed) {
       return;
@@ -1102,6 +1125,7 @@ class VpnController extends ChangeNotifier {
   static bool _runtimeSettingsChanged(AppSettings a, AppSettings b) {
     if (a.selectionMode != b.selectionMode ||
         a.autoFailover != b.autoFailover ||
+        a.antiShutdownMode != b.antiShutdownMode ||
         a.stickyMinutes != b.stickyMinutes ||
         a.freeCorePorts != b.freeCorePorts ||
         a.showCli != b.showCli ||
@@ -1672,6 +1696,22 @@ class VpnController extends ChangeNotifier {
           : autoStages;
     }
 
+    if (_settings.antiShutdownMode && requested == null && !_emergencySession) {
+      final List<VpnNode> ordered = AntiShutdown.orderNodes(
+        candidates,
+        lastGoodNodeId: _lastGoodNodeId.isNotEmpty
+            ? _lastGoodNodeId
+            : _settings.lastNodeId,
+      );
+      candidates
+        ..clear()
+        ..addAll(ordered);
+      _log.add(
+        'حالت ضد قطع اینترنت: ${Fa.num(candidates.length)} مسیر اشتراک به ترتیب '
+        'ریالیتی، ایکس اچ تی تی پی، هیستریا و بقیه پروتکل ها با تست واقعی داده '
+        'آزمایش می شود${_usingCachedNodes ? ' (از آخرین پیکربندی سالم ذخیره شده)' : ''}.',
+      );
+    }
     final String profileLabel = _emergencySession
         ? 'اضطراری'
         : (requested == null ? 'خودکار' : requested.protocol.label);
@@ -1707,7 +1747,11 @@ class VpnController extends ChangeNotifier {
 
       _unusableInThisRun.clear();
       _hostCheckSummary = '';
-      final DateTime connectDeadline = DateTime.now().add(_connectBudget);
+      final DateTime connectDeadline = DateTime.now().add(
+        _settings.antiShutdownMode
+            ? AntiShutdown.connectBudget
+            : _connectBudget,
+      );
       String lastMessage = '';
       int attempted = 0;
       final List<VpnNode> failedNodes = <VpnNode>[];
@@ -1779,7 +1823,11 @@ class VpnController extends ChangeNotifier {
           continue;
         }
         if (index == firstEmergency) {
-          emergencyDeadline = DateTime.now().add(_connectBudget);
+          emergencyDeadline = DateTime.now().add(
+            _settings.antiShutdownMode
+                ? AntiShutdown.emergencyBudget
+                : _connectBudget,
+          );
         }
         if (index > 0 &&
             emergencyStage &&
@@ -1791,6 +1839,8 @@ class VpnController extends ChangeNotifier {
         if (candidates.length > 1) {
           final String stageLabel = candidate.sourceId.startsWith('emergency-')
               ? 'اضطراری'
+              : _settings.antiShutdownMode
+              ? AntiShutdown.familyLabelFa(candidate)
               : (DirectProfile.handles(candidate)
                     ? candidate.protocol.label
                     : 'اشتراک');
@@ -1832,14 +1882,22 @@ class VpnController extends ChangeNotifier {
         }
       }
 
-      await _failAndCleanup(
-        lastMessage.isEmpty ? 'اتصال برقرار نشد.' : lastMessage,
-      );
-      _scheduleConnectDiagnostic(
-        failedNodes,
-        lastMessage.isEmpty ? 'اتصال برقرار نشد.' : lastMessage,
-      );
-      return ConnectOutcome(ok: false, message: lastMessage);
+      final String failureMessage =
+          lastMessage.isEmpty ? 'اتصال برقرار نشد.' : lastMessage;
+      await _failAndCleanup(failureMessage);
+      if (_settings.antiShutdownMode && !_emergencySession) {
+        final String diagnosis = await _diagnoseShutdown(
+          failedNodes.isEmpty ? candidates : failedNodes,
+          failureMessage,
+          attempted: attempted,
+        );
+        if (diagnosis.isNotEmpty) {
+          return ConnectOutcome(ok: false, message: diagnosis);
+        }
+      } else {
+        _scheduleConnectDiagnostic(failedNodes, failureMessage);
+      }
+      return ConnectOutcome(ok: false, message: failureMessage);
     } on ApiError catch (error) {
       await _failAndCleanup(error.message);
       return ConnectOutcome(ok: false, message: error.message);
@@ -2090,9 +2148,12 @@ class VpnController extends ChangeNotifier {
         alive: () async =>
             _coreProcesses.isNotEmpty ||
             await _native.isRunning(plan.primaryBinary),
-        budget:
-            (_singleNodeSession || DirectProfile.handles(node)) &&
-                !_activeChain.enabled
+        budget: _settings.antiShutdownMode
+            ? (DirectProfile.handles(node)
+                  ? AntiShutdown.directAttemptBudget
+                  : AntiShutdown.poolAttemptBudget)
+            : (_singleNodeSession || DirectProfile.handles(node)) &&
+                    !_activeChain.enabled
             ? const Duration(seconds: 20)
             : const Duration(seconds: 60),
         interval: const Duration(milliseconds: 120),
@@ -2209,6 +2270,17 @@ class VpnController extends ChangeNotifier {
         await _disableProxy();
         continue;
       }
+      if (_settings.antiShutdownMode &&
+          !await _trafficReturns(timeout: const Duration(seconds: 8))) {
+        _log.add(
+          'مسیر «${AntiShutdown.familyLabelFa(node)}» بالا آمد ولی داده واقعی '
+          'از تونل رد نشد؛ مسیر بعدی آزمایش می شود.',
+          level: 'warning',
+        );
+        await _stopCores();
+        await _disableProxy();
+        continue;
+      }
       if (_cancelRequested || _disposed) {
         await _stopCores();
         await _disableProxy();
@@ -2250,6 +2322,10 @@ class VpnController extends ChangeNotifier {
       _ensureNetworkWatcherStarted();
       onTunnelConnected?.call();
       _balancer.markConnected(node.id);
+      _lastShutdownKind = ShutdownKind.none;
+      if (_settings.antiShutdownMode) {
+        unawaited(_cacheNodes(lastGoodNodeId: node.id));
+      }
       _startTimers(initialPingMs: initialDelayMs);
       unawaited(
         _sound.play(
@@ -2617,17 +2693,29 @@ class VpnController extends ChangeNotifier {
       return (originalOrder[a.id] ?? 0).compareTo(originalOrder[b.id] ?? 0);
     }
 
-    final List<VpnNode> pinned =
-        candidates.where((VpnNode n) => n.favorite).toList()
-          ..sort(rankPoolNode);
-    final List<VpnNode> ordinary =
-        candidates.where((VpnNode n) => !n.favorite).toList()
-          ..sort(rankPoolNode);
-    for (final VpnNode n in pinned) {
-      add(n);
-    }
-    for (final VpnNode n in ordinary) {
-      add(n);
+    if (_settings.antiShutdownMode &&
+        !chosen.sourceId.startsWith('emergency-')) {
+      for (final VpnNode n in AntiShutdown.orderNodes(
+        candidates,
+        lastGoodNodeId: _lastGoodNodeId.isNotEmpty
+            ? _lastGoodNodeId
+            : _settings.lastNodeId,
+      )) {
+        add(n);
+      }
+    } else {
+      final List<VpnNode> pinned =
+          candidates.where((VpnNode n) => n.favorite).toList()
+            ..sort(rankPoolNode);
+      final List<VpnNode> ordinary =
+          candidates.where((VpnNode n) => !n.favorite).toList()
+            ..sort(rankPoolNode);
+      for (final VpnNode n in pinned) {
+        add(n);
+      }
+      for (final VpnNode n in ordinary) {
+        add(n);
+      }
     }
     return pool.isEmpty
         ? <String>[linkFor(chosen, batterySaving: _batterySaving).trim()]
@@ -3315,8 +3403,17 @@ class VpnController extends ChangeNotifier {
     final List<String> originalLinks = await File(plan.linksPath).readAsLines();
     final PreparedLinks prepared = await LinkPreparation.prepare(
       originalLinks.where((String line) => line.trim().isNotEmpty).toList(),
-      resolveEndpoints: false,
+      resolveEndpoints: _settings.antiShutdownMode,
+      expandEndpoints: _settings.antiShutdownMode,
+      budget: const Duration(seconds: 10),
+      dohLookup: AntiShutdown.resolveViaDoh,
     );
+    if (_settings.antiShutdownMode && prepared.links.length > 1) {
+      _log.add(
+        'حالت ضد قطع اینترنت: ${Fa.num(prepared.links.length)} ورودی '
+        '(نام میزبان و نشانی های آی پی با نام امن سرور) برای هسته آماده شد.',
+      );
+    }
     if (_cancelRequested || _disposed || preparationEpoch != _connectionEpoch)
       return false;
     final File sessionLinks = File(
@@ -4019,6 +4116,14 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<bool> _tunnelFlowsNow() async {
+    if (_settings.antiShutdownMode) {
+      return VerifiedProbe.check(
+        proxyPort: _probeProxyPort,
+        proxyUser: _probeProxyUser,
+        proxyPassword: _probeProxyPassword,
+        timeout: const Duration(seconds: 5),
+      );
+    }
     if (!_activeChain.enabled) {
       final CoreProxySnapshot snapshot = await ClashApi.status(
         since: _sessionStartUtc,
@@ -5981,6 +6086,119 @@ class VpnController extends ChangeNotifier {
   String _hostCheckSummary = '';
 
   String get hostCheckSummary => _hostCheckSummary;
+
+  String _cacheOwner = '';
+  DateTime? _lastGoodSavedAt;
+  String _lastGoodNodeId = '';
+  bool _usingCachedNodes = false;
+  ShutdownKind _lastShutdownKind = ShutdownKind.none;
+
+  bool get usingCachedNodes => _usingCachedNodes;
+  ShutdownKind get lastShutdownKind => _lastShutdownKind;
+  DateTime? get lastGoodSavedAt => _lastGoodSavedAt;
+
+  String get antiShutdownStatusFa => AntiShutdown.statusFa(
+        enabled: _settings.antiShutdownMode,
+        nodeCount: _nodes.where((VpnNode node) => !node.disabled).length,
+        endpointCount: AntiShutdown.endpointKeys(_nodes).length,
+        cacheSavedAt: _lastGoodSavedAt,
+        lastKind: _lastShutdownKind,
+      );
+
+  void setCacheOwner(String owner) {
+    _cacheOwner = owner;
+    if (owner.isNotEmpty && _nodes.isNotEmpty) {
+      unawaited(_cacheNodes());
+    }
+  }
+
+  Future<bool> restoreLastGoodNodes(String owner) async {
+    if (owner.isEmpty) return false;
+    _cacheOwner = owner;
+    final String? raw =
+        await LocalStore.instance.readFile(StoreKeys.lastGoodNodes);
+    final LastGoodCache? cache = LastGoodCache.decode(raw, owner: owner);
+    if (cache == null) return false;
+    _lastGoodSavedAt = cache.savedAt;
+    _lastGoodNodeId = cache.lastGoodNodeId;
+    if (_nodes.isEmpty) {
+      await applyNodes(cache.nodes, measure: false, fromCache: true);
+      _log.add(
+        'اشتراک در دسترس نیست؛ آخرین پیکربندی سالم ذخیره شده '
+        '(${Fa.num(cache.nodes.length)} مسیر، ${Fa.relative(cache.savedAt)}) '
+        'برای اتصال استفاده می شود.',
+        level: 'warning',
+      );
+    }
+    return true;
+  }
+
+  Future<void> clearLastGoodNodes() async {
+    _cacheOwner = '';
+    _lastGoodSavedAt = null;
+    _lastGoodNodeId = '';
+    _usingCachedNodes = false;
+    await LocalStore.instance.deleteFile(StoreKeys.lastGoodNodes);
+    await LocalStore.instance.deleteFile(StoreKeys.nodesCache);
+  }
+
+  Future<String> _diagnoseShutdown(
+    List<VpnNode> failed,
+    String reason, {
+    required int attempted,
+  }) async {
+    try {
+      _setStatus(
+        VpnStatus.connecting,
+        'همه مسیرها آزمایش شد؛ در حال تشخیص نوع قطع اینترنت...',
+      );
+      final netState = await _native.networkState();
+      final Map<String, dynamic> report = await ConnectDiagnostics.run(
+        nodes: failed
+            .where((VpnNode node) => !node.sourceId.startsWith('emergency-'))
+            .toList(growable: false),
+        lastError: reason,
+        deviceOnline: netState?.online ?? true,
+      );
+      if (_disposed || _cancelRequested) return '';
+      _hostCheckSummary = ConnectDiagnostics.summaryFor(report);
+      final String kindName = '${report['shutdown_kind'] ?? ''}';
+      _lastShutdownKind = ShutdownKind.values.firstWhere(
+        (ShutdownKind kind) => kind.name == kindName,
+        orElse: () => ShutdownKind.unknown,
+      );
+      final ShutdownDiagnosis diagnosis = AntiShutdown.classify(
+        interfaceOnline: netState?.online ?? true,
+        domesticOk: report['domestic_ok'] == true,
+        foreignOk: report['foreign_ok'] == true,
+        dnsOk: report['dns_ok'] == true,
+        serverOk: report['server_ok'] == true,
+        attempted: failed
+                    .where(
+                      (VpnNode node) =>
+                          !node.sourceId.startsWith('emergency-'),
+                    )
+                    .length >
+                attempted
+            ? failed
+                .where(
+                  (VpnNode node) => !node.sourceId.startsWith('emergency-'),
+                )
+                .length
+            : attempted,
+      );
+      _setStatus(VpnStatus.failed, diagnosis.messageFa);
+      _log.add(diagnosis.messageFa, level: 'error');
+      final Future<void> Function(Map<String, dynamic> report)? send =
+          onConnectFailureDiagnostic;
+      if (send != null) {
+        unawaited(send(report));
+      }
+      return diagnosis.messageFa;
+    } on Object {
+      return '';
+    }
+  }
 
   void _scheduleConnectDiagnostic(List<VpnNode> failed, String reason) {
     if (_emergencySession || _disposed) return;

@@ -216,6 +216,7 @@ class StoreKeys {
   static const String promoAnnouncementState = 'app.promo_announcement.state.v1';
   static const String securityScanCache = 'security.scan.cache.v1';
   static const String nodesCache = 'nodes-cache.json';
+  static const String lastGoodNodes = 'last-good-nodes.json';
   static const String debugLogUntil = 'logs.debugUntil';
   static const String legacyPanelProfile = 'panel-profile.yml';
   static const String roundRobinCursor = 'vpn.roundRobinCursor';

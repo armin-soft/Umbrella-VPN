@@ -585,6 +585,21 @@ class _ConnectPageState extends State<ConnectPage> {
                       ?.copyWith(color: colors.textSecondary),
                 ),
               ],
+              if (vpn.settings.antiShutdownMode) ...<Widget>[
+                SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
+                Text(
+                  Fa.num(
+                    vpn.usingCachedNodes
+                        ? 'حالت ضد قطع اینترنت روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
+                        : 'حالت ضد قطع اینترنت روشن است.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: (dense
+                          ? Theme.of(context).textTheme.bodySmall
+                          : Theme.of(context).textTheme.bodyMedium)
+                      ?.copyWith(color: colors.textSecondary),
+                ),
+              ],
             ],
           );
         }

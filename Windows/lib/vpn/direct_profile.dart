@@ -17,6 +17,9 @@ class DirectProfile {
     final Map<String, dynamic> result = Map<String, dynamic>.of(settings);
     if (node == null || (node.protocol != NodeProtocol.wireguard &&
         node.protocol != NodeProtocol.amnezia)) return result;
+    if ('${result['remote-dns-address'] ?? ''}'.startsWith('https://')) {
+      return result;
+    }
     final List<dynamic> dns = JsonX.asList(node.params['dns']);
     for (final dynamic value in dns) {
       final String candidate = '$value'.trim();
