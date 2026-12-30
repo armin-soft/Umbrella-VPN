@@ -195,7 +195,7 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _progress = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 60),
+    duration: const Duration(seconds: 10),
   );
 
   @override
