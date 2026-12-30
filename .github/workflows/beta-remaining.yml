@@ -31,7 +31,7 @@ jobs:
           test -n "$expected" && test "$actual" = "$expected"
           mkdir -p "$RUNNER_TEMP/core" && tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/core"
           find "$RUNNER_TEMP/core" -type f | sort
-          core=$(find "$RUNNER_TEMP/core" -name 'libhiddify.so' | head -1)
+          core=$(find "$RUNNER_TEMP/core" -name 'hiddify-core.so' | head -1)
           test -n "$core"
           echo "CORE_LIB=$core" >> "$GITHUB_ENV"
       - name: Build Linux tar.gz and deb
@@ -81,10 +81,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-13
+          - runner: macos-15-intel
             arch: x64
             core_asset: hiddify-lib-darwin-amd64.tar.gz
-          - runner: macos-14
+          - runner: macos-15
             arch: arm64
             core_asset: hiddify-lib-darwin-arm64.tar.gz
     runs-on: ${{ matrix.runner }}
@@ -105,7 +105,7 @@ jobs:
           test "$actual" = "$expected"
           mkdir -p "$RUNNER_TEMP/core" && tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/core"
           find "$RUNNER_TEMP/core" -type f | sort
-          core=$(find "$RUNNER_TEMP/core" -name 'libhiddify.dylib' | head -1)
+          core=$(find "$RUNNER_TEMP/core" -name 'hiddify-core.dylib' | head -1)
           test -n "$core"
           echo "CORE_LIB=$core" >> "$GITHUB_ENV"
       - name: Build macOS dmg and zip (unsigned)
