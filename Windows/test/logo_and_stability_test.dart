@@ -14,7 +14,6 @@ import 'package:umbrella_vpn/models/models.dart';
 import 'package:umbrella_vpn/platform/services.dart';
 import 'package:umbrella_vpn/state/subscription_controller.dart';
 import 'package:umbrella_vpn/ui/shell/app_shell.dart';
-import 'package:umbrella_vpn/ui/widgets/brand_widgets.dart';
 import 'package:umbrella_vpn/ui/widgets/common.dart';
 import 'package:umbrella_vpn/vpn/clash_api.dart';
 import 'package:umbrella_vpn/vpn/link_preparation.dart';
@@ -80,7 +79,6 @@ void main() {
                         size: 240,
                         active: status.busy,
                       ),
-                      StateGallery(current: status, compact: true),
                     ],
                   ),
                 ),

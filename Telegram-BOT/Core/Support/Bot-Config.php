@@ -9,7 +9,6 @@ require_once __DIR__ . '/../App/Release-Catalog.php';
 
 final class BotConfig {
 public const KEY_VERSION = 'Robot_Version';
-public const KEY_EMERGENCY_URL = 'Emergency_URL';
 public const KEY_NOWRUZ_MENU = 'Nowruz_Menu_Enabled';
 
 public const PLAN_MONTHS = [1 => '۱ ماهه', 2 => '۲ ماهه', 3 => '۳ ماهه', 6 => '۶ ماهه', 12 => '۱۲ ماهه'];
@@ -27,22 +26,12 @@ public static function showEmergency(): bool {
 return Environment::showEmergencyConfig();
 }
 
-public static function emergencyUrl(): string {
-$Stored = trim((string)Repository::getSetting(self::KEY_EMERGENCY_URL, ''));
-
-return $Stored !== '' ? $Stored : Environment::getEmergencyConfigUrl();
-}
-
 public static function setRobotVersion(string $Version): void {
 Repository::setSetting(self::KEY_VERSION, trim($Version));
 }
 
-public static function isNowruzMenuConfigured(): bool {
-return true;
-}
-
 public static function isNowruzMenuEnabled(?DateTimeImmutable $Now = null): bool {
-return self::isNowruzMenuConfigured() && self::isNowruzSeasonActive($Now);
+return self::isNowruzSeasonActive($Now);
 }
 
 public static function isNowruzSeasonActive(?DateTimeImmutable $Now = null): bool {
@@ -69,7 +58,6 @@ return [
 }
 
 public const LATEST_STABLE_FALLBACK = '1.0.10';
-public const LATEST_BETA_FALLBACK = '1.1.3-beta.1';
 
 public static function latestStableVersion(): string {
 $Versions = [];
@@ -82,16 +70,6 @@ if (preg_match('/^\d+\.\d+\.\d+$/D', $Version) === 1) $Versions[] = $Version;
 if ($Versions === []) return self::LATEST_STABLE_FALLBACK;
 usort($Versions, static fn(string $A, string $B): int => version_compare($A, $B));
 return $Versions[0];
-}
-
-public static function latestBetaVersion(): string {
-foreach (['android', 'windows'] as $Platform) {
-$Tag = (string)(ReleaseCatalog::forPlatform($Platform)['beta']['tag'] ?? '');
-$Version = preg_replace('/^v/i', '', trim($Tag)) ?? '';
-$Version = preg_replace('/-(?:windows|android)$/i', '', $Version) ?? $Version;
-if (preg_match('/^\d+\.\d+\.\d+[-.](?:alpha|beta|rc|pre|preview|dev|nightly|canary)(?:[.-]?\d+)?$/iD', $Version) === 1) return $Version;
-}
-return self::LATEST_BETA_FALLBACK;
 }
 
 public static function forceUpdateEnabled(): bool {
@@ -147,10 +125,6 @@ private static function occasionFlag(string $Key, bool $Default): bool {
 $Raw = Repository::getSetting($Key, null);
 if ($Raw === null || trim((string)$Raw) === '') return $Default;
 return in_array(strtolower(trim((string)$Raw)), ['1', 'true', 'on'], true);
-}
-
-public static function setNowruzMenuEnabled(bool $Show): void {
-Repository::setSetting(self::KEY_NOWRUZ_MENU, $Show ? '1' : '0');
 }
 
 public static function nowruzSeasonKey(?DateTimeImmutable $Now = null): string {
@@ -281,7 +255,6 @@ public static function setSupportUrl(string $Url): void {
 Repository::setSetting('Support_Url', trim($Url));
 }
 
-public const DEFAULT_CHANNEL_USERNAME = 'UmbrellaVPN_Channel';
 public const DEFAULT_CHANNEL_URL = 'https://t.me/UmbrellaVPN_Channel';
 
 public static function getChannelUrl(): string {

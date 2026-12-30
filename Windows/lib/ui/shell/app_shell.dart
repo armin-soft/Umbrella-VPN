@@ -128,10 +128,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     _assetsPrecached = true;
-    for (final String asset in <String>[
+    for (final String asset in <String>{
       BrandAssets.logo,
       ...BrandAssets.all,
-    ]) {
+    }) {
       unawaited(
         precacheImage(AssetImage(asset), context).catchError((Object _) {}),
       );
@@ -284,7 +284,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(auth.refreshAccount(silent: true));
       } else {
         unawaited(auth.autoSync());
-        if (!subs.personalLoading && !subs.loadingAll) {
+        if (!subs.personalLoading) {
           unawaited(subs.syncPersonal());
         }
       }
@@ -478,8 +478,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Widget _buildActivePage(int index) {
     switch (index) {
-      case 1:
-        return const DevicePage();
       case 2:
         return const AccountPage();
       case 3:
@@ -488,8 +486,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return const LogsPage();
       case 5:
         return const AboutPage();
-      case 6:
-        return const UpdatesPage();
       case 0:
       default:
         return const ConnectPage();

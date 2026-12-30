@@ -18,7 +18,7 @@ check(str_contains($GatewayCode, 'private static function connectDiagnostic(arra
 check(str_contains($GatewayCode, "self::fail(422, 'empty_diagnostic'"), 'empty diagnostic payload is rejected');
 check(str_contains($GatewayCode, "'app_conn_diag_' . md5("), 'connect diagnostic has its own rate-limit key');
 check(str_contains($GatewayCode, "claimCooldown(\$RateKey, 60)"), 'connect diagnostic is rate-limited to one per minute (atomic IP claim)');
-check(str_contains($GatewayCode, 'self::administratorTelegramIds()'), 'connect diagnostic is delivered only to administrators');
+check(str_contains($GatewayCode, 'Context::administratorIds()'), 'connect diagnostic is delivered only to administrators');
 check(str_contains($GatewayCode, "TelegramClient::sendReadableMessage(\$AdminId, null, \$Message"), 'connect diagnostic is sent through the Telegram client');
 check(str_contains($GatewayCode, "'🧪 <b>تشخیص اتصال ناموفق از برنامه آمبرلا</b>'"), 'admin message has a clear title');
 

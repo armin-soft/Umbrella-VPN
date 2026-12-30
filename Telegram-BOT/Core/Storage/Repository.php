@@ -423,10 +423,11 @@ return (float)(Database::getInstance()->scalar(
 public static function addMoney(int $User_ID, float $Amount, string $Description = 'شارژ اعتبار توسط مدیریت', string $Source = 'admin'): void {
 if ($User_ID <= 0 || !is_finite($Amount) || $Amount <= 0) return;
 $Before = self::getBalance($User_ID);
-Database::getInstance()->execute(
+$Affected = Database::getInstance()->execute(
 'UPDATE `Users` SET `Balance` = `Balance` + ? WHERE `Telegram_ID` = ?',
 [$Amount, $User_ID]
-);
+)->rowCount();
+if ($Affected === 0) return;
 
 $After = self::getBalance($User_ID);
 self::addTransaction($User_ID, 'credit_add', (string)$Amount, (string)$Before, (string)$After, $Description, $Source);

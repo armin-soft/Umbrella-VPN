@@ -625,8 +625,15 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                     label: const Text('تعمیر شبکه دستگاه'),
                     onPressed: withUiClick(context, () async {
-                      await vpn.restoreNetwork();
-                      toasts.success('تنظیمات شبکه دستگاه بازگردانی شد');
+                      final bool ok = await vpn.restoreNetwork();
+                      if (ok) {
+                        toasts.success('تنظیمات شبکه دستگاه بازگردانی شد');
+                      } else {
+                        toasts.warning(
+                          'بازگردانی شبکه ناموفق بود',
+                          'سرویس شبکه اندروید پاسخ نداد؛ دوباره تلاش کنید.',
+                        );
+                      }
                     }),
                   ),
                 ),
@@ -883,7 +890,7 @@ class _SettingsPageState extends State<SettingsPage>
         }
       }
     }
-    await _enableDeepFilter(vpn, settings, toasts);
+    await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
   }
 
   Widget _buildHttpsAdFilterSection(

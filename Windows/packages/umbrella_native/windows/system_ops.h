@@ -70,15 +70,6 @@ class SystemOps {
   std::map<std::string, std::string> ResolveProcessLabels(
       const std::vector<std::string>& names);
 
-  int PingHost(const std::string& host, int timeout_ms);
-  int TcpPing(const std::string& host, int port, int timeout_ms);
-  bool Resolves(const std::string& host);
-
-  int Spawn(const std::string& exe, const std::string& args,
-            const std::string& work_dir, bool hidden,
-            const std::string& log_path = std::string());
-
-  std::string LastSpawnError() const;
   bool AttachCoreJob(int pid);
   int ShutdownOwnedCores(bool skip_if_clean = false);
   bool KillPid(int pid);
@@ -99,7 +90,6 @@ class SystemOps {
   bool DisableSystemProxy();
   bool SystemProxyEnabled();
 
-  bool FlushDns();
   TunnelStats ReadTunnelStats(const std::string& adapter_hint);
 
   bool SetAutostart(bool enabled, const std::string& app_name);
@@ -131,7 +121,6 @@ class SystemOps {
   std::mutex mutex_;
   HANDLE core_job_ = nullptr;
   std::atomic<bool> shutdown_clean_{false};
-  mutable DWORD last_spawn_error_ = 0;
 };
 
 }  // namespace umbrella

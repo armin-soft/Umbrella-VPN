@@ -119,29 +119,17 @@ class SoundService {
 }
 
 class WindowService {
-  WindowService(this._native);
-
-  // ignore: unused_field
-  final NativeBridge _native;
-
-  bool notificationsEnabled = true;
-  bool closeToTray = true;
   bool _visible = true;
   VoidCallback? onVisibilityChanged;
-  Future<void> Function()? onBeforeQuit;
   Brightness? _appliedBrightness;
 
   bool get isVisible => _visible;
   bool get isHiddenToTray => !_visible;
-  bool get isFocused => _visible;
 
   Future<void> init({
-    Size? size,
     Brightness initialBrightness = Brightness.dark,
-    bool startHidden = false,
   }) async {
     syncBrightness(initialBrightness);
-    _visible = !startHidden;
     onVisibilityChanged?.call();
   }
 
@@ -168,32 +156,6 @@ class WindowService {
     );
   }
 
-  Future<void> minimize() async => hide();
-  Future<void> toggleMaximize() async {}
-
-  Future<void> hide() async {
-    _visible = false;
-    onVisibilityChanged?.call();
-    await SystemNavigator.pop();
-  }
-
-  Future<void> show() async {
-    _visible = true;
-    onVisibilityChanged?.call();
-  }
-
-  Future<void> onWindowClose() async => quit();
-
-  Future<void> quit() async {
-    final Future<void> Function()? before = onBeforeQuit;
-    if (before != null) {
-      try {
-        await before();
-      } on Exception {
-      }
-    }
-    await SystemNavigator.pop();
-  }
 }
 
 class TrayService {
@@ -202,10 +164,6 @@ class TrayService {
   final NativeBridge _native;
   bool notificationsEnabled = true;
   bool showSpeedInTray = true;
-  Future<void> Function()? onConnect;
-  Future<void> Function()? onDisconnect;
-  Future<void> Function()? onOpen;
-  Future<void> Function()? onQuit;
 
   Future<void> init() async {
     await _native.setNotificationsEnabled(notificationsEnabled);
@@ -216,6 +174,15 @@ class TrayService {
     required String tooltip,
     required bool connected,
   }) async {
+    if (!connected) return;
+    final String body = tooltip
+        .replaceFirst('${AppConfig.appName} - ', '')
+        .trim();
+    await _native.updateConnectedNotification(
+      title: 'به سرور آمبرلا متصل شد',
+      body: Fa.num(body.isEmpty ? tooltip : body),
+      alert: false,
+    );
   }
 
   Future<void> syncConnectedNotification({required String body}) async {
@@ -282,7 +249,6 @@ class TrayService {
     }
   }
 
-  Future<void> destroy() async {}
 }
 
 class IpService {
@@ -414,24 +380,6 @@ class IpService {
       return GeoInfo.empty;
     }
     return _cache;
-  }
-
-  Future<String> fetchIp({bool force = false}) async {
-    final GeoInfo geo = await fetch(force: force);
-    if (geo.ip.isNotEmpty) {
-      return geo.ip;
-    }
-    try {
-      final http.Response response = await _client
-          .get(Uri.parse(AppConfig.ipCheckPrimary))
-          .timeout(const Duration(seconds: 6));
-      final Map<String, dynamic> json = JsonX.asMap(
-        jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
-      );
-      return JsonX.text(json['ip']);
-    } on Exception {
-      return '';
-    }
   }
 
   void close() {

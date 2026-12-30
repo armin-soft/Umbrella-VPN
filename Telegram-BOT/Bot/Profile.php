@@ -9,10 +9,14 @@ require_once __DIR__ . '/../Core/Server/Umbrella-Panel.php';
 require_once __DIR__ . '/../Core/Database/Database.php';
 require_once __DIR__ . '/../Core/Support/Helper.php';
 require_once __DIR__ . '/../Core/Storage/Repository.php';
+require_once __DIR__ . '/../Core/SMS/IPPanel.php';
+require_once __DIR__ . '/../Core/App/App-Secret.php';
+require_once __DIR__ . '/../Config/Environment.php';
 
 final class ProfileFlow {
 private const FLOW_NAME = 'profile_name';
 private const FLOW_PHONE = 'profile_phone';
+public const FLOW_PHONE_CODE = 'profile_phone_code';
 private function __construct() {
 }
 
@@ -132,12 +136,66 @@ return;
 $Existing = Repository::findUserByPhone($Phone, $Context->UserId);
 
 if (!empty($Existing)) {
-$Existing_Name = (string)($Existing['Full_Name'] ?? 'کاربر دیگر');
 TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️این شماره موبایل قبلاً در سیستم ثبت شده است و مجاز به استفاده مجدد از آن نمی باشید.\n➖➖➖➖➖➖➖➖➖\n⚠️نکته:در صورتی که فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌لطفاً شماره موبایل دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
 return;
 }
 
+$Cooldown_Key = 'profile_otp_cooldown_' . $Context->UserId;
+if (method_exists(Repository::class, 'claimCooldown')
+&& !Repository::claimCooldown($Cooldown_Key, Environment::getOtpCooldown())) {
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⏳کد تأیید به تازگی ارسال شده است؛ کمی بعد دوباره تلاش کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+$Code = (string)random_int(100000, 999999);
+if (!IppanelClient::sendPattern($Phone, $Code)) {
+Repository::setSetting($Cooldown_Key, '0');
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌ارسال پیامک تأیید ناموفق بود؛ شماره ثبت نشد. کمی بعد دوباره تلاش کنید یا به پشتیبانی مراجعه کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+Repository::setSetting('Profile_Otp_' . $Context->UserId, (string)json_encode([
+'phone' => $Phone,
+'hash' => hash_hmac('sha256', $Context->UserId . ':' . $Phone . ':' . $Code, AppSecret::get()),
+'expires' => time() + 300,
+'attempts' => 0,
+]));
+Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE_CODE]);
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "📩کد تأیید شش رقمی به شماره شما پیامک شد.\n👌کد را همین جا بفرستید تا شماره موبایل ثبت شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+}
+
+public static function processPhoneCode(Context $Context, string $Text): void {
+$Key = 'Profile_Otp_' . $Context->UserId;
+$Pending = json_decode((string)Repository::getSetting($Key, ''), true);
+$Phone = is_array($Pending) ? (string)($Pending['phone'] ?? '') : '';
+if (!is_array($Pending) || $Phone === '' || (int)($Pending['expires'] ?? 0) < time()) {
+Repository::setSetting($Key, '');
+Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⌛️کد تأیید منقضی شده است؛ شماره موبایل را دوباره وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+$Attempts = (int)($Pending['attempts'] ?? 0);
+if ($Attempts >= 5) {
+Repository::setSetting($Key, '');
+Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️تعداد تلاش ها زیاد شد؛ شماره موبایل را دوباره وارد کنید تا کد جدید ارسال شود." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+$Code = Helper::toEnglish(trim($Text));
+$Expected = (string)($Pending['hash'] ?? '');
+if (!hash_equals($Expected, hash_hmac('sha256', $Context->UserId . ':' . $Phone . ':' . $Code, AppSecret::get()))) {
+$Pending['attempts'] = $Attempts + 1;
+Repository::setSetting($Key, (string)json_encode($Pending));
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "❌کد وارد شده درست نیست؛ دوباره بفرستید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+Repository::setSetting($Key, '');
+$Existing = Repository::findUserByPhone($Phone, $Context->UserId);
+if (!empty($Existing)) {
+Repository::updateUserSession($Context->UserId, ['Flow' => self::FLOW_PHONE]);
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'پروفایل کاربری') . "⛔️این شماره موبایل قبلاً در سیستم ثبت شده است؛ شماره دیگری وارد کنید." . Helper::userFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'user_account_menu'), Menu::userHome()]));
+return;
+}
+$Operator = Helper::detectOperator($Phone);
 $Old_User = Repository::getUser($Context->UserId);
 $Full_Name = trim((string)($Old_User['Full_Name'] ?? ''));
 $Client_ID = trim((string)($Old_User['Client_ID'] ?? ''));

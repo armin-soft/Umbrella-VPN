@@ -36,7 +36,6 @@ import 'core_ping.dart';
 import 'link_preparation.dart';
 import 'ping.dart';
 import 'tunnel_probe.dart';
-import 'speed_test.dart';
 import 'verified_probe.dart';
 import 'windows_crash.dart';
 
@@ -112,18 +111,6 @@ extension VpnStatusX on VpnStatus {
 
   bool get active => this == VpnStatus.connected || busy;
 
-  String get trayKey {
-    switch (this) {
-      case VpnStatus.connected:
-        return 'connected';
-      case VpnStatus.failed:
-        return 'failed';
-      case VpnStatus.disconnected:
-        return 'disconnected';
-      default:
-        return 'connecting';
-    }
-  }
 }
 
 class ConnectOutcome {
@@ -316,7 +303,6 @@ class VpnController extends ChangeNotifier {
   List<VpnNode> get nodes => List<VpnNode>.unmodifiable(_nodes);
   List<VpnNode> _emergencyNodes = <VpnNode>[];
   bool _emergencySession = false;
-  bool get emergencySession => _emergencySession;
   List<VpnNode> get emergencyNodes =>
       List<VpnNode>.unmodifiable(_emergencyNodes);
   List<VpnNode> get _sessionNodes =>
@@ -419,13 +405,11 @@ class VpnController extends ChangeNotifier {
   String get exitIp => _exitIp;
 
   bool _tunnelVerified = false;
-  bool get tunnelVerified => _tunnelVerified;
 
   DeviceProfile _device = DeviceProfile.empty;
   DeviceProfile get device => _device;
 
   DateTime? _connectedAt;
-  DateTime? get connectedAt => _connectedAt;
 
   int _proxyPort = 0;
   final Map<String, Process> _coreProcesses = <String, Process>{};
@@ -450,23 +434,13 @@ class VpnController extends ChangeNotifier {
     _livePingAt = _livePing > 0 ? DateTime.now() : null;
   }
 
-  double _liveSpeed = 0;
-  double get liveSpeed => _liveSpeed;
-  DateTime? _speedMeasuredAt;
-  DateTime? get speedMeasuredAt => _speedMeasuredAt;
   final Map<String, EntryBenchmark> _benchmarks =
       <String, EntryBenchmark>{};
   Map<String, EntryBenchmark> get benchmarks =>
       Map<String, EntryBenchmark>.unmodifiable(_benchmarks);
   bool _benchmarking = false;
-  bool get benchmarking => _benchmarking;
-  String _benchmarkPhase = '';
-  String get benchmarkPhase => _benchmarkPhase;
   DualPathPlan? _dualPlan;
-  DualPathPlan? get dualPlan => _dualPlan;
   final List<SecurityEvent> _securityEvents = <SecurityEvent>[];
-  List<SecurityEvent> get securityEvents =>
-      List<SecurityEvent>.unmodifiable(_securityEvents);
 
   double _benchmarkScore(VpnNode node) {
     final EntryBenchmark? bench = _benchmarks[node.id];
@@ -474,17 +448,6 @@ class VpnController extends ChangeNotifier {
       return -1e9;
     }
     return BenchmarkScoring.score(bench, _settings.connectionProfile);
-  }
-
-  SpeedChartData get speedChartData {
-    final SpeedTestResult? result = _speedResult;
-    if (result == null) {
-      return SpeedChartData.fromSamples(const <double>[]);
-    }
-    return SpeedChartData.fromSamples(<double>[
-      for (final SpeedSample sample in result.downloadSamples)
-        sample.bytesPerSecond * 8 / 1000000,
-    ]);
   }
 
   void recordSecurityEvent(String kind, String detail) {
@@ -564,17 +527,8 @@ class VpnController extends ChangeNotifier {
     );
   }
 
-  SpeedTestRunner? _speedRunner;
-  SpeedTestResult? _speedResult;
-  SpeedTestResult? get speedResult => _speedResult;
-  bool get speedTesting => _speedRunner != null;
-  String _speedPhase = '';
-  String get speedPhase => _speedPhase;
-  String _speedError = '';
-  String get speedError => _speedError;
   final Set<String> _networkSecrets = <String>{};
   ChainSettings _activeChain = const ChainSettings();
-  ChainSettings get activeChain => _activeChain;
   FilterSettings _contentFilter = FilterSettings.empty;
   FilterSettings get contentFilter => _contentFilter;
   Timer? _filterReloadTimer;
@@ -610,12 +564,6 @@ class VpnController extends ChangeNotifier {
 
   String get _probeProxyPassword =>
       _probeProxyPort > 0 ? _activeLocalProxySecret : '';
-
-  int get localProxyPort => _status.active ? _probeProxyPort : 0;
-
-  String get localProxyUser => _status.active ? _probeProxyUser : '';
-
-  String get localProxyPassword => _status.active ? _probeProxyPassword : '';
 
   String get _desiredSelectGroup => switch (_settings.selectionMode) {
     SelectionMode.roundRobin ||
@@ -729,12 +677,8 @@ class VpnController extends ChangeNotifier {
     return PingService.freshPingMs(node) ?? 0;
   }
 
-  int _pingProgressDone = 0;
-  int _pingProgressTotal = 0;
   bool _measuring = false;
   bool get measuring => _measuring;
-  double get pingProgress =>
-      _pingProgressTotal == 0 ? 0 : _pingProgressDone / _pingProgressTotal;
 
   final List<int> _runningPids = <int>[];
   final List<String> _runningBinaries = <String>[];
@@ -754,11 +698,8 @@ class VpnController extends ChangeNotifier {
 
   VpnNode? _requestedNode;
   bool _autoSession = false;
-  bool get autoSession =>
-      _autoSession && (_connectInFlight || _status.active || _status.busy);
 
   bool _waitingForNetwork = false;
-  bool get waitingForNetwork => _waitingForNetwork;
 
   String get orbImage {
     final String? occasionId = OccasionService.instance.today.value?.id;
@@ -788,9 +729,6 @@ class VpnController extends ChangeNotifier {
   bool _disposed = false;
   bool _healthInFlight = false;
   int _connectionEpoch = 0;
-
-  bool get isConnected => _status == VpnStatus.connected;
-  bool get isBusy => _status.busy;
 
   Future<void> bootstrap() async {
     await _provisioner.init();
@@ -956,7 +894,6 @@ class VpnController extends ChangeNotifier {
     }
     final bool liveTunnel = _status.active;
     _measuring = true;
-    _pingProgressDone = 0;
     final String activeId = _activeNode?.id ?? '';
     final VpnNode? active =
         _activeNode ?? (_nodes.isEmpty ? null : _nodes.first);
@@ -971,7 +908,6 @@ class VpnController extends ChangeNotifier {
       _notify();
       return;
     }
-    _pingProgressTotal = all ? pool.length : pool.take(24).length;
     _notify();
     final List<VpnNode> target = all ? pool : pool.take(24).toList();
     List<VpnNode> measured = target;
@@ -981,8 +917,6 @@ class VpnController extends ChangeNotifier {
         concurrency: 8,
         onProgress: (int done, int total) {
           if (_disposed) return;
-          _pingProgressDone = done;
-          _pingProgressTotal = total;
           _notify();
         },
       );
@@ -1176,19 +1110,6 @@ class VpnController extends ChangeNotifier {
     return hash;
   }
 
-  Future<void> toggleFavorite(VpnNode node) async {
-    _nodes = _nodes
-        .map(
-          (VpnNode item) => item.id == node.id
-              ? item.copyWith(favorite: !item.favorite)
-              : item,
-        )
-        .toList();
-    await _cacheNodes();
-    _scheduleRuntimePrewarm();
-    _notify();
-  }
-
   void updateSettings(AppSettings settings) {
     final AppSettings previous = _settings;
     _settings = settings;
@@ -1347,7 +1268,6 @@ class VpnController extends ChangeNotifier {
   bool _cancelRequested = false;
   bool _singleNodeSession = false;
   String _activeCoreLogPath = '';
-  bool get cancelling => _cancelRequested;
 
   Future<void> cancel() async {
     _autoConnectRetryTimer?.cancel();
@@ -4767,60 +4687,6 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<void> measureSpeed() async {
-    if (_status != VpnStatus.connected ||
-        _speedRunner != null ||
-        (accessGuard?.call() ?? '').isNotEmpty) {
-      return;
-    }
-    final SpeedTestRunner runner = SpeedTestRunner();
-    _speedRunner = runner;
-    _speedResult = null;
-    _speedError = '';
-    _liveSpeed = 0;
-    _speedMeasuredAt = null;
-    _notify();
-    try {
-      final int speedPort = _probeProxyPort;
-      final SpeedTestResult result = await runner.run(
-        proxyPort: speedPort,
-        proxyUser: _probeProxyUser,
-        proxyPassword: _probeProxyPassword,
-        allowDirectTunnel: speedPort == 0 && _activePlanTun,
-        onPhase: (String phase) {
-          _speedPhase = phase;
-          _notify();
-        },
-      );
-      if (identical(_speedRunner, runner) &&
-          _status == VpnStatus.connected &&
-          (accessGuard?.call() ?? '').isEmpty) {
-        _speedResult = result;
-        _liveSpeed = result.download.bytesPerSecond;
-        _speedMeasuredAt = result.measuredAt;
-      }
-    } on SpeedTestCancelled {
-    } catch (_) {
-      if (identical(_speedRunner, runner)) {
-        _speedError = 'سنجش کامل نشد؛ مسیر یا سرویس آزمایش پاسخ معتبر نداد.';
-      }
-    } finally {
-      runner.cancel();
-      if (identical(_speedRunner, runner)) {
-        _speedRunner = null;
-        _speedPhase = '';
-      }
-      _notify();
-    }
-  }
-
-  void cancelSpeedTest() {
-    _speedRunner?.cancel();
-    _speedRunner = null;
-    _speedPhase = '';
-    _notify();
-  }
-
   Future<Map<String, EntryBenchmark>> benchmarkEntries({
     int maxNodes = 12,
   }) async {
@@ -4828,7 +4694,6 @@ class VpnController extends ChangeNotifier {
       return benchmarks;
     }
     _benchmarking = true;
-    _benchmarkPhase = '';
     _notify();
     try {
       final List<VpnNode> targets = _nodes
@@ -4840,7 +4705,6 @@ class VpnController extends ChangeNotifier {
         settings: _settings,
         maxNodes: maxNodes,
         onPhase: (String phase) {
-          _benchmarkPhase = phase;
           _notify();
         },
       );
@@ -4853,64 +4717,8 @@ class VpnController extends ChangeNotifier {
       return benchmarks;
     } finally {
       _benchmarking = false;
-      _benchmarkPhase = '';
       _notify();
     }
-  }
-
-  Future<void> cancelBenchmark() => _corePing.stopAll();
-
-  IspFilterReport analyzeIspFiltering() {
-    final Map<String, bool> probeOk = <String, bool>{
-      for (final VpnNode node in _nodes)
-        if (node.checkedAt != null) node.id: node.hasPing,
-    };
-    final IspFilterReport report =
-        IspFilterReport.analyze(_nodes, probeOk);
-    if (report.filteringDetected) {
-      recordSecurityEvent('isp-filter', report.recommendation);
-      _log.add(report.recommendation, level: 'warning');
-    }
-    return report;
-  }
-
-  LeakReport evaluateLeaks({
-    required Set<String> observedDnsServers,
-    String? observedIpv6,
-    Set<String> webrtcPublicIps = const <String>{},
-  }) {
-    final LeakReport report = LeakReport.evaluate(
-      observedDnsServers: observedDnsServers,
-      expectedDnsServers: <String>{
-        NetworkDns.normalizeRemote(_settings.remoteDns),
-      },
-      observedIpv6: observedIpv6,
-      ipv6ShouldBeBlocked: _settings.blockIpv6 || _settings.leakProtection,
-      webrtcLocalIps: const <String>{},
-      webrtcPublicIps: webrtcPublicIps,
-      tunnelExitIp: _exitIp,
-    );
-    recordSecurityEvent(
-      'leak-check',
-      report.clean ? 'بررسی نشت پاک بود.' : report.detailsFa.join(' '),
-    );
-    return report;
-  }
-
-  String weeklySecurityReport() =>
-      SecurityReports.weeklyReportFa(_securityEvents, now: DateTime.now());
-
-  String transparencyReport() =>
-      SecurityReports.transparencyReportFa(_securityEvents);
-
-  bool get weeklyReportDue {
-    DateTime? last;
-    for (final SecurityEvent event in _securityEvents) {
-      if (event.kind == 'weekly-report') {
-        last = event.at;
-      }
-    }
-    return SecurityReports.weeklyDue(last, DateTime.now());
   }
 
   Future<bool> _applyKillSwitch() async {
@@ -4954,17 +4762,12 @@ class VpnController extends ChangeNotifier {
   }
 
   void _stopLiveMeasurement() {
-    cancelSpeedTest();
-    _speedResult = null;
-    _speedError = '';
     _liveTimer?.cancel();
     _liveTimer = null;
     _link?.close();
     _link = null;
     _setLivePing(0);
     _sessionStartUtc = null;
-    _liveSpeed = 0;
-    _speedMeasuredAt = null;
   }
 
   bool _statsInFlight = false;
@@ -5417,45 +5220,6 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<ConnectOutcome> switchTo(VpnNode node) async {
-    if (_status.busy) {
-      return const ConnectOutcome(
-        ok: false,
-        message: 'برنامه در حال اتصال است؛ چند لحظه صبر کنید.',
-      );
-    }
-    if (!_status.active) {
-      return connect(requested: node);
-    }
-    final int generation = _cancelGeneration;
-    _setStatus(VpnStatus.switching, 'در حال جابه جایی مسیر اتصال...');
-    _statsTimer?.cancel();
-    _healthTimer?.cancel();
-    _ipTimer?.cancel();
-    _stopLiveMeasurement();
-    _connectedAt = null;
-    _activeCoreLogPath = '';
-    _stats = TunnelStats.empty;
-    _tunnelVerified = false;
-    await _stopCoreBlockLogMonitor();
-    await _stopCores();
-    await _disableProxy();
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (_disposed || generation != _cancelGeneration) {
-      return const ConnectOutcome(
-        ok: false,
-        cancelled: true,
-        message: 'اتصال لغو شد.',
-      );
-    }
-    _status = VpnStatus.disconnected;
-    final ConnectOutcome outcome = await connect(requested: node);
-    if (!outcome.ok && !outcome.cancelled) {
-      await _failAndCleanup(outcome.message);
-    }
-    return outcome;
-  }
-
   ContentBlockServer? _blockServer;
   WebSocket? _coreLogsSocket;
   StreamSubscription<dynamic>? _coreLogsSub;
@@ -5471,7 +5235,6 @@ class VpnController extends ChangeNotifier {
   static const Duration _directHttp403Cooldown = Duration(seconds: 20);
 
   int get contentBlockUiPort => _blockServer?.uiPort ?? 0;
-  int get contentBlockProxyPort => _blockServer?.proxyPort ?? 0;
 
   LocalCaManager? _httpsCaManager;
   HttpsAdFilterProxy? _httpsFilterProxy;
@@ -6102,7 +5865,6 @@ class VpnController extends ChangeNotifier {
     await _stopCoreBlockLogMonitor();
     await _blockServer?.stop();
     await _stopHttpsFilterProxy();
-    cancelSpeedTest();
 
     try {
       await _tray.destroy().timeout(
@@ -6197,7 +5959,6 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> _stopCoresOwned() async {
-    cancelSpeedTest();
     _activeChain = const ChainSettings();
     _activePlanTun = false;
     _activeMixedPort = _configuredMixedPort;
@@ -6392,15 +6153,6 @@ class VpnController extends ChangeNotifier {
     _realIp = fetched.ip;
     _realCountryCode = fetched.flagCode.toLowerCase();
     _notify();
-  }
-
-  VpnNode? get recommended {
-    _restoreBalancerCursor();
-    return _balancer.preview(
-      _nodes,
-      _settings.selectionMode,
-      _device.machineId,
-    );
   }
 
   void _setStatus(VpnStatus status, String message) {

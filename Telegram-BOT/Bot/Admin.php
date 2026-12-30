@@ -2947,8 +2947,8 @@ $Database->execute(
 $Action = 'app_user_device_grant';
 $Notice = 'مجوز دستگاه برای این کاربر صادر شد ✅';
 } else {
-$Admin_Ids = self::administratorTelegramIds((int)$Context->UserId);
-$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Admin_Ids = Context::administratorIds((int)$Context->UserId);
+$Admin_Uuids = Context::administratorUuids($Admin_Ids);
 $Notify_Device = !self::isAdministratorDevice($Device, $Admin_Ids, $Admin_Uuids);
 $Database->transaction(static function (Database $Database) use ($Device_Id, $Device, $Owner, $Notify_Device): void {
 if ($Notify_Device) {
@@ -2998,8 +2998,8 @@ $Notice = 'مجوز دستگاه صادر شد';
 else {
 $Title = 'مجوز دستگاه لغو شد';
 $Body = 'دسترسی این دستگاه به درخواست مدیر سامانه لغو شد.';
-$Admin_Ids = self::administratorTelegramIds((int)$Context->UserId);
-$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Admin_Ids = Context::administratorIds((int)$Context->UserId);
+$Admin_Uuids = Context::administratorUuids($Admin_Ids);
 $Notify_Device = !self::isAdministratorDevice($Device, $Admin_Ids, $Admin_Uuids);
 $Database->transaction(static function (Database $Database) use ($Device, $Device_Id, $Title, $Body, $Notify_Device): void {
 if ($Notify_Device) {
@@ -3168,15 +3168,11 @@ $Map = [
 'notify_uid' => 'اطلاع رسانی به کاربر',
 'notify_text' => 'اطلاع رسانی به کاربر',
 'notify_broadcast_text' => 'اطلاع رسانی همگانی',
-'notify_all_text' => 'اطلاع به تلگرام و برنامه',
-'app_push_target' => 'اطلاع رسانی به برنامه',
-'app_push_text' => 'اطلاع رسانی به برنامه',
 'device_limit_target' => 'مجوز دستگاه کاربران',
 'device_limit_pick' => 'مجوز دستگاه کاربران',
 'update_uid' => 'بروز رسانی داده کاربران',
 'version_number' => 'بروز رسانی نسخه',
 'version_changes' => 'بروز رسانی نسخه',
-'emergency_url' => 'تنظیمات ربات',
 'ticket_reply_text' => 'مدیریت تیکت ها',
 'global_filter_domains' => 'کنترل محتوا',
 'ann_title' => 'اعلان داخل برنامه',
@@ -3193,11 +3189,6 @@ return (self::CFG_KEYS[$Key]['screen'] ?? '') === 'pricing' ? 'تعرفه اشت
 }
 
 return $Map[$Flow] ?? 'منوی مدیریت';
-}
-
-public static function settings(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-self::menu($Context);
 }
 
 public static function occasionMenu(Context $Context): void {
@@ -4704,7 +4695,9 @@ if (is_array($Send_Result) && ($Send_Result['ok'] ?? false) === true) {
 }
 
 else {
-TelegramClient::sendMessage($Context->ChatId, $Backup_Body . "\n⚠️توجه: ارسال فایل در تلگرام ناموفق بود اما فایل روی سرور موجود است." . Helper::adminFooter(), $Backup_Markup);
+@unlink($Filepath);
+@rmdir($Backup_Dir);
+TelegramClient::sendMessage($Context->ChatId, $Backup_Body . "\n⚠️توجه: ارسال فایل در تلگرام ناموفق بود و نسخه موقت از سرور حذف شد؛ دوباره تلاش کنید." . Helper::adminFooter(), $Backup_Markup);
 }
 }
 
@@ -5377,7 +5370,6 @@ $Flow = str_starts_with($State, 'admin:') ? substr($State, 6) : $State;
 $Back_Call = match (true) {
 str_starts_with($Flow, 'cfg:') => (self::CFG_KEYS[substr($Flow, 4)]['screen'] ?? '') === 'pricing' ? 'cfg_pricing' : 'cfg_links',
 in_array($Flow, ['version_number', 'version_changes'], true) => 'بروز رسانی',
-$Flow === 'emergency_url' => 'تنظیمات ربات',
 in_array($Flow, ['credit_add_uid', 'credit_sub_uid', 'view_uid'], true) => 'اعتبار حساب کاربری',
 in_array($Flow, ['block_uid', 'unblock_uid'], true) => 'جرایم',
 in_array($Flow, ['activate_uid', 'deactivate_uid'], true) => 'عملیات کلاینت سرور',
@@ -5427,16 +5419,12 @@ $Flow === 'admin:notify_text' => self::notifyUser($Context, trim($Text)),
 $Flow === 'admin:notify_broadcast_text' => self::broadcastNotify($Context, trim($Text), (string)($Session['Broadcast_Mode'] ?? 'telegram')),
 $Flow === 'admin:device_limit_target' => self::deviceLimitTarget($Context, trim($Text)),
 $Flow === 'admin:device_limit_pick' => self::deviceLimitPickInput($Context, trim($Text)),
-$Flow === 'admin:notify_all_text' => self::broadcastTelegramAndApp($Context, $Text),
 $Flow === 'admin:global_filter_domains' => self::globalContentFilterDomainsInput($Context, $Text),
 str_starts_with($Flow, 'admin:user_filter_domains:') => self::userAppFilterDomainsInput($Context, $Flow, $Text),
 str_starts_with($Flow, 'admin:user_bypass_targets:') => self::userAppBypassDomainsInput($Context, $Flow, $Text),
-$Flow === 'admin:app_push_target' => self::appPushTarget($Context, trim($Text)),
-$Flow === 'admin:app_push_text' => self::appPushText($Context, $Text),
 $Flow === 'admin:expire_uid' => self::manualExpire($Context, trim($Text)),
 $Flow === 'admin:version_number' => self::versionNumber($Context, trim($Text)),
 $Flow === 'admin:version_changes' => self::versionChanges($Context, $Text),
-$Flow === 'admin:emergency_url' => self::retireEmergencyUrlInput($Context),
 str_starts_with($Flow, 'admin:cfg:') => self::cfgSave($Context, substr($Flow, strlen('admin:cfg:')), $Text),
 $Flow === 'admin:ticket_reply_text' => self::ticketAdminReplySend($Context, trim($Text)),
 $Flow === 'admin:ann_title' => self::appAnnouncementSaveInput($Context, 'title', $Text),
@@ -6284,11 +6272,11 @@ if ($Target_Telegram_ID <= 0 && $Client_ID === '' && $Phone === '' && $Device_ID
 return 'شناسه کاربر نامعتبر است';
 }
 if (!$Allow_Admin && $Target_Telegram_ID > 0) {
-$Admin_Ids = self::administratorTelegramIds($Admin_ID);
+$Admin_Ids = Context::administratorIds($Admin_ID);
 if (in_array($Target_Telegram_ID, $Admin_Ids, true)) {
 return 'برای حساب مدیریت ارسال نمی شود (حساب مدیر اعلان برنامه دریافت نمی کند؛ برای آزمایش شناسه یک کاربر عادی را وارد کنید)';
 }
-$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Admin_Uuids = Context::administratorUuids($Admin_Ids);
 if ($Client_ID !== '' && in_array($Client_ID, $Admin_Uuids, true)) {
 return 'شناسه سرویس این کاربر متعلق به حساب مدیریت است';
 }
@@ -6321,91 +6309,6 @@ public static function singleSmsMenu(Context $Context): void {
 self::deliveryMenu($Context, 'single', 'ارسال پیامک تکی');
 }
 
-public static function appPushStart(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:app_push_target', 'Temp_UID' => null]);
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'اطلاع رسانی به برنامه')
-. "👌شناسه عددی کاربر، شماره موبایل یا کلمه «همه» را بفرستید.\n"
-. 'ℹ️ پیام در برنامه آمبرلا به دستگاه همان کاربر نمایش داده می شود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
-]));
-}
-
-public static function appPushTarget(Context $Context, string $Input): void {
-if (!$Context->isAdmin()) { return; }
-
-$Input = trim($Input);
-
-if ($Input === 'همه' || mb_strtolower($Input) === 'all') {
-Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:app_push_text', 'Temp_UID' => 0]);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه')
-. '📝 حالا متن پیام را بفرستید؛ برای همه دستگاه ها ارسال می شود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
-return;
-}
-
-$User = Repository::findUserByIdentifier($Input);
-if ($User === null) {
-$User = self::findUserInAppDevices($Input);
-}
-
-if ($User === null) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه') . "❌ کاربری با این شناسه پیدا نشد." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
-return;
-}
-
-$TargetUid = (int)($User['Telegram_ID'] ?? 0);
-if ($TargetUid <= 0) {
-$DevRowId = (int)($User['App_Device_Row_ID'] ?? 0);
-if ($DevRowId <= 0) {
-$DevMatch = self::findUserInAppDevices((string)($User['Phone'] ?? ($User['Client_ID'] ?? $Input)));
-$DevRowId = (int)($DevMatch['App_Device_Row_ID'] ?? 0);
-}
-if ($DevRowId <= 0) {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه') . "❌ دستگاه فعالی برای این کاربر ثبت نشده است." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
-return;
-}
-$TargetUid = -$DevRowId;
-}
-
-Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:app_push_text', 'Temp_UID' => $TargetUid]);
-$Label = $TargetUid > 0 ? (string)$TargetUid : Helper::toPersian((string)($User['Phone'] ?? 'دستگاه کاربر'));
-$PushUsername = self::resolveOwnerUsername($TargetUid > 0 ? $TargetUid : 0, (string)($User['Username'] ?? ''), $User);
-if ($PushUsername !== '') {
-$Label .= ' (@' . $PushUsername . ')';
-}
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه')
-. '📝 حالا متن پیام را بفرستید؛ برای دستگاه های کاربر ' . $Label . ' ارسال می شود.' . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
-}
-
-public static function appPushText(Context $Context, string $Text): void {
-if (!$Context->isAdmin()) { return; }
-
-$Text = trim($Text);
-
-if ($Text === '') return;
-
-$Session = Repository::getUserSession($Context->UserId);
-$Target = (int)($Session['Temp_UID'] ?? 0);
-if ($Target < 0) {
-$User = self::appDeviceUserByRowId(-$Target) ?? [];
-$Count = self::queueAppPush((int)($User['Telegram_ID'] ?? 0), $Text, (int)$Context->UserId, true, $User);
-} elseif ($Target > 0) {
-$User = Repository::getUser($Target);
-if ($User === []) $User = self::findUserInAppDevices((string)$Target) ?? [];
-$Count = self::queueAppPush($Target, $Text, (int)$Context->UserId, true, $User);
-} else {
-$Count = self::queueAppPush(0, $Text, (int)$Context->UserId);
-}
-
-Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Temp_UID' => null]);
-$Notice = $Count > 0
-? '✅ پیام ثبت شد و تا ' . Helper::toPersian((string)$Count) . ' دستگاه تحویل داده می شود.'
-: '❌ پیامی ثبت نشد: ' . ($Target !== 0 ? self::appDeliveryFailureReason(max(0, $Target), (int)$Context->UserId, $Target < 0 ? ($User ?? null) : null, true) : 'هیچ دستگاه فعالی برای دریافت پیام در سیستم ثبت نشده است.');
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع رسانی به برنامه')
-. $Notice . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('اعلان برنامه', 'app_push_start')));
-}
-
 private static function ensureAppSchemaReady(): void {
 static $Checked = false;
 if ($Checked) return;
@@ -6413,30 +6316,6 @@ $Checked = true;
 if (class_exists('AppSchema', false)) {
 try { AppSchema::ensureInstalled(); } catch (Throwable) {}
 }
-}
-
-private static function administratorTelegramIds(int $Extra_Admin = 0): array {
-$Ids = $Extra_Admin > 0 ? [$Extra_Admin] : [];
-$Env_Admin = 0;
-if (class_exists('Environment') && method_exists('Environment', 'getAdminUserId')) {
-try { $Env_Admin = (int)Environment::getAdminUserId(); } catch (Throwable) {}
-}
-if ($Env_Admin > 0) $Ids[] = $Env_Admin;
-try {
-$Configured = (int)Repository::getSetting('Administrator', (string)$Env_Admin);
-if ($Configured > 0) $Ids[] = $Configured;
-} catch (Throwable) {}
-return array_values(array_unique($Ids));
-}
-
-private static function administratorClientUuids(array $Admin_Ids): array {
-$Uuids = [];
-foreach ($Admin_Ids as $Id) {
-$User = Repository::getUser((int)$Id);
-$Uuid = trim((string)($User['Client_ID'] ?? ''));
-if ($Uuid !== '' && $Uuid !== '_') $Uuids[] = $Uuid;
-}
-return array_values(array_unique($Uuids));
 }
 
 private static function isAdministratorDevice(array $Row, array $Admin_Ids, array $Admin_Uuids): bool {
@@ -6451,8 +6330,8 @@ self::ensureAppSchemaReady();
 $Database = \Database::getInstance();
 $Title = mb_substr($Text, 0, 60);
 $Body = $Text;
-$Admin_Ids = self::administratorTelegramIds($Admin_ID);
-$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Admin_Ids = Context::administratorIds($Admin_ID);
+$Admin_Uuids = Context::administratorUuids($Admin_Ids);
 
 if ($Target_Telegram_ID > 0 || $User_Context !== null) {
 if (!$Allow_Admin_Target && $Target_Telegram_ID > 0 && in_array($Target_Telegram_ID, $Admin_Ids, true)) return 0;
@@ -6541,82 +6420,6 @@ $Database->execute('INSERT INTO `App_Notifications` (`Device_ID`, `Title`, `Body
 }
 try { Repository::logAdminAction($Admin_ID, 'app_push_all_devices', null, mb_substr($Text, 0, 120)); } catch (Throwable) {}
 return count($Rows);
-}
-
-public static function notifyAllStart(Context $Context): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-Repository::updateUserSession($Context->UserId, ['Flow' => 'admin:notify_all_text', 'Temp_UID' => null]);
-
-TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, self::header($Context, 'اطلاع به تلگرام و برنامه')
-. "📣*پیام همزمان آماده ارسال است.*\n"
-. "➖➖➖➖➖➖➖➖➖\n"
-. "👌متن دلخواه خود را در یک پیام بفرستید.\n"
-. "📤این متن برای همهٔ کاربران ربات (تلگرام) و همهٔ دستگاه های برنامهٔ «آمبرلا» به عنوان اعلان برنامه ارسال می شود." . Helper::adminFooter(), TelegramClient::inlineKeyboard([
-Menu::back('منوی قبلی', 'منوی پیامک'), Menu::adminHome(),
-]));
-}
-
-public static function broadcastTelegramAndApp(Context $Context, string $Text): void {
-if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
-
-Repository::updateUserSession($Context->UserId, ['Flow' => null]);
-$Text = trim($Text);
-
-if ($Text === '') {
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع به تلگرام و برنامه') . "❌متن ارسالی خالی است؛ لطفاً متنی وارد کنید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(array_merge(
-[[['text' => '🔄تلاش دوباره', 'callback_data' => 'notify_all_start']]],
-Menu::adminNav('تلگرام و برنامه', 'notify_all_start')
-)));
-return;
-}
-
-$Sent_Tg = 0;
-$Failed_Tg = 0;
-$Rows = Database::getInstance()->fetchAll("SELECT `Telegram_ID`, `Chat_ID`, `Phone`, `Full_Name` FROM `Users` WHERE `Is_Blocked` = 0 ORDER BY `Telegram_ID` ASC");
-
-if (!is_array($Rows)) $Rows = [];
-
-foreach ($Rows as $Row) {
-$User_ID = (int)($Row['Telegram_ID'] ?? 0);
-$Chat_ID = (int)($Row['Chat_ID'] ?? 0);
-$Name = trim((string)($Row['Full_Name'] ?? ''));
-
-if ($Name === '') $Name = 'کاربر';
-if ($User_ID <= 0) continue;
-if ($Chat_ID > 0) {
-try {
-$Result = TelegramClient::sendMessage($Chat_ID, Helper::frame('کاربر', $Name, 'اطلاع رسانی', $User_ID) . "📣پیام اطلاع رسانی سرور آمبرلا:\n\n{$Text}" . Helper::userFooter(), TelegramClient::inlineKeyboard([
-Menu::userHome(),
-]));
-
-if (($Result['ok'] ?? false) === true) {
-$Sent_Tg++;
-}
-else {
-$Failed_Tg++;
-}
-}
-
-catch (Throwable) {
-$Failed_Tg++;
-}
-}
-}
-
-$Devices = self::queueAppPush(0, $Text, (int)$Context->UserId);
-$Summary = "✅ارسال موفق تلگرام: " . Helper::toPersian($Sent_Tg) . " نفر\n"
-. "⛔️ارسال ناموفق تلگرام: " . Helper::toPersian($Failed_Tg) . " نفر\n"
-. "📱دستگاه های برنامه که این اعلان را دریافت می کنند: " . Helper::toPersian($Devices) . " دستگاه\n"
-. "👥تعداد کل مخاطبین تلگرام: " . Helper::toPersian((string)count($Rows)) . " نفر";
-
-$Markup = array_merge(
-Menu::rows([
-[['🔄ارسال پیام دیگر', 'notify_all_start']],
-]),
-Menu::adminNav('تلگرام و برنامه', 'notify_all_start')
-);
-TelegramClient::sendMessage($Context->ChatId, self::header($Context, 'اطلاع به تلگرام و برنامه') . "📣ارسال همزمان انجام شد.\n{$Summary}" . Helper::adminFooter(), TelegramClient::inlineKeyboard($Markup));
 }
 
 public static function deviceLimitMenu(Context $Context): void {

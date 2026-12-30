@@ -165,7 +165,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           auth.loadSubscriptionPlans(),
         ]);
       }
-      if (!subs.personalLoading && !subs.loadingAll) {
+      if (!subs.personalLoading) {
         unawaited(subs.syncPersonal());
       }
     } catch (_) {

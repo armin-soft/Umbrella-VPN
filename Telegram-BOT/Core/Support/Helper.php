@@ -226,8 +226,6 @@ $Text = preg_replace('/[۰-۹\x{0660}-\x{0669}0-9]/u', '', $Text);
 return mb_strtolower($Text, 'UTF-8');
 }
 
-public const DATE_TIME_ERROR_TEXT = '⚠️خطا: دریافت اطلاعات تاریخ و زمان رخ داد';
-private const DATE_TIME_FALLBACK = "📆تاریخ شمسی:*نامعلوم*\n🕌تاریخ قمری:*نامعلوم*\n🌍تاریخ میلادی:*نامعلوم*\n\n🌎فصل:*❓نامعلوم*\n🕰زمان:*--:--:--*";
 private const DATE_TIME_CACHE_TTL = 120;
 private static array $Date_Time_Cache = [];
 private static bool $Date_Time_Tried = false;
@@ -617,18 +615,6 @@ $Out[] = $Digits;
 }
 
 return implode(':', $Out);
-}
-
-public static function translateStatus(string $Status): string {
-$Lower = strtolower(trim($Status));
-return match (true) {
-str_contains($Lower, 'active') && !str_contains($Lower, 'inactive') => '✅فعال',
-str_contains($Lower, 'inactive') || str_contains($Lower, 'deactive') || str_contains($Lower, 'disabled') => '🚫غیرفعال',
-str_contains($Lower, 'enable') => '✅فعال',
-str_contains($Lower, 'disable') => '🚫غیرفعال',
-str_contains($Lower, 'expired') => '⏰منقضی',
-default => $Status,
-};
 }
 
 public static function formatGB(float $Value, bool $Persian = true): string {

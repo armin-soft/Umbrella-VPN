@@ -377,16 +377,12 @@ $Matched = match($Data) {
 'منوی کاربران' => AdminFlow::usersMenu($Context),
 'admin_devices' => AdminFlow::appDevicesMenu($Context),
 'admin_users' => AdminFlow::accountUsers($Context),
-'اطلاعات سرور' => AdminFlow::serverHealthMenu($Context),
-'همگام سازی سرور' => AdminFlow::serverSyncMenu($Context),
-'عملیات کلاینت سرور' => AdminFlow::serverClientsMenu($Context),
 'منوی سیستم' => AdminFlow::systemMenu($Context),
 'دیتابیس' => AdminFlow::databaseMenu($Context),
 'پشتیبان گیری دیتابیس' => AdminFlow::databaseBackup($Context),
 'تنظیم مجدد دیتابیس' => AdminFlow::databaseReset($Context),
 'تایید تنظیم مجدد دیتابیس' => AdminFlow::databaseResetConfirm($Context),
 'منوی گزارش' => AdminFlow::reportMenu($Context),
-'رتبه بندی' => AdminFlow::userRanking($Context),
 'منوی پیامک' => AdminFlow::smsMenu($Context),
 'گزارش مالی' => AdminFlow::financialReport($Context),
 'مدیریت تیکت ها' => AdminFlow::ticketAdminMenu($Context),
@@ -420,7 +416,6 @@ $Matched = match($Data) {
 'app_fdom_add' => AppFlow::filterDomainsStart($Context),
 'app_fdom_clear' => AppFlow::filterDomainsClearAsk($Context),
 'app_fdom_clear_ok' => AppFlow::filterDomainsClearConfirm($Context),
-'app_push_start' => AdminFlow::broadcastMenu($Context),
 'device_limit_menu' => AdminFlow::deviceLimitMenu($Context),
 'admin_devices_delete_all_menu' => AdminFlow::deleteAllDevicesMenu($Context),
 'تنظیمات ربات' => AdminFlow::serverConfig($Context),
@@ -433,7 +428,6 @@ $Matched = match($Data) {
 'emergency_url_start' => AdminFlow::serverConfig($Context), // old inline keyboards
 'cfg_pricing' => AdminFlow::pricingMenu($Context),
 'cfg_links' => AdminFlow::linksMenu($Context),
-'notify_all_start' => AdminFlow::broadcastMenu($Context),
 'device_limit_set_1' => AdminFlow::deviceLimitSet($Context, 1),
 'device_limit_set_2' => AdminFlow::deviceLimitSet($Context, 2),
 'device_limit_set_3' => AdminFlow::deviceLimitSet($Context, 3),
@@ -981,6 +975,7 @@ return;
 
 if ($Flow === 'profile_name') { ProfileFlow::processName($Context, $Text); return; }
 if ($Flow === 'profile_phone') { ProfileFlow::processPhone($Context, $Text); return; }
+if ($Flow === 'profile_phone_code') { ProfileFlow::processPhoneCode($Context, $Text); return; }
 if (str_starts_with($Flow, 'app:device_photo:')) {
 Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 UserFlow::deviceMenu($Context);

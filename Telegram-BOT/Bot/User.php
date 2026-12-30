@@ -148,9 +148,16 @@ $Phone = method_exists('Helper', 'normalizePhone')
 if ($Phone !== '' && class_exists('PanelClient') && method_exists('PanelClient', 'findByPhone')) {
 try {
 $Account = PanelClient::findByPhone($Phone);
-$UUID = trim((string)($Account['uuid'] ?? ''));
+$Panel_Telegram = (int)($Account['telegram_id'] ?? 0);
+$UUID = ($Panel_Telegram === 0 || $Panel_Telegram === $UserId)
+? trim((string)($Account['uuid'] ?? '')) : '';
 if ($UUID !== '' && $UUID !== '_') {
+$Owner_ID = (int)(Repository::getUserByClientId($UUID)['Telegram_ID'] ?? 0);
+if ($Owner_ID > 0 && $Owner_ID !== $UserId) {
+$UUID = '';
+} else {
 Repository::updateUser($UserId, ['Client_ID' => $UUID]);
+}
 }
 } catch (Throwable) {}
 }
@@ -176,7 +183,8 @@ Repository::updateUser($UserId, $Upd);
 if ($UUID !== '' && $UUID !== '_' && class_exists('PanelClient')) {
 try {
 $Current = PanelClient::get($UUID);
-if (is_array($Current) && (int)($Current['telegram_id'] ?? 0) !== $UserId) {
+$Current_Telegram = is_array($Current) ? (int)($Current['telegram_id'] ?? 0) : 0;
+if (is_array($Current) && $Current_Telegram === 0) {
 if (method_exists('PanelClient', 'linkTelegramId')) {
 PanelClient::linkTelegramId($UUID, $UserId, $Current);
 } else {
@@ -220,7 +228,7 @@ error_log('[Umbrella-Bot][AutoJoin] ' . $Error->getMessage());
 
 public static function membershipStatus(int $UserId): string {
 $Channel_Link = BotConfig::getChannelUrl();
-$Channel_Name = self::extractChannelName($Channel_Link);
+$Channel_Name = ChannelMembership::channelName($Channel_Link);
 $Channel_ID = BotConfig::getTelegramChannelId();
 
 if ($Channel_Name === '' && $Channel_ID === '') return 'member';
@@ -268,16 +276,6 @@ ChannelMembership::restore($UserId);
 return true;
 }
 
-private static function extractChannelName(string $Link): string {
-$Link = trim($Link, "/ \t\n\r\0\x0B");
-$Link = preg_replace('#^https?://#i', '', $Link) ?? $Link;
-$Link = preg_replace('#^(?:t\.me|telegram\.me)/#i', '', $Link) ?? $Link;
-$Link = preg_replace('~[?#].*$~', '', $Link) ?? $Link;
-$Link = preg_replace('/^@/', '', $Link) ?? $Link;
-$Name = explode('/', $Link)[0] ?? '';
-return preg_match('/^[A-Za-z0-9_]{3,32}$/', $Name) === 1 ? $Name : '';
-}
-
 private static function registerNewUserFeedback(Context $Context): void {
 $User = Repository::getUser($Context->UserId);
 
@@ -322,7 +320,13 @@ $Phone = \Helper::normalizePhone((string)($User['Phone'] ?? ''));
 if ($Phone !== '') {
 try {
 $Account = PanelClient::findByPhone($Phone);
-$UUID = trim((string)($Account['uuid'] ?? ''));
+$Panel_Telegram = (int)($Account['telegram_id'] ?? 0);
+$UUID = ($Panel_Telegram === 0 || $Panel_Telegram === $Context->UserId)
+? trim((string)($Account['uuid'] ?? '')) : '';
+if ($UUID !== '' && $UUID !== '_') {
+$Owner_ID = (int)(Repository::getUserByClientId($UUID)['Telegram_ID'] ?? 0);
+if ($Owner_ID > 0 && $Owner_ID !== $Context->UserId) $UUID = '';
+}
 } catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Panel-Link] lookup failed: ' . $Error->getMessage());
 }
@@ -360,7 +364,7 @@ catch (Throwable $Error) {
 error_log('[Umbrella-Bot][Panel-Link] read failed: ' . $Error->getMessage());
 }
 
-if (is_array($Current) && (int)($Current['telegram_id'] ?? 0) === $Context->UserId) {
+if (is_array($Current) && (int)($Current['telegram_id'] ?? 0) !== 0) {
 return;
 }
 
@@ -1515,6 +1519,20 @@ if (!Helper::isTicketPriority($Priority)) $Priority = 'medium';
 
 $Category_Label = Helper::ticketCategoryLabel($Category);
 $Priority_Label = Helper::ticketPriorityLabel($Priority);
+if (!$Context->isAdmin() && method_exists(Repository::class, 'userTickets')) {
+$Open_Tickets = 0;
+foreach (Repository::userTickets($Context->UserId) as $Existing_Ticket) {
+if (($Existing_Ticket['Status'] ?? 'open') !== 'closed') $Open_Tickets++;
+}
+if ($Open_Tickets >= 5) {
+Repository::updateUserSession($Context->UserId, ['Flow' => null, 'Ticket_Subject' => null, 'Ticket_Description' => null, 'Ticket_Media_JSON' => null]);
+TelegramClient::sendMessage($Context->ChatId, Helper::userGreeting($Context, 'ایجاد تیکت جدید') . "⚠️شما ۵ تیکت باز دارید؛ ابتدا منتظر پاسخ آن ها بمانید یا در همان تیکت ها ادامه دهید." . Helper::userFooter(), TelegramClient::inlineKeyboard([
+[['text' => '🎫تیکت های من', 'callback_data' => 'لیست تیکت های من']],
+Menu::userHome(),
+]));
+return;
+}
+}
 $Ticket_ID = Repository::createTicket($Context->UserId, $Subject, $Category, $Priority);
 
 if ($Description !== '' && $Description !== 'ندارد') {

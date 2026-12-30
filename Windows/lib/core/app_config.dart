@@ -7,7 +7,6 @@ class AppConfig {
   const AppConfig._();
 
   static const String appName = 'فیلترشکن آمبرلا';
-  static const String shortName = 'آمبرلا';
   static const String version = '1.1.3';
   static const int buildNumber = 23;
   static const String preRelease = String.fromEnvironment(
@@ -19,7 +18,6 @@ class AppConfig {
   static String get versionLabel => installedVersion;
 
   static String get versionPhrase => Fa.num('نسخه ${version.split('.').join('٫')}');
-  static const String company = 'آرمین سافت';
   static const String developer = 'آرمین سافت';
   static const String developerSite = 'https://armin-soft.ir';
   static const String supportUrl = 'https://t.me/UmbrellaSupport';
@@ -52,14 +50,10 @@ class AppConfig {
     'user.umbrella-server.ir',
   ];
 
-  static const String personalSourceId = 'user';
-
   static const List<SubscriptionSource> subscriptionSources =
       <SubscriptionSource>[];
 
   static const String ipCheckPrimary = 'https://api.ipify.org?format=json';
-  static const String ipCheckFallback = 'https://ifconfig.co/json';
-  static const String ipCheckCloudflare = 'https://www.cloudflare.com/cdn-cgi/trace';
 
   static const String updateManifestUrl = String.fromEnvironment(
     'UMBRELLA_UPDATE_MANIFEST',
@@ -92,8 +86,6 @@ class AppConfig {
 
   static const String tunAdapterHint = 'hiddify';
 
-  static const String tunAddress = '172.19.0.1/28';
-  static const String tunAddress6 = 'fdfe:dcba:9876::1/126';
   static const int defaultMtu = 1400;
 
   static const String speedTestUrl =
@@ -122,25 +114,6 @@ class AppConfig {
 
   static const String coreSettingsFile = 'umbrella-settings.json';
 
-  static const String appMutexName = 'UmbrellaVPN.Desktop.SingleInstance';
   static const String autostartName = 'UmbrellaVPN';
 
-  static List<String> get routes => const <String>[
-        'auth/start',
-        'auth/verify',
-        'auth/status',
-        'auth/session',
-        'auth/resend',
-        'auth/signout',
-        'auth/device',
-        'account/refresh',
-        'app/notifications',
-        'app/announcement',
-        'app/security-alert',
-        'app/ping',
-        'filter/get',
-        'filter/save',
-        'subscription/offers',
-        'subscription/claim',
-      ];
 }

@@ -15,6 +15,16 @@ $Code = (int)($Response['StatusCode'] ?? 0);
 return $Code >= 200 && $Code < 300;
 }
 
+public static function channelName(string $Link): string {
+$Link = trim($Link, "/ \t\n\r\0\x0B");
+$Link = preg_replace('#^https?://#i', '', $Link) ?? $Link;
+$Link = preg_replace('#^(?:t\.me|telegram\.me)/#i', '', $Link) ?? $Link;
+$Link = preg_replace('~[?#].*$~', '', $Link) ?? $Link;
+$Link = preg_replace('/^@/', '', $Link) ?? $Link;
+$Name = explode('/', $Link)[0] ?? '';
+return preg_match('/^[A-Za-z0-9_]{3,32}$/', $Name) === 1 ? $Name : '';
+}
+
 public static function markPendingJoin(int $UserId, int $ChatId = 0, ?int $MessageId = null): void {
 if ($UserId <= 0 || !method_exists(Repository::class, 'getSetting') || !method_exists(Repository::class, 'setSetting')) return;
 $Lock = 'channel_pending_map';

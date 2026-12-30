@@ -114,7 +114,6 @@ class AuthController extends ChangeNotifier {
   bool _historySynced = false;
 
   bool _syncingFilter = false;
-  bool get syncingFilter => _syncingFilter;
   bool _savingFilter = false;
   bool get savingFilter => _savingFilter;
 
@@ -359,7 +358,6 @@ class AuthController extends ChangeNotifier {
   final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
   final Map<String, Future<Uint8List?>> _promoImageFetches =
       <String, Future<Uint8List?>>{};
-  Uint8List? get promoImageBytes => promoImageBytesFor(_promoAnnouncement);
 
   bool _cancellingSignIn = false;
   Timer? _pollTimer;
@@ -594,9 +592,6 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> loadPromoImageBytes({bool force = false}) =>
-      loadPromoImageBytesFor(_promoAnnouncement, force: force);
-
   bool shouldShowPromoBanner({DateTime? now, PromoAnnouncement? promo}) =>
       _promoBannerDue(
         promo ?? _promoAnnouncement,
@@ -651,14 +646,6 @@ class AuthController extends ChangeNotifier {
     }
     final int requiredMs = promo.intervalHours * 3600 * 1000;
     return (current.millisecondsSinceEpoch - notifiedAtMs) >= requiredMs;
-  }
-
-  Future<bool> shouldNotifyPromoSystemBar({
-    DateTime? now,
-    PromoAnnouncement? promo,
-  }) async {
-    final DateTime current = (now ?? DateTime.now()).toUtc();
-    return _promoBalloonDue(promo ?? _promoAnnouncement, current);
   }
 
   PromoAnnouncement? _nextPromoBalloon(DateTime current) {
@@ -2154,19 +2141,6 @@ class AuthController extends ChangeNotifier {
     _stage = SignInStage.unknown;
     _challenge = '';
     _pollTimer?.cancel();
-    notifyListeners();
-  }
-
-  void backToCodeStep() {
-    _phase = AuthPhase.code;
-    notifyListeners();
-  }
-
-  void clearError() {
-    if (_error.isEmpty) {
-      return;
-    }
-    _error = '';
     notifyListeners();
   }
 

@@ -77,13 +77,14 @@ class GatewayClient {
     return Uri.parse('$base/$route').replace(queryParameters: query);
   }
 
-  Map<String, String> _buildHeaders({required bool jsonBody, bool formBody = false}) {
+  Map<String, String> _buildHeaders({required bool jsonBody, bool formBody = false, String authToken = ''}) {
     return <String, String>{
       'Accept': 'application/json, text/plain, */*',
       if (jsonBody) 'Content-Type': 'application/json; charset=utf-8',
       if (formBody)
         'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
       'Cache-Control': 'no-cache',
+      if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
       'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) UmbrellaVPN/${AppConfig.version}',
       'X-Umbrella-Client': 'Windows-x64/${AppConfig.version}',
@@ -198,12 +199,14 @@ class GatewayClient {
     required String method,
     required Uri uri,
     Map<String, dynamic>? jsonPayload,
+    String authToken = '',
   }) async {
     _lastDiagnostic = '';
     final String encodedJson =
         jsonPayload == null ? '' : jsonEncode(jsonPayload);
     final Map<String, String> headers = _buildHeaders(
       jsonBody: method == 'POST',
+      authToken: authToken,
     );
 
     if (_injectedClient) {
@@ -217,7 +220,7 @@ class GatewayClient {
           return _client
               .post(
                 uri,
-                headers: _buildHeaders(jsonBody: false, formBody: true),
+                headers: _buildHeaders(jsonBody: false, formBody: true, authToken: authToken),
                 body: formBody,
               )
               .timeout(_timeout);
@@ -248,7 +251,7 @@ class GatewayClient {
           transport: transport,
           method: 'POST',
           uri: uri,
-          headers: _buildHeaders(jsonBody: false, formBody: true),
+          headers: _buildHeaders(jsonBody: false, formBody: true, authToken: authToken),
           body: formBody,
           diagnostics: diagnostics,
         );
@@ -397,9 +400,12 @@ class GatewayClient {
     Map<String, String>? query,
   ]) async {
     try {
+      final Map<String, String> safeQuery = <String, String>{...?query};
+      final String authToken = safeQuery.remove('token') ?? '';
       final http.Response response = await _dispatch(
         method: 'GET',
-        uri: _uri(route, query),
+        uri: _uri(route, safeQuery.isEmpty ? null : safeQuery),
+        authToken: authToken,
       );
       return _decode(response);
     } on ApiError {
@@ -654,12 +660,6 @@ class GatewayClient {
     );
   }
 
-  Future<AppAnnouncement?> fetchAnnouncement() async {
-    final ({AppAnnouncement? announcement, PromoAnnouncement? promoAnnouncement})
-        both = await fetchAnnouncements();
-    return both.announcement;
-  }
-
   Future<({AppAnnouncement? announcement, PromoAnnouncement? promoAnnouncement})>
       fetchAnnouncements() async {
     try {
@@ -681,8 +681,6 @@ class GatewayClient {
   }
 
   static final Map<String, Uint8List> _promoImageCache = <String, Uint8List>{};
-
-  static void clearPromoImageCacheForTest() => _promoImageCache.clear();
 
   Uri? resolveMediaUri(String rawUrl) {
     final String clean = rawUrl.trim();
@@ -956,12 +954,6 @@ class GatewayClient {
 
   Future<Map<String, dynamic>> verifyWalletTopup(String token) =>
       _post('wallet/verify', <String, dynamic>{'token': token});
-
-  Future<SubscriptionOffers> subscriptionOffers(String token) async {
-    final Map<String, dynamic> json =
-        await _get('subscription/offers', <String, String>{'token': token});
-    return SubscriptionOffers.fromJson(JsonX.asMap(json['offers']));
-  }
 
   Future<
       ({

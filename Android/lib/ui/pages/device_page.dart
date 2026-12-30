@@ -67,7 +67,7 @@ class _DevicePageState extends State<DevicePage> {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       setState(() => _now = DateTime.now());
@@ -77,7 +77,7 @@ class _DevicePageState extends State<DevicePage> {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       unawaited(_refreshDevice());
@@ -87,7 +87,7 @@ class _DevicePageState extends State<DevicePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool active = TickerMode.of(context);
+    final bool active = TickerMode.valuesOf(context).enabled;
     if (active && !_wasTabActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

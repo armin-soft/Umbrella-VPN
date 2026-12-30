@@ -67,10 +67,9 @@ void main() {
     });
 
     test('آمادگی تونل با نشانی درست کارت شبکه سنجیده می شود', () {
-      final String config = read('lib/core/app_config.dart');
-      expect(config.contains('172.19.0.1/28'), isTrue);
-      expect(config.contains('172.19.0.1/30'), isFalse);
       final String native = read('packages/umbrella_native/windows/system_ops.cpp');
+      expect(native.contains('172.19.0.0/28'), isTrue);
+      expect(native.contains('172.19.0.1/30'), isFalse);
       expect(native.contains('0xAC130000u'), isTrue);
       expect(native.contains('ERROR_BUFFER_OVERFLOW'), isTrue);
     });
@@ -1412,7 +1411,7 @@ void main() {
       expect(sysOps.contains('server_type == REG_SZ'), isTrue);
       expect(sysOps.contains('ContainsWideInsensitive(server, L"127.0.0.1:")'), isTrue);
       expect(sysOps.contains('disable_status != ERROR_SUCCESS'), isTrue);
-      expect(sysOps.contains('if (hidden) {\n    flags |= CREATE_NO_WINDOW;\n  }'), isTrue);
+      expect(sysOps.contains('CREATE_NO_WINDOW'), isTrue);
       expect(sysOps.contains('std::find(buffer, buffer + max_chars'), isTrue);
 
       final String winWindow = read('windows/runner/win32_window.cpp');

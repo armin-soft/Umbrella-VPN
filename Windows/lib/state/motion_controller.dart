@@ -32,8 +32,6 @@ class MotionController extends ChangeNotifier {
   bool _cpuThrottled = false;
 
   bool get appVisible => _appVisible;
-  bool get ambientActive => _ambientActive;
-  bool get powerSaving => _powerSaving;
   bool get cpuThrottled => _cpuThrottled;
 
   bool get shouldAnimateAmbient =>

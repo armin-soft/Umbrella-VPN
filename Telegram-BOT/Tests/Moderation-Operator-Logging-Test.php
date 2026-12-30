@@ -82,7 +82,7 @@ $OldLog = ini_get('error_log'); ini_set('error_log', $Log);
 try {
 $Report = Scheduler::diagnoseNightly();
 check(count($Report) >= 10 && str_contains(implode('\n', $Report), 'Eligible active subscribers = 1'), 'manual diagnostics returned to caller');
-Scheduler::debugDailyReport();
+Scheduler::diagnoseNightly();
 check(file_get_contents($Log) === '', 'successful diagnostics produce no error log');
 $_SERVER['HTTP_HOST'] = 'attacker.example';
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';

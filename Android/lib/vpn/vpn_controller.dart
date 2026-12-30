@@ -658,11 +658,9 @@ class VpnController extends ChangeNotifier {
         final bool emergency = _emergencySession;
         unawaited(ClashApi.closeAllConnections());
         await disconnect(silent: true);
-        unawaited(_native.flushDns());
         if (!_disposed && !_shuttingDown) {
           await connect(requested: requested, emergency: emergency);
-          unawaited(_native.flushDns());
-        }
+          }
       }());
     });
   }
@@ -748,9 +746,6 @@ class VpnController extends ChangeNotifier {
     await _provisioner.init();
     unawaited(refreshHttpsCaStatus());
     _device = await _native.deviceInfo();
-    if (_device.elevated && _native.available) {
-      await _native.restoreNetworkDefaults();
-    }
     await _loadCachedNodes();
     final String last = _settings.lastNodeId;
     if (last.isNotEmpty) {
@@ -2252,9 +2247,6 @@ class VpnController extends ChangeNotifier {
           }
         }),
       );
-      if (_contentFilter.hasActiveRules) {
-        unawaited(_native.flushDns());
-      }
       _preferredCore[node.id] = plan.cores.first.name;
       _log.add('اتصال امن آمبرلا با تونل کامل برقرار شد.');
       _settings = _settings.copyWith(lastNodeId: node.id);
@@ -5169,13 +5161,6 @@ class VpnController extends ChangeNotifier {
     await _blockServer?.stop();
     await _stopHttpsFilterProxy();
 
-    try {
-      await _tray.destroy().timeout(
-            const Duration(milliseconds: 250),
-            onTimeout: () {},
-          );
-    } catch (_) {}
-
     if (_measuring || _corePing.busy) {
       _measuring = false;
       try {
@@ -5298,12 +5283,20 @@ class VpnController extends ChangeNotifier {
     _log.add(reason, level: 'error');
   }
 
-  Future<void> restoreNetwork() async {
-    await _native.stopCore();
+  Future<bool> restoreNetwork() async {
+    if (_status.active || _status.busy || _connectInFlight) {
+      await disconnect(silent: true);
+    }
+    final bool ok = await _native.stopCore();
     _androidServiceRunning = false;
     _proxyPort = 0;
-    _log.add('اتصال و سرویس شبکه اندروید به حالت عادی بازگشت.', level: 'warning');
+    if (ok) {
+      _log.add('اتصال و سرویس شبکه اندروید به حالت عادی بازگشت.', level: 'warning');
+    } else {
+      _log.add('بازگردانی شبکه ناموفق بود؛ سرویس بومی پاسخ نداد.', level: 'error');
+    }
     _notify();
+    return ok;
   }
 
   Future<void> refreshIp() async {

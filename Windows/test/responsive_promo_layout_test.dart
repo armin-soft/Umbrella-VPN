@@ -63,39 +63,6 @@ void main() {
       final String label =
           '${size.width.toInt()}×${size.height.toInt()} با متن ${(scale * 100).toInt()}٪';
 
-      testWidgets('نوار اعلان در $label بدون سرریز و با هدف لمسی ۴۸ است',
-          (WidgetTester tester) async {
-        await tester.binding.setSurfaceSize(size);
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-
-        await tester.pumpWidget(
-          _host(
-            SingleChildScrollView(
-              child: PromoBannerBar(
-                promo: _longPromo,
-                dense: size.width < 600,
-                onOpen: () {},
-                onAction: () {},
-                onDismiss: () {},
-              ),
-            ),
-            scale,
-          ),
-        );
-        await tester.pump();
-
-        expect(tester.takeException(), isNull);
-
-        final Size close =
-            tester.getSize(find.byKey(const Key('promo_banner_dismiss_button')));
-        expect(close.width, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
-        expect(close.height, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
-
-        final Size action =
-            tester.getSize(find.byKey(const Key('promo_banner_action_button')));
-        expect(action.height, greaterThanOrEqualTo(AppMetrics.minTouchTarget));
-      });
-
       testWidgets('گفت و گوی اعلان در $label بدون سرریز است',
           (WidgetTester tester) async {
         await tester.binding.setSurfaceSize(size);

@@ -24,13 +24,12 @@ import 'package:umbrella_vpn/state/auth_controller.dart';
 import 'package:umbrella_vpn/state/security_controller.dart';
 import 'package:umbrella_vpn/state/settings_controller.dart';
 import 'package:umbrella_vpn/state/toast_controller.dart';
-import 'package:umbrella_vpn/ui/widgets/advanced_network_settings.dart';
+import 'package:umbrella_vpn/ui/widgets/app_route_dialog.dart';
 import 'package:umbrella_vpn/ui/widgets/content_control.dart';
 import 'package:umbrella_vpn/ui/widgets/quick_connection_panel.dart';
 import 'package:umbrella_vpn/ui/widgets/security_shield_dialog.dart';
 import 'package:umbrella_vpn/ui/widgets/telegram_channel_dialog.dart';
 import 'package:umbrella_vpn/vpn/clash_api.dart';
-import 'package:umbrella_vpn/vpn/clash_config.dart';
 import 'package:umbrella_vpn/vpn/content_block_server.dart';
 import 'package:umbrella_vpn/vpn/cores.dart';
 import 'package:umbrella_vpn/vpn/https_ad_filter_proxy.dart';
@@ -2551,13 +2550,10 @@ void main() {
       );
     });
 
-    testWidgets('PromoBannerBar و PromoAnnouncementDialog روی دسکتاپ ویندوز بی نقص رندر می شوند', (WidgetTester tester) async {
+    testWidgets('PromoAnnouncementDialog روی دسکتاپ ویندوز بی نقص رندر می شود', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(960, 720));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      bool opened = false;
-      bool dismissed = false;
-      bool acted = false;
       const PromoAnnouncement promo = PromoAnnouncement(
         enabled: true,
         version: 11,
@@ -2568,51 +2564,6 @@ void main() {
         buttonUrl: 'https://t.me/UmbrellaSupport',
         intervalHours: 24,
       );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: <Widget>[
-                    PromoBannerBar(
-                      promo: promo,
-                      imageBytes: validPng,
-                      onOpen: () => opened = true,
-                      onAction: () => acted = true,
-                      onDismiss: () => dismissed = true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byKey(const Key('promo_banner_bar')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('promo_banner_action_button')));
-      await tester.pump();
-      expect(acted, isTrue);
-
-      await tester.tap(find.byKey(const Key('promo_banner_dismiss_button')));
-      await tester.pump();
-      expect(dismissed, isTrue);
-
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('promo_banner_bar')),
-          matching: find.text('فروش ویژه تابستانه آمبرلا با پهنای باند نامحدود'),
-        ),
-      );
-      await tester.pump();
-      expect(opened, isTrue);
-
       bool launchedFromDialog = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -3061,7 +3012,7 @@ void main() {
       final String authSrc = File('lib/state/auth_controller.dart').readAsStringSync();
       final String parsersSrc = File('lib/data/parsers.dart').readAsStringSync();
       final String vpnSrc = File('lib/vpn/vpn_controller.dart').readAsStringSync();
-      final String advSrc = File('lib/ui/widgets/advanced_network_settings.dart').readAsStringSync();
+      final String advSrc = File('lib/ui/widgets/app_route_dialog.dart').readAsStringSync();
       expect(authSrc.contains('Fa.toEn(base.trim())'), isTrue);
       expect(parsersSrc.contains(r'Fa.num(host)'), isFalse);
       expect(
@@ -3141,7 +3092,6 @@ void main() {
     });
 
     test('پارس امن YAML خراب، فرمت دهی بدون پرش مکان نما، همگام سازی برچسب منبع و امنیت HTML صفحه مسدودی', () {
-      expect(ClashConfig.nodeNames('{{invalid: [yaml'), isEmpty);
 
       const PersianDigitsFormatter fmt = PersianDigitsFormatter();
       final TextEditingValue edited = fmt.formatEditUpdate(

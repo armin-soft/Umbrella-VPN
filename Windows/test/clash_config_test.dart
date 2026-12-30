@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbrella_vpn/core/app_config.dart';
-import 'package:umbrella_vpn/vpn/clash_config.dart';
 import 'package:umbrella_vpn/vpn/umbrella_core.dart';
 
 void main() {
@@ -45,20 +44,6 @@ proxy-groups:
 rules:
   - MATCH,PROXY
 ''';
-
-  group('پیکربندی خود پنل', () {
-    test('نام گره ها با نام فارسی خوانده می شود', () {
-      expect(ClashConfig.nodeNames(panel), <String>[
-        'سرور آلمان',
-        'سرور هلند',
-      ]);
-    });
-
-    test('فایل ناقص یا بی ربط کرش نمی کند', () {
-      expect(ClashConfig.nodeNames(''), isEmpty);
-      expect(ClashConfig.nodeNames('not: a clash config'), isEmpty);
-    });
-  });
 
   group('پل به هسته هیدیفای', () {
     test('پروفایل پنل بدون تغییر به هسته داده می شود', () {

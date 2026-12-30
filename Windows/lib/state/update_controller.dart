@@ -75,9 +75,6 @@ class UpdateController extends ChangeNotifier {
   bool _installing = false;
   bool get installing => _installing;
 
-  String _skippedVersion = '';
-  String get skippedVersion => _skippedVersion;
-
   String _dismissedBannerVersion = '';
   String _activeDownloadVersion = '';
   String get activeDownloadVersion => _activeDownloadVersion;
@@ -104,7 +101,6 @@ class UpdateController extends ChangeNotifier {
     if (!LocalStore.instance.isReady) {
       return;
     }
-    _skippedVersion = '';
     final String? legacySkipped = LocalStore.instance.read(StoreKeys.updateSkipped);
     if (legacySkipped != null && legacySkipped.isNotEmpty) {
       await LocalStore.instance.remove(StoreKeys.updateSkipped);
@@ -198,10 +194,6 @@ class UpdateController extends ChangeNotifier {
     }
     _dismissedBannerVersion = '';
     _safeNotify();
-  }
-
-  Future<void> skipCurrent() async {
-    dismissBanner();
   }
 
   void cancelDownload() {

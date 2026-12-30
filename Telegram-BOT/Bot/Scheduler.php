@@ -139,10 +139,6 @@ Repository::releaseCronLock('scheduler_tick');
 }
 }
 
-public static function debugDailyReport(): array {
-return self::diagnoseNightly();
-}
-
 private static function tehranDay(): string {
 if (method_exists(Repository::class, 'tehranToday')) {
 return Repository::tehranToday();
@@ -1066,7 +1062,7 @@ if (!Repository::tryCronLock('channel_membership', 3600)) return;
 
 try {
 $Channel_Url = BotConfig::getChannelUrl();
-$Channel_Name = self::extractChannelName($Channel_Url);
+$Channel_Name = ChannelMembership::channelName($Channel_Url);
 $Channel_ID = BotConfig::getTelegramChannelId();
 
 if ($Channel_Name === '' && $Channel_ID === '') return;
@@ -1091,7 +1087,7 @@ Repository::releaseCronLock('channel_membership');
 public static function channelMembershipChanged(array $Update): void {
 $Channel = trim((string)BotConfig::getTelegramChannelId());
 $Channel_Url = BotConfig::getChannelUrl();
-$Channel_Name = self::extractChannelName($Channel_Url);
+$Channel_Name = ChannelMembership::channelName($Channel_Url);
 $Member = $Update['chat_member'] ?? [];
 $Chat_Id = trim((string)($Member['chat']['id'] ?? ''));
 $Chat_User = strtolower(ltrim(trim((string)($Member['chat']['username'] ?? '')), '@'));
@@ -1125,7 +1121,7 @@ if ($Fresh > 0 && ($Now - $Fresh) < 15) return;
 Repository::setSetting('Last_Pending_Join_Check', (string)$Now);
 
 $Channel_Url = BotConfig::getChannelUrl();
-$Channel_Name = self::extractChannelName($Channel_Url);
+$Channel_Name = ChannelMembership::channelName($Channel_Url);
 $Channel_ID = BotConfig::getTelegramChannelId();
 if ($Channel_Name === '' && $Channel_ID === '') return;
 
@@ -1212,17 +1208,6 @@ TelegramClient::sendMessage($Chat_ID, "{$Greeting}⛔️مهلت عضویت شم
 Common::mainButton(),
 ]));
 }
-}
-
-private static function extractChannelName(string $Link): string {
-$Link = trim($Link, "/ \t\n\r\0\x0B");
-$Link = preg_replace('#^https?://#i', '', $Link) ?? $Link;
-$Link = preg_replace('#^(?:t\.me|telegram\.me)/#i', '', $Link) ?? $Link;
-$Link = preg_replace('~[?#].*$~', '', $Link) ?? $Link;
-$Link = preg_replace('/^@/', '', $Link) ?? $Link;
-$Name = explode('/', $Link)[0] ?? '';
-
-return preg_match('/^[A-Za-z0-9_]{3,32}$/', $Name) === 1 ? $Name : '';
 }
 
 private static function graceLabel(int $Seconds): string {

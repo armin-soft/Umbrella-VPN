@@ -12,14 +12,11 @@ class SettingsController extends ChangeNotifier {
   SettingsController({
     required NativeBridge native,
     required SoundService sound,
-    required WindowService window,
   })  : _native = native,
-        _sound = sound,
-        _window = window;
+        _sound = sound;
 
   final NativeBridge _native;
   final SoundService _sound;
-  final WindowService _window;
 
   Future<void> _pendingSave = Future<void>.value();
   int _saveSeq = 0;
@@ -45,9 +42,6 @@ class SettingsController extends ChangeNotifier {
 
   bool _landingSeen = false;
   bool get landingSeen => _landingSeen;
-
-  bool _elevated = false;
-  bool get elevated => _elevated;
 
   ThemeMode get themeMode {
     switch (_settings.theme) {
@@ -78,11 +72,7 @@ class SettingsController extends ChangeNotifier {
       _settings = AppSettings.fromJson(json);
     }
     _landingSeen = LocalStore.instance.readBool(StoreKeys.landingSeen);
-    _elevated = await _native.isElevated();
     _sound.enabled = _settings.soundEnabled;
-    _window
-      ..closeToTray = _settings.closeToTray
-      ..notificationsEnabled = _settings.notificationsEnabled;
     if (Platform.isAndroid && _settings.startOnBoot) {
       unawaited(_native.setAutostart(true));
     }
@@ -103,9 +93,6 @@ class SettingsController extends ChangeNotifier {
     final AppSettings previous = _settings;
     _settings = next;
     _sound.enabled = next.soundEnabled;
-    _window
-      ..closeToTray = next.closeToTray
-      ..notificationsEnabled = next.notificationsEnabled;
     if (previous.logLevel != next.logLevel) {
       _syncDebugRevertTimer(next.logLevel);
     }
@@ -212,18 +199,6 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setNotifications(bool value) async {
     await update(_settings.copyWith(notificationsEnabled: value));
-  }
-
-  Future<void> setMinimizeToTray(bool value) async {
-    await update(_settings.copyWith(minimizeToTray: value));
-  }
-
-  Future<void> setCloseToTray(bool value) async {
-    await update(_settings.copyWith(closeToTray: value));
-  }
-
-  Future<void> setStartWithWindows(bool value) async {
-    await update(_settings.copyWith(startWithWindows: value));
   }
 
   Future<void> setStartOnBoot(bool value) async {
@@ -407,10 +382,6 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setTurboMode(bool value) async {
     await update(_settings.copyWith(turboMode: value));
-  }
-
-  Future<void> setShowSpeedInTray(bool value) async {
-    await update(_settings.copyWith(showSpeedInTray: value));
   }
 
   Future<void> setPingInterval(int seconds) async {

@@ -442,25 +442,6 @@ class NativeBridge {
   Future<int> tcpPing(String host, int port, {int timeoutMs = 1500}) =>
       _dartTcpPing(host, port, timeoutMs);
 
-  Future<int> spawn({
-    required String exe,
-    String args = '',
-    String workDir = '',
-    bool hidden = true,
-    String logPath = '',
-  }) async =>
-      await _invoke<int>('spawn', <String, dynamic>{
-        'exe': exe,
-        'args': args,
-        'workDir': workDir,
-        'hidden': hidden,
-        'logPath': logPath,
-      }) ??
-      -1;
-
-  Future<String> lastSpawnError() async =>
-      await _invoke<String>('lastSpawnError') ?? '';
-
   Future<bool> attachCoreJob(int pid) async {
     if (pid <= 0) return false;
     return await _invoke<bool>('attachCoreJob', <String, dynamic>{'pid': pid}) ??

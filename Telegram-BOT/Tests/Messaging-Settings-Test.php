@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/Bot/Menu.php';
 if (!function_exists('mb_strlen')) { function mb_strlen(string $S): int { return count(preg_split('//u', $S, -1, PREG_SPLIT_NO_EMPTY) ?: []); } }
 if (!function_exists('mb_substr')) { function mb_substr(string $S, int $Start, ?int $Length = null): string { return implode('', array_slice(preg_split('//u', $S, -1, PREG_SPLIT_NO_EMPTY) ?: [], $Start, $Length)); } }
-final class Context { public int $UserId = 1; public int $ChatId = 1; public ?int $MessageId = 1; public ?string $CallbackId = 'test'; public bool $IsCallback = true; public function isAdmin(): bool { return true; } }
+final class Context { public int $UserId = 1; public int $ChatId = 1; public ?int $MessageId = 1; public ?string $CallbackId = 'test'; public bool $IsCallback = true; public function isAdmin(): bool { return true; } public static function administratorIds(int $Extra = 0): array { return $Extra > 0 ? [$Extra] : []; } public static function administratorUuids(array $Ids): array { $Uuids = []; foreach ($Ids as $Id) { $Uuid = trim((string)(Database::$Users[(int)$Id]['Client_ID'] ?? '')); if ($Uuid !== '' && $Uuid !== '_') $Uuids[] = $Uuid; } return array_values(array_unique($Uuids)); } }
 final class Helper {
 public static function validatePhone(string $Phone): bool { return $Phone === '09123456789'; }
 public static function frame(string $Type, string $Name, string $Section, int $Id): string { return $Section; }

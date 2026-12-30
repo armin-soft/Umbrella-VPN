@@ -199,7 +199,6 @@ void main() {
     expect(controller, isNot(contains('_enableProxy(')));
     expect(controller, contains('if (_healthInFlight || _status != VpnStatus.connected) return;'));
     expect(controller, contains('epoch != _connectionEpoch'));
-    expect(controller, contains('cancelSpeedTest();'));
     expect(controller, contains('proxyPort: _probeProxyPort'));
     expect(controller, isNot(contains('return _coreReportsWorkingTunnel')));
     final String source = File('lib/state/subscription_controller.dart').readAsStringSync();

@@ -1066,32 +1066,11 @@ Database::getInstance()->execute(
 return $Found;
 }
 
-private static function administratorTelegramIds(): array {
-$Ids = [];
-$Env_Admin = (int)Environment::getAdminUserId();
-if ($Env_Admin > 0) $Ids[] = $Env_Admin;
-try {
-$Configured = (int)Repository::getSetting('Administrator', (string)$Env_Admin);
-if ($Configured > 0) $Ids[] = $Configured;
-} catch (Throwable) {}
-return array_values(array_unique($Ids));
-}
-
-private static function administratorClientUuids(array $Admin_Ids): array {
-$Uuids = [];
-foreach ($Admin_Ids as $Id) {
-$User = Repository::getUser((int)$Id);
-$Uuid = trim((string)($User['Client_ID'] ?? ''));
-if ($Uuid !== '' && $Uuid !== '_') $Uuids[] = $Uuid;
-}
-return array_values(array_unique($Uuids));
-}
-
 private static function isAdministratorSession(array $Session): bool {
-$Admin_Ids = self::administratorTelegramIds();
+$Admin_Ids = Context::administratorIds();
 $Session_Telegram = (int)($Session['Telegram_ID'] ?? 0);
 if ($Session_Telegram > 0 && in_array($Session_Telegram, $Admin_Ids, true)) return true;
-$Admin_Uuids = self::administratorClientUuids($Admin_Ids);
+$Admin_Uuids = Context::administratorUuids($Admin_Ids);
 $Uuid = trim((string)($Session['User_UUID'] ?? ''));
 if ($Uuid !== '' && in_array($Uuid, $Admin_Uuids, true)) return true;
 
@@ -1903,7 +1882,7 @@ Menu::userHome(),
 ]);
 TelegramClient::sendMessage($ChatId, $Text, $Buttons);
 
-$AdminIds = self::administratorTelegramIds();
+$AdminIds = Context::administratorIds();
 foreach ($AdminIds as $AdminId) {
 if ($AdminId <= 0 || $AdminId === $TelegramId) continue;
 $ClaimUsername = ltrim(trim((string)($User['Username'] ?? '')), '@');
@@ -3751,7 +3730,7 @@ if (method_exists(Repository::class, 'claimCooldown')
 self::fail(429, 'rate_limited', 'گزارش پشتیبانی شما لحظاتی پیش ارسال شد؛ کمی بعد دوباره تلاش کنید.');
 }
 
-$Admins = self::administratorTelegramIds();
+$Admins = Context::administratorIds();
 if ($Admins === []) {
 Repository::setSetting($RateKey, '0');
 self::fail(503, 'admin_unavailable', 'حساب مدیریت در ربات تلگرام تنظیم نشده است.');
@@ -3932,7 +3911,7 @@ if (method_exists(Repository::class, 'claimCooldown')
 self::fail(429, 'rate_limited', 'گزارش تشخیص اتصال به تازگی ارسال شده است.');
 }
 
-$Admins = self::administratorTelegramIds();
+$Admins = Context::administratorIds();
 if ($Admins === []) {
 self::fail(503, 'admin_unavailable', 'حساب مدیریت در ربات تلگرام تنظیم نشده است.');
 }
@@ -4868,7 +4847,7 @@ int $Telegram_Id = 0,
 array $Device_Meta = []
 ): void {
 try {
-$Admin_Ids = self::administratorTelegramIds();
+$Admin_Ids = Context::administratorIds();
 if ($Admin_Ids === []) return;
 
 $Display_Name = self::isMeaningfulName($Full_Name)
@@ -5370,7 +5349,7 @@ if (preg_match('/^Bearer\s+(\S+)$/iD', trim($Header), $Match) === 1) {
 return trim($Match[1]);
 }
 
-return is_string($_GET['token'] ?? null) ? trim($_GET['token']) : '';
+return '';
 }
 
 private static function subscriptionUrl(array $Account, string $Base, string $UUID): string {

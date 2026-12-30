@@ -162,8 +162,4 @@ class PingService {
     return result;
   }
 
-  void forget(String nodeId) {
-    _tcpHistory.remove(nodeId);
-    _tunnelHistory.remove(nodeId);
-  }
 }

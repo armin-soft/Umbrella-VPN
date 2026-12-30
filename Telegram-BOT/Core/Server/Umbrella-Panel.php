@@ -7,17 +7,12 @@ require_once dirname(__DIR__, 2) . '/Config/Environment.php';
 
 final class PanelClient {
 private static ?string $Last_List_Error = null;
-private static int $Last_List_Count = 0;
 private static int $Last_Get_Status = 0;
 private function __construct() {
 }
 
 public static function lastListError(): ?string {
 return self::$Last_List_Error;
-}
-
-public static function lastListCount(): int {
-return self::$Last_List_Count;
 }
 
 private static function usersUrl(): string {
@@ -281,7 +276,6 @@ return null;
 
 private static function fullClientList(): array {
 self::$Last_List_Error = null;
-self::$Last_List_Count = 0;
 $Response = ServerClient::listUsers();
 $Status = (int)($Response['StatusCode'] ?? 0);
 $Json = $Response['Json'] ?? null;
@@ -316,7 +310,6 @@ if ($Rows === null) {
 return $Fail('response JSON has no rows (keys: ' . implode(',', array_keys($Json)) . ')');
 }
 
-self::$Last_List_Count = count($Rows);
 return $Rows;
 }
 

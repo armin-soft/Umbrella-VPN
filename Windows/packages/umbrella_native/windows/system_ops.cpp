@@ -12,7 +12,6 @@
 #include <wincrypt.h>
 #include <winsvc.h>
 #include <winver.h>
-#include <icmpapi.h>
 #include <netfw.h>
 #include <oleauto.h>
 
@@ -784,105 +783,6 @@ DeviceInfo SystemOps::CollectDeviceInfo() {
   return info;
 }
 
-bool SystemOps::Resolves(const std::string& host) {
-  WSADATA data;
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return false;
-  addrinfo hints = {0};
-  hints.ai_family = AF_INET;
-  hints.ai_socktype = SOCK_STREAM;
-  addrinfo* result = nullptr;
-  bool ok = getaddrinfo(host.c_str(), nullptr, &hints, &result) == 0 &&
-            result != nullptr;
-  if (result != nullptr) freeaddrinfo(result);
-  WSACleanup();
-  return ok;
-}
-
-int SystemOps::PingHost(const std::string& host, int timeout_ms) {
-  timeout_ms = std::clamp(timeout_ms, 50, 30000);
-  WSADATA data;
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
-  addrinfo hints = {0};
-  hints.ai_family = AF_INET;
-  hints.ai_socktype = SOCK_STREAM;
-  addrinfo* result = nullptr;
-  int latency = -1;
-  if (getaddrinfo(host.c_str(), nullptr, &hints, &result) == 0 &&
-      result != nullptr) {
-    auto* address = reinterpret_cast<sockaddr_in*>(result->ai_addr);
-    IPAddr destination = address->sin_addr.s_addr;
-    HANDLE icmp = IcmpCreateFile();
-    if (icmp != INVALID_HANDLE_VALUE) {
-      char payload[16] = "umbrella";
-      DWORD reply_size = sizeof(ICMP_ECHO_REPLY) + sizeof(payload) + 8;
-      std::vector<BYTE> reply(reply_size);
-      DWORD count = IcmpSendEcho(icmp, destination, payload,
-                                 static_cast<WORD>(sizeof(payload)), nullptr,
-                                 reply.data(), reply_size,
-                                 static_cast<DWORD>(timeout_ms));
-      if (count > 0) {
-        auto* echo = reinterpret_cast<ICMP_ECHO_REPLY*>(reply.data());
-        if (echo->Status == IP_SUCCESS) {
-          latency = static_cast<int>(echo->RoundTripTime);
-        }
-      }
-      IcmpCloseHandle(icmp);
-    }
-    freeaddrinfo(result);
-  }
-  WSACleanup();
-  return latency;
-}
-
-int SystemOps::TcpPing(const std::string& host, int port, int timeout_ms) {
-  if (port <= 0 || port > 65535) return -1;
-  timeout_ms = std::clamp(timeout_ms, 50, 30000);
-  WSADATA data;
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return -1;
-  addrinfo hints = {0};
-  hints.ai_family = AF_INET;
-  hints.ai_socktype = SOCK_STREAM;
-  hints.ai_protocol = IPPROTO_TCP;
-  addrinfo* result = nullptr;
-  int elapsed = -1;
-  if (getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &result) ==
-          0 &&
-      result != nullptr) {
-    SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (sock != INVALID_SOCKET) {
-      u_long non_blocking = 1;
-      ioctlsocket(sock, FIONBIO, &non_blocking);
-      ULONGLONG start = GetTickCount64();
-      int connected = connect(sock, result->ai_addr,
-                              static_cast<int>(result->ai_addrlen));
-      bool ok = connected == 0;
-      if (!ok && WSAGetLastError() == WSAEWOULDBLOCK) {
-        fd_set write_set;
-        FD_ZERO(&write_set);
-        FD_SET(sock, &write_set);
-        timeval timeout;
-        timeout.tv_sec = timeout_ms / 1000;
-        timeout.tv_usec = (timeout_ms % 1000) * 1000;
-        int selected = select(0, nullptr, &write_set, nullptr, &timeout);
-        if (selected > 0) {
-          int error = 0;
-          int length = sizeof(error);
-          ok = getsockopt(sock, SOL_SOCKET, SO_ERROR,
-                          reinterpret_cast<char*>(&error), &length) == 0 &&
-               error == 0;
-        }
-      }
-      if (ok) {
-        elapsed = static_cast<int>(GetTickCount64() - start);
-      }
-      closesocket(sock);
-    }
-    freeaddrinfo(result);
-  }
-  WSACleanup();
-  return elapsed;
-}
-
 bool SystemOps::RunAndWait(const std::wstring& command_line) {
   STARTUPINFOW startup = {0};
   startup.cb = sizeof(startup);
@@ -903,82 +803,6 @@ bool SystemOps::RunAndWait(const std::wstring& command_line) {
   CloseHandle(process.hThread);
   CloseHandle(process.hProcess);
   return exit_code == 0;
-}
-
-int SystemOps::Spawn(const std::string& exe, const std::string& args,
-                     const std::string& work_dir, bool hidden,
-                     const std::string& log_path) {
-  last_spawn_error_ = 0;
-  if (exe.empty()) {
-    last_spawn_error_ = ERROR_INVALID_PARAMETER;
-    return -1;
-  }
-  std::wstring wexe = ToWide(exe);
-  std::wstring wargs = ToWide(args);
-  std::wstring command_line = ToWide(Quote(exe));
-  if (!args.empty()) {
-    command_line += L" ";
-    command_line += wargs;
-  }
-  STARTUPINFOW startup = {0};
-  startup.cb = sizeof(startup);
-  startup.dwFlags = STARTF_USESHOWWINDOW;
-  startup.wShowWindow = hidden ? SW_HIDE : SW_SHOWNORMAL;
-
-  HANDLE log = INVALID_HANDLE_VALUE;
-  if (!log_path.empty()) {
-    SECURITY_ATTRIBUTES security = {0};
-    security.nLength = sizeof(security);
-    security.bInheritHandle = TRUE;
-    std::wstring wlog = ToWide(log_path);
-    log = CreateFileW(wlog.c_str(), FILE_APPEND_DATA,
-                      FILE_SHARE_READ | FILE_SHARE_WRITE, &security,
-                      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (log != INVALID_HANDLE_VALUE) {
-      startup.dwFlags |= STARTF_USESTDHANDLES;
-      startup.hStdOutput = log;
-      startup.hStdError = log;
-      startup.hStdInput = nullptr;
-    }
-  }
-
-  const bool is_core = IsOwnedCoreExe(exe);
-  if (is_core) {
-    const std::wstring self_pid = std::to_wstring(GetCurrentProcessId());
-    SetEnvironmentVariableW(L"UMBRELLA_OWNER_PID", self_pid.c_str());
-  } else {
-    SetEnvironmentVariableW(L"UMBRELLA_OWNER_PID", nullptr);
-  }
-
-  PROCESS_INFORMATION process = {0};
-  std::wstring wdir = ToWide(work_dir);
-  std::wstring buffer = command_line;
-  DWORD flags = CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT;
-  if (hidden) {
-    flags |= CREATE_NO_WINDOW;
-  }
-  BOOL started = CreateProcessW(
-      wexe.empty() ? nullptr : wexe.c_str(), buffer.data(), nullptr, nullptr,
-      log != INVALID_HANDLE_VALUE ? TRUE : FALSE, flags, nullptr,
-      work_dir.empty() ? nullptr : wdir.c_str(), &startup, &process);
-  SetEnvironmentVariableW(L"UMBRELLA_OWNER_PID", nullptr);
-  if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
-  if (!started) {
-    last_spawn_error_ = GetLastError();
-    return -1;
-  }
-  int pid = static_cast<int>(process.dwProcessId);
-  if (is_core) {
-    shutdown_clean_.store(false, std::memory_order_release);
-    std::lock_guard<std::mutex> lock(mutex_);
-    HANDLE job = EnsureCoreJobLocked();
-    if (job != nullptr) {
-      AssignProcessToJobObject(job, process.hProcess);
-    }
-  }
-  CloseHandle(process.hThread);
-  CloseHandle(process.hProcess);
-  return pid;
 }
 
 HANDLE SystemOps::EnsureCoreJobLocked() {
@@ -1170,29 +994,6 @@ int SystemOps::ShutdownOwnedCores(bool skip_if_clean) {
   ClearLoopbackProxyFast();
   shutdown_clean_.store(true, std::memory_order_release);
   return killed;
-}
-
-std::string SystemOps::LastSpawnError() const {
-  if (last_spawn_error_ == 0) return std::string();
-  std::wstring text;
-  LPWSTR buffer = nullptr;
-  DWORD size = FormatMessageW(
-      FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
-          FORMAT_MESSAGE_IGNORE_INSERTS,
-      nullptr, last_spawn_error_, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-      reinterpret_cast<LPWSTR>(&buffer), 0, nullptr);
-  if (buffer != nullptr) {
-    if (size > 0) text.assign(buffer, size);
-    LocalFree(buffer);
-  }
-  while (!text.empty() && (text.back() == L'\r' || text.back() == L'\n' ||
-                           text.back() == L' ')) {
-    text.pop_back();
-  }
-  std::ostringstream out;
-  out << last_spawn_error_;
-  if (!text.empty()) out << " - " << ToUtf8(text);
-  return out.str();
 }
 
 std::vector<DWORD> SystemOps::FindProcessIds(const std::string& exe_name) {
@@ -1596,14 +1397,6 @@ bool SystemOps::DisableSystemProxy() {
   }
   NotifyProxySettingsChangedFast();
   return true;
-}
-
-bool SystemOps::FlushDns() {
-  wchar_t sys_dir[MAX_PATH] = {0};
-  const UINT sys_len = GetSystemDirectoryW(sys_dir, MAX_PATH);
-  if (sys_len == 0 || sys_len >= MAX_PATH) return false;
-  return RunAndWait(L"\"" + std::wstring(sys_dir, sys_len) +
-                    L"\\ipconfig.exe\" /flushdns");
 }
 
 TunnelStats SystemOps::ReadTunnelStats(const std::string& adapter_hint) {

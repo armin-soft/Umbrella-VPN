@@ -696,7 +696,7 @@ void main() {
             r['action'] == 'reject' && jsonEncode(r).contains('blocked.example.com'));
         final int bypassIndex = routeRules.indexWhere((r) =>
             '${r['outbound'] ?? ''}'.startsWith('direct') && jsonEncode(r).contains('direct-example.org'));
-        expect(bypassIndex, greaterThan(blockIndex));
+        expect(bypassIndex, lessThan(blockIndex));
         final Map<String, dynamic> directDns = dnsRules.firstWhere((r) =>
             jsonEncode(r).contains('direct-example.org'));
         expect(directDns['server'], 'dns-direct-group');

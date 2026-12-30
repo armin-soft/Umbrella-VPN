@@ -195,8 +195,4 @@ class UmbrellaCli {
   const UmbrellaCli._();
 
   static const String title = 'Umbrella CLI';
-
-  static const String readyPrefix = 'UMBRELLA_CORE_READY ';
-
-  static const String errorPrefix = 'UMBRELLA_CORE_ERROR ';
 }

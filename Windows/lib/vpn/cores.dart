@@ -179,14 +179,6 @@ class CoreProvisioner {
     return null;
   }
 
-  Future<bool> hasCore(String id) async {
-    final CoreInfo? core = info(id);
-    if (core == null) {
-      return false;
-    }
-    return (await locateBinary(core.binary)) != null;
-  }
-
   Future<List<CoreInfo>> missingRequired() async {
     final List<CoreInfo> missing = <CoreInfo>[];
     for (final CoreInfo core in _catalog) {

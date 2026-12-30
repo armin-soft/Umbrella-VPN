@@ -27,8 +27,6 @@ class SettingsController extends ChangeNotifier {
   Timer? _debugRevertTimer;
   DateTime? _debugLogExpiresAt;
 
-  DateTime? get debugLogExpiresAt => _debugLogExpiresAt;
-
   bool get diagnosticActive =>
       _debugLogExpiresAt != null && _debugLogExpiresAt!.isAfter(DateTime.now());
 
@@ -194,10 +192,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings, applyNative: false);
   }
 
-  Future<void> setShowCli(bool value) async {
-    await update(_settings.copyWith(showCli: value));
-  }
-
   Future<void> setSound(bool value) async {
     await update(_settings.copyWith(soundEnabled: value));
   }
@@ -210,10 +204,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(notificationsEnabled: value));
   }
 
-  Future<void> setMinimizeToTray(bool value) async {
-    await update(_settings.copyWith(minimizeToTray: value));
-  }
-
   Future<void> setCloseToTray(bool value) async {
     await update(_settings.copyWith(closeToTray: value));
   }
@@ -224,18 +214,6 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setSelectionMode(SelectionMode mode) async {
     await update(_settings.copyWith(selectionMode: mode));
-  }
-
-  Future<void> setServerRegion(String countryCode) async {
-    await update(_settings.copyWith(serverRegionCode: countryCode));
-  }
-
-  Future<void> setStickyMinutes(int minutes) async {
-    await update(_settings.copyWith(stickyMinutes: minutes));
-  }
-
-  Future<void> setAutoFailover(bool value) async {
-    await update(_settings.copyWith(autoFailover: value));
   }
 
   Future<void> setTunStack(TunStack stack) async {
@@ -324,10 +302,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(enableFakeDns: value));
   }
 
-  Future<void> setRoutingRegion(RoutingRegion region) async {
-    await update(_settings.copyWith(routingRegion: region));
-  }
-
   Future<void> setBypassLan(bool value) async {
     await update(_settings.copyWith(bypassLan: value));
   }
@@ -352,10 +326,6 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(blockQuic: value));
   }
 
-  Future<void> setConnectionProfile(ConnectionProfile value) async {
-    await update(_settings.copyWith(connectionProfile: value));
-  }
-
   Future<void> setDualConnection(bool value) async {
     await update(_settings.copyWith(dualConnection: value));
   }
@@ -374,22 +344,6 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setWebrtcBlock(bool value) async {
     await update(_settings.copyWith(webrtcBlock: value));
-  }
-
-  Future<void> setAppLock({
-    required bool enabled,
-    String salt = '',
-    String hash = '',
-    int timeoutMinutes = 5,
-  }) async {
-    await update(
-      _settings.copyWith(
-        appLockEnabled: enabled,
-        appLockSalt: salt,
-        appLockHash: hash,
-        appLockTimeoutMinutes: timeoutMinutes,
-      ),
-    );
   }
 
   Future<void> setLogLevel(String level) async {
@@ -419,39 +373,8 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(occasionEffects: value));
   }
 
-  Future<void> setCheckUpdates(bool value) async {
-    await update(_settings.copyWith(checkUpdatesOnStart: value));
-  }
-
-  Future<void> setTurboMode(bool value) async {
-    await update(_settings.copyWith(turboMode: value));
-  }
-
   Future<void> setShowSpeedInTray(bool value) async {
     await update(_settings.copyWith(showSpeedInTray: value));
-  }
-
-  Future<void> setPingInterval(int seconds) async {
-    await update(_settings.copyWith(pingIntervalSeconds: seconds.clamp(30, 900)));
-  }
-
-  Future<void> rememberProfile({
-    String? firstName,
-    String? lastName,
-    String? phone,
-  }) async {
-    await update(
-      _settings.copyWith(
-        firstName: firstName ?? _settings.firstName,
-        lastName: lastName ?? _settings.lastName,
-        phone: phone ?? _settings.phone,
-      ),
-      applyNative: false,
-    );
-  }
-
-  Future<void> rememberNode(String nodeId) async {
-    await update(_settings.copyWith(lastNodeId: nodeId), applyNative: false);
   }
 
   Future<void> startDiagnosticSession({String level = 'debug'}) async {

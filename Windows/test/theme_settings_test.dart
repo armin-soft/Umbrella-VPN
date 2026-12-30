@@ -6,7 +6,7 @@ import 'package:umbrella_vpn/core/theme.dart';
 import 'package:umbrella_vpn/state/auth_controller.dart';
 import 'package:umbrella_vpn/ui/widgets/common.dart';
 import 'package:umbrella_vpn/ui/widgets/shell_widgets.dart';
-import 'package:umbrella_vpn/ui/widgets/advanced_network_settings.dart';
+import 'package:umbrella_vpn/ui/widgets/app_route_dialog.dart';
 
 import 'package:umbrella_vpn/core/storage.dart';
 import 'package:umbrella_vpn/core/utils.dart';
@@ -124,35 +124,6 @@ void main() {
     expect(reloaded.settings.gatewayBase, 'https://account.example');
     expect(reloaded.settings.phone, '09120000000');
   });
-  for (final Brightness brightness in Brightness.values) {
-    testWidgets('network controls work in RTL $brightness', (WidgetTester tester) async {
-      final SettingsController controller = create();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(ChangeNotifierProvider<SettingsController>.value(
-        value: controller,
-        child: MaterialApp(
-          theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
-          home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-            body: Center(child: SizedBox(width: 420, child: SingleChildScrollView(child: AdvancedNetworkSettings()))),
-          )),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      final Finder mtu = find.byType(TextFormField);
-      await tester.enterText(mtu, '1279');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      expect(controller.settings.mtu, 1400);
-      expect(find.text('عددی بین ۱۲۸۰ و ۹۰۰۰ وارد کنید'), findsOneWidget);
-      await tester.enterText(mtu, '1400');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(controller.settings.mtu, 1400);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
   test('chain and ordered application routes persist without altering account data', () async {
     final SettingsController controller = create();
     addTearDown(controller.dispose);
@@ -532,36 +503,6 @@ void main() {
     expect(shortHeader.right, fixedHeader.right);
     expect(shortHeader.left, tallHeader.left);
     expect(shortContent.top, tallContent.top);
-  });
-
-  testWidgets('network controls render spacious 2-column grid on desktop width', (WidgetTester tester) async {
-    final SettingsController controller = create();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(ChangeNotifierProvider<SettingsController>.value(
-      value: controller,
-      child: MaterialApp(
-        theme: AppTheme.dark(),
-        home: const Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 960,
-                child: SingleChildScrollView(child: AdvancedNetworkSettings()),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('پشته کارت شبکه تونل'), findsOneWidget);
-    expect(find.text('اندازه بسته تونل'), findsOneWidget);
-    expect(find.text('دی ان اس ترافیک تونل'), findsOneWidget);
-    expect(find.text('قوانین مسیریابی برنامه ها'), findsOneWidget);
-    expect(find.text('مسیریابی برنامه های ویندوز'), findsOneWidget);
-    expect(find.text('وارپ و اتصال زنجیره ای'), findsNothing);
   });
 
   test('AppLogger.redact strips server hosts, ports, protocols, IPs and subscription URLs', () {

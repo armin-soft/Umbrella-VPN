@@ -65,17 +65,6 @@ public static function isConfigured(): bool {
 return Environment::getZarinpalMerchantId() !== '';
 }
 
-public static function maskMerchant(string $Merchant_ID): string {
-$Merchant_ID = trim($Merchant_ID);
-return strlen($Merchant_ID) <= 8 ? '***' : substr($Merchant_ID, 0, 4) . '***' . substr($Merchant_ID, -4);
-}
-
-public static function callbackHost(string $Call_Back_Url = ''): string {
-$Url = trim($Call_Back_Url) !== '' ? trim($Call_Back_Url) : Environment::getPaymentCallbackUrl();
-$Host = parse_url($Url, PHP_URL_HOST);
-return is_string($Host) && $Host !== '' ? strtolower($Host) : 'unknown';
-}
-
 public static function errorMessage(int $Code): string {
 return match ($Code) {
 -9 => 'خطای اعتبارسنجی پارامترها: مرچنت، آدرس بازگشت، توضیحات، مبلغ یا کد معرف را بررسی کنید.',
@@ -101,8 +90,8 @@ return match ($Code) {
 -61 => 'تراکنش موفق نیست یا قبلا برگشت داده شده است.',
 -62 => 'محدودیت آی پی درگاه برای برگشت تراکنش باید فعال باشد.',
 -63 => 'مهلت ۳۰ دقیقه ای برگشت تراکنش پایان یافته است.',
-100 => 'عملیات موفق بود.',
-101 => 'تراکنش قبلا تایید شده است؛ ثبت محلی آن باید بررسی شود.',
+self::CODE_OK => 'عملیات موفق بود.',
+self::CODE_ALREADY_VERIFIED => 'تراکنش قبلا تایید شده است؛ ثبت محلی آن باید بررسی شود.',
 -1000 => 'ارتباط با درگاه برقرار نشد یا پاسخ سرور درگاه ناموفق بود؛ نتیجه پرداخت هنوز مشخص نیست.',
 -1001 => 'پاسخ درگاه ناقص یا نامعتبر است؛ نتیجه پرداخت هنوز مشخص نیست.',
 -1003 => 'برای دریافت کارمزد فقط در ربات، پرداخت کننده کارمزد در پنل زرین پال باید پذیرنده باشد؛ لینک پرداخت ساخته یا ارائه نشد.',
@@ -163,7 +152,7 @@ $Data = $Json['data'] ?? null;
 if (!is_array($Data)) return self::failure(-1001, 'protocol', $Operation, $Http);
 $Code = self::integer($Data['code'] ?? null);
 if ($Code !== null && $Code < 0) return self::failure($Code, 'api', $Operation, $Http, $Code);
-$Allowed = $Operation === 'verify' ? [100, 101] : [100];
+$Allowed = $Operation === 'verify' ? [self::CODE_OK, self::CODE_ALREADY_VERIFIED] : [self::CODE_OK];
 if (!in_array($Code, $Allowed, true)) return self::failure(-1001, 'protocol', $Operation, $Http, $Code);
 if ($Operation === 'request') {
 if (!is_string($Data['authority'] ?? null) || !self::validAuthority($Data['authority'])) return self::failure(-1001, 'protocol', $Operation, $Http, $Code);

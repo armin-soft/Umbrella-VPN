@@ -29,11 +29,10 @@ object FeatureNative {
     fun publishQuickShortcuts(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return false
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
-        fun shortcut(id: String, label: String, action: String): ShortcutInfo {
+        fun shortcut(id: String, label: String): ShortcutInfo {
             val intent = Intent(context, ShortcutActivity::class.java)
                 .setAction(Intent.ACTION_MAIN)
                 .putExtra(ShortcutActivity.EXTRA_TOGGLE_TOKEN, Settings.shortcutToggleToken())
-                .putExtra("umbrella_shortcut_action", action)
             return ShortcutInfo.Builder(context, id)
                 .setShortLabel(label)
                 .setLongLabel(label)
@@ -43,10 +42,7 @@ object FeatureNative {
         }
         return runCatching {
             manager.dynamicShortcuts = listOf(
-                shortcut("umbrella_toggle", "اتصال / قطع", "toggle"),
-                shortcut("umbrella_fastest", "سریع‌ترین سرور", "fastest"),
-                shortcut("umbrella_gaming", "حالت بازی", "gaming"),
-                shortcut("umbrella_speed", "سنجش سرعت", "speed"),
+                shortcut("umbrella_toggle", "اتصال / قطع"),
             )
             true
         }.getOrDefault(false)

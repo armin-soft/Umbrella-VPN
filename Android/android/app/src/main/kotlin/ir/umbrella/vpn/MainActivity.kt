@@ -43,22 +43,6 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         private const val REQ_ALL_FILES_ACCESS = 2005
         private const val REQ_LEGACY_STORAGE_ACCESS = 2006
         private const val REQ_MEDIA_ACCESS = 2007
-
-        fun extractVerificationCode(message: String?): String {
-            if (message.isNullOrBlank()) return ""
-            val normalized = buildString(message.length) {
-                for (ch in message) {
-                    when (ch) {
-                        in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
-                        in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
-                        else -> append(ch)
-                    }
-                }
-            }
-            val sixDigit = Regex("""(?<!\d)\d{6}(?!\d)""").find(normalized)?.value
-            if (!sixDigit.isNullOrEmpty()) return sixDigit
-            return Regex("""(?<!\d)\d{4,8}(?!\d)""").find(normalized)?.value ?: ""
-        }
     }
 
     private val eventHandler = EventHandler()
@@ -209,10 +193,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
 
                 val directMessage = extras.getString(SmsRetriever.EXTRA_SMS_MESSAGE)
                 if (!directMessage.isNullOrBlank()) {
-                    val code = extractVerificationCode(directMessage)
-                    if (code.isNotEmpty()) {
-                        eventHandler.onSmsCodeReceived(code, directMessage)
-                    }
+                    eventHandler.onSmsMessageReceived(directMessage)
                     unregisterSmsReceiver()
                     return
                 }
@@ -364,10 +345,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
             REQ_SMS_USER_CONSENT -> {
                 if (resultCode == RESULT_OK && data != null) {
                     val message = data.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE) ?: ""
-                    val code = extractVerificationCode(message)
-                    if (code.isNotEmpty()) {
-                        eventHandler.onSmsCodeReceived(code, message)
-                    }
+                    eventHandler.onSmsMessageReceived(message)
                 }
                 unregisterSmsReceiver()
             }

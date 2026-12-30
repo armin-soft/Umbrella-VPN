@@ -106,11 +106,9 @@ class WindowService with WindowListener {
   bool _quitting = false;
   bool _hiddenToTray = false;
   bool _minimized = false;
-  bool _focused = true;
   VoidCallback? onVisibilityChanged;
 
   bool get isHiddenToTray => _hiddenToTray;
-  bool get isFocused => _focused;
   bool get isVisible => !_hiddenToTray && !_minimized;
 
   Future<void> Function()? onBeforeQuit;
@@ -173,11 +171,9 @@ class WindowService with WindowListener {
       await windowManager.center();
       if (startHidden) {
         _hiddenToTray = true;
-        _focused = false;
         await windowManager.hide();
       } else {
         _hiddenToTray = false;
-        _focused = true;
         await windowManager.show();
         await windowManager.focus();
       }
@@ -214,7 +210,6 @@ class WindowService with WindowListener {
 
   Future<void> hide() async {
     _hiddenToTray = true;
-    _focused = false;
     onVisibilityChanged?.call();
     await windowManager.hide();
   }
@@ -222,7 +217,6 @@ class WindowService with WindowListener {
   Future<void> show() async {
     _hiddenToTray = false;
     _minimized = false;
-    _focused = true;
     onVisibilityChanged?.call();
     if (await windowManager.isMinimized()) {
       await windowManager.restore();
@@ -233,7 +227,6 @@ class WindowService with WindowListener {
 
   @override
   void onWindowFocus() {
-    _focused = true;
     _hiddenToTray = false;
     _minimized = false;
     onVisibilityChanged?.call();
@@ -241,13 +234,11 @@ class WindowService with WindowListener {
 
   @override
   void onWindowBlur() {
-    _focused = false;
     onVisibilityChanged?.call();
   }
 
   @override
   void onWindowMinimize() {
-    _focused = false;
     _minimized = true;
     onVisibilityChanged?.call();
   }
@@ -256,7 +247,6 @@ class WindowService with WindowListener {
   void onWindowRestore() {
     _hiddenToTray = false;
     _minimized = false;
-    _focused = true;
     onVisibilityChanged?.call();
   }
 
@@ -312,7 +302,6 @@ class WindowService with WindowListener {
     }
     if (closeToTray) {
       _hiddenToTray = true;
-      _focused = false;
       onVisibilityChanged?.call();
       await windowManager.hide();
       if (notificationsEnabled) {
@@ -584,24 +573,6 @@ class IpService {
       return GeoInfo.empty;
     }
     return _cache;
-  }
-
-  Future<String> fetchIp({bool force = false}) async {
-    final GeoInfo geo = await fetch(force: force);
-    if (geo.ip.isNotEmpty) {
-      return geo.ip;
-    }
-    try {
-      final http.Response response = await _client
-          .get(Uri.parse(AppConfig.ipCheckPrimary))
-          .timeout(const Duration(seconds: 6));
-      final Map<String, dynamic> json = JsonX.asMap(
-        jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
-      );
-      return JsonX.text(json['ip']);
-    } on Exception {
-      return '';
-    }
   }
 
   void close() => _client.close();

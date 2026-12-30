@@ -51,7 +51,7 @@ class _LiveLineState extends State<_LiveLine> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (TickerMode.of(context)) {
+    if (TickerMode.valuesOf(context).enabled) {
       _start();
     } else {
       _timer?.cancel();

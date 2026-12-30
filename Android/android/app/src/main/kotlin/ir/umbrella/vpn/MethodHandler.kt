@@ -202,10 +202,6 @@ class MethodHandler(
                     UmbrellaSecurityScanner.closeConflictingVpns(activity)
                 }
             }
-            "isPackageInstalled" -> result.answerNow(call.method) {
-                val pkg = call.argument<String>("packageName") ?: ""
-                UmbrellaSecurityScanner.isPackageInstalled(activity, pkg)
-            }
             "openExternalUrl" -> result.answerNow(call.method) {
                 handleOpenExternalUrl(
                     url = call.argument<String>("url") ?: "",

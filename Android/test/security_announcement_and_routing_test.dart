@@ -54,9 +54,6 @@ class _FakeNative implements NativeBridge {
   }
 
   @override
-  Future<bool> isElevated() async => true;
-
-  @override
   Future<List<InstalledAppInfo>> getInstalledApps() async => apps;
 
   @override
@@ -91,9 +88,6 @@ class _FakeNative implements NativeBridge {
 
   @override
   Future<bool> stopCore() async => true;
-
-  @override
-  Future<bool> shutdownCores() async => true;
 
   @override
   Future<Map<String, dynamic>> getCoreStatus() async =>
@@ -167,17 +161,6 @@ class _FakeSound implements SoundService {
 
   @override
   Future<void> play(String name) async {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeWindow implements WindowService {
-  @override
-  bool closeToTray = true;
-
-  @override
-  bool notificationsEnabled = true;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -610,7 +593,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
       final _FakeVpn vpn = _FakeVpn();
       final ToastController toasts = ToastController();

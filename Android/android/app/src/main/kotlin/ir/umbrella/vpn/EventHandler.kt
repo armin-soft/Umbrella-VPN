@@ -58,12 +58,11 @@ class EventHandler : EventChannel.StreamHandler, ServiceConnection.Callback {
         )
     }
 
-    fun onSmsCodeReceived(code: String, message: String) {
-        if (code.isBlank()) return
+    fun onSmsMessageReceived(message: String) {
+        if (message.isBlank()) return
         emit(
             mapOf(
                 "type" to "smsCode",
-                "code" to code,
                 "message" to message,
             ),
         )

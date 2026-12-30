@@ -1,9 +1,7 @@
 import 'dart:io';
 
 import '../core/app_config.dart';
-import '../core/persian.dart';
 import '../models/models.dart';
-import '../platform/native.dart';
 
 class UmbrellaCore {
   const UmbrellaCore._();
@@ -46,10 +44,6 @@ class UmbrellaCore {
       await socket?.close();
     }
   }
-
-  static Future<void> releasePorts() async {}
-
-  static String describeWindowsExitCode(int code) => '';
 
   static const String _geoRuleSetBase =
       'https://raw.githubusercontent.com/$id/$id-geo/rule-set';
@@ -956,20 +950,6 @@ class UmbrellaCore {
     ];
   }
 
-  static Future<String> portHolders(List<int> ports) async => '';
-
-  static Future<List<PortHolder>> holders(
-    List<int> ports, {
-    required NativeBridge native,
-  }) async =>
-      const <PortHolder>[];
-
-  static Future<bool> killPid(
-    int pid, {
-    required NativeBridge native,
-  }) async =>
-      false;
-
   static const String defaultRemoteDns = NetworkDns.defaultRemote;
   static const String defaultDns = NetworkDns.defaultDirect;
 
@@ -1256,104 +1236,6 @@ class UmbrellaCore {
     return clean;
   }
 
-}
-
-class PortHolder {
-  PortHolder({
-    required this.pid,
-    required this.name,
-    required this.path,
-    required this.ports,
-  });
-
-  final int pid;
-
-  final String name;
-
-  final String path;
-
-  final List<int> ports;
-
-  bool get isOurs => name.toLowerCase().startsWith('umbrella');
-
-  bool get holdsPortAgainstUs {
-    if (isOurs) {
-      return false;
-    }
-    final String lowerPath = path.toLowerCase();
-    final String lowerName = name.toLowerCase();
-    if (lowerPath.isNotEmpty && lowerPath.contains('umbrella')) {
-      return false;
-    }
-    if (lowerName.isNotEmpty &&
-        (lowerName.contains('umbrella') || lowerName.contains('umb'))) {
-      return false;
-    }
-    if (sameInstallerAsUs) {
-      return false;
-    }
-    return isForeignCore;
-  }
-
-  bool get sameInstallerAsUs {
-    final String lower = path.toLowerCase();
-    if (lower.isEmpty) {
-      return false;
-    }
-    for (final String folder in <String>['umbrella vpn', 'umbrella-vpn', '\\umbrella\\']) {
-      if (lower.contains(folder)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  bool get isForeignCore {
-    if (isOurs) {
-      return true;
-    }
-    final String lower = name.toLowerCase();
-    if (lower.isEmpty) {
-      return false;
-    }
-    return _coreNames.any(lower.startsWith);
-  }
-
-  static const List<String> _coreNames = <String>[
-    'hiddify',
-    'sing-box',
-    'xray',
-    'v2ray',
-    'mihomo',
-    'clash',
-    'nekoray',
-    'nekobox',
-    'hysteria',
-    'tuic',
-    'wireguard',
-    'amnezia',
-    'awg',
-    'mieru',
-    'shadowsocks',
-    'ss-local',
-    'trojan',
-    'naive',
-    'openvpn',
-    'outline',
-    'psiphon',
-    'warp',
-    'tun2socks',
-  ];
-
-  String get label {
-    if (name.isEmpty) {
-      return 'پردازش با شناسه ${Fa.num(pid)}';
-    }
-    if (isForeignCore && !isOurs) {
-      return 'یک هسته فیلترشکن دیگر';
-    }
-    return name;
-  }
 }
 
 class _CategoryFilterSpec {

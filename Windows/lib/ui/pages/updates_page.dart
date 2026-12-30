@@ -294,58 +294,16 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       ),
                     ),
                   ],
-                  if (activeTransfer) ...<Widget>[
-                    const SizedBox(height: AppMetrics.space4),
-                    ProgressLine(
-                      value: updates.progress,
-                      label: _progressLabel(updates),
+                  ..._updateActions(
+                    updates: updates,
+                    activeTransfer: activeTransfer,
+                    idleLabel: 'دانلود و بروز رسانی',
+                    busy: activeTransfer,
+                    onPressed: () => _installUpdate(
+                      updates,
+                      toasts,
+                      release: available,
                     ),
-                  ],
-                  const SizedBox(height: AppMetrics.space4),
-                  Wrap(
-                    spacing: AppMetrics.space3,
-                    runSpacing: AppMetrics.space2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      SizedBox(
-                        width: AppMetrics.buttonMaxWidth,
-                        child: GradientButton(
-                          key: const ValueKey<String>(
-                            'updates-page-download-action-button',
-                          ),
-                          label: updates.installing
-                              ? 'در حال نصب خودکار...'
-                              : (updates.downloading
-                                  ? Fa.num(
-                                      'دریافت ${Fa.percent(updates.progress * 100)}',
-                                    )
-                                  : 'دانلود و بروز رسانی'),
-                          icon: Icons.system_update_alt_rounded,
-                          loading: activeTransfer,
-                          height: AppMetrics.controlHeightSmall,
-                          onPressed: activeTransfer
-                              ? null
-                              : () => _installUpdate(
-                                    updates,
-                                    toasts,
-                                    release: available,
-                                  ),
-                        ),
-                      ),
-                      if (updates.downloading && !updates.installing)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
-                          child: OutlinedButton.icon(
-                            onPressed:
-                                withUiClick(context, updates.cancelDownload),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: AppMetrics.iconSm,
-                            ),
-                            label: const Text('لغو دانلود'),
-                          ),
-                        ),
-                    ],
                   ),
                 ],
               ),
@@ -396,59 +354,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       dense: true,
                     ),
                   ),
-                  if (activeTransfer) ...<Widget>[
-                    const SizedBox(height: AppMetrics.space4),
-                    ProgressLine(
-                      value: updates.progress,
-                      label: _progressLabel(updates),
-                    ),
-                  ],
-                  const SizedBox(height: AppMetrics.space4),
-                  Wrap(
-                    spacing: AppMetrics.space3,
-                    runSpacing: AppMetrics.space2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      SizedBox(
-                        width: AppMetrics.buttonMaxWidth,
-                        child: GradientButton(
-                          key: const ValueKey<String>(
-                            'updates-page-download-action-button',
-                          ),
-                          label: updates.installing
-                              ? 'در حال نصب خودکار...'
-                              : (updates.downloading
-                                  ? Fa.num(
-                                      'دریافت ${Fa.percent(updates.progress * 100)}',
-                                    )
-                                  : (updates.checking
-                                      ? 'در حال بررسی...'
-                                      : 'بروز رسانی')),
-                          icon: Icons.system_update_alt_rounded,
-                          loading: updates.checking || activeTransfer,
-                          height: AppMetrics.controlHeightSmall,
-                          onPressed: (updates.checking || activeTransfer)
-                              ? null
-                              : () => _onDownloadAndInstallUpdates(
-                                    updates,
-                                    toasts,
-                                  ),
-                        ),
-                      ),
-                      if (updates.downloading && !updates.installing)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
-                          child: OutlinedButton.icon(
-                            onPressed:
-                                withUiClick(context, updates.cancelDownload),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: AppMetrics.iconSm,
-                            ),
-                            label: const Text('لغو دانلود'),
-                          ),
-                        ),
-                    ],
+                  ..._updateActions(
+                    updates: updates,
+                    activeTransfer: activeTransfer,
+                    idleLabel:
+                        updates.checking ? 'در حال بررسی...' : 'بروز رسانی',
+                    busy: updates.checking || activeTransfer,
+                    onPressed: () =>
+                        _onDownloadAndInstallUpdates(updates, toasts),
                   ),
                 ],
               ),
@@ -522,6 +435,64 @@ class _UpdatesPageState extends State<UpdatesPage> {
         ],
       ),
     );
+  }
+
+  List<Widget> _updateActions({
+    required UpdateController updates,
+    required bool activeTransfer,
+    required String idleLabel,
+    required bool busy,
+    required VoidCallback onPressed,
+  }) {
+    return <Widget>[
+      if (activeTransfer) ...<Widget>[
+        const SizedBox(height: AppMetrics.space4),
+        ProgressLine(
+          value: updates.progress,
+          label: _progressLabel(updates),
+        ),
+      ],
+      const SizedBox(height: AppMetrics.space4),
+      Wrap(
+        spacing: AppMetrics.space3,
+        runSpacing: AppMetrics.space2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          SizedBox(
+            width: AppMetrics.buttonMaxWidth,
+            child: GradientButton(
+              key: const ValueKey<String>(
+                'updates-page-download-action-button',
+              ),
+              label: updates.installing
+                  ? 'در حال نصب خودکار...'
+                  : (updates.downloading
+                      ? Fa.num(
+                          'دریافت ${Fa.percent(updates.progress * 100)}',
+                        )
+                      : idleLabel),
+              icon: Icons.system_update_alt_rounded,
+              loading: busy,
+              height: AppMetrics.controlHeightSmall,
+              onPressed: busy ? null : onPressed,
+            ),
+          ),
+          if (updates.downloading && !updates.installing)
+            ConstrainedBox(
+              constraints:
+                  BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+              child: OutlinedButton.icon(
+                onPressed: withUiClick(context, updates.cancelDownload),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: AppMetrics.iconSm,
+                ),
+                label: const Text('لغو دانلود'),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 
   String _progressLabel(UpdateController updates) {

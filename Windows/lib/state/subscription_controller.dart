@@ -94,15 +94,9 @@ class SubscriptionController extends ChangeNotifier {
   String _syncSignature = '';
   bool _disposed = false;
   bool _emergencyEnabled = false;
-  bool _emergencyLoading = false;
   int _emergencyGeneration = 0;
-  String _emergencyError = '';
-  int _emergencyUnavailableSources = 0;
   bool get emergencyEnabled => _auth.signedIn;
   DateTime? _emergencyFetchedAt;
-  bool get emergencyLoading => _emergencyLoading;
-  String get emergencyError => _emergencyError;
-  int get emergencyUnavailableSources => _emergencyUnavailableSources;
   List<VpnNode> get emergencyNodes => _vpn.emergencyNodes;
 
   void _syncEmergencyFlag() {
@@ -111,10 +105,7 @@ class SubscriptionController extends ChangeNotifier {
     if (enabled == _emergencyEnabled) return;
     _emergencyEnabled = enabled;
     _emergencyGeneration++;
-    _emergencyError = '';
-    _emergencyUnavailableSources = 0;
     if (!enabled) {
-      _emergencyLoading = false;
       _vpn.setEmergencyNodes(const <VpnNode>[], enabled: false);
       notifyListeners();
       return;
@@ -131,17 +122,12 @@ class SubscriptionController extends ChangeNotifier {
     final List<VpnNode> stored = _readStoredEmergency();
     if (stored.isNotEmpty) {
       _emergencyGeneration++;
-      _emergencyLoading = false;
-      _emergencyError = '';
-      _emergencyUnavailableSources = 0;
       _emergencyFetchedAt = DateTime.now();
       _vpn.setEmergencyNodes(stored, enabled: true);
       notifyListeners();
       return stored;
     }
     final int generation = ++_emergencyGeneration;
-    _emergencyLoading = true;
-    _emergencyError = '';
     notifyListeners();
     final results = await Future.wait(<Future<EmergencyFeedResult>>[
       for (int i = 0; i < EmergencyFeeds.urls.length; i++)
@@ -152,13 +138,6 @@ class SubscriptionController extends ChangeNotifier {
         .toList();
     if (_disposed) return nodes;
     if (generation == _emergencyGeneration && emergencyEnabled) {
-      _emergencyLoading = false;
-      _emergencyUnavailableSources = results
-          .where((result) => result.error.isNotEmpty)
-          .length;
-      _emergencyError = nodes.isEmpty
-          ? 'هیچ مسیر اضطراری سازگاری دریافت نشد.'
-          : '';
       _emergencyFetchedAt = DateTime.now();
       _vpn.setEmergencyNodes(nodes, enabled: true);
       _persistEmergency(nodes);
@@ -215,48 +194,11 @@ class SubscriptionController extends ChangeNotifier {
 
   bool get hasPersonal => personalSources.isNotEmpty;
 
-  String get personalUrl => personalState?.source.url ?? '';
-
-  int get personalNodeCount => personalSources.fold<int>(
-    0,
-    (int sum, SourceState item) => sum + item.count,
-  );
-
   bool get personalLoading =>
       personalSources.any((SourceState item) => item.loading);
 
-  bool get personalLoaded =>
-      personalSources.any((SourceState item) => item.loaded);
-
-  List<String> get personalErrors => <String>[
-    for (final SourceState item in personalSources)
-      if (item.error.isNotEmpty) item.error,
-  ];
-
-  DateTime? get personalCheckedAt {
-    DateTime? latest;
-    for (final SourceState item in personalSources) {
-      final DateTime? at = item.checkedAt;
-      if (at == null) {
-        continue;
-      }
-      if (latest == null || at.isAfter(latest)) {
-        latest = at;
-      }
-    }
-    return latest;
-  }
-
-  bool _loadingAll = false;
-  bool get loadingAll => _loadingAll;
-
-  double _progress = 0;
-  double get progress => _progress;
-
   int get totalNodes =>
       _sources.fold<int>(0, (int sum, SourceState item) => sum + item.count);
-
-  int get okSources => _sources.where((SourceState item) => item.loaded).length;
 
   bool _rebuildSources() {
     final List<SubscriptionSource> next = _auth.signedIn
@@ -528,45 +470,6 @@ class SubscriptionController extends ChangeNotifier {
     } on Object {
       state.loading = false;
       return const <VpnNode>[];
-    }
-  }
-
-  Future<void> fetchAll() async {
-    if (!_auth.signedIn || _loadingAll) {
-      return;
-    }
-    _loadingAll = true;
-    _progress = 0;
-    if (!_disposed) {
-      notifyListeners();
-    }
-    try {
-      await syncPersonal();
-    } finally {
-      _loadingAll = false;
-      _progress = 1;
-      if (!_disposed) {
-        notifyListeners();
-      }
-    }
-  }
-
-  Future<void> refreshOne(SourceState state) async {
-    final String signature = _signature;
-    final ParseReport? report = await _fetch(state);
-    if (_disposed ||
-        !_auth.signedIn ||
-        signature != _signature ||
-        !_sources.contains(state))
-      return;
-    if (report != null && report.nodes.isNotEmpty) {
-      await _applyNodes(
-        report.nodes,
-        refreshedSourceIds: <String>{state.source.id},
-      );
-    }
-    if (!_disposed) {
-      notifyListeners();
     }
   }
 

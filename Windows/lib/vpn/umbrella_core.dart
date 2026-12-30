@@ -1400,20 +1400,24 @@ class UmbrellaCore {
     }
   }
 
+  static String _separatorOf(String path) =>
+      path.contains(r'\') ? r'\' : Platform.pathSeparator;
+
   static String directoryOf(String appDir) {
-    final String clean = appDir.endsWith(Platform.pathSeparator)
-        ? appDir.substring(0, appDir.length - 1)
-        : appDir;
-    if (clean.endsWith('${Platform.pathSeparator}cores')) {
-      return '$clean${Platform.pathSeparator}umbrella';
+    final String separator = _separatorOf(appDir);
+    final String clean =
+        appDir.endsWith(separator) || appDir.endsWith('/')
+            ? appDir.substring(0, appDir.length - 1)
+            : appDir;
+    if (clean.endsWith('${separator}cores')) {
+      return '$clean${separator}umbrella';
     }
-    return '$clean${Platform.pathSeparator}cores'
-        '${Platform.pathSeparator}umbrella';
+    return '$clean${separator}cores${separator}umbrella';
   }
 
   static String rootOf(String appDir) {
-    final String separator = Platform.pathSeparator;
-    String clean = appDir.endsWith(separator)
+    final String separator = _separatorOf(appDir);
+    String clean = appDir.endsWith(separator) || appDir.endsWith('/')
         ? appDir.substring(0, appDir.length - 1)
         : appDir;
     if (clean.endsWith('${separator}umbrella')) {

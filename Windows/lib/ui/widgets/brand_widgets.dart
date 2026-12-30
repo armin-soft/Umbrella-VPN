@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../platform/services.dart';
-import '../../vpn/vpn_controller.dart';
 
 class OperatorBadge extends StatelessWidget {
   const OperatorBadge({
@@ -111,106 +110,6 @@ class _FallbackMark extends StatelessWidget {
           letterSpacing: 0.2,
         ),
       ),
-    );
-  }
-}
-
-class StateChip {
-  const StateChip({required this.image, required this.label, required this.status});
-
-  final String image;
-  final String label;
-  final VpnStatus status;
-}
-
-class StateGallery extends StatelessWidget {
-  const StateGallery({super.key, required this.current, this.compact = false});
-
-  final VpnStatus current;
-  final bool compact;
-
-  static const List<StateChip> chips = <StateChip>[
-    StateChip(image: BrandAssets.connected, label: 'متصل', status: VpnStatus.connected),
-    StateChip(image: BrandAssets.connecting, label: 'در حال اتصال', status: VpnStatus.connecting),
-    StateChip(image: BrandAssets.disconnected, label: 'قطع', status: VpnStatus.disconnected),
-    StateChip(image: BrandAssets.reconnecting, label: 'اتصال دوباره', status: VpnStatus.reconnecting),
-    StateChip(image: BrandAssets.switching, label: 'تغییر سرور', status: VpnStatus.switching),
-    StateChip(image: BrandAssets.failed, label: 'خطا', status: VpnStatus.failed),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final UmbrellaColors colors = context.colors;
-    final double size =
-        compact ? AppMetrics.iconBoxLg : AppMetrics.iconBoxHero;
-    return Wrap(
-      spacing: AppMetrics.space3,
-      runSpacing: AppMetrics.space3,
-      children: <Widget>[
-        for (final StateChip chip in chips)
-          Builder(
-            builder: (BuildContext context) {
-              final bool active = chip.status == current ||
-                  (chip.status == VpnStatus.connecting &&
-                      current == VpnStatus.preparing);
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: compact ? 74 : 88,
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppMetrics.space3,
-                ),
-                decoration: BoxDecoration(
-                  color: active
-                      ? colors.primary.withValues(alpha: 0.10)
-                      : colors.surface,
-                  borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-                  border: Border.all(
-                    color: active ? colors.primary.withValues(alpha: 0.55) : colors.border,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    ClipOval(
-                      child: TickerMode(
-                        enabled: true,
-                        child: Image.asset(
-                          chip.image,
-                          width: size,
-                          height: size,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          filterQuality: FilterQuality.medium,
-                          color: active ? null : Colors.white.withValues(alpha: 0.72),
-                          colorBlendMode: active ? null : BlendMode.modulate,
-                          errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-                              Icon(
-                            Icons.shield_outlined,
-                            size: size * 0.6,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppMetrics.space2),
-                    Text(
-                      Fa.num(chip.label),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: compact
-                            ? AppMetrics.fontMicro
-                            : AppMetrics.fontCaption,
-                        fontFamily: AppTheme.fontFamily,
-                        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                        color: active ? colors.textPrimary : colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-      ],
     );
   }
 }

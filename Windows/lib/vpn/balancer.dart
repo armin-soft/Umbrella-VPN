@@ -348,22 +348,9 @@ class NodeBalancer {
     }
   }
 
-  void resetSticky() {
-    _stickyNodeId = '';
-    _stickySince = null;
-  }
-
   void markConnected(String nodeId) {
     _stickyNodeId = nodeId;
     _stickySince = _clock();
   }
 
-  Duration get stickyAge {
-    if (_stickySince == null) {
-      return Duration.zero;
-    }
-    return _clock().difference(_stickySince!);
-  }
-
-  int get worstPenaltyMs => math.max(0, 0);
 }

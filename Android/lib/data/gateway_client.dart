@@ -100,6 +100,7 @@ class GatewayClient {
   Map<String, String> _buildHeaders({
     required bool jsonBody,
     bool formBody = false,
+    String authToken = '',
   }) {
     return <String, String>{
       'Accept': 'application/json, text/plain, */*',
@@ -107,6 +108,7 @@ class GatewayClient {
       if (formBody)
         'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
       'Cache-Control': 'no-cache',
+      if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) UmbrellaVPN/${AppConfig.version}',
       'X-Umbrella-Client': 'Android/${AppConfig.version}',
@@ -222,12 +224,14 @@ class GatewayClient {
     required String method,
     required Uri uri,
     Map<String, dynamic>? jsonPayload,
+    String authToken = '',
   }) async {
     _lastDiagnostic = '';
     final String encodedJson =
         jsonPayload == null ? '' : jsonEncode(jsonPayload);
     final Map<String, String> headers = _buildHeaders(
       jsonBody: method == 'POST',
+      authToken: authToken,
     );
 
     if (_injectedClient) {
@@ -241,7 +245,7 @@ class GatewayClient {
           return _client
               .post(
                 uri,
-                headers: _buildHeaders(jsonBody: false, formBody: true),
+                headers: _buildHeaders(jsonBody: false, formBody: true, authToken: authToken),
                 body: formBody,
               )
               .timeout(_timeout);
@@ -272,7 +276,7 @@ class GatewayClient {
           transport: transport,
           method: 'POST',
           uri: uri,
-          headers: _buildHeaders(jsonBody: false, formBody: true),
+          headers: _buildHeaders(jsonBody: false, formBody: true, authToken: authToken),
           body: formBody,
           diagnostics: diagnostics,
         );
@@ -421,9 +425,12 @@ class GatewayClient {
     Map<String, String>? query,
   ]) async {
     try {
+      final Map<String, String> safeQuery = <String, String>{...?query};
+      final String authToken = safeQuery.remove('token') ?? '';
       final http.Response response = await _dispatch(
         method: 'GET',
-        uri: _uri(route, query),
+        uri: _uri(route, safeQuery.isEmpty ? null : safeQuery),
+        authToken: authToken,
       );
       return _decode(response);
     } on ApiError {

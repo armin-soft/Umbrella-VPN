@@ -811,16 +811,24 @@ self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
 public static function account(Context $Context): ?array {
+$By_Telegram = \PanelClient::findByTelegramId($Context->UserId);
+if ($By_Telegram !== null) return $By_Telegram;
+
 $User = Repository::getUser($Context->UserId);
 $Phone = \Helper::normalizePhone((string)($User['Phone'] ?? ''));
+if ($Phone === '') return null;
 
-if ($Phone !== '') {
 $Found = \PanelClient::findByPhone($Phone);
+if ($Found === null) return null;
 
-if ($Found !== null) return $Found;
+$Panel_Telegram = (int)($Found['telegram_id'] ?? 0);
+if ($Panel_Telegram > 0 && $Panel_Telegram !== $Context->UserId) return null;
+$Uuid = trim((string)($Found['uuid'] ?? ''));
+if ($Uuid !== '' && $Uuid !== '_') {
+$Owner_ID = (int)(Repository::getUserByClientId($Uuid)['Telegram_ID'] ?? 0);
+if ($Owner_ID > 0 && $Owner_ID !== $Context->UserId) return null;
 }
-
-return \PanelClient::findByTelegramId($Context->UserId);
+return $Found;
 }
 
 private static function accountOrPrompt(Context $Context, string $Parent = 'user_device_menu'): ?array {

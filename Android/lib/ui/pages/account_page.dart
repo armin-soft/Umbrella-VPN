@@ -67,7 +67,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       setState(() => _now = DateTime.now());
@@ -77,7 +77,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       unawaited(_autoSync());
@@ -96,7 +96,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
         vpn.addListener(_onVpnStatusChanged);
       }
     }
-    final bool active = TickerMode.of(context);
+    final bool active = TickerMode.valuesOf(context).enabled;
     if (active && !_wasTabActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {

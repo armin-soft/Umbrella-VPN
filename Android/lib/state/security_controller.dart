@@ -98,7 +98,6 @@ class SecurityScannerController extends ChangeNotifier {
     };
   }
 
-  bool get alwaysActive => true;
   bool get scanning => _scanning;
   bool get remediating => _remediating;
   SecurityScanResult get lastResult => _lastResult;

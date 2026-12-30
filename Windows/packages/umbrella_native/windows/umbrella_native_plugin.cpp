@@ -413,37 +413,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
                    });
     return;
   }
-  if (method == "ping") {
-    const std::string host = StringOf(args, "host");
-    const int timeout_ms = IntOf(args, "timeoutMs", 1500);
-    RunOffUiThread(reply_guard_, std::move(result), [host, timeout_ms]() {
-      return flutter::EncodableValue(
-          SystemOps::Instance().PingHost(host, timeout_ms));
-    });
-    return;
-  }
-  if (method == "tcpPing") {
-    const std::string host = StringOf(args, "host");
-    const int port = IntOf(args, "port", 443);
-    const int timeout_ms = IntOf(args, "timeoutMs", 1500);
-    RunOffUiThread(
-        reply_guard_, std::move(result), [host, port, timeout_ms]() {
-          return flutter::EncodableValue(
-              SystemOps::Instance().TcpPing(host, port, timeout_ms));
-        });
-    return;
-  }
-  if (method == "spawn") {
-    result->Success(flutter::EncodableValue(ops_.Spawn(
-        StringOf(args, "exe"), StringOf(args, "args"),
-        StringOf(args, "workDir"), BoolOf(args, "hidden", true),
-        StringOf(args, "logPath"))));
-    return;
-  }
-  if (method == "lastSpawnError") {
-    result->Success(flutter::EncodableValue(ops_.LastSpawnError()));
-    return;
-  }
   if (method == "attachCoreJob") {
     result->Success(
         flutter::EncodableValue(ops_.AttachCoreJob(IntOf(args, "pid", 0))));
@@ -566,12 +535,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
     });
     return;
   }
-  if (method == "flushDns") {
-    RunOffUiThread(reply_guard_, std::move(result), []() {
-      return flutter::EncodableValue(SystemOps::Instance().FlushDns());
-    });
-    return;
-  }
   if (method == "tunnelStats") {
     const std::string hint = StringOf(args, "hint", "sing-box");
     RunOffUiThread(reply_guard_, std::move(result), [hint]() {
@@ -642,14 +605,6 @@ void UmbrellaNativePlugin::HandleMethodCall(
   if (method == "trayDestroy") {
     tray_.Destroy();
     result->Success(flutter::EncodableValue(true));
-    return;
-  }
-  if (method == "restoreNetworkDefaults") {
-    RunOffUiThread(reply_guard_, std::move(result), []() {
-      bool proxy = SystemOps::Instance().DisableSystemProxy();
-      SystemOps::Instance().FlushDns();
-      return flutter::EncodableValue(proxy);
-    });
     return;
   }
   if (method == "getInstalledApps") {

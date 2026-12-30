@@ -81,7 +81,6 @@ class SecurityScannerController extends ChangeNotifier {
     };
   }
 
-  bool get alwaysActive => true;
   bool get scanning => _scanning;
   bool get remediating => _remediating;
   SecurityScanResult get lastResult => _lastResult;
@@ -100,7 +99,6 @@ class SecurityScannerController extends ChangeNotifier {
   bool get degraded => !_native.available;
   bool get isClean => !degraded && !_lastResult.hasThreats;
   bool get hasCompletedInitialScan => _hasCompletedInitialScan;
-  DateTime? get lastScannedAt => _lastScannedAt;
   String get lastMessage => _lastMessage;
 
   String get shortBadgeLabel {

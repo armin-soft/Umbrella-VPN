@@ -207,7 +207,6 @@ if (!$Offer['eligible'] || $User_ID <= 0) return null;
 $Code = 'EXP' . strtoupper(substr(hash('sha256', $User_ID . ':' . $Expires_At), 0, 10));
 $Existing = self::findDiscount($Code);
 if ($Existing !== null && (int)$Existing['Used_Count'] >= 1) return null;
-if (true) {
 self::createDiscount(0, [
 'code' => $Code,
 'title' => 'پیشنهاد تمدید اشتراک',
@@ -219,7 +218,6 @@ self::createDiscount(0, [
 'ends_at' => $Expires_At + 2 * 86400,
 ]);
 $Existing = self::findDiscount($Code);
-}
 return $Existing !== null ? self::discountPayload($Existing) + ['percent' => $Offer['percent'], 'days_left' => $Offer['days_left']] : null;
 }
 
@@ -295,14 +293,49 @@ return true;
 }
 
 public static function reserveQuote(int $User_ID, array $Quote, string $Purpose = 'purchase'): array {
+$Quote_ID = 'q' . bin2hex(random_bytes(12));
+$Code = self::normalizeCode((string)($Quote['discount_code'] ?? ''));
+$Points = (int)($Quote['loyalty_points'] ?? 0);
 $Existing = self::pendingQuote($User_ID);
 if ($Existing !== null && (string)$Existing['Status'] === 'reserved') {
 throw new RuntimeException('quote_pending');
 }
-$Quote_ID = 'q' . bin2hex(random_bytes(12));
-$Code = self::normalizeCode((string)($Quote['discount_code'] ?? ''));
-$Points = (int)($Quote['loyalty_points'] ?? 0);
+$Fields = [
+mb_substr($Purpose, 0, 40), (int)($Quote['price'] ?? 0), $Code,
+(int)($Quote['discount_amount'] ?? 0), $Points, (int)($Quote['loyalty_value'] ?? 0),
+(int)($Quote['payable'] ?? 0), time(),
+];
+if ($Existing === null) {
+try {
+self::db()->execute(
+'INSERT INTO `Commerce_Pending_Quotes`
+(`Quote_ID`, `User_ID`, `Purpose`, `Price`, `Discount_Code`, `Discount_Amount`, `Loyalty_Points`, `Loyalty_Value`, `Payable`, `Status`, `Created_At`)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+[$Quote_ID, $User_ID, $Fields[0], $Fields[1], $Fields[2], $Fields[3], $Fields[4], $Fields[5], $Fields[6], 'reserved', $Fields[7]]
+);
+} catch (Throwable) {
+throw new RuntimeException('quote_pending');
+}
+} else {
+$Claimed = self::db()->execute(
+"UPDATE `Commerce_Pending_Quotes` SET `Quote_ID` = ?, `Purpose` = ?, `Price` = ?, `Discount_Code` = ?,
+`Discount_Amount` = ?, `Loyalty_Points` = ?, `Loyalty_Value` = ?, `Payable` = ?, `Status` = 'reserved', `Created_At` = ?
+WHERE `User_ID` = ? AND `Status` = ?",
+[$Quote_ID, ...$Fields, $User_ID, (string)$Existing['Status']]
+)->rowCount();
+if ($Claimed === 0) throw new RuntimeException('quote_pending');
+}
+$Release_Claim = static function () use ($User_ID, $Quote_ID): void {
+try {
+self::db()->execute(
+"UPDATE `Commerce_Pending_Quotes` SET `Status` = 'released'
+WHERE `User_ID` = ? AND `Quote_ID` = ? AND `Status` = 'reserved'",
+[$User_ID, $Quote_ID]
+);
+} catch (Throwable) {}
+};
 if ($Points > 0 && !self::redeemLoyalty($User_ID, $Points, $Quote_ID)) {
+$Release_Claim();
 throw new RuntimeException('loyalty_changed');
 }
 if ($Code !== '') {
@@ -315,6 +348,7 @@ WHERE `Code` = ? AND `Is_Active` = 1 AND (? = 0 OR `Used_Count` < ?)',
 )->rowCount();
 if ($Changed === 0) {
 if ($Points > 0) self::refundLoyalty($User_ID, $Points, $Quote_ID);
+$Release_Claim();
 throw new RuntimeException('discount_exhausted');
 }
 self::db()->execute(
@@ -322,20 +356,6 @@ self::db()->execute(
 [$Code, $User_ID, $Quote_ID, (int)($Quote['discount_amount'] ?? 0), time()]
 );
 }
-self::db()->execute(
-'INSERT INTO `Commerce_Pending_Quotes`
-(`Quote_ID`, `User_ID`, `Purpose`, `Price`, `Discount_Code`, `Discount_Amount`, `Loyalty_Points`, `Loyalty_Value`, `Payable`, `Status`, `Created_At`)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON DUPLICATE KEY UPDATE `Quote_ID` = VALUES(`Quote_ID`), `Purpose` = VALUES(`Purpose`), `Price` = VALUES(`Price`),
-`Discount_Code` = VALUES(`Discount_Code`), `Discount_Amount` = VALUES(`Discount_Amount`),
-`Loyalty_Points` = VALUES(`Loyalty_Points`), `Loyalty_Value` = VALUES(`Loyalty_Value`),
-`Payable` = VALUES(`Payable`), `Status` = VALUES(`Status`), `Created_At` = VALUES(`Created_At`)',
-[
-$Quote_ID, $User_ID, mb_substr($Purpose, 0, 40), (int)($Quote['price'] ?? 0), $Code,
-(int)($Quote['discount_amount'] ?? 0), $Points, (int)($Quote['loyalty_value'] ?? 0),
-(int)($Quote['payable'] ?? 0), 'reserved', time(),
-]
-);
 return ['quote_id' => $Quote_ID] + $Quote;
 }
 
@@ -666,6 +686,16 @@ $Tracking_Code = mb_substr(trim($Tracking_Code), 0, 64);
 $Last4 = (string)preg_replace('/[^0-9]/', '', $Last4);
 if (strlen($Tracking_Code) < 4 || strlen($Last4) !== 4) throw new RuntimeException('invalid_card_receipt');
 $Purpose = in_array($Purpose, ['wallet', 'plan'], true) ? $Purpose : 'wallet';
+$Duplicate = self::db()->fetch(
+'SELECT `ID` FROM `Commerce_Card_Payments`
+WHERE `User_ID` = ? AND `Tracking_Code` = ? AND `Last4` = ? AND `Status` = ? LIMIT 1',
+[$User_ID, $Tracking_Code, $Last4, 'pending']
+) ?? self::db()->fetch(
+'SELECT `ID` FROM `Commerce_Card_Payments`
+WHERE `User_ID` = ? AND `Tracking_Code` = ? AND `Last4` = ? AND `Status` = ? LIMIT 1',
+[$User_ID, $Tracking_Code, $Last4, 'approved']
+);
+if (is_array($Duplicate) && $Duplicate !== []) throw new RuntimeException('invalid_card_receipt');
 self::db()->execute(
 'INSERT INTO `Commerce_Card_Payments`
 (`User_ID`, `Amount`, `Purpose`, `Plan_Month`, `Days`, `GB`, `Tracking_Code`, `Last4`, `Status`, `Created_At`)

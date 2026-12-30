@@ -1087,7 +1087,7 @@ void main() {
         r'مسیر C:\Users\Ali123\Downloads\bad2.exe و /sdcard/Download/2026/app1.apk',
       );
       expect(AppConfig.versionPhrase, isNot(contains(RegExp(r'[0-9]'))));
-      expect(AppConfig.versionPhrase, contains('۱٫۱٫۱'));
+      expect(AppConfig.versionPhrase, contains(Fa.num(AppConfig.version.split('.').join('٫'))));
 
       final RegExp forbidden = RegExp(r'[A-Za-z0-9\u200C]');
       final List<String> allLabels = <String>[

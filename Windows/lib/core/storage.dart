@@ -252,14 +252,12 @@ class StoreKeys {
   static const String lastNode = 'vpn.lastNode';
   static const String filter = 'filter.v1';
   static const String deviceId = 'device.id';
-  static const String deviceTrusted = 'device.trusted';
   static const String updateSkipped = 'update.skipped';
   static const String updateChannel = 'update.channel';
   static const String updateNoticedVersion = 'update.noticed_version';
   static const String telegramChannelPromptAt = 'telegram.channel.prompt.at';
   static const String appAnnouncementState = 'app.announcement.state.v1';
   static const String promoAnnouncementState = 'app.promo_announcement.state.v1';
-  static const String securityScanCache = 'security.scan.cache.v1';
   static const String nodesCache = 'nodes-cache.json';
 
   static const String showCli = 'cli.show';

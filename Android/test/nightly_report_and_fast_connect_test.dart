@@ -31,9 +31,6 @@ class _FakeNative implements NativeBridge {
   bool get available => true;
 
   @override
-  Future<bool> isElevated() async => false;
-
-  @override
   Future<DeviceProfile> deviceInfo() async => const DeviceProfile(
         hostname: 'TEST-ANDROID',
         os: 'Android 15',
@@ -51,17 +48,6 @@ class _FakeNative implements NativeBridge {
 class _TestSound implements SoundService {
   @override
   bool enabled = true;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _TestWindow implements WindowService {
-  @override
-  bool closeToTray = true;
-
-  @override
-  bool notificationsEnabled = true;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -295,7 +281,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: _FakeNative(),
         sound: _TestSound(),
-        window: _TestWindow(),
       );
       final PowerController power = PowerController(
         readStatus: () async => null,

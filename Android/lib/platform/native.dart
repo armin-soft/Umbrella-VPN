@@ -61,7 +61,6 @@ class AndroidServiceEvent {
     this.status = '',
     this.alert = '',
     this.message = '',
-    this.code = '',
     this.online = false,
     this.fingerprint = '',
     this.path = '',
@@ -72,7 +71,6 @@ class AndroidServiceEvent {
   final String status;
   final String alert;
   final String message;
-  final String code;
   final bool online;
   final String fingerprint;
   final String path;
@@ -91,7 +89,6 @@ class AndroidServiceEvent {
       status: JsonX.text(raw['status']),
       alert: JsonX.text(raw['alert']),
       message: JsonX.text(raw['message']),
-      code: JsonX.text(raw['code']),
       online: raw['online'] == true,
       fingerprint: JsonX.text(raw['fingerprint']),
       path: JsonX.text(raw['path']),
@@ -277,11 +274,8 @@ class NativeBridge {
   Stream<String> smsCodeEvents() {
     return serviceEvents()
         .where((AndroidServiceEvent event) => event.type == 'smsCode')
-        .map((AndroidServiceEvent event) {
-          final String direct = extractSmsVerificationCode(event.code);
-          if (direct.isNotEmpty) return direct;
-          return extractSmsVerificationCode(event.message);
-        })
+        .map((AndroidServiceEvent event) =>
+            extractSmsVerificationCode(event.message))
         .where((String code) => code.isNotEmpty);
   }
 
@@ -563,8 +557,6 @@ class NativeBridge {
     return tcpPing(host, 443, timeoutMs: timeoutMs);
   }
 
-  Future<bool> isElevated() async => true;
-
   Future<BatteryPowerState> powerStatus() async {
     final bool ignoring = await isIgnoringBatteryOptimizations();
     final Map<String, dynamic> info = await getPlatformInfo();
@@ -627,7 +619,6 @@ class NativeBridge {
       powerPlugged: JsonX.boolean(info['powerPlugged'], fallback: true),
       uptimeSeconds: JsonX.integer(info['uptimeSeconds']),
       localIp: ips.isNotEmpty ? ips.first : await localIp(),
-      elevated: true,
       batteryOptimized: JsonX.boolean(info['batteryOptimized']),
       canRequestInstallPackages:
           JsonX.boolean(info['canRequestInstallPackages'], fallback: true),
@@ -636,13 +627,23 @@ class NativeBridge {
     );
   }
 
-  Future<int?> processCpuTimeMicros([int? pid]) async => null;
-
-  Future<bool> flushDns() async => false;
-
-  Future<bool> restoreNetworkDefaults() async => false;
-
-  Future<bool> shutdownCores() async => stopCore();
+  Future<int?> processCpuTimeMicros([int? targetPid]) async {
+    try {
+      final String stat =
+          await File('/proc/${targetPid ?? pid}/stat').readAsString();
+      final int closeParen = stat.lastIndexOf(')');
+      if (closeParen < 0) return null;
+      final List<String> fields =
+          stat.substring(closeParen + 2).trim().split(RegExp(r'\s+'));
+      if (fields.length < 13) return null;
+      final int? utime = int.tryParse(fields[11]);
+      final int? stime = int.tryParse(fields[12]);
+      if (utime == null || stime == null) return null;
+      return (utime + stime) * 10000;
+    } on Object {
+      return null;
+    }
+  }
 
   Future<int> closeConflictingVpns() async {
     if (!available) return 0;
@@ -749,15 +750,6 @@ class NativeBridge {
     return RemediationResult.fromJson(JsonX.asMap(raw));
   }
 
-  Future<bool> isPackageInstalled(String packageName) async {
-    if (packageName.trim().isEmpty) return false;
-    final bool? ok = await _invoke<bool>(
-      'isPackageInstalled',
-      <String, dynamic>{'packageName': packageName},
-    );
-    return ok ?? false;
-  }
-
   Future<bool> requestStorageScanAccess() async {
     final bool? ok = await _invoke<bool>('requestStorageScanAccess');
     return ok ?? false;
@@ -788,15 +780,6 @@ class NativeBridge {
       },
     );
     return ok ?? false;
-  }
-
-  Stream<({bool online, String fingerprint})> networkEvents() {
-    return serviceEvents()
-        .where((AndroidServiceEvent event) => event.type == 'network')
-        .map((AndroidServiceEvent event) => (
-              online: event.online,
-              fingerprint: event.fingerprint,
-            ));
   }
 
   Future<({bool online, String fingerprint})?> networkState() async {

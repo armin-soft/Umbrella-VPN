@@ -64,9 +64,6 @@ class _FakeNative implements NativeBridge {
   bool get available => true;
 
   @override
-  Future<bool> isElevated() async => true;
-
-  @override
   Future<bool> requestIgnoreBatteryOptimization() async {
     batteryIgnoreCalls++;
     return true;
@@ -158,7 +155,6 @@ class _FakeNative implements NativeBridge {
         powerPlugged: false,
         uptimeSeconds: 1800,
         localIp: '192.168.1.50',
-        elevated: true,
         batteryOptimized: batteryOptimized,
         canRequestInstallPackages: canInstall,
         notificationGranted: notificationGranted,
@@ -180,9 +176,6 @@ class _FakeNative implements NativeBridge {
 
   @override
   Future<bool> stopCore() async => true;
-
-  @override
-  Future<bool> shutdownCores() async => true;
 
   @override
   Future<Map<String, dynamic>> getCoreStatus() async =>
@@ -214,13 +207,6 @@ class _FakeSound implements SoundService {
 }
 
 class _FakeWindow implements WindowService {
-  @override
-  bool closeToTray = true;
-
-  @override
-  bool notificationsEnabled = true;
-
-  bool hideCalled = false;
 
   @override
   bool get isVisible => true;
@@ -230,11 +216,6 @@ class _FakeWindow implements WindowService {
 
   @override
   void setLifecycleVisible(bool visible) {}
-
-  @override
-  Future<void> hide() async {
-    hideCalled = true;
-  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -406,7 +387,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: _FakeNative(),
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
       addTearDown(settings.dispose);
       await settings.load();
@@ -739,7 +719,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: _FakeNative(),
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
 
       await tester.pumpWidget(
@@ -828,7 +807,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
       final AuthController auth = AuthController(
         native: native,
@@ -903,7 +881,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: _FakeNative(),
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
       final _FakeVpn vpn = _FakeVpn();
       final ToastController toasts = ToastController();
@@ -990,7 +967,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: _FakeSound(),
-        window: _FakeWindow(),
       );
       final GatewayClient gateway = GatewayClient(
         baseUrl: 'https://example.test/index.php?AppApi=',
@@ -1070,7 +1046,6 @@ void main() {
         final SettingsController settings = SettingsController(
           native: native,
           sound: _FakeSound(),
-          window: _FakeWindow(),
         );
         final AuthController auth = AuthController(
           native: native,
@@ -1204,7 +1179,6 @@ void main() {
         final SettingsController settings = SettingsController(
           native: native,
           sound: _FakeSound(),
-          window: window,
         );
         final AuthController auth = AuthController(
           native: native,
@@ -1348,7 +1322,6 @@ void main() {
         final SettingsController settings = SettingsController(
           native: native,
           sound: _FakeSound(),
-          window: _FakeWindow(),
         );
         final AuthController auth = AuthController(
           native: native,
@@ -1923,7 +1896,6 @@ void main() {
         final SettingsController settings = SettingsController(
           native: smsNative,
           sound: sound,
-          window: _FakeWindow(),
         );
         final GatewayClient gateway = GatewayClient(
           baseUrl: 'https://example.test/index.php?AppApi=',
@@ -2110,7 +2082,6 @@ void main() {
         final SettingsController settings = SettingsController(
           native: native,
           sound: sound,
-          window: window,
         );
         final AuthController auth = AuthController(
           native: native,
@@ -3095,7 +3066,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: sound,
-        window: _FakeWindow(),
       );
       final GatewayClient gateway = GatewayClient(
         client: MockClient((http.Request _) async => http.Response('{"ok":false}', 200)),
@@ -3244,7 +3214,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: sound,
-        window: _FakeWindow(),
       );
       final GatewayClient gateway = GatewayClient(
         client: MockClient((http.Request _) async => http.Response('{"ok":false}', 200)),
@@ -4118,7 +4087,6 @@ void main() {
             final SettingsController settings = SettingsController(
               native: native,
               sound: sound,
-              window: _FakeWindow(),
             );
             final GatewayClient gateway = GatewayClient(
               client: MockClient((http.Request _) async => http.Response('{"ok":false}', 200)),
@@ -4241,9 +4209,6 @@ class _ImmediateConnectNative extends _TestCoreNative {
         );
 
   @override
-  Future<bool> restoreNetworkDefaults() async => true;
-
-  @override
   Future<String> localIp() async => '192.168.1.50';
 
   @override
@@ -4342,8 +4307,6 @@ class _RecoveryCoreNative extends _ImmediateConnectNative {
     return (ok: true, message: '');
   }
 
-  @override
-  Future<bool> restoreNetworkDefaults() async => true;
 }
 
 class _ContentFilterTestAuth extends AuthController {
@@ -4433,11 +4396,9 @@ class _SmsTestNative extends _FakeNative {
 
   void emitSmsMessage(String rawMessage) {
     if (!_smsEvents.isClosed) {
-      final String code = NativeBridge.extractSmsVerificationCode(rawMessage);
       _smsEvents.add(
         AndroidServiceEvent(
           type: 'smsCode',
-          code: code,
           message: rawMessage,
         ),
       );
@@ -4468,11 +4429,8 @@ class _SmsTestNative extends _FakeNative {
   Stream<String> smsCodeEvents() {
     return serviceEvents()
         .where((AndroidServiceEvent event) => event.type == 'smsCode')
-        .map((AndroidServiceEvent event) {
-          final String direct = NativeBridge.extractSmsVerificationCode(event.code);
-          if (direct.isNotEmpty) return direct;
-          return NativeBridge.extractSmsVerificationCode(event.message);
-        })
+        .map((AndroidServiceEvent event) =>
+            NativeBridge.extractSmsVerificationCode(event.message))
         .where((String code) => code.isNotEmpty);
   }
 }
@@ -4553,9 +4511,6 @@ class _TestCoreNative extends _FakeNative {
 
   @override
   Future<int> tcpPing(String host, int port, {int timeoutMs = 1500}) async => -1;
-
-  @override
-  Future<bool> flushDns() async => true;
 
   @override
   Future<Map<String, dynamic>> setupDirectories({

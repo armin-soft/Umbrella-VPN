@@ -125,7 +125,6 @@ class _ConnectPageState extends State<ConnectPage> {
       setState(() {});
       if (auth.signedIn &&
           subs.totalNodes == 0 &&
-          !subs.loadingAll &&
           !subs.personalLoading) {
         await subs.syncPersonal();
       }

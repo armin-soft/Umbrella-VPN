@@ -32,7 +32,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       _checkSilently();
@@ -42,7 +42,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool active = TickerMode.of(context);
+    final bool active = TickerMode.valuesOf(context).enabled;
     if (active && !_wasTabActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkSilently());
     }

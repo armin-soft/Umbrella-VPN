@@ -256,7 +256,6 @@ $LeafParents = [
 'updateAllUsages' => 'پیکربندی سرور',
 'pricingMenu' => 'admin_subscriptions_menu', 'linksMenu' => 'admin_subscriptions_menu',
 'databaseBackup' => 'منوی سیستم', 'databaseReset' => 'منوی سیستم',
-'appPushStart' => 'منوی پیامک', 'notifyAllStart' => 'منوی پیامک',
 ];
 foreach ($LeafParents as $Method => $Parent) {
 $Start = strpos($AdminSource, 'public static function ' . $Method . '(');

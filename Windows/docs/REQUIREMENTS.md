@@ -12,13 +12,13 @@
 | ۸ | راست چین، بدون نیم فاصله، اعداد فارسی | انجام شده | `lib/app.dart`، `lib/core/persian.dart`؛ بررسی خودکار: هیچ U+200C در کد نیست |
 | ۹ و ۱۰ | آیکون دایره ای و رنگ های لوگو | انجام شده | `assets/icons/icon_round.png`، `lib/core/theme.dart` |
 | ۱۱ و ۱۲ | تم تاریک و روشن | انجام شده | `lib/core/theme.dart`، `lib/state/settings_controller.dart` |
-| ۱۳ | تصاویر وضعیت با نام فارسی | انجام شده | `assets/images/*`، `lib/ui/widgets/brand_widgets.dart` (`StateGallery`) |
-| ۱۴ | نسخه برنامه و پروژه (اکنون ۱٫۰٫۱) | انجام شده | `pubspec.yaml`، `lib/core/app_config.dart`، `windows/CMakeLists.txt` |
+| ۱۳ | تصاویر وضعیت با نام فارسی | انجام شده | `assets/images/*`، `lib/ui/widgets/brand_widgets.dart` |
+| ۱۴ | نسخه برنامه و پروژه (اکنون ۱٫۱٫۳ بتا ۱، بیلد ۲۳) | انجام شده | `pubspec.yaml`، `lib/core/app_config.dart`، `windows/CMakeLists.txt` |
 | ۱۵ | انتخاب خودکار سرور با کمترین پینگ پایدار | انجام شده | `lib/vpn/ping.dart`، `lib/vpn/balancer.dart` |
 | ۱۶ | فقط ویندوز ۱۰ و ۱۱ x64 | انجام شده | `windows/runner/runner.exe.manifest`، `windows/CMakeLists.txt` (x64) |
 | ۱۷ | نوتبار با نمایش وضعیت | انجام شده | `packages/umbrella_native/.../tray_icon.cpp`، `lib/platform/services.dart` |
 | ۱۸ | نصب کننده با دسترسی مدیر | انجام شده | `windows/runner/runner.exe.manifest`، `installer/umbrella.iss` |
-| ۱۹ | سه حالت اتصال | انجام شده | `lib/models/models.dart` (`SelectionMode`)، `lib/vpn/balancer.dart`، تنظیمات |
+| ۱۹ | حالت های انتخاب سرور | انجام شده | `lib/models/models.dart` (`SelectionMode`)، `lib/vpn/balancer.dart`، تنظیمات |
 | ۲۰ و ۲۱ | VPN کامل TUN و کیل سوییچ | انجام شده | `lib/vpn/umbrella_core.dart` (`--tun`) ، `lib/vpn/vpn_controller.dart`، `system_ops.cpp` |
 | ۲۲ | سایر قابلیت های ممکن | انجام شده | مسدودسازی IPv6، مسیر سختگیرانه، DNS درون تونل، حالت توربو، MTU، فن آوری TUN، بازگردانی شبکه، صدا، مناسبت ها، لاگ |
 | ۲۳ | به روزرسانی درون برنامه با درصد | انجام شده | `lib/platform/services.dart` (`UpdateService`)، `lib/state/update_controller.dart`، صفحه به روزرسانی |
@@ -31,7 +31,7 @@
 | ۳۰ | صدا با کلید بی صدا | انجام شده | `lib/platform/services.dart` (`SoundService`)، `assets/sounds/*` |
 | ۴۲ | آزمون خودکار خواندن اشتراک و پروفایل | انجام شده | `test/subscription_parsing_test.dart`، `test/account_model_test.dart` |
 | ۳۱ | گرفتن کشور و شهر پیش از اتصال | انجام شده | `lib/platform/services.dart` (`IpService`)، `vpn.bootstrap` |
-| ۳۲ | بررسی خودکار آی پی اتصال | انجام شده | `IpService`، `VpnController.refreshIp`، `tunnelVerified` |
+| ۳۲ | بررسی خودکار آی پی اتصال | انجام شده | `IpService`، `VpnController.refreshIp` |
 | ۳۳ | مناسبت ها و جلوه ها | انجام شده | روز دقیق هر مناسبت (`assets/data/occasions.json`، `OccasionService.occursOn`)، اعلان یک‌بار در همان روز از طریق `TrayService.balloon`، بارش برف/باران تصویری روی صفحه‌ها (`OccasionEffectLayer`) بدون کارت بنر |
 | ۳۴ | ورود با شماره و تشخیص اپراتور با لوگو | انجام شده | `lib/core/utils.dart` (`IranPhone`)، `lib/ui/pages/login_page.dart`، `OperatorBadge` |
 | ۳۵ | پیامک و تایید تلگرام | انجام شده | `lib/state/auth_controller.dart`، `lib/ui/pages/login_page.dart` |
@@ -55,3 +55,6 @@
 * پیکربندی کامل کلش متا که خود پنل می دهد نگه داشته و با `mihomo` اجرا می شود؛
   فقط پورت محلی، پنل مدیریت، نام کارت شبکه، دی ان اس و سرور انتخاب شده عوض
   می شوند. محل: `lib/vpn/clash_config.dart`.
+
+نکته: بخش «نسخه ۱٫۰٫۱» بالا تاریخی است؛ از آن زمان `lib/vpn/clash_config.dart`
+حذف شده و همه قالب ها را همان هسته واحد آمبرلا اجرا می کند.

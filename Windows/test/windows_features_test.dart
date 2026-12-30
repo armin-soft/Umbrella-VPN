@@ -229,55 +229,6 @@ void main() {
       );
       expect(report.clean, isTrue);
     });
-
-    test('evil twin and dns hijack warnings', () {
-      final NetworkTrustReport report = NetworkTrustReport.evaluate(
-        expectedDnsServer: '1.1.1.1',
-        observedDnsServer: '192.168.1.1',
-        knownSsid: 'Home',
-        observedSsid: 'Home',
-        knownBssid: 'aa:bb:cc:dd:ee:ff',
-        observedBssid: '11:22:33:44:55:66',
-      );
-      expect(report.warningsFa, hasLength(2));
-      expect(report.trusted, isFalse);
-    });
-  });
-
-  group('split tunneling whitelist/blacklist', () {
-    const SplitTunnelRules rules = SplitTunnelRules(
-      directApps: <String>['bank.exe'],
-      blockedApps: <String>['miner.exe'],
-      directSites: <String>['example.ir'],
-      blockedSites: <String>['ads.example.com'],
-      directCidrs: <String>['10.0.0.0/8'],
-      blockedCidrs: <String>['203.0.113.0/24'],
-    );
-
-    test('app, site and IP decisions with block winning', () {
-      expect(rules.decide(app: r'C:\Apps\bank.exe'), SplitAction.direct);
-      expect(rules.decide(app: 'miner.exe'), SplitAction.block);
-      expect(rules.decide(host: 'www.example.ir'), SplitAction.direct);
-      expect(rules.decide(host: 'ads.example.com'), SplitAction.block);
-      expect(rules.decide(ip: '10.1.2.3'), SplitAction.direct);
-      expect(rules.decide(ip: '203.0.113.7'), SplitAction.block);
-      expect(rules.decide(host: 'other.com'), SplitAction.proxy);
-      expect(
-        rules.decide(app: 'bank.exe', host: 'ads.example.com'),
-        SplitAction.block,
-      );
-    });
-  });
-
-  group('link and download scan / anti-phishing', () {
-    test('phishing and executable findings', () {
-      expect(LinkScanner.scan('https://paypal.com.evil.example/login'),
-          isNotEmpty);
-      expect(LinkScanner.scan('https://example.com/file.pdf.exe'),
-          isNotEmpty);
-      expect(LinkScanner.scan('http://203.0.113.5/setup.msi'), isNotEmpty);
-      expect(LinkScanner.isSafe('https://www.paypal.com/account'), isTrue);
-    });
   });
 
   group('app lock and reports', () {

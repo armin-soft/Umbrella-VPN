@@ -2339,8 +2339,6 @@ class AppSettings {
     this.autoConnect = false,
     this.freeCorePorts = true,
     this.startWithWindows = false,
-    this.minimizeToTray = true,
-    this.closeToTray = true,
     this.soundEnabled = true,
     this.notificationsEnabled = true,
     this.batteryOptimization = true,
@@ -2396,8 +2394,6 @@ class AppSettings {
 
   final bool freeCorePorts;
   final bool startWithWindows;
-  final bool minimizeToTray;
-  final bool closeToTray;
   final bool soundEnabled;
   final bool notificationsEnabled;
   final bool batteryOptimization;
@@ -2455,8 +2451,6 @@ class AppSettings {
     bool? freeCorePorts,
     bool? startWithWindows,
     bool? startOnBoot,
-    bool? minimizeToTray,
-    bool? closeToTray,
     bool? soundEnabled,
     bool? notificationsEnabled,
     bool? batteryOptimization,
@@ -2518,8 +2512,6 @@ class AppSettings {
       autoConnect: autoConnect ?? this.autoConnect,
       freeCorePorts: freeCorePorts ?? this.freeCorePorts,
       startWithWindows: startOnBoot ?? startWithWindows ?? this.startWithWindows,
-      minimizeToTray: minimizeToTray ?? this.minimizeToTray,
-      closeToTray: closeToTray ?? this.closeToTray,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       batteryOptimization: batteryOptimization ?? this.batteryOptimization,
@@ -2607,8 +2599,6 @@ class AppSettings {
         'tunMode': true,
         'connectionModeVersion': currentTunnelOnlyVersion,
         'startWithWindows': startWithWindows,
-        'minimizeToTray': minimizeToTray,
-        'closeToTray': closeToTray,
         'soundEnabled': soundEnabled,
         'notificationsEnabled': notificationsEnabled,
         'batteryOptimization': batteryOptimization,
@@ -2707,8 +2697,6 @@ class AppSettings {
           JsonX.boolean(json['autoConnect']),
       freeCorePorts: JsonX.boolean(json['freeCorePorts'], fallback: true),
       startWithWindows: JsonX.boolean(json['startWithWindows']),
-      minimizeToTray: JsonX.boolean(json['minimizeToTray'], fallback: true),
-      closeToTray: JsonX.boolean(json['closeToTray'], fallback: true),
       soundEnabled: JsonX.boolean(json['soundEnabled'], fallback: true),
       notificationsEnabled:
           JsonX.boolean(json['notificationsEnabled'], fallback: true),
@@ -2918,7 +2906,6 @@ class DeviceProfile {
     this.adapterName = '',
     this.localIp = '',
     this.mac = '',
-    this.elevated = false,
     this.ip = '',
     this.city = '',
     this.country = '',
@@ -2951,7 +2938,6 @@ class DeviceProfile {
   final String adapterName;
   final String localIp;
   final String mac;
-  final bool elevated;
   final String ip;
   final String city;
   final String country;
@@ -2980,8 +2966,6 @@ class DeviceProfile {
         return 'آرم ۶۴ بیتی';
     }
   }
-
-  String get osEditionLabelFa => '';
 
   int get resolvedOsBuild => osBuild;
 
@@ -3196,7 +3180,6 @@ class DeviceProfile {
     String? ip,
     String? city,
     String? country,
-    bool? elevated,
     bool? batteryOptimized,
     bool? canRequestInstallPackages,
     bool? notificationGranted,
@@ -3226,7 +3209,6 @@ class DeviceProfile {
       adapterName: adapterName,
       localIp: localIp,
       mac: mac,
-      elevated: elevated ?? this.elevated,
       ip: ip ?? this.ip,
       city: city ?? this.city,
       country: country ?? this.country,
@@ -3263,7 +3245,6 @@ class DeviceProfile {
       adapterName: JsonX.text(json['adapterName']),
       localIp: JsonX.text(json['localIp']),
       mac: JsonX.text(json['mac']),
-      elevated: JsonX.boolean(json['elevated']),
       batteryOptimized: JsonX.boolean(json['batteryOptimized']),
       canRequestInstallPackages:
           JsonX.boolean(json['canRequestInstallPackages'], fallback: true),

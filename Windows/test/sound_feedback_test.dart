@@ -70,13 +70,6 @@ void main() {
                       onTap: () => clicks++,
                       child: const Text('کارت شیشه ای'),
                     ),
-                    SelectionCard(
-                      icon: Icons.bolt_rounded,
-                      title: 'انتخابی',
-                      description: 'توضیح کوتاه',
-                      selected: false,
-                      onTap: () => clicks++,
-                    ),
                     InfoRow(
                       icon: Icons.link_rounded,
                       label: 'پیوند',
@@ -125,7 +118,6 @@ void main() {
     for (final Finder target in <Finder>[
       find.byIcon(Icons.refresh_rounded),
       find.text('کارت شیشه ای'),
-      find.text('انتخابی'),
       find.text('باز کردن'),
       find.text('دکمه متنی'),
       find.text('چیپ'),
@@ -138,11 +130,11 @@ void main() {
     await tester.tap(find.text('گزینه ب').last);
     await tester.pumpAndSettle();
 
-    expect(clicks, 7);
+    expect(clicks, 6);
     expect(selected, 'b');
     expect(chipSelected, isTrue);
     expect(sound.played, everyElement('click'));
-    expect(sound.played.length, greaterThanOrEqualTo(8));
+    expect(sound.played.length, greaterThanOrEqualTo(7));
   });
 
   test('alerts play appropriate feedback and respect mute', () {

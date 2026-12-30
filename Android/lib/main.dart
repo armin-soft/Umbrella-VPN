@@ -90,12 +90,11 @@ Future<void> main(List<String> arguments) async {
 
     final NativeBridge native = NativeBridge();
     final SoundService sound = SoundService();
-    final WindowService window = WindowService(native);
+    final WindowService window = WindowService();
 
     final SettingsController settings = SettingsController(
       native: native,
       sound: sound,
-      window: window,
     );
     await settings.load();
     await settings.migrateConnectionMode();
@@ -106,7 +105,6 @@ Future<void> main(List<String> arguments) async {
     );
 
     final MotionController motion = MotionController(native: native);
-    window.onVisibilityChanged = () => motion.setAppVisible(window.isVisible);
     motion.setAppVisible(window.isVisible);
     motion.pulseAmbient();
 
@@ -282,13 +280,6 @@ Future<void> main(List<String> arguments) async {
         ..notificationsEnabled = settings.settings.notificationsEnabled;
     });
 
-    window.onBeforeQuit = () async {
-      security.dispose();
-      power.dispose();
-      motion.dispose();
-      await vpn.shutdownForExit();
-    };
-
     auth.onFilterChanged = vpn.updateContentFilter;
     auth.onAccessRevoked = (String reason) {
       if (vpn.status.active) {
@@ -378,7 +369,6 @@ Future<void> main(List<String> arguments) async {
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await tray.init();
       await subscriptions.loadCached();
       await updates.loadSkipped();
       security.startMonitoring();

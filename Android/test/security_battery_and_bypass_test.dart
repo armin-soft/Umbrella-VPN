@@ -30,9 +30,6 @@ class _TestNative implements NativeBridge {
   bool get available => true;
 
   @override
-  Future<bool> isElevated() async => true;
-
-  @override
   Future<Map<String, dynamic>> getPlatformInfo() async => <String, dynamic>{
         'batteryPercent': 42,
         'powerPlugged': false,
@@ -295,7 +292,6 @@ void main() {
       final SettingsController settings = SettingsController(
         native: native,
         sound: SoundService(),
-        window: WindowService(native),
       );
       final SubscriptionController subs = SubscriptionController(
         vpn: vpn,

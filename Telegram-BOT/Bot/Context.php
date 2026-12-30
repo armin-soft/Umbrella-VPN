@@ -88,12 +88,29 @@ if ($Type !== '') return $Type === 'private';
 return $User_Id > 0 && $Chat_Id === $User_Id;
 }
 
+public static function administratorIds(int $Extra_Admin = 0): array {
+$Ids = $Extra_Admin > 0 ? [$Extra_Admin] : [];
+$Env_Admin = Environment::getAdminUserId();
+if ($Env_Admin > 0) $Ids[] = $Env_Admin;
+try {
+$Configured = (int)Repository::getSetting('Administrator', (string)$Env_Admin);
+if ($Configured > 0) $Ids[] = $Configured;
+} catch (Throwable) {}
+return array_values(array_unique($Ids));
+}
+
+public static function administratorUuids(array $Admin_Ids): array {
+$Uuids = [];
+foreach ($Admin_Ids as $Id) {
+$User = Repository::getUser((int)$Id);
+$Uuid = trim((string)($User['Client_ID'] ?? ''));
+if ($Uuid !== '' && $Uuid !== '_') $Uuids[] = $Uuid;
+}
+return array_values(array_unique($Uuids));
+}
+
 public function isAdmin(): bool {
-$Admins = array_filter([
-Environment::getAdminUserId(),
-(int)Repository::getSetting('Administrator', '0'),
-], static fn(int $Id): bool => $Id > 0);
-return $this->UserId > 0 && in_array($this->UserId, $Admins, true);
+return $this->UserId > 0 && in_array($this->UserId, self::administratorIds(), true);
 }
 
 public function saveUser(): void {

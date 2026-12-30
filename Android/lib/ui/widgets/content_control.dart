@@ -42,7 +42,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
           !AppShell.isLifecycleVisible(
             WidgetsBinding.instance.lifecycleState,
           ) ||
-          !TickerMode.of(context)) {
+          !TickerMode.valuesOf(context).enabled) {
         return;
       }
       _pollSilently();
@@ -52,7 +52,7 @@ class _ContentControlCardState extends State<ContentControlCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool active = TickerMode.of(context);
+    final bool active = TickerMode.valuesOf(context).enabled;
     if (active && !_wasTabActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _pollSilently());
     }

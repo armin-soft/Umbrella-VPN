@@ -14,7 +14,7 @@ import '../../state/power_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/https_ad_filter_proxy.dart';
 import '../../vpn/vpn_controller.dart';
-import '../widgets/advanced_network_settings.dart';
+import '../widgets/app_route_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/bypass_control.dart';
 import '../widgets/lan_sharing_dialog.dart';
@@ -1000,7 +1000,7 @@ class _SettingsPageState extends State<SettingsPage>
         }
       }
     }
-    await _enableDeepFilter(vpn, settings, toasts);
+    await _applyRuntime(vpn, () => settings.setHttpsAdFilter(true));
   }
 
   Widget _buildHttpsAdFilterSection(

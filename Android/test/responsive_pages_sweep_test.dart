@@ -49,9 +49,6 @@ class _FakeNative implements NativeBridge {
   bool get available => true;
 
   @override
-  Future<bool> isElevated() async => true;
-
-  @override
   Future<bool> requestIgnoreBatteryOptimization() async {
     batteryIgnoreCalls++;
     return true;
@@ -143,7 +140,6 @@ class _FakeNative implements NativeBridge {
         powerPlugged: false,
         uptimeSeconds: 1800,
         localIp: '192.168.1.50',
-        elevated: true,
         batteryOptimized: batteryOptimized,
         canRequestInstallPackages: canInstall,
         notificationGranted: notificationGranted,
@@ -165,9 +161,6 @@ class _FakeNative implements NativeBridge {
 
   @override
   Future<bool> stopCore() async => true;
-
-  @override
-  Future<bool> shutdownCores() async => true;
 
   @override
   Future<Map<String, dynamic>> getCoreStatus() async =>
@@ -199,13 +192,6 @@ class _FakeSound implements SoundService {
 }
 
 class _FakeWindow implements WindowService {
-  @override
-  bool closeToTray = true;
-
-  @override
-  bool notificationsEnabled = true;
-
-  bool hideCalled = false;
 
   @override
   bool get isVisible => true;
@@ -215,11 +201,6 @@ class _FakeWindow implements WindowService {
 
   @override
   void setLifecycleVisible(bool visible) {}
-
-  @override
-  Future<void> hide() async {
-    hideCalled = true;
-  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -351,7 +332,7 @@ class _FakeVpn extends ChangeNotifier implements VpnController {
 
 class _Harness {
   _Harness() {
-    settings = SettingsController(native: native, sound: _FakeSound(), window: window);
+    settings = SettingsController(native: native, sound: _FakeSound());
     auth = AuthController(native: native, sound: _FakeSound(), tray: TrayService(native));
     final MockClient empty = MockClient((http.Request _) async => http.Response('[]', 200));
     subs = SubscriptionController(vpn: vpn, auth: auth, client: empty, enableNativeTransport: false);

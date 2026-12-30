@@ -50,7 +50,6 @@ class LogsPage extends StatefulWidget {
       'disk_total_mb': profile.diskTotalMb,
       'local_ip': profile.localIp,
       'adapter': profile.adapterName,
-      'elevated': profile.elevated,
     };
 
     final Map<String, dynamic> vpnState = <String, dynamic>{
@@ -251,10 +250,14 @@ class _LogsPageState extends State<LogsPage> {
                 tooltip: 'کپی همه',
                 size: AppMetrics.iconButton,
                 onTap: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: AppLogger.instance.exportText()),
-                  );
-                  toasts.success('گزارش ها کپی شد');
+                  try {
+                    await Clipboard.setData(
+                      ClipboardData(text: AppLogger.instance.exportText()),
+                    );
+                    toasts.success('گزارش ها کپی شد');
+                  } catch (_) {
+                    toasts.error('کپی گزارش ها ناموفق بود');
+                  }
                 },
               ),
               IconAction(
@@ -262,8 +265,12 @@ class _LogsPageState extends State<LogsPage> {
                 tooltip: 'ذخیره فایل گزارش',
                 size: AppMetrics.iconButton,
                 onTap: () async {
-                  final String path = await AppLogger.instance.saveToFile();
-                  toasts.success('فایل گزارش ذخیره شد', path);
+                  try {
+                    final String path = await AppLogger.instance.saveToFile();
+                    toasts.success('فایل گزارش ذخیره شد', path);
+                  } catch (_) {
+                    toasts.error('ذخیره فایل گزارش ناموفق بود');
+                  }
                 },
               ),
               IconAction(

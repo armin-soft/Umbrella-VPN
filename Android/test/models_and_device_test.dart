@@ -35,7 +35,6 @@ void main() {
         'powerPlugged': false,
         'uptimeSeconds': 3600,
         'localIp': '192.168.1.44',
-        'elevated': true,
         'batteryOptimized': true,
         'canRequestInstallPackages': false,
         'notificationGranted': false,

@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 final class Environment {
-public const APP_NAME = 'فیلترشکن آمبرلا';
 private static bool $Loaded = false;
 
 public static function get(string $Key, string $Default = ''): string {
@@ -218,14 +217,5 @@ $Val = strtolower(self::get('SHOW_EMERGENCY_CONFIG', 'false'));
 return $Val === 'true' || $Val === '1';
 }
 
-public static function getEmergencyConfigUrl(): string {
-$Url = self::get('EMERGENCY_CONFIG_URL');
-return $Url !== '' ? $Url : 'https://raw.githubusercontent.com/armin-soft/Umbrella-VPN-Config/refs/heads/main/Emergency-Configuration.txt';
-}
-
-public static function showNowruzMenu(): bool {
-$Val = strtolower(self::get('SHOW_NOWRUZ_MENU', 'false'));
-return $Val === 'true' || $Val === '1';
-}
 }
 ?>

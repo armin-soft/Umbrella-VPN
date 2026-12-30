@@ -45,7 +45,6 @@ class LocalCaManager {
   bool get isInitialized =>
       _caKeyPair != null && _caCertDer.isNotEmpty && _caCertPem.isNotEmpty;
 
-  Uint8List get caCertDer => Uint8List.fromList(_caCertDer);
   String get caCertPem => _caCertPem;
   String get caSha1Hex => _caSha1Hex;
   String get caSha256Hex => _caSha256Hex;
@@ -84,13 +83,6 @@ class LocalCaManager {
     } finally {
       _initInFlight = null;
     }
-  }
-
-  Future<void> regenerate() async {
-    _leafCache.clear();
-    _pendingLeaves.clear();
-    await Directory(storageDir).create(recursive: true);
-    await _generateAndPersistFreshCa();
   }
 
   Future<void> _generateAndPersistFreshCa() async {

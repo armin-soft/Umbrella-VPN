@@ -24,12 +24,6 @@ private const PLANS = [
 '12' => ['۱ ساله', 360, 1000],
 ];
 
-public const EXPIRY_COLUMNS = [
-'Package_Duration', 'Package_Start_Date', 'Total_Usage_GB', 'Used_Usage_GB',
-'Remaining_Usage_GB', 'Percent_Usage', 'Subscription', 'Expiration_Date',
-'Expiration_Time_Stamp',
-];
-
 private const UNLIMITED_GB = 9999;
 private const MIN_TOPUP = 80000;
 private function __construct() {

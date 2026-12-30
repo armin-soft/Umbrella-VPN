@@ -123,7 +123,12 @@ object Settings {
         set(value) = prefs.edit().putString("bg_device_id", value.trim()).apply()
 
     var bgAppVersion: String
-        get() = prefs.getString("bg_app_version", "") ?: ""
+        get() = (prefs.getString("bg_app_version", "") ?: "").ifBlank {
+            runCatching {
+                val app = UmbrellaApplication.application
+                app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
+            }.getOrDefault("")
+        }
         set(value) = prefs.edit().putString("bg_app_version", value.trim()).apply()
 
     var pendingBgSecurityEventsJson: String
