@@ -8,8 +8,8 @@ class AppConfig {
 
   static const String appName = 'فیلترشکن آمبرلا';
   static const String shortName = 'آمبرلا';
-  static const String version = '1.1.5';
-  static const int buildNumber = 25;
+  static const String version = '1.1.6';
+  static const int buildNumber = 26;
   static const String preRelease = String.fromEnvironment(
     'UMBRELLA_PRERELEASE',
     defaultValue: 'beta.1',
