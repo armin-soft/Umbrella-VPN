@@ -1,0 +1,93 @@
+name: Temp publish beta 1.1.5
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-1.1.5-beta.1-signed
+          run-id: 52781982013
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-Setup-1.1.5-beta.1-x64
+          run-id: 52782021774
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Prepare and verify assets and signatures
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -lh
+          mv UmbrellaVPN-1.1.5-beta.1-universal.apk UmbrellaVPN-1.1.5-beta.1-android-universal.apk
+          sha256sum UmbrellaVPN-1.1.5-beta.1-android-universal.apk UmbrellaVPN-1.1.5-beta.1-armeabi-v7a.apk UmbrellaVPN-1.1.5-beta.1-arm64-v8a.apk UmbrellaVPN-1.1.5-beta.1-x86_64.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat SHA256SUMS-windows.txt
+          sha256sum -c SHA256SUMS.txt
+          sha256sum -c SHA256SUMS-windows.txt
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
+          for f in UmbrellaVPN-1.1.5-beta.1-android-universal.apk UmbrellaVPN-1.1.5-beta.1-armeabi-v7a.apk UmbrellaVPN-1.1.5-beta.1-arm64-v8a.apk UmbrellaVPN-1.1.5-beta.1-x86_64.apk; do echo "== $f"; "$APKSIGNER" verify --print-certs "$f" | grep -E "certificate DN|certificate SHA-256"; "$APKSIGNER" verify --print-certs "$f" | grep -q "CN=Armin"; done
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osslsigncode > /dev/null
+          osslsigncode verify -in UmbrellaVPN-Setup-1.1.5-beta.1-x64.exe > /tmp/winverify.txt 2>&1 || true
+          cat /tmp/winverify.txt
+          osslsigncode extract-signature -pem -in UmbrellaVPN-Setup-1.1.5-beta.1-x64.exe -out /tmp/sig.pem
+          openssl pkcs7 -in /tmp/sig.pem -print_certs -text -noout > /tmp/certs.txt
+          grep -E "Subject:|Issuer:" /tmp/certs.txt
+          grep -qi "Armin" /tmp/certs.txt
+          ls -l
+      - name: Publish prerelease
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          # چتر وی‌پی‌ان — نسخهٔ آزمایشی ۱٫۱٫۵-بتا٫۱
+
+          ⚠️ این یک **پیش‌انتشار آزمایشی (بتا)** است و برای آزمایش منتشر شده؛ نسخهٔ پایدار همچنان ۱٫۰٫۱۰ است.
+
+          ## تازه‌ها
+
+          - 🎨 **۲۳ تم مناسبتی** با رنگ‌ها، افکت‌ها، صدا و آیکون دقیق و اختصاصی هر مناسبت.
+          - 🇮🇷 همهٔ متن‌ها و عددهای برنامه به فارسی و با عددهای فارسی نمایش داده می‌شوند.
+          - 🛡️ اصلاح سپر امنیتی برنامه.
+          - 🪟 در نسخهٔ ویندوز، نمایش «سرعت واقعی» حذف شده است.
+          - ✨ گیف‌های تازهٔ لوگو-هیرو با پهنای ۲۴۰ پیکسل و حجم کمتر برای هر اپ.
+
+          ## محدودیت‌های صادقانه
+
+          - 📅 تاریخ قمری ممکن است یک روز با تاریخ رسمی اختلاف داشته باشد.
+          - 📱 این نسخه روی دستگاه واقعی آزمایش نشده است؛ لطفاً هر مشکلی دیدید گزارش کنید.
+
+          ## دانلود
+
+          - اندروید: فایل `android-universal` برای همهٔ گوشی‌ها مناسب است؛ فایل‌های `arm64-v8a`، `armeabi-v7a` و `x86_64` نسخه‌های کم‌حجم‌تر برای معماری‌های خاص‌اند.
+          - ویندوز: فایل نصب `UmbrellaVPN-Setup-1.1.5-beta.1-x64.exe`.
+          - برای اطمینان از سالم بودن فایل‌ها، هش SHA-256 آن‌ها را با فایل‌های `SHA256SUMS.txt` و `SHA256SUMS-windows.txt` مقایسه کنید.
+
+          همهٔ فایل‌ها با گواهی آرمین (Armin) امضا شده‌اند.
+          EOF
+          cat /tmp/notes.md
+          if gh release view 1.1.5-beta.1 --repo armin-soft/Umbrella-VPN-Releases > /dev/null 2>&1; then echo "Release 1.1.5-beta.1 already exists"; exit 1; fi
+          gh release create 1.1.5-beta.1 --repo armin-soft/Umbrella-VPN-Releases --prerelease --title "Umbrella VPN 1.1.5-beta.1" --notes-file /tmp/notes.md dist/UmbrellaVPN-1.1.5-beta.1-android-universal.apk dist/UmbrellaVPN-1.1.5-beta.1-armeabi-v7a.apk dist/UmbrellaVPN-1.1.5-beta.1-arm64-v8a.apk dist/UmbrellaVPN-1.1.5-beta.1-x86_64.apk dist/UmbrellaVPN-Setup-1.1.5-beta.1-x64.exe dist/SHA256SUMS.txt dist/SHA256SUMS-windows.txt
+      - name: Verify published release
+        run: |
+          set -euo pipefail
+          mkdir -p verify
+          gh release download 1.1.5-beta.1 --repo armin-soft/Umbrella-VPN-Releases --dir verify
+          cd verify
+          ls -lh
+          sha256sum -c SHA256SUMS.txt
+          sha256sum -c SHA256SUMS-windows.txt
+          cd ..
+          gh release view 1.1.5-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json tagName,name,isPrerelease,url,assets
+          gh api repos/armin-soft/Umbrella-VPN-Releases/releases/tags/1.1.5-beta.1 --jq '.assets[] | "\(.name) \(.size)"' | sort
+          gh release list --repo armin-soft/Umbrella-VPN-Releases --limit 20
