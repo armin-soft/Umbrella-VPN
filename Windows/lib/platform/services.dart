@@ -90,7 +90,9 @@ class SoundService {
         return;
       }
       await player.play(
-        AssetSource('sounds/$name.wav'),
+        name == 'occasion'
+            ? BytesSource(_occasionChime())
+            : AssetSource('sounds/$name.wav'),
         volume: name == 'click' ? 0.55 : 0.85,
       );
       _failureReported = false;
@@ -103,6 +105,41 @@ class SoundService {
         );
       }
     }
+  }
+
+  static Uint8List? _chimeCache;
+  static Uint8List _occasionChime() {
+    if (_chimeCache != null) return _chimeCache!;
+    const int rate = 22050;
+    const List<double> notes = <double>[659.25, 783.99, 1046.5];
+    final int samples = (rate * 1.2).round();
+    final ByteData data = ByteData(44 + samples * 2);
+    void str(int off, String v) {
+      for (int i = 0; i < v.length; i++) {
+        data.setUint8(off + i, v.codeUnitAt(i));
+      }
+    }
+    str(0, 'RIFF'); data.setUint32(4, 36 + samples * 2, Endian.little);
+    str(8, 'WAVEfmt '); data.setUint32(16, 16, Endian.little);
+    data.setUint16(20, 1, Endian.little); data.setUint16(22, 1, Endian.little);
+    data.setUint32(24, rate, Endian.little);
+    data.setUint32(28, rate * 2, Endian.little);
+    data.setUint16(32, 2, Endian.little); data.setUint16(34, 16, Endian.little);
+    str(36, 'data'); data.setUint32(40, samples * 2, Endian.little);
+    for (int i = 0; i < samples; i++) {
+      final double t = i / rate;
+      double v = 0;
+      for (int n = 0; n < notes.length; n++) {
+        final double start = n * 0.18;
+        if (t >= start) {
+          v += math.sin(2 * math.pi * notes[n] * (t - start)) *
+              math.exp(-3.2 * (t - start));
+        }
+      }
+      final int sample = (v * 0.32 * 32767).round().clamp(-32767, 32767);
+      data.setInt16(44 + i * 2, sample, Endian.little);
+    }
+    return _chimeCache = data.buffer.asUint8List();
   }
 
   Future<void> dispose() async {
