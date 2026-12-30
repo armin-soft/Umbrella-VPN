@@ -1,0 +1,63 @@
+name: Cleanup 1.1.4 temp
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+          fetch-depth: 0
+      - name: Delete md, test folders and redist README, verify, commit
+        run: |
+          set -euo pipefail
+          echo "HEAD before: $(git rev-parse HEAD)"
+          echo "=== md files before ==="
+          git ls-files '*.md' '*.MD' || true
+          echo "=== test-folder files before ==="
+          git ls-files | grep -iE '(^|/)(test|tests)/' || true
+          echo "=== redist README before ==="
+          git ls-files Windows/installer/redist/README.txt || true
+          python3 - <<'PY'
+          import subprocess, re
+          files = subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
+          files = [f for f in files if f]
+          targets = [f for f in files if f.lower().endswith('.md') or re.search(r'(^|/)(test|tests)/', f, re.I) or f == 'Windows/installer/redist/README.txt']
+          for f in targets:
+              assert not f.endswith('CMakeLists.txt'), f
+              assert f != 'Windows/THIRD-PARTY-NOTICES.txt', f
+              assert not f.endswith('OFL.txt'), f
+          print(f'Deleting {len(targets)} files:')
+          for f in targets: print(' ', f)
+          for i in range(0, len(targets), 100):
+              subprocess.check_call(['git','rm','-q','--'] + targets[i:i+100])
+          PY
+          echo "=== verify staged tree ==="
+          if [ -n "$(git ls-files '*.md' '*.MD')" ]; then echo 'FAIL md remains'; git ls-files '*.md' '*.MD'; exit 1; fi
+          echo 'zero .md OK'
+          if git ls-files | grep -iqE '(^|/)(test|tests)/'; then echo 'FAIL test folder remains'; git ls-files | grep -iE '(^|/)(test|tests)/'; exit 1; fi
+          echo 'no test folders OK'
+          for d in Android/test Windows/test Telegram-BOT/Tests; do test ! -e "$d" || { echo "FAIL $d exists"; exit 1; }; done
+          test ! -e Windows/installer/redist/README.txt
+          echo 'redist README gone OK'
+          git ls-files --error-unmatch Windows/THIRD-PARTY-NOTICES.txt
+          echo "OFL.txt kept: $(git ls-files '*OFL.txt' | wc -l)"
+          git ls-files '*OFL.txt'
+          test -n "$(git ls-files '*OFL.txt')"
+          echo "CMakeLists.txt kept: $(git ls-files '*CMakeLists.txt' | wc -l)"
+          test -n "$(git ls-files '*CMakeLists.txt')"
+          echo '=== workflows in tree ==='
+          git ls-files .github/workflows
+          git status --short
+          git diff --cached --stat | tail -5
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git diff --cached --quiet; then
+            echo 'No deletions needed; nothing to commit.'
+          else
+            git commit -m 'Delete remaining md files, test folders and redist README'
+            git push origin HEAD:Default
+          fi
+          echo "HEAD after: $(git rev-parse HEAD)"
