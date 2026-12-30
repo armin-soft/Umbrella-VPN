@@ -1,0 +1,97 @@
+name: Temp publish beta 1.1.8
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      SRC_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download, verify and publish 1.1.8-beta.1, then delete 1.1.7-beta.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rel/android rel/windows
+          GH_TOKEN="$SRC_TOKEN" gh run download 52823543659 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-1.1.8-beta.1-signed --dir rel/android
+          GH_TOKEN="$SRC_TOKEN" gh run download 52823575571 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-Setup-1.1.8-beta.1-x64 --dir rel/windows
+          find rel -type f -exec ls -l {} \;
+          cd rel/android
+          test "$(ls -1 *.apk | wc -l)" -eq 4
+          test -f UmbrellaVPN-1.1.8-beta.1-universal.apk
+          test -f UmbrellaVPN-1.1.8-beta.1-arm64-v8a.apk
+          test -f UmbrellaVPN-1.1.8-beta.1-armeabi-v7a.apk
+          test -f UmbrellaVPN-1.1.8-beta.1-x86_64.apk
+          test -f SHA256SUMS.txt
+          test "$(grep -c '  ' SHA256SUMS.txt)" -eq 4
+          sha256sum -c SHA256SUMS.txt
+          EXPECTED='159426b560e78af950e433f5dfecc23235d4e30d62501ad1eba4237c893ddf79'
+          APKSIGNER="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          echo "apksigner: $APKSIGNER"
+          for apk in *.apk; do
+            fp="$("$APKSIGNER" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+            echo "$apk signer SHA-256 digest=$fp"
+            test "$fp" = "$EXPECTED"
+          done
+          cd ../windows
+          test -f UmbrellaVPN-Setup-1.1.8-beta.1-x64.exe
+          test -f SHA256SUMS-windows.txt
+          test "$(grep -c '  ' SHA256SUMS-windows.txt)" -eq 1
+          sha256sum -c SHA256SUMS-windows.txt
+          cd ../..
+          mkdir -p assets
+          cp rel/android/UmbrellaVPN-1.1.8-beta.1-universal.apk assets/UmbrellaVPN-1.1.8-beta.1-android-universal.apk
+          cp rel/android/UmbrellaVPN-1.1.8-beta.1-arm64-v8a.apk rel/android/UmbrellaVPN-1.1.8-beta.1-armeabi-v7a.apk rel/android/UmbrellaVPN-1.1.8-beta.1-x86_64.apk assets/
+          cp rel/windows/UmbrellaVPN-Setup-1.1.8-beta.1-x64.exe assets/
+          (cd assets && sha256sum *.apk > SHA256SUMS.txt && sha256sum UmbrellaVPN-Setup-1.1.8-beta.1-x64.exe > SHA256SUMS-windows.txt)
+          ls -l assets
+          test "$(ls -1 assets | wc -l)" -eq 7
+          cat assets/SHA256SUMS.txt assets/SHA256SUMS-windows.txt
+          cat > NOTES.md <<'NOTES'
+          # Umbrella VPN 1.1.8-beta.1
+
+          نسخه آزمایشی (بتا) آمبرلا برای اندروید و ویندوز (بیلد 28).
+
+          ## تغییرات این نسخه
+          - برای هر ۲۳ مناسبت، GIFهای آمبرلا با کلاه متناسب با همان مناسبت بازسازی شدند.
+          - چرخه بارش به ۱۰ ثانیه رسید تا با چرخه GIF هماهنگ و هم‌زمان باشد.
+          - حالت ضدقطعی (Anti-Shutdown) اضافه شد: جابه‌جایی خودکار میان پروتکل‌ها، بررسی واقعی داده، گسترش endpointها، حافظه آخرین اتصال سالم، DNS امن و تشخیص قطعی سراسری.
+          - محدودیت صادقانه حالت ضدقطعی: در قطعی کامل اینترنت یا وقتی هیچ مسیر شبکه‌ای وجود ندارد، هیچ VPNی نمی‌تواند اتصال بسازد. این حالت در محدودیت‌های جزئی شانس اتصال را بیشتر می‌کند، اما تضمین اتصال در قطعی کامل نیست و به در دسترس بودن مسیر شبکه و سرورها بستگی دارد.
+
+          ## دانلود اندروید
+          - نسخه عمومی برای بیشتر گوشی‌ها: UmbrellaVPN-1.1.8-beta.1-android-universal.apk
+          - گوشی‌های ۶۴بیتی جدید: UmbrellaVPN-1.1.8-beta.1-arm64-v8a.apk
+          - گوشی‌های قدیمی‌تر: UmbrellaVPN-1.1.8-beta.1-armeabi-v7a.apk
+          - شبیه‌ساز و دستگاه‌های x86_64: UmbrellaVPN-1.1.8-beta.1-x86_64.apk
+
+          ## دانلود ویندوز
+          - نصب‌کننده ویندوز ۶۴بیتی: UmbrellaVPN-Setup-1.1.8-beta.1-x64.exe
+          - فقط برای ویندوز ۱۰ و ۱۱ نسخه ۶۴بیتی؛ ویندوز ۷، ۸ و نسخه ۳۲بیتی پشتیبانی نمی‌شوند.
+
+          ## بررسی یکپارچگی فایل‌ها
+          - هش‌های SHA-256 نسخه اندروید در فایل SHA256SUMS.txt قرار دارد.
+          - هش SHA-256 نصب‌کننده ویندوز در فایل SHA256SUMS-windows.txt قرار دارد.
+
+          ## نکته‌ها
+          - این نسخه بتا است و ممکن است دارای ایراد باشد.
+          - پیش از به‌روزرسانی، از تنظیمات و سرورهای خود پشتیبان بگیرید.
+          NOTES
+          gh release create 1.1.8-beta.1 assets/* --repo armin-soft/Umbrella-VPN-Releases --title 'Umbrella VPN 1.1.8-beta.1' --notes-file NOTES.md --prerelease
+          count="$(gh release view 1.1.8-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json assets --jq '.assets | length')"
+          echo "Published asset count: $count"
+          test "$count" -eq 7
+          gh release view 1.1.8-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json url,tagName,name,isPrerelease,assets
+          gh release delete 1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --yes --cleanup-tag
+          gh release list --repo armin-soft/Umbrella-VPN-Releases --limit 20
+          releases="$(gh release list --repo armin-soft/Umbrella-VPN-Releases --limit 20 --json tagName --jq '.[].tagName')"
+          echo "$releases"
+          test "$(printf '%s\n' "$releases" | grep -c .)" -eq 2
+          printf '%s\n' "$releases" | grep -qx '1.1.8-beta.1'
+          printf '%s\n' "$releases" | grep -qx '1.0.10'
