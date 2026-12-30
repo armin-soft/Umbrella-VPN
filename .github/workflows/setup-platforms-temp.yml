@@ -45,4 +45,9 @@ jobs:
           git status --short
           git diff --cached --stat
           git commit -m "Set up platform symlinks and icons"
-          git push origin HEAD:Default
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin Default
+            if git push origin HEAD:Default; then exit 0; fi
+            sleep 5
+          done
+          exit 1
