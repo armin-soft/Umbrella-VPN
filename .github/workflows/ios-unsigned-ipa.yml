@@ -61,8 +61,6 @@ jobs:
         print('hiddify iOS core verified and installed.')
         PY
         test -d iOS/ios/Frameworks/HiddifyCore.xcframework
-        for name in MobileSetupOptions LibboxPlatformInterface LibboxCommandServerHandler LibboxTunOptions LibboxNetworkInterface LibboxNotification LibboxWiFiState LibboxStringBox LibboxRoutePrefix LibboxStringIterator LibboxRoutePrefixIterator LibboxNetworkInterfaceIterator LibboxInterfaceUpdateListener LibboxLocalDNSTransport; do echo "=== $name ==="; grep -R -h -A 45 "^@\(interface\|protocol\) $name " iOS/ios/Frameworks --include='*.h' | head -50; grep -R -h -A 45 "^@\(interface\|protocol\) $name$" iOS/ios/Frameworks --include='*.h' | head -50; done
-        grep -R -h -E 'FOUNDATION_EXPORT.*(Mobile|Libbox)(Setup|Start|Stop|Close|Pause|Wake|Version|SetMemory|GetTunnel|NewCommand)' iOS/ios/Frameworks --include='*.h' | sort -u
     - name: Add PacketTunnel extension target
       run: |
         ruby iOS/ios/add_packet_tunnel.rb
@@ -78,6 +76,7 @@ jobs:
         mkdir -p Payload
         cp -R iOS/build/ios/iphoneos/Runner.app Payload/
         test -d Payload/Runner.app/PlugIns/PacketTunnel.appex
+        /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Runner.app/Info.plist
         zip -qry UmbrellaVPN-iOS-unsigned.ipa Payload
         shasum -a 256 UmbrellaVPN-iOS-unsigned.ipa > UmbrellaVPN-iOS-unsigned.ipa.sha256
         ls -lh UmbrellaVPN-iOS-unsigned.ipa UmbrellaVPN-iOS-unsigned.ipa.sha256
