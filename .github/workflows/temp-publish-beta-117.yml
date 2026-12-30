@@ -32,7 +32,7 @@ jobs:
           test -f SHA256SUMS.txt
           test "$(grep -c '  ' SHA256SUMS.txt)" -eq 4
           sha256sum -c SHA256SUMS.txt
-          EXPECTED='a0c60c7f2c0609542f53b29e419c1ce22d84f36464349f8c571b8e6a099fb703'
+          EXPECTED='159426b560e78af950e433f5dfecc23235d4e30d62501ad1eba4237c893ddf79'
           APKSIGNER="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -1)"
           echo "apksigner: $APKSIGNER"
           for apk in *.apk; do
@@ -47,9 +47,10 @@ jobs:
           sha256sum -c SHA256SUMS-windows.txt
           cd ../..
           mkdir -p assets
-          cp rel/android/*.apk assets/
-          cp rel/windows/UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe assets/UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe
-          (cd assets && sha256sum *.apk > SHA256SUMS.txt && sha256sum UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe > SHA256SUMS-windows.txt && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt)
+          cp rel/android/UmbrellaVPN-1.1.7-beta.1-universal.apk assets/UmbrellaVPN-1.1.7-beta.1-android-universal.apk
+          cp rel/android/UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk rel/android/UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk rel/android/UmbrellaVPN-1.1.7-beta.1-x86_64.apk assets/
+          cp rel/windows/UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe assets/
+          (cd assets && sha256sum *.apk > SHA256SUMS.txt && sha256sum UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe > SHA256SUMS-windows.txt && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt)
           ls -l assets
           test "$(ls -1 assets | wc -l)" -eq 7
           cat assets/SHA256SUMS.txt assets/SHA256SUMS-windows.txt
@@ -61,21 +62,16 @@ jobs:
           ## تغییرات این نسخه
           - رنگ لوگوی متحرک برنامه بر اساس وضعیت اتصال تغییر میکند: در حالت قطع قرمز، هنگام اتصال زرد و پس از اتصال موفق سبز نمایش داده میشود.
           - لوگوی متحرک با رنگ اختصاصی هر وضعیت، تشخیص وضعیت اتصال را در یک نگاه آسانتر میکند.
-          - لوگوی برنامه بزرگتر و شفافتر شد و انیمیشن آن روانتر اجرا میشود.
-          - فونت وزیرمتن به برنامه افزوده شد.
-          - سرعت دانلود و آپلود بهصورت لحظهای نمایش داده میشود.
-          - انتخاب خودکار سریعترین سرور سالم با Smart Connect.
-          - افزودن سرور با لینک اشتراک، کد QR و کلیپبورد.
-          - نمایش پینگ واقعی سرورها و مرتبسازی بر اساس سرعت.
 
           ## دانلود اندروید
-          - نسخه عمومی برای بیشتر گوشیها: UmbrellaVPN-1.1.7-beta.1-universal.apk
+          - نسخه عمومی برای بیشتر گوشیها: UmbrellaVPN-1.1.7-beta.1-android-universal.apk
           - گوشیهای ۶۴بیتی جدید: UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk
           - گوشیهای قدیمیتر: UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk
           - شبیهساز و دستگاههای x86_64: UmbrellaVPN-1.1.7-beta.1-x86_64.apk
 
           ## دانلود ویندوز
-          - نصبکننده ویندوز ۶۴بیتی: UmbrellaVPN-1.1.7-beta.1-Windows-x64-Setup.exe
+          - نصبکننده ویندوز ۶۴بیتی: UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe
+          - فقط برای ویندوز ۱۰ و ۱۱ نسخه ۶۴بیتی؛ ویندوز ۷، ۸ و نسخه ۳۲بیتی پشتیبانی نمیشوند.
 
           ## بررسی یکپارچگی فایلها
           - هشهای SHA-256 نسخه اندروید در فایل SHA256SUMS.txt قرار دارد.
@@ -83,7 +79,7 @@ jobs:
 
           ## نکتهها
           - این نسخه بتا است و ممکن است دارای ایراد باشد.
-          - نصبکننده ویندوز دارای امضای دیجیتال معتبر است.
+          - پیش از بهروزرسانی، از تنظیمات و سرورهای خود پشتیبان بگیرید.
           NOTES
           gh release create v1.1.7-beta.1 assets/* --repo armin-soft/Umbrella-VPN-Releases --title 'Umbrella VPN 1.1.7-beta.1' --notes-file NOTES.md --prerelease
           count="$(gh release view v1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json assets --jq '.assets | length')"
