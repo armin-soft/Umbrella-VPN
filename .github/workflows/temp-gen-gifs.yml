@@ -1,0 +1,35 @@
+name: temp-gen-gifs
+on:
+  push:
+    branches: [Default]
+    paths: ['.github/workflows/temp-gen-gifs.yml']
+permissions:
+  contents: write
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow numpy
+      - run: python gen_gifs_temp.py
+      - name: Verify 240 GIFs each and commit
+        run: |
+          set -e
+          a=$(find android/assets/images -maxdepth 1 -name '*.gif' | wc -l)
+          w=$(find windows/assets/images -maxdepth 1 -name '*.gif' | wc -l)
+          echo "android=$a windows=$w"
+          test "$a" -eq 240
+          test "$w" -eq 240
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f gen_gifs_temp.py .github/workflows/temp-gen-gifs.yml .github/workflows/temp-publish-beta-117.yml
+          git add -A android/assets/images windows/assets/images
+          git status --short
+          git commit -m "Rebuild hat GIFs (240 each)"
+          git push origin HEAD:Default
