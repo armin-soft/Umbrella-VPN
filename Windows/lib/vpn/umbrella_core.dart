@@ -1391,7 +1391,6 @@ class UmbrellaCore {
           'balancer-strategy': 'sticky-sessions',
         };
       case SelectionMode.auto:
-      case SelectionMode.fastest:
       case SelectionMode.manual:
       case null:
         return const <String, dynamic>{

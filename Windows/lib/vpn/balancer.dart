@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../models/models.dart';
-import 'connection_profiles.dart';
 
 class SelectionResult {
   const SelectionResult({required this.node, required this.reason});
@@ -69,8 +68,6 @@ class NodeBalancer {
     int stickyMinutes = 30,
     bool allowFailover = true,
     bool advanceRoundRobin = true,
-    Map<String, EntryBenchmark> benchmarks =
-        const <String, EntryBenchmark>{},
     ConnectionProfile profile = ConnectionProfile.balanced,
   }) {
     final List<VpnNode> all = nodes
@@ -88,23 +85,6 @@ class NodeBalancer {
     }
 
     switch (mode) {
-      case SelectionMode.fastest:
-        final VpnNode? fastest = BenchmarkScoring.fastest(
-          usable,
-          benchmarks,
-          profile,
-          now: _clock(),
-        );
-        if (fastest != null) {
-          return SelectionResult(
-            node: fastest,
-            reason: 'سریع ترین مسیر بر اساس سنجش واقعی سرعت انتخاب شد.',
-          );
-        }
-        return SelectionResult(
-          node: _bestAuto(usable) ?? usable.first,
-          reason: 'سنجش سرعتی ثبت نشده است؛ کمترین پینگ انتخاب شد.',
-        );
       case SelectionMode.manual:
         final VpnNode? chosen = _byId(usable, preferredNodeId);
         return SelectionResult(
@@ -352,5 +332,4 @@ class NodeBalancer {
     _stickyNodeId = nodeId;
     _stickySince = _clock();
   }
-
 }

@@ -64,7 +64,7 @@ class CoreRuntime {
   }) async {
     final String sep = Platform.pathSeparator;
     await Directory('$runDir${sep}data').create(recursive: true);
-    if (cancelled()) throw const FormatException('Core preparation cancelled');
+    if (cancelled()) throw const FormatException('آماده سازی هسته لغو شد');
 
     final File parsedFile = File('$runDir${sep}parsed.json');
     final File parsedStampFile = File('$runDir${sep}parsed.cache.sha256');
@@ -105,7 +105,7 @@ class CoreRuntime {
           httpsFilterPort: httpsFilterPort,
           httpsFilterEgressPort: httpsFilterEgressPort,
         )) {
-      if (cancelled()) throw const FormatException('Core preparation cancelled');
+      if (cancelled()) throw const FormatException('آماده سازی هسته لغو شد');
       return runtimeFile;
     }
 
@@ -114,7 +114,7 @@ class CoreRuntime {
     Future<File> command(List<String> args, String output) async {
       final File file = File('$runDir$sep$output');
       if (await file.exists()) await file.delete();
-      if (cancelled()) throw const FormatException('Core preparation cancelled');
+      if (cancelled()) throw const FormatException('آماده سازی هسته لغو شد');
       final Process process = await Process.start(
         executable,
         <String>[...args, '-D', runDir],
@@ -131,7 +131,7 @@ class CoreRuntime {
             await process.exitCode.timeout(const Duration(seconds: 30));
         await Future.wait(<Future<void>>[stdout, stderr]);
         if (cancelled()) {
-          throw const FormatException('Core preparation cancelled');
+          throw const FormatException('آماده سازی هسته لغو شد');
         }
         if (code != 0 || !await file.exists()) {
           throw FormatException(
@@ -206,7 +206,7 @@ class CoreRuntime {
         localDataDir: '$runDir${sep}data',
       );
       if (cancelled()) {
-        throw const FormatException('Core preparation cancelled');
+        throw const FormatException('آماده سازی هسته لغو شد');
       }
       await tempBuilt.writeAsString(jsonEncode(config), flush: true);
       await _replaceFile(tempBuilt, runtimeFile);

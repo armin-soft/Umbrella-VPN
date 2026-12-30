@@ -5339,6 +5339,9 @@ if ($Session !== null && self::isAdministratorSession($Session)) {
 return ['enabled' => true, 'key' => $Key, 'test' => true];
 }
 }
+if (BotConfig::occasionTest() && $Key !== 'auto') {
+return ['enabled' => $Enabled, 'key' => 'auto', 'test' => false];
+}
 return ['enabled' => $Enabled, 'key' => $Key, 'test' => false];
 }
 

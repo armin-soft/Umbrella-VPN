@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="umbrella_bg">#08090C</color>
+    <color name="occasion_ramadan">#4A148C</color>
+    <color name="occasion_nature">#2E7D32</color>
+    <color name="occasion_winter">#8E1B3A</color>
+    <color name="occasion_national">#1B7A43</color>
+    <color name="occasion_mourning">#212121</color>
+    <color name="occasion_festive">#AD1457</color>
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

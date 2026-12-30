@@ -35,23 +35,22 @@ class SecurityShieldLogo extends StatelessWidget {
           fit: BoxFit.cover,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (
-            BuildContext context,
-            Object error,
-            StackTrace? stack,
-          ) =>
-              Container(
-            width: size,
-            height: size,
-            color: danger
-                ? colors.danger.withValues(alpha: 0.14)
-                : colors.success.withValues(alpha: 0.14),
-            child: Icon(
-              danger ? Icons.gpp_bad_rounded : Icons.verified_user_rounded,
-              size: size * 0.6,
-              color: danger ? colors.danger : colors.success,
-            ),
-          ),
+          errorBuilder:
+              (BuildContext context, Object error, StackTrace? stack) =>
+                  Container(
+                    width: size,
+                    height: size,
+                    color: danger
+                        ? colors.danger.withValues(alpha: 0.14)
+                        : colors.success.withValues(alpha: 0.14),
+                    child: Icon(
+                      danger
+                          ? Icons.gpp_bad_rounded
+                          : Icons.verified_user_rounded,
+                      size: size * 0.6,
+                      color: danger ? colors.danger : colors.success,
+                    ),
+                  ),
         ),
       ),
     );
@@ -65,20 +64,23 @@ class SecurityStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final SecurityScannerController? security =
-        context.maybeWatch<SecurityScannerController>();
+    final SecurityScannerController? security = context
+        .maybeWatch<SecurityScannerController>();
     if (security == null) {
       return const SizedBox.shrink();
     }
     final UmbrellaColors colors = context.colors;
     final bool danger = security.hasBlockingThreats;
-    final bool scanning = security.scanning && !security.hasCompletedInitialScan;
+    final bool scanning =
+        security.scanning && !security.hasCompletedInitialScan;
     final Color fg = danger
         ? colors.danger
         : (scanning ? colors.primary : colors.success);
     final Color bg = danger
         ? colors.danger.withValues(alpha: 0.14)
-        : (scanning ? colors.primarySoft : colors.success.withValues(alpha: 0.14));
+        : (scanning
+              ? colors.primarySoft
+              : colors.success.withValues(alpha: 0.14));
 
     return Tooltip(
       message: danger
@@ -101,48 +103,50 @@ class SecurityStatusBadge extends StatelessWidget {
               widthFactor: 1,
               heightFactor: 1,
               child: Ink(
-            padding: EdgeInsets.symmetric(
-              horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
-              vertical: AppMetrics.space1,
-            ),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
-              border: Border.all(color: fg.withValues(alpha: 0.42)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (scanning || security.remediating)
-                  SizedBox(
-                    width: AppMetrics.iconXs,
-                    height: AppMetrics.iconXs,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.8,
-                      color: fg,
-                    ),
-                  )
-                else
-                  SecurityShieldLogo(
-                    danger: danger,
-                    size: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
-                  ),
-                SizedBox(width: dense ? AppMetrics.space1 : AppMetrics.space2),
-                Flexible(
-                  child: Text(
-                    security.shortBadgeLabel,
-                    softWrap: true,
-                    style: TextStyle(
-                      fontSize: dense
-                          ? AppMetrics.fontCaption
-                          : AppMetrics.fontSmall,
-                      fontWeight: FontWeight.w700,
-                      color: fg,
-                    ),
-                  ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: dense ? AppMetrics.space2 : AppMetrics.space3,
+                  vertical: AppMetrics.space1,
                 ),
-              ],
-            ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
+                  border: Border.all(color: fg.withValues(alpha: 0.42)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (scanning || security.remediating)
+                      SizedBox(
+                        width: AppMetrics.iconXs,
+                        height: AppMetrics.iconXs,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: fg,
+                        ),
+                      )
+                    else
+                      SecurityShieldLogo(
+                        danger: danger,
+                        size: dense ? AppMetrics.iconSm : AppMetrics.iconMd,
+                      ),
+                    SizedBox(
+                      width: dense ? AppMetrics.space1 : AppMetrics.space2,
+                    ),
+                    Flexible(
+                      child: Text(
+                        security.shortBadgeLabel,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: dense
+                              ? AppMetrics.fontCaption
+                              : AppMetrics.fontSmall,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -226,8 +230,8 @@ class SecurityShieldDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final SecurityScannerController? security =
-        context.maybeWatch<SecurityScannerController>();
+    final SecurityScannerController? security = context
+        .maybeWatch<SecurityScannerController>();
     final ToastController? toasts = context.maybeRead<ToastController>();
     final UmbrellaColors colors = context.colors;
     final bool danger = security?.hasThreats ?? false;
@@ -262,10 +266,7 @@ class SecurityShieldDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Flexible(
-                fit: FlexFit.loose,
-                child: SingleChildScrollView(
-                  child: Row(
+              Row(
                 children: <Widget>[
                   SecurityShieldLogo(
                     danger: danger,
@@ -303,80 +304,86 @@ class SecurityShieldDialog extends StatelessWidget {
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
-                  ),
-                ),
               ),
-              Expanded(
+              const SizedBox(height: AppMetrics.space2),
+              Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-              const SizedBox(height: AppMetrics.space3),
-              Wrap(
-                spacing: AppMetrics.space2,
-                runSpacing: AppMetrics.space2,
-                children: <Widget>[
-                  _StatChip(
-                    icon: Icons.apps_rounded,
-                    label:
-                        'برنامه های بررسی شده: ${Fa.num(report.scannedApps)}',
-                  ),
-                  _StatChip(
-                    icon: Icons.folder_open_rounded,
-                    label:
-                        'فایل ها و تصاویر بررسی شده: ${Fa.num(report.scannedFiles)}',
-                  ),
-                ],
-              ),
-              if (security != null && security.lastMessage.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppMetrics.space3),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppMetrics.space3,
-                    vertical: AppMetrics.space2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceHigh,
-                    borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Text(
-                    Fa.num(security.lastMessage),
-                    style: TextStyle(
-                      fontSize: AppMetrics.fontSmall,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppMetrics.space3),
-                      if (security != null) ...<Widget>[
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: AnimatedBuilder(
-                          animation: security.allowlist,
-                          builder: (BuildContext context, Widget? child) {
-                            final int count = security.allowlist.paths.length;
-                            return OutlinedButton.icon(
-                              key: const ValueKey<String>('security-allowlist-button'),
-                              icon: const Icon(
-                                Icons.shield_outlined,
-                                size: AppMetrics.iconSm,
-                              ),
-                              label: Text(
-                                count == 0
-                                    ? 'معاف از اسکن'
-                                    : 'معاف از اسکن ($count)',
-                              ),
-                              onPressed: () => _showAllowlist(context, security.allowlist),
-                            );
-                          },
-                        ),
+                      const SizedBox(height: AppMetrics.space3),
+                      Wrap(
+                        spacing: AppMetrics.space2,
+                        runSpacing: AppMetrics.space2,
+                        children: <Widget>[
+                          _StatChip(
+                            icon: Icons.apps_rounded,
+                            label:
+                                'برنامه های بررسی شده: ${Fa.num(report.scannedApps)}',
+                          ),
+                          _StatChip(
+                            icon: Icons.folder_open_rounded,
+                            label:
+                                'فایل ها و تصاویر بررسی شده: ${Fa.num(report.scannedFiles)}',
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: AppMetrics.space2),
+                      if (security != null &&
+                          security.lastMessage.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppMetrics.space3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppMetrics.space3,
+                            vertical: AppMetrics.space2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceHigh,
+                            borderRadius: BorderRadius.circular(
+                              AppMetrics.radiusMd,
+                            ),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Text(
+                            Fa.num(security.lastMessage),
+                            style: TextStyle(
+                              fontSize: AppMetrics.fontSmall,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppMetrics.space3),
+                      if (security != null) ...<Widget>[
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: AnimatedBuilder(
+                            animation: security.allowlist,
+                            builder: (BuildContext context, Widget? child) {
+                              final int count = security.allowlist.paths.length;
+                              return OutlinedButton.icon(
+                                key: const ValueKey<String>(
+                                  'security-allowlist-button',
+                                ),
+                                icon: const Icon(
+                                  Icons.shield_outlined,
+                                  size: AppMetrics.iconSm,
+                                ),
+                                label: Text(
+                                  count == 0
+                                      ? 'معاف از اسکن'
+                                      : 'معاف از اسکن (${Fa.num(count)})',
+                                ),
+                                onPressed: () =>
+                                    _showAllowlist(context, security.allowlist),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: AppMetrics.space2),
                       ],
                       if (danger) ...<Widget>[
-                        for (final SecurityThreat item in report.threats) ...<Widget>[
+                        for (final SecurityThreat item
+                            in report.threats) ...<Widget>[
                           _ThreatCard(
                             item: item,
                             security: security,
@@ -392,7 +399,9 @@ class SecurityShieldDialog extends StatelessWidget {
                         padding: const EdgeInsets.all(AppMetrics.space3),
                         decoration: BoxDecoration(
                           color: colors.surfaceHigh,
-                          borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                          borderRadius: BorderRadius.circular(
+                            AppMetrics.radiusMd,
+                          ),
                           border: Border.all(
                             color: colors.success.withValues(alpha: 0.35),
                           ),
@@ -432,7 +441,8 @@ class SecurityShieldDialog extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (!report.storageAccessGranted && security != null) ...<Widget>[
+                      if (!report.storageAccessGranted &&
+                          security != null) ...<Widget>[
                         const SizedBox(height: AppMetrics.space2),
                         Container(
                           key: const ValueKey<String>(
@@ -441,7 +451,9 @@ class SecurityShieldDialog extends StatelessWidget {
                           padding: const EdgeInsets.all(AppMetrics.space3),
                           decoration: BoxDecoration(
                             color: colors.primarySoft,
-                            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              AppMetrics.radiusMd,
+                            ),
                             border: Border.all(
                               color: colors.primary.withValues(alpha: 0.35),
                             ),
@@ -490,14 +502,16 @@ class SecurityShieldDialog extends StatelessWidget {
                                     size: AppMetrics.iconSm,
                                   ),
                                   label: const Text('دسترسی کامل مدیریت فایل'),
-                                  onPressed: () =>
-                                      unawaited(security.requestStorageScanAccess()),
+                                  onPressed: () => unawaited(
+                                    security.requestStorageScanAccess(),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ] else if (report.storageAccessGranted && security != null) ...<Widget>[
+                      ] else if (report.storageAccessGranted &&
+                          security != null) ...<Widget>[
                         const SizedBox(height: AppMetrics.space2),
                         Container(
                           key: const ValueKey<String>(
@@ -506,7 +520,9 @@ class SecurityShieldDialog extends StatelessWidget {
                           padding: const EdgeInsets.all(AppMetrics.space3),
                           decoration: BoxDecoration(
                             color: colors.surfaceHigh,
-                            borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              AppMetrics.radiusMd,
+                            ),
                             border: Border.all(
                               color: colors.success.withValues(alpha: 0.35),
                             ),
@@ -558,7 +574,7 @@ class SecurityShieldDialog extends StatelessWidget {
                             children: <Widget>[
                               const SecurityShieldLogo(
                                 danger: false,
-                                size: AppMetrics.logoLg,
+                                size: AppMetrics.iconBoxHero,
                               ),
                               const SizedBox(height: AppMetrics.space2),
                               Text(
@@ -593,7 +609,8 @@ class SecurityShieldDialog extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppMetrics.space2),
-                        for (final NeutralizedSecurityEvent ev in neutralized.take(6)) ...<Widget>[
+                        for (final NeutralizedSecurityEvent ev
+                            in neutralized.take(6)) ...<Widget>[
                           _NeutralizedCard(event: ev),
                           const SizedBox(height: AppMetrics.space2),
                         ],
@@ -603,10 +620,7 @@ class SecurityShieldDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppMetrics.space3),
-              Flexible(
-                fit: FlexFit.loose,
-                child: SingleChildScrollView(
-                  child: Wrap(
+              Wrap(
                 spacing: AppMetrics.space2,
                 runSpacing: AppMetrics.space2,
                 alignment: WrapAlignment.spaceBetween,
@@ -614,7 +628,10 @@ class SecurityShieldDialog extends StatelessWidget {
                 children: <Widget>[
                   OutlinedButton.icon(
                     key: const ValueKey<String>('security-rescan-button'),
-                    icon: const Icon(Icons.radar_rounded, size: AppMetrics.iconSm),
+                    icon: const Icon(
+                      Icons.radar_rounded,
+                      size: AppMetrics.iconSm,
+                    ),
                     label: Text(
                       security?.scanning ?? false
                           ? 'در حال اسکن...'
@@ -641,8 +658,8 @@ class SecurityShieldDialog extends StatelessWidget {
                       onPressed: security.remediating
                           ? null
                           : () async {
-                              final SecurityScanResult after =
-                                  await security.remediateAll();
+                              final SecurityScanResult after = await security
+                                  .remediateAll();
                               if (toasts != null) {
                                 if (after.clean) {
                                   toasts.success(
@@ -663,8 +680,6 @@ class SecurityShieldDialog extends StatelessWidget {
                     child: const Text('بستن'),
                   ),
                 ],
-                  ),
-                ),
               ),
             ],
           ),
@@ -690,7 +705,9 @@ class _ThreatCard extends StatelessWidget {
     final UmbrellaColors colors = context.colors;
     final String btnLabel = item.remediationKind == 'vpn_settings'
         ? 'توقف فیلترشکن / تنظیمات وی پی ان'
-        : (item.packageName.isNotEmpty ? 'حذف برنامه از دستگاه' : 'حذف فوری فایل');
+        : (item.packageName.isNotEmpty
+              ? 'حذف برنامه از دستگاه'
+              : 'حذف فوری فایل');
     return Container(
       padding: const EdgeInsets.all(AppMetrics.space3),
       decoration: BoxDecoration(
@@ -734,7 +751,9 @@ class _ThreatCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: colors.danger.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusSm,
+                        ),
                       ),
                       child: Text(
                         item.categoryLabelFa,
@@ -791,11 +810,14 @@ class _ThreatCard extends StatelessWidget {
               onPressed: security == null || security!.remediating
                   ? null
                   : () async {
-                      final RemediationResult res =
-                          await security!.remediateThreat(item);
+                      final RemediationResult res = await security!
+                          .remediateThreat(item);
                       if (toasts != null) {
                         if (res.ok) {
-                          toasts!.success('تهدید برطرف شد', Fa.num(res.message));
+                          toasts!.success(
+                            'تهدید برطرف شد',
+                            Fa.num(res.message),
+                          );
                         } else {
                           toasts!.warning(
                             'تکمیل حذف در سیستم عامل',
@@ -863,7 +885,9 @@ class _NeutralizedCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: colors.success.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusSm,
+                        ),
                       ),
                       child: Text(
                         event.actionLabelFa,
@@ -1080,7 +1104,10 @@ class _AllowlistSection extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'حذف از معاف ها',
-                      icon: const Icon(Icons.close_rounded, size: AppMetrics.iconSm),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: AppMetrics.iconSm,
+                      ),
                       onPressed: () => allowlist.remove(path),
                     ),
                   ],

@@ -45,13 +45,13 @@ class SubscriptionSource {
   final bool personal;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'url': url,
-        'format': format.name,
-        'icon': icon,
-        'personal': personal,
-      };
+    'id': id,
+    'title': title,
+    'url': url,
+    'format': format.name,
+    'icon': icon,
+    'personal': personal,
+  };
 
   factory SubscriptionSource.fromJson(Map<String, dynamic> json) {
     return SubscriptionSource(
@@ -401,15 +401,13 @@ class VpnNode {
       return fromParams;
     }
     final String text = name.toLowerCase();
-    for (final MapEntry<String, String> entry
-        in countryAliases.entries) {
+    for (final MapEntry<String, String> entry in countryAliases.entries) {
       if (text.contains(entry.key)) {
         return entry.value;
       }
     }
     final String hostText = host.toLowerCase();
-    for (final MapEntry<String, String> entry
-        in countryAliases.entries) {
+    for (final MapEntry<String, String> entry in countryAliases.entries) {
       if (entry.key.length >= 4 && hostText.contains(entry.key)) {
         return entry.value;
       }
@@ -419,8 +417,7 @@ class VpnNode {
     ).toLowerCase();
     if (zone.isNotEmpty) {
       final String city = zone.split('/').last;
-      for (final MapEntry<String, String> entry
-          in countryAliases.entries) {
+      for (final MapEntry<String, String> entry in countryAliases.entries) {
         if (city.contains(entry.key)) {
           return entry.value;
         }
@@ -436,87 +433,87 @@ class VpnNode {
   }
 
   static const Map<String, String> _timezoneCities = <String, String>{
-  'berlin': 'de',
-  'amsterdam': 'nl',
-  'frankfurt': 'de',
-  'paris': 'fr',
-  'london': 'gb',
-  'stockholm': 'se',
-  'helsinki': 'fi',
-  'istanbul': 'tr',
-  'dubai': 'ae',
-  'tehran': 'ir',
-  'warsaw': 'pl',
-  'vienna': 'at',
-  'zurich': 'ch',
-  'madrid': 'es',
-  'rome': 'it',
-  'milan': 'it',
-  'moscow': 'ru',
-  'kyiv': 'ua',
-  'kiev': 'ua',
-  'tokyo': 'jp',
-  'seoul': 'kr',
-  'singapore': 'sg',
-  'hongkong': 'hk',
-  'shanghai': 'cn',
-  'taipei': 'tw',
-  'sydney': 'au',
-  'auckland': 'nz',
-  'toronto': 'ca',
-  'vancouver': 'ca',
-  'newyork': 'us',
-  'chicago': 'us',
-  'denver': 'us',
-  'losangeles': 'us',
-  'saopaulo': 'br',
-  'buenosaires': 'ar',
-  'santiago': 'cl',
-  'mexicocity': 'mx',
-  'cairo': 'eg',
-  'johannesburg': 'za',
-  'telaviv': 'il',
-  'jerusalem': 'il',
-  'riyadh': 'sa',
-  'doha': 'qa',
-  'kuwait': 'kw',
-  'manama': 'bh',
-  'muscat': 'om',
-  'beirut': 'lb',
-  'amman': 'jo',
-  'baghdad': 'iq',
-  'karachi': 'pk',
-  'mumbai': 'in',
-  'delhi': 'in',
-  'dhaka': 'bd',
-  'bangkok': 'th',
-  'jakarta': 'id',
-  'kualalumpur': 'my',
-  'manila': 'ph',
-  'hanoi': 'vn',
-  'yerevan': 'am',
-  'tbilisi': 'ge',
-  'baku': 'az',
-  'almaty': 'kz',
-  'minsk': 'by',
-  'chisinau': 'md',
-  'bucharest': 'ro',
-  'sofia': 'bg',
-  'budapest': 'hu',
-  'prague': 'cz',
-  'athens': 'gr',
-  'nicosia': 'cy',
-  'riga': 'lv',
-  'vilnius': 'lt',
-  'tallinn': 'ee',
-  'zagreb': 'hr',
-  'bratislava': 'sk',
-  'ljubljana': 'si',
-  'belgrade': 'rs',
-  'reykjavik': 'is',
-  'luxembourg': 'lu',
-  'dublin': 'ie',
-};
+    'berlin': 'de',
+    'amsterdam': 'nl',
+    'frankfurt': 'de',
+    'paris': 'fr',
+    'london': 'gb',
+    'stockholm': 'se',
+    'helsinki': 'fi',
+    'istanbul': 'tr',
+    'dubai': 'ae',
+    'tehran': 'ir',
+    'warsaw': 'pl',
+    'vienna': 'at',
+    'zurich': 'ch',
+    'madrid': 'es',
+    'rome': 'it',
+    'milan': 'it',
+    'moscow': 'ru',
+    'kyiv': 'ua',
+    'kiev': 'ua',
+    'tokyo': 'jp',
+    'seoul': 'kr',
+    'singapore': 'sg',
+    'hongkong': 'hk',
+    'shanghai': 'cn',
+    'taipei': 'tw',
+    'sydney': 'au',
+    'auckland': 'nz',
+    'toronto': 'ca',
+    'vancouver': 'ca',
+    'newyork': 'us',
+    'chicago': 'us',
+    'denver': 'us',
+    'losangeles': 'us',
+    'saopaulo': 'br',
+    'buenosaires': 'ar',
+    'santiago': 'cl',
+    'mexicocity': 'mx',
+    'cairo': 'eg',
+    'johannesburg': 'za',
+    'telaviv': 'il',
+    'jerusalem': 'il',
+    'riyadh': 'sa',
+    'doha': 'qa',
+    'kuwait': 'kw',
+    'manama': 'bh',
+    'muscat': 'om',
+    'beirut': 'lb',
+    'amman': 'jo',
+    'baghdad': 'iq',
+    'karachi': 'pk',
+    'mumbai': 'in',
+    'delhi': 'in',
+    'dhaka': 'bd',
+    'bangkok': 'th',
+    'jakarta': 'id',
+    'kualalumpur': 'my',
+    'manila': 'ph',
+    'hanoi': 'vn',
+    'yerevan': 'am',
+    'tbilisi': 'ge',
+    'baku': 'az',
+    'almaty': 'kz',
+    'minsk': 'by',
+    'chisinau': 'md',
+    'bucharest': 'ro',
+    'sofia': 'bg',
+    'budapest': 'hu',
+    'prague': 'cz',
+    'athens': 'gr',
+    'nicosia': 'cy',
+    'riga': 'lv',
+    'vilnius': 'lt',
+    'tallinn': 'ee',
+    'zagreb': 'hr',
+    'bratislava': 'sk',
+    'ljubljana': 'si',
+    'belgrade': 'rs',
+    'reykjavik': 'is',
+    'luxembourg': 'lu',
+    'dublin': 'ie',
+  };
 
   String get quality {
     if (!hasPing) {
@@ -562,21 +559,21 @@ class VpnNode {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'protocol': protocol.name,
-        'host': host,
-        'port': port,
-        'sourceId': sourceId,
-        'params': params,
-        'pingMs': pingMs,
-        'jitterMs': jitterMs,
-        'stability': stability,
-        'favorite': favorite,
-        'disabled': disabled,
-        'checkedAt': checkedAt?.toIso8601String(),
-        'raw': raw,
-      };
+    'id': id,
+    'name': name,
+    'protocol': protocol.name,
+    'host': host,
+    'port': port,
+    'sourceId': sourceId,
+    'params': params,
+    'pingMs': pingMs,
+    'jitterMs': jitterMs,
+    'stability': stability,
+    'favorite': favorite,
+    'disabled': disabled,
+    'checkedAt': checkedAt?.toIso8601String(),
+    'raw': raw,
+  };
 
   factory VpnNode.fromJson(Map<String, dynamic> json) {
     return VpnNode(
@@ -774,7 +771,9 @@ class Account {
     if (end == null) {
       return Duration.zero;
     }
-    final Duration diff = end.toUtc().difference((now ?? DateTime.now()).toUtc());
+    final Duration diff = end.toUtc().difference(
+      (now ?? DateTime.now()).toUtc(),
+    );
     return diff.isNegative ? Duration.zero : diff;
   }
 
@@ -782,8 +781,9 @@ class Account {
     if (startDate == null) {
       return Duration.zero;
     }
-    final Duration diff =
-        (now ?? DateTime.now()).toUtc().difference(startDate!.toUtc());
+    final Duration diff = (now ?? DateTime.now()).toUtc().difference(
+      startDate!.toUtc(),
+    );
     return diff.isNegative ? Duration.zero : diff;
   }
 
@@ -807,8 +807,9 @@ class Account {
     if (end == null) {
       return false;
     }
-    final DateTime limit =
-        (now ?? DateTime.now()).toUtc().add(const Duration(days: 3));
+    final DateTime limit = (now ?? DateTime.now()).toUtc().add(
+      const Duration(days: 3),
+    );
     return !end.toUtc().isAfter(limit);
   }
 
@@ -821,8 +822,10 @@ class Account {
     if (startDate == null || end == null) {
       return 0;
     }
-    final int totalSeconds =
-        end.toUtc().difference(startDate!.toUtc()).inSeconds;
+    final int totalSeconds = end
+        .toUtc()
+        .difference(startDate!.toUtc())
+        .inSeconds;
     if (totalSeconds <= 0) {
       return 100;
     }
@@ -865,13 +868,17 @@ class Account {
     if (lastOnline == null) {
       return false;
     }
-    final int diff =
-        (now ?? DateTime.now()).toUtc().difference(lastOnline!.toUtc()).inSeconds;
+    final int diff = (now ?? DateTime.now())
+        .toUtc()
+        .difference(lastOnline!.toUtc())
+        .inSeconds;
     return diff >= -300 && diff <= 300;
   }
 
   static bool _looksLikePhone(String text) {
-    final String digits = Fa.toEn(text).replaceAll(RegExp(r'[\s\-()]'), '').trim();
+    final String digits = Fa.toEn(text)
+        .replaceAll(RegExp(r'[\s\-()]'), '')
+        .trim();
     return RegExp(r'^(?:\+?98|0)?9\d{9}$').hasMatch(digits);
   }
 
@@ -995,35 +1002,35 @@ class Account {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': panelId,
-        'uuid': uuid,
-        'name': name,
-        'phone': phone,
-        'telegram_id': telegramId,
-        'comment': comment,
-        'enable': enable,
-        'is_active': isActive,
-        'usage_limit_GB': usageLimitGb,
-        'current_usage_GB': currentUsageGb,
-        'package_days': packageDays,
-        'start_date': startDate?.toUtc().toIso8601String(),
-        'expiry_date': expiryDate?.toUtc().toIso8601String(),
-        'last_reset_time': lastResetTime?.toUtc().toIso8601String(),
-        'last_online': lastOnline?.toUtc().toIso8601String(),
-        'mode': mode,
-        'lang': lang,
-        'wg_ipv4': wgIpv4,
-        'wg_ipv6': wgIpv6,
-        'awg_ipv4': awgIpv4,
-        'awg_ipv6': awgIpv6,
-        'subscription_url': subscriptionUrl,
-        'account_base': accountBase,
-        'emergency_enabled': emergencyEnabled,
-        'channel_status': channelStatus,
-        'channel_grace_remaining_seconds': channelGraceRemainingSeconds,
-        'channel_disabled': channelDisabled,
-        'nightly_report_enabled': nightlyReportEnabled,
-      };
+    'id': panelId,
+    'uuid': uuid,
+    'name': name,
+    'phone': phone,
+    'telegram_id': telegramId,
+    'comment': comment,
+    'enable': enable,
+    'is_active': isActive,
+    'usage_limit_GB': usageLimitGb,
+    'current_usage_GB': currentUsageGb,
+    'package_days': packageDays,
+    'start_date': startDate?.toUtc().toIso8601String(),
+    'expiry_date': expiryDate?.toUtc().toIso8601String(),
+    'last_reset_time': lastResetTime?.toUtc().toIso8601String(),
+    'last_online': lastOnline?.toUtc().toIso8601String(),
+    'mode': mode,
+    'lang': lang,
+    'wg_ipv4': wgIpv4,
+    'wg_ipv6': wgIpv6,
+    'awg_ipv4': awgIpv4,
+    'awg_ipv6': awgIpv6,
+    'subscription_url': subscriptionUrl,
+    'account_base': accountBase,
+    'emergency_enabled': emergencyEnabled,
+    'channel_status': channelStatus,
+    'channel_grace_remaining_seconds': channelGraceRemainingSeconds,
+    'channel_disabled': channelDisabled,
+    'nightly_report_enabled': nightlyReportEnabled,
+  };
 
   factory Account.fromJson(Map<String, dynamic> json) {
     final Object? expiry =
@@ -1051,17 +1058,18 @@ class Account {
       wgIpv6: JsonX.text(json['wg_ipv6']),
       awgIpv4: JsonX.text(json['awg_ipv4']),
       awgIpv6: JsonX.text(json['awg_ipv6']),
-      subscriptionUrl: JsonX.text(
-        json['subscription_url'] ?? json['sub_link'],
-      ),
+      subscriptionUrl: JsonX.text(json['subscription_url'] ?? json['sub_link']),
       accountBase: JsonX.text(json['account_base']),
       emergencyEnabled: JsonX.boolean(json['emergency_enabled']),
       channelStatus: JsonX.text(json['channel_status'], 'member'),
-      channelGraceRemainingSeconds:
-          JsonX.integer(json['channel_grace_remaining_seconds']),
+      channelGraceRemainingSeconds: JsonX.integer(
+        json['channel_grace_remaining_seconds'],
+      ),
       channelDisabled: JsonX.boolean(json['channel_disabled']),
-      nightlyReportEnabled:
-          JsonX.boolean(json['nightly_report_enabled'], fallback: true),
+      nightlyReportEnabled: JsonX.boolean(
+        json['nightly_report_enabled'],
+        fallback: true,
+      ),
     );
   }
 
@@ -1106,7 +1114,8 @@ class FilterSettings {
 
   bool isGlobalDomain(String domain) {
     final String? normalized = normalizeDomainSuffix(domain);
-    return globalEnabled && normalized != null &&
+    return globalEnabled &&
+        normalized != null &&
         globalCustomDomains.contains(normalized);
   }
 
@@ -1133,7 +1142,8 @@ class FilterSettings {
       'arminsoft.ir',
       'soft98.site',
     };
-    final String? gwHost = Uri.tryParse(AppConfig.gatewayBase)?.host.toLowerCase();
+    final String? gwHost = Uri.tryParse(AppConfig.gatewayBase)?.host
+        .toLowerCase();
     if (gwHost != null && gwHost.isNotEmpty) {
       out.add(gwHost.startsWith('www.') ? gwHost.substring(4) : gwHost);
     }
@@ -1152,7 +1162,10 @@ class FilterSettings {
       RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]'),
       '',
     );
-    value = value.replaceAll(RegExp('^["\'`<>()\\[\\]{}+\\s]+|["\'`<>()\\[\\]{}\\s]+\$'), '');
+    value = value.replaceAll(
+      RegExp('^["\'`<>()\\[\\]{}+\\s]+|["\'`<>()\\[\\]{}\\s]+\$'),
+      '',
+    );
     if (value.isEmpty) {
       return null;
     }
@@ -1172,8 +1185,8 @@ class FilterSettings {
       value = value.substring(at + 1);
     }
     if (value.startsWith('[') || value.contains(':')) {
-      final RegExpMatch? portMatch =
-          RegExp(r'^([^:]+):(\d{1,5})$').firstMatch(value);
+      final RegExpMatch? portMatch = RegExp(r'^([^:]+):(\d{1,5})$')
+          .firstMatch(value);
       if (portMatch == null) {
         return null;
       }
@@ -1210,8 +1223,9 @@ class FilterSettings {
     if (labels.length < 2) {
       return null;
     }
-    final RegExp labelRule =
-        RegExp(r'^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+    final RegExp labelRule = RegExp(
+      r'^(?:xn--)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$',
+    );
     for (final String label in labels) {
       if (label.isEmpty || label.length > 63 || !labelRule.hasMatch(label)) {
         return null;
@@ -1232,8 +1246,10 @@ class FilterSettings {
   static ({List<String> valid, List<String> invalid}) parseDomainInputs(
     String raw,
   ) {
-    final String cleaned =
-        raw.replaceAll('،', ',').replaceAll('؛', ';').replaceAll('\r', '\n');
+    final String cleaned = raw
+        .replaceAll('،', ',')
+        .replaceAll('؛', ';')
+        .replaceAll('\r', '\n');
     final List<String> valid = <String>[];
     final List<String> invalid = <String>[];
     for (final String piece in cleaned.split(RegExp(r'[\s,;]+'))) {
@@ -1261,8 +1277,10 @@ class FilterSettings {
       final InternetAddress? ip = InternetAddress.tryParse(parts[0]);
       final int? prefix = int.tryParse(parts[1]);
       if (ip == null || prefix == null) return false;
-      if (ip.type == InternetAddressType.IPv4) return prefix >= 0 && prefix <= 32;
-      if (ip.type == InternetAddressType.IPv6) return prefix >= 0 && prefix <= 128;
+      if (ip.type == InternetAddressType.IPv4)
+        return prefix >= 0 && prefix <= 32;
+      if (ip.type == InternetAddressType.IPv6)
+        return prefix >= 0 && prefix <= 128;
       return false;
     }
     return InternetAddress.tryParse(trimmed) != null;
@@ -1296,11 +1314,20 @@ class FilterSettings {
       RegExp('^["\'`<>()\\[\\]{}+\\s]+|["\'`<>()\\[\\]{}\\s]+\$'),
       '',
     );
-    value = value.replaceFirst(RegExp(r'^[a-z][a-z0-9+.-]*://', caseSensitive: false), '');
+    value = value.replaceFirst(
+      RegExp(r'^[a-z][a-z0-9+.-]*://', caseSensitive: false),
+      '',
+    );
     if (value.contains('/')) {
       final int slash = value.indexOf('/');
-      final String host = value.substring(0, slash).replaceAll('[', '').replaceAll(']', '');
-      final String rest = value.substring(slash + 1).split(RegExp(r'[?#\s]')).first;
+      final String host = value
+          .substring(0, slash)
+          .replaceAll('[', '')
+          .replaceAll(']', '');
+      final String rest = value
+          .substring(slash + 1)
+          .split(RegExp(r'[?#\s]'))
+          .first;
       final InternetAddress? ip = InternetAddress.tryParse(host);
       final int? prefix = int.tryParse(rest);
       if (ip != null && prefix != null) {
@@ -1318,7 +1345,9 @@ class FilterSettings {
         .replaceAll(']', '');
     final InternetAddress? singleIp = InternetAddress.tryParse(stripped);
     if (singleIp != null) {
-      return _isPrivateOrReservedIp(singleIp) ? null : singleIp.address.toLowerCase();
+      return _isPrivateOrReservedIp(singleIp)
+          ? null
+          : singleIp.address.toLowerCase();
     }
     return normalizeDomainSuffix(input);
   }
@@ -1326,8 +1355,10 @@ class FilterSettings {
   static ({List<String> valid, List<String> invalid}) parseBypassInputs(
     String raw,
   ) {
-    final String cleaned =
-        raw.replaceAll('،', ',').replaceAll('؛', ';').replaceAll('\r', '\n');
+    final String cleaned = raw
+        .replaceAll('،', ',')
+        .replaceAll('؛', ';')
+        .replaceAll('\r', '\n');
     final List<String> valid = <String>[];
     final List<String> invalid = <String>[];
     for (final String piece in cleaned.split(RegExp(r'[\s,;]+'))) {
@@ -1367,7 +1398,8 @@ class FilterSettings {
     List<String> added,
     List<String> duplicates,
     List<String> skippedLimit,
-  }) addCustomDomains(Iterable<String> domains) {
+  })
+  addCustomDomains(Iterable<String> domains) {
     final List<String> next = normalizedCustomDomains.toList();
     final List<String> added = <String>[];
     final List<String> duplicates = <String>[];
@@ -1407,7 +1439,8 @@ class FilterSettings {
   }
 
   FilterSettings removeCustomDomain(String domain) {
-    final String target = normalizeDomainSuffix(domain) ?? domain.trim().toLowerCase();
+    final String target =
+        normalizeDomainSuffix(domain) ?? domain.trim().toLowerCase();
     final List<String> next = normalizedCustomDomains
         .where((String item) => item != target)
         .toList(growable: false);
@@ -1431,16 +1464,20 @@ class FilterSettings {
   }
 
   String get sourceLabel => switch (updatedBy.trim().toLowerCase()) {
-        'bot' || 'telegram' => 'ربات تلگرام',
-        'app' || 'android' => 'برنامه اندروید',
-        'windows' => 'برنامه ویندوز',
-        'global' => 'مدیریت سراسری',
-        _ => 'همگام با ربات',
-      };
+    'bot' || 'telegram' => 'ربات تلگرام',
+    'app' || 'android' => 'برنامه اندروید',
+    'windows' => 'برنامه ویندوز',
+    'global' => 'مدیریت سراسری',
+    _ => 'همگام با ربات',
+  };
 
   String get effectSignature {
-    final List<String> cats = enabled ? (activeBotCategories.toList()..sort()) : <String>[];
-    final List<String> doms = enabled ? (normalizedCustomDomains.toList()..sort()) : <String>[];
+    final List<String> cats = enabled
+        ? (activeBotCategories.toList()..sort())
+        : <String>[];
+    final List<String> doms = enabled
+        ? (normalizedCustomDomains.toList()..sort())
+        : <String>[];
     final List<String> bypass = bypassDomains.toList()..sort();
     return '${enabled ? 'on' : 'off'}|${cats.join(',')}|${doms.join(',')}|direct:$bypassIran|${bypass.join(',')}';
   }
@@ -1453,7 +1490,8 @@ class FilterSettings {
       updatedBy == other.updatedBy &&
       updatedAt == other.updatedAt &&
       globalEnabled == other.globalEnabled &&
-      globalCategories.join('\u0000') == other.globalCategories.join('\u0000') &&
+      globalCategories.join('\u0000') ==
+          other.globalCategories.join('\u0000') &&
       globalCustomDomains.join('\u0000') ==
           other.globalCustomDomains.join('\u0000') &&
       personalEnabled == other.personalEnabled &&
@@ -1494,8 +1532,9 @@ class FilterSettings {
     List<String>? personalCustomDomains,
   }) {
     final List<String> rawCategories = categories ?? this.categories;
-    final List<String> cleanCategories =
-        categoryLabels.keys.where(rawCategories.contains).toList();
+    final List<String> cleanCategories = categoryLabels.keys
+        .where(rawCategories.contains)
+        .toList();
     return FilterSettings(
       enabled: enabled ?? this.enabled,
       bypassIran: bypassIran ?? this.bypassIran,
@@ -1509,32 +1548,33 @@ class FilterSettings {
       globalCustomDomains: globalCustomDomains ?? this.globalCustomDomains,
       personalEnabled: personalEnabled ?? this.personalEnabled,
       personalCategories: personalCategories ?? this.personalCategories,
-      personalCustomDomains: personalCustomDomains ?? this.personalCustomDomains,
+      personalCustomDomains:
+          personalCustomDomains ?? this.personalCustomDomains,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'enabled': enabled,
-        'bypass': <String, dynamic>{'iran': bypassIran, 'domains': bypassDomains},
-        'categories': activeBotCategories,
-        'custom_domains': normalizedCustomDomains,
-        if (updatedBy.isNotEmpty) 'updated_by': updatedBy,
-        if (updatedAt.isNotEmpty) 'updated_at': updatedAt,
-        if (globalEnabled ||
-            globalCategories.isNotEmpty ||
-            globalCustomDomains.isNotEmpty)
-          'global': <String, dynamic>{
-            'enabled': globalEnabled,
-            'categories': globalCategories,
-            'custom_domains': globalCustomDomains,
-          },
-        if (personalEnabled != null)
-          'personal': <String, dynamic>{
-            'enabled': personalEnabled,
-            'categories': personalCategories ?? const <String>[],
-            'custom_domains': personalCustomDomains ?? const <String>[],
-          },
-      };
+    'enabled': enabled,
+    'bypass': <String, dynamic>{'iran': bypassIran, 'domains': bypassDomains},
+    'categories': activeBotCategories,
+    'custom_domains': normalizedCustomDomains,
+    if (updatedBy.isNotEmpty) 'updated_by': updatedBy,
+    if (updatedAt.isNotEmpty) 'updated_at': updatedAt,
+    if (globalEnabled ||
+        globalCategories.isNotEmpty ||
+        globalCustomDomains.isNotEmpty)
+      'global': <String, dynamic>{
+        'enabled': globalEnabled,
+        'categories': globalCategories,
+        'custom_domains': globalCustomDomains,
+      },
+    if (personalEnabled != null)
+      'personal': <String, dynamic>{
+        'enabled': personalEnabled,
+        'categories': personalCategories ?? const <String>[],
+        'custom_domains': personalCustomDomains ?? const <String>[],
+      },
+  };
 
   factory FilterSettings.fromJson(Map<String, dynamic> json) {
     List<String> parseCategories(Object? raw) {
@@ -1617,8 +1657,13 @@ class SubscriptionPlan {
 }
 
 class CustomSubscriptionTerms {
-  const CustomSubscriptionTerms({required this.dayRate, required this.minDays,
-    required this.maxDays, required this.minGb, required this.maxGb});
+  const CustomSubscriptionTerms({
+    required this.dayRate,
+    required this.minDays,
+    required this.maxDays,
+    required this.minGb,
+    required this.maxGb,
+  });
   final double dayRate;
   final int minDays;
   final int maxDays;
@@ -1633,8 +1678,12 @@ class CustomSubscriptionTerms {
         minGb: JsonX.number(json['min_gb']),
         maxGb: JsonX.number(json['max_gb']),
       );
-  bool get available => dayRate > 0 && minDays > 0 && maxDays >= minDays &&
-      minGb > 0 && maxGb >= minGb;
+  bool get available =>
+      dayRate > 0 &&
+      minDays > 0 &&
+      maxDays >= minDays &&
+      minGb > 0 &&
+      maxGb >= minGb;
 }
 
 class SubscriptionOffers {
@@ -1676,16 +1725,16 @@ class SubscriptionOffers {
       nowruzDays == other.nowruzDays;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'free_available': freeAvailable,
-        'free_claimed': freeClaimed,
-        'free_gb': freeGb,
-        'free_days': freeDays,
-        'nowruz_menu_enabled': nowruzMenuEnabled,
-        'nowruz_available': nowruzAvailable,
-        'nowruz_claimed': nowruzClaimed,
-        'nowruz_gb': nowruzGb,
-        'nowruz_days': nowruzDays,
-      };
+    'free_available': freeAvailable,
+    'free_claimed': freeClaimed,
+    'free_gb': freeGb,
+    'free_days': freeDays,
+    'nowruz_menu_enabled': nowruzMenuEnabled,
+    'nowruz_available': nowruzAvailable,
+    'nowruz_claimed': nowruzClaimed,
+    'nowruz_gb': nowruzGb,
+    'nowruz_days': nowruzDays,
+  };
 
   factory SubscriptionOffers.fromJson(Map<String, dynamic> json) {
     if (json.isEmpty) {
@@ -1759,22 +1808,23 @@ class SessionData {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'token': token,
-        'uuid': uuid,
-        'device_id': deviceId,
-        'account': account.toJson(),
-        'filter': filter.toJson(),
-        'offers': offers.toJson(),
-        if (announcement != null) 'announcement': announcement!.toJson(),
-        if (promoAnnouncement != null)
-          'promo_announcement': promoAnnouncement!.toJson(),
-        'signed_in_at': signedInAt?.toIso8601String(),
-      };
+    'token': token,
+    'uuid': uuid,
+    'device_id': deviceId,
+    'account': account.toJson(),
+    'filter': filter.toJson(),
+    'offers': offers.toJson(),
+    if (announcement != null) 'announcement': announcement!.toJson(),
+    if (promoAnnouncement != null)
+      'promo_announcement': promoAnnouncement!.toJson(),
+    'signed_in_at': signedInAt?.toIso8601String(),
+  };
 
   factory SessionData.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> annRaw = JsonX.asMap(json['announcement']);
-    final Map<String, dynamic> promoRaw =
-        JsonX.asMap(json['promo_announcement']);
+    final Map<String, dynamic> promoRaw = JsonX.asMap(
+      json['promo_announcement'],
+    );
     return SessionData(
       token: JsonX.text(json['token']),
       uuid: JsonX.text(json['uuid']),
@@ -1783,8 +1833,9 @@ class SessionData {
       filter: FilterSettings.fromJson(JsonX.asMap(json['filter'])),
       offers: SubscriptionOffers.fromJson(JsonX.asMap(json['offers'])),
       announcement: annRaw.isNotEmpty ? AppAnnouncement.fromJson(annRaw) : null,
-      promoAnnouncement:
-          promoRaw.isNotEmpty ? PromoAnnouncement.fromJson(promoRaw) : null,
+      promoAnnouncement: promoRaw.isNotEmpty
+          ? PromoAnnouncement.fromJson(promoRaw)
+          : null,
       signedInAt: JsonX.dateTime(json['signed_in_at']),
     );
   }
@@ -1870,15 +1921,17 @@ class AppNotification {
     }
 
     if (title.contains('گزارش شبانه') || normalized.contains('گزارش شبانه')) {
-      final String? total =
-          _extractField(normalized, r'سهمیه\s*کل:\s*([^\n]+)');
+      final String? total = _extractField(
+        normalized,
+        r'سهمیه\s*کل:\s*([^\n]+)',
+      );
       final String? used = _extractField(
         normalized,
         r'(?:مصرف\s*شده|مصرف\s*کل(?:\s*تا\s*امشب)?):\s*([^\n]+)',
       );
       final String? rem =
           _extractField(normalized, r'باقی\s*مانده:\s*([^\n]+)') ??
-              _extractField(normalized, r'باقیمانده:\s*([^\n]+)');
+          _extractField(normalized, r'باقیمانده:\s*([^\n]+)');
       final String? exp = _extractField(
         normalized,
         r'(?:زمان\s*باقی\s*مانده(?:\s*اشتراک)?|زمان\s*باقیمانده(?:\s*اشتراک)?|اعتبار|تاریخ\s*انقضا):\s*([^\n(]+)',
@@ -1979,27 +2032,26 @@ class AppNotification {
     DateTime? sentAt,
     bool? read,
     bool clearDelivered = false,
-  }) =>
-      AppNotification(
-        id: id,
-        title: title ?? this.title,
-        body: body ?? this.body,
-        fullBody: fullBody ?? this.fullBody,
-        level: level ?? this.level,
-        sentAt: sentAt ?? this.sentAt,
-        read: read ?? this.read,
-        delivered: clearDelivered ? null : delivered,
-      );
+  }) => AppNotification(
+    id: id,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    fullBody: fullBody ?? this.fullBody,
+    level: level ?? this.level,
+    sentAt: sentAt ?? this.sentAt,
+    read: read ?? this.read,
+    delivered: clearDelivered ? null : delivered,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'body': body,
-        'full_body': fullBody,
-        'level': level,
-        'sent_at': sentAt?.toIso8601String(),
-        'read': read,
-      };
+    'id': id,
+    'title': title,
+    'body': body,
+    'full_body': fullBody,
+    'level': level,
+    'sent_at': sentAt?.toIso8601String(),
+    'read': read,
+  };
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     final bool hasDelivered =
@@ -2113,16 +2165,16 @@ class GeoInfo {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'ip': ip,
-        'city': city,
-        'country': country,
-        'countryCode': countryCode,
-        'region': region,
-        'isp': isp,
-        'timezone': timezone,
-        'latitude': latitude,
-        'longitude': longitude,
-      };
+    'ip': ip,
+    'city': city,
+    'country': country,
+    'countryCode': countryCode,
+    'region': region,
+    'isp': isp,
+    'timezone': timezone,
+    'latitude': latitude,
+    'longitude': longitude,
+  };
 
   factory GeoInfo.fromJson(Map<String, dynamic> json) {
     return GeoInfo(
@@ -2262,8 +2314,17 @@ extension TunStackX on TunStack {
 class CoreLogLevel {
   const CoreLogLevel._();
   static const String defaultLevel = 'warn';
-  static const List<String> values = <String>['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'panic'];
-  static String normalize(String value) => values.contains(value) ? value : defaultLevel;
+  static const List<String> values = <String>[
+    'trace',
+    'debug',
+    'info',
+    'warn',
+    'error',
+    'fatal',
+    'panic',
+  ];
+  static String normalize(String value) =>
+      values.contains(value) ? value : defaultLevel;
 }
 
 class NetworkDns {
@@ -2318,6 +2379,7 @@ class NetworkDns {
     }
     return Icons.verified_user_rounded;
   }
+
   static String normalize(String value, {String defaultValue = fallback}) {
     final String clean = value.trim();
     if (clean == 'udp://1.1.1.1') return '1.1.1.1';
@@ -2373,6 +2435,9 @@ class AppSettings {
     this.appRoutes = const <AppRouteRule>[],
     this.showSpeedInTray = true,
     this.occasionEffects = true,
+    this.occasionIcon = false,
+    this.occasionSound = true,
+    this.occasionIntensity = 0.6,
     this.checkUpdatesOnStart = true,
     this.firstName = '',
     this.lastName = '',
@@ -2428,6 +2493,9 @@ class AppSettings {
   final List<AppRouteRule> appRoutes;
   final bool showSpeedInTray;
   final bool occasionEffects;
+  final bool occasionIcon;
+  final bool occasionSound;
+  final double occasionIntensity;
   final bool checkUpdatesOnStart;
   final String firstName;
   final String lastName;
@@ -2485,6 +2553,9 @@ class AppSettings {
     List<AppRouteRule>? appRoutes,
     bool? showSpeedInTray,
     bool? occasionEffects,
+    bool? occasionIcon,
+    bool? occasionSound,
+    double? occasionIntensity,
     bool? checkUpdatesOnStart,
     String? firstName,
     String? lastName,
@@ -2500,7 +2571,8 @@ class AppSettings {
     List<String>? perAppIncludePackages,
     List<String>? perAppExcludePackages,
   }) {
-    final Ipv6RouteMode nextIpv6Mode = ipv6RouteMode ??
+    final Ipv6RouteMode nextIpv6Mode =
+        ipv6RouteMode ??
         (blockIpv6 != null
             ? (blockIpv6 ? Ipv6RouteMode.ipv4Only : Ipv6RouteMode.preferIpv4)
             : this.ipv6RouteMode);
@@ -2511,7 +2583,8 @@ class AppSettings {
       theme: theme ?? this.theme,
       autoConnect: autoConnect ?? this.autoConnect,
       freeCorePorts: freeCorePorts ?? this.freeCorePorts,
-      startWithWindows: startOnBoot ?? startWithWindows ?? this.startWithWindows,
+      startWithWindows:
+          startOnBoot ?? startWithWindows ?? this.startWithWindows,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       batteryOptimization: batteryOptimization ?? this.batteryOptimization,
@@ -2539,8 +2612,9 @@ class AppSettings {
       routingRegion: routingRegion ?? this.routingRegion,
       bypassLan: bypassLan ?? this.bypassLan,
       httpsAdFilter: httpsAdFilter ?? this.httpsAdFilter,
-      httpsAdFilterMode:
-          normalizeHttpsAdFilterMode(httpsAdFilterMode ?? this.httpsAdFilterMode),
+      httpsAdFilterMode: normalizeHttpsAdFilterMode(
+        httpsAdFilterMode ?? this.httpsAdFilterMode,
+      ),
       resolveDestination: resolveDestination ?? this.resolveDestination,
       blockQuic: blockQuic ?? this.blockQuic,
       tlsTricks: tlsTricks ?? this.tlsTricks,
@@ -2550,6 +2624,9 @@ class AppSettings {
           : List<AppRouteRule>.unmodifiable(appRoutes),
       showSpeedInTray: showSpeedInTray ?? this.showSpeedInTray,
       occasionEffects: occasionEffects ?? this.occasionEffects,
+      occasionIcon: occasionIcon ?? this.occasionIcon,
+      occasionSound: occasionSound ?? this.occasionSound,
+      occasionIntensity: occasionIntensity ?? this.occasionIntensity,
       checkUpdatesOnStart: checkUpdatesOnStart ?? this.checkUpdatesOnStart,
       firstName: firstName ?? this.firstName,
       lastName: lastName ?? this.lastName,
@@ -2579,10 +2656,11 @@ class AppSettings {
   static const int legacyDefaultMtu = 9000;
 
   static int _migratedMtu(Map<String, dynamic> json) {
-    final int stored =
-        JsonX.integer(json['mtu'], AppConfig.defaultMtu).clamp(1280, 9000);
-    if (stored == legacyDefaultMtu &&
-        !JsonX.boolean(json['mtuExplicit'])) {
+    final int stored = JsonX.integer(
+      json['mtu'],
+      AppConfig.defaultMtu,
+    ).clamp(1280, 9000);
+    if (stored == legacyDefaultMtu && !JsonX.boolean(json['mtuExplicit'])) {
       return AppConfig.defaultMtu;
     }
     return stored;
@@ -2592,65 +2670,68 @@ class AppSettings {
       raw.trim().toLowerCase() == 'broad' ? 'broad' : 'smart';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'theme': theme.name,
-        'themeDefaultVersion': 2,
-        'autoConnect': autoConnect,
-        'freeCorePorts': freeCorePorts,
-        'tunMode': true,
-        'connectionModeVersion': currentTunnelOnlyVersion,
-        'startWithWindows': startWithWindows,
-        'soundEnabled': soundEnabled,
-        'notificationsEnabled': notificationsEnabled,
-        'batteryOptimization': batteryOptimization,
-        'selectionMode': selectionMode.name,
-        'autoFailover': autoFailover,
-        'stickyMinutes': stickyMinutes,
-        'tunStack': tunStack.name,
-        'mtu': mtu,
-        'mtuExplicit': mtuExplicit,
-        'blockIpv6': blockIpv6,
-        'ipv6RouteMode': ipv6RouteMode.name,
-        'strictRoute': strictRoute,
-        'mixedPort': mixedPort,
-        'localProxyInVpn': localProxyInVpn,
-        'localProxyAuth': localProxyAuth,
-        'allowConnectionFromLan': allowConnectionFromLan,
-        'lanSharingPort': lanSharingPort,
-        'lanSharingPassword': lanSharingPassword,
-        'remoteDns': remoteDns,
-        'directDns': directDns,
-        'remoteDnsStrategy': remoteDnsStrategy.name,
-        'directDnsStrategy': directDnsStrategy.name,
-        'enableFakeDns': enableFakeDns,
-        'routingRegion': routingRegion.name,
-        'bypassLan': bypassLan,
-        'httpsAdFilter': httpsAdFilter,
-        'httpsAdFilterMode': httpsAdFilterMode,
-        'resolveDestination': resolveDestination,
-        'blockQuic': blockQuic,
-        'tlsTricks': tlsTricks.toJson(),
-        'chain': chain.toJson(),
-        'appRoutes': appRoutes.map((AppRouteRule rule) => rule.toJson()).toList(),
-        'showSpeedInTray': showSpeedInTray,
-        'occasionEffects': occasionEffects,
-        'checkUpdatesOnStart': checkUpdatesOnStart,
-        'firstName': firstName,
-        'lastName': lastName,
-        'phone': phone,
-        'lastNodeId': lastNodeId,
-        'serverRegionCode': serverRegionCode,
-        'gatewayBase': gatewayBase,
-        'pingIntervalSeconds': pingIntervalSeconds,
-        'turboMode': turboMode,
-        'logLevel': logLevel,
-        'showCli': showCli,
-        'perAppProxyMode': perAppProxyMode,
-        'perAppIncludePackages': perAppIncludePackages,
-        'perAppExcludePackages': perAppExcludePackages,
-        'cliPreferenceVersion': 1,
-        'autoConnectPreferenceVersion': currentAutoConnectPreferenceVersion,
-        'coreDefaultsVersion': currentCoreDefaultsVersion,
-      };
+    'theme': theme.name,
+    'themeDefaultVersion': 2,
+    'autoConnect': autoConnect,
+    'freeCorePorts': freeCorePorts,
+    'tunMode': true,
+    'connectionModeVersion': currentTunnelOnlyVersion,
+    'startWithWindows': startWithWindows,
+    'soundEnabled': soundEnabled,
+    'notificationsEnabled': notificationsEnabled,
+    'batteryOptimization': batteryOptimization,
+    'selectionMode': selectionMode.name,
+    'autoFailover': autoFailover,
+    'stickyMinutes': stickyMinutes,
+    'tunStack': tunStack.name,
+    'mtu': mtu,
+    'mtuExplicit': mtuExplicit,
+    'blockIpv6': blockIpv6,
+    'ipv6RouteMode': ipv6RouteMode.name,
+    'strictRoute': strictRoute,
+    'mixedPort': mixedPort,
+    'localProxyInVpn': localProxyInVpn,
+    'localProxyAuth': localProxyAuth,
+    'allowConnectionFromLan': allowConnectionFromLan,
+    'lanSharingPort': lanSharingPort,
+    'lanSharingPassword': lanSharingPassword,
+    'remoteDns': remoteDns,
+    'directDns': directDns,
+    'remoteDnsStrategy': remoteDnsStrategy.name,
+    'directDnsStrategy': directDnsStrategy.name,
+    'enableFakeDns': enableFakeDns,
+    'routingRegion': routingRegion.name,
+    'bypassLan': bypassLan,
+    'httpsAdFilter': httpsAdFilter,
+    'httpsAdFilterMode': httpsAdFilterMode,
+    'resolveDestination': resolveDestination,
+    'blockQuic': blockQuic,
+    'tlsTricks': tlsTricks.toJson(),
+    'chain': chain.toJson(),
+    'appRoutes': appRoutes.map((AppRouteRule rule) => rule.toJson()).toList(),
+    'showSpeedInTray': showSpeedInTray,
+    'occasionEffects': occasionEffects,
+    'occasionIcon': occasionIcon,
+    'occasionSound': occasionSound,
+    'occasionIntensity': occasionIntensity,
+    'checkUpdatesOnStart': checkUpdatesOnStart,
+    'firstName': firstName,
+    'lastName': lastName,
+    'phone': phone,
+    'lastNodeId': lastNodeId,
+    'serverRegionCode': serverRegionCode,
+    'gatewayBase': gatewayBase,
+    'pingIntervalSeconds': pingIntervalSeconds,
+    'turboMode': turboMode,
+    'logLevel': logLevel,
+    'showCli': showCli,
+    'perAppProxyMode': perAppProxyMode,
+    'perAppIncludePackages': perAppIncludePackages,
+    'perAppExcludePackages': perAppExcludePackages,
+    'cliPreferenceVersion': 1,
+    'autoConnectPreferenceVersion': currentAutoConnectPreferenceVersion,
+    'coreDefaultsVersion': currentCoreDefaultsVersion,
+  };
 
   static SelectionMode _withoutManual(SelectionMode mode) =>
       SelectionModeList.visible.contains(mode) ? mode : SelectionMode.auto;
@@ -2666,45 +2747,61 @@ class AppSettings {
       return fallback;
     }
 
-    final bool parsedBlockIpv6 =
-        JsonX.boolean(json['blockIpv6'], fallback: true);
+    final bool parsedBlockIpv6 = JsonX.boolean(
+      json['blockIpv6'],
+      fallback: true,
+    );
     final Ipv6RouteMode parsedIpv6Mode = json['ipv6RouteMode'] != null
-        ? pick(Ipv6RouteMode.values, json['ipv6RouteMode'], Ipv6RouteMode.ipv4Only)
+        ? pick(
+            Ipv6RouteMode.values,
+            json['ipv6RouteMode'],
+            Ipv6RouteMode.ipv4Only,
+          )
         : (parsedBlockIpv6 ? Ipv6RouteMode.ipv4Only : Ipv6RouteMode.preferIpv4);
-    final int rawMixedPort =
-        JsonX.integer(json['mixedPort'], AppConfig.httpPortUmbrella);
+    final int rawMixedPort = JsonX.integer(
+      json['mixedPort'],
+      AppConfig.httpPortUmbrella,
+    );
     final int validMixedPort = LanSharing.isValidPort(rawMixedPort)
         ? rawMixedPort
         : AppConfig.httpPortUmbrella;
-    final int rawLanPort =
-        JsonX.integer(json['lanSharingPort'], LanSharing.defaultLanPort);
+    final int rawLanPort = JsonX.integer(
+      json['lanSharingPort'],
+      LanSharing.defaultLanPort,
+    );
     final int validLanPort =
         LanSharing.isValidPort(rawLanPort, forbiddenPort: validMixedPort)
-            ? rawLanPort
-            : (validMixedPort == LanSharing.defaultLanPort
-                ? LanSharing.defaultLanPort + 1
-                : LanSharing.defaultLanPort);
+        ? rawLanPort
+        : (validMixedPort == LanSharing.defaultLanPort
+              ? LanSharing.defaultLanPort + 1
+              : LanSharing.defaultLanPort);
     final String rawSecret = JsonX.text(json['lanSharingPassword']).trim();
-    final String validSecret =
-        LanSharing.isValidPassword(rawSecret) ? rawSecret : '';
+    final String validSecret = LanSharing.isValidPassword(rawSecret)
+        ? rawSecret
+        : '';
 
     return AppSettings(
       theme: json['themeDefaultVersion'] == 2
           ? pick(ThemePreference.values, json['theme'], ThemePreference.system)
           : ThemePreference.system,
-      autoConnect: json['autoConnectPreferenceVersion'] ==
+      autoConnect:
+          json['autoConnectPreferenceVersion'] ==
               currentAutoConnectPreferenceVersion &&
           JsonX.boolean(json['autoConnect']),
       freeCorePorts: JsonX.boolean(json['freeCorePorts'], fallback: true),
       startWithWindows: JsonX.boolean(json['startWithWindows']),
       soundEnabled: JsonX.boolean(json['soundEnabled'], fallback: true),
-      notificationsEnabled:
-          JsonX.boolean(json['notificationsEnabled'], fallback: true),
-      batteryOptimization: JsonX.boolean(json['batteryOptimization'], fallback: true),
-      selectionMode:
-          _withoutManual(
-            pick(SelectionMode.values, json['selectionMode'], SelectionMode.auto),
-          ),
+      notificationsEnabled: JsonX.boolean(
+        json['notificationsEnabled'],
+        fallback: true,
+      ),
+      batteryOptimization: JsonX.boolean(
+        json['batteryOptimization'],
+        fallback: true,
+      ),
+      selectionMode: _withoutManual(
+        pick(SelectionMode.values, json['selectionMode'], SelectionMode.auto),
+      ),
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
@@ -2719,7 +2816,8 @@ class AppSettings {
       allowConnectionFromLan: JsonX.boolean(json['allowConnectionFromLan']),
       lanSharingPort: validLanPort,
       lanSharingPassword: validSecret,
-      remoteDns: json['coreDefaultsVersion'] != currentCoreDefaultsVersion &&
+      remoteDns:
+          json['coreDefaultsVersion'] != currentCoreDefaultsVersion &&
               const <String>{
                 '1.1.1.1',
                 'https://1.1.1.1/dns-query',
@@ -2745,19 +2843,32 @@ class AppSettings {
       ),
       bypassLan: JsonX.boolean(json['bypassLan']),
       httpsAdFilter: JsonX.boolean(json['httpsAdFilter'], fallback: false),
-      httpsAdFilterMode:
-          normalizeHttpsAdFilterMode(JsonX.text(json['httpsAdFilterMode'])),
+      httpsAdFilterMode: normalizeHttpsAdFilterMode(
+        JsonX.text(json['httpsAdFilterMode']),
+      ),
       resolveDestination: JsonX.boolean(json['resolveDestination']),
       blockQuic: JsonX.boolean(json['blockQuic']),
       tlsTricks: TlsTricksSettings.fromJson(JsonX.asMap(json['tlsTricks'])),
       chain: ChainSettings.fromJson(JsonX.asMap(json['chain'])),
-      appRoutes: List<AppRouteRule>.unmodifiable(json['appRoutes'] is List
-          ? (json['appRoutes'] as List).map((dynamic value) => AppRouteRule.fromJson(JsonX.asMap(value)))
-          : <AppRouteRule>[]),
+      appRoutes: List<AppRouteRule>.unmodifiable(
+        json['appRoutes'] is List
+            ? (json['appRoutes'] as List).map(
+                (dynamic value) => AppRouteRule.fromJson(JsonX.asMap(value)),
+              )
+            : <AppRouteRule>[],
+      ),
       showSpeedInTray: JsonX.boolean(json['showSpeedInTray'], fallback: true),
       occasionEffects: JsonX.boolean(json['occasionEffects'], fallback: true),
-      checkUpdatesOnStart:
-          JsonX.boolean(json['checkUpdatesOnStart'], fallback: true),
+      occasionIcon: JsonX.boolean(json['occasionIcon'], fallback: false),
+      occasionSound: JsonX.boolean(json['occasionSound'], fallback: true),
+      occasionIntensity: JsonX.number(
+        json['occasionIntensity'],
+        0.6,
+      ).clamp(0.0, 1.0).toDouble(),
+      checkUpdatesOnStart: JsonX.boolean(
+        json['checkUpdatesOnStart'],
+        fallback: true,
+      ),
       firstName: JsonX.text(json['firstName']),
       lastName: JsonX.text(json['lastName']),
       phone: JsonX.text(json['phone']),
@@ -2766,15 +2877,22 @@ class AppSettings {
       gatewayBase: JsonX.text(json['gatewayBase']),
       pingIntervalSeconds: JsonX.integer(json['pingIntervalSeconds'], 120),
       turboMode: JsonX.boolean(json['turboMode']),
-      logLevel: json['coreDefaultsVersion'] != currentCoreDefaultsVersion &&
-              JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel).trim() == 'info'
+      logLevel:
+          json['coreDefaultsVersion'] != currentCoreDefaultsVersion &&
+              JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel).trim() ==
+                  'info'
           ? CoreLogLevel.defaultLevel
           : CoreLogLevel.normalize(
               JsonX.text(json['logLevel'], CoreLogLevel.defaultLevel),
             ),
-      showCli: json['cliPreferenceVersion'] == 1 && JsonX.boolean(json['showCli']),
-      perAppProxyMode: const <String>{'off', 'include', 'exclude'}
-              .contains(JsonX.text(json['perAppProxyMode']))
+      showCli:
+          json['cliPreferenceVersion'] == 1 && JsonX.boolean(json['showCli']),
+      perAppProxyMode:
+          const <String>{
+            'off',
+            'include',
+            'exclude',
+          }.contains(JsonX.text(json['perAppProxyMode']))
           ? JsonX.text(json['perAppProxyMode'])
           : 'off',
       perAppIncludePackages: JsonX.asList(json['perAppIncludePackages'])
@@ -2832,7 +2950,9 @@ class CoreInfo {
       archive: JsonX.text(json['archive'], 'zip'),
       inside: JsonX.text(json['inside']),
       requiredCore: JsonX.boolean(json['required']),
-      bundledCore: json['bundle'] == null ? true : JsonX.boolean(json['bundle']),
+      bundledCore: json['bundle'] == null
+          ? true
+          : JsonX.boolean(json['bundle']),
       sha256: JsonX.text(json['sha256']),
     );
   }
@@ -2975,8 +3095,9 @@ class DeviceProfile {
     return 'اندروید ${Fa.num(raw)}';
   }
 
-  String get osTitleFa =>
-      osDisplayVersion.trim().isNotEmpty ? 'اندروید ${Fa.num(osDisplayVersion.trim())}' : 'اندروید';
+  String get osTitleFa => osDisplayVersion.trim().isNotEmpty
+      ? 'اندروید ${Fa.num(osDisplayVersion.trim())}'
+      : 'اندروید';
 
   String get osLabelFa {
     final String title = osTitleFa;
@@ -3000,19 +3121,24 @@ class DeviceProfile {
     final String low = raw.toLowerCase();
     final List<String> parts = <String>[];
     if (low.contains('intel')) {
-      final RegExpMatch? ultra =
-          RegExp(r'core(?:\(tm\))?\s+ultra\s+(\d+)\s*(\d+[a-z]*)?', caseSensitive: false)
-              .firstMatch(raw);
-      final RegExpMatch? coreI =
-          RegExp(r'i([3579])[-\s]?(\d{3,5})', caseSensitive: false)
-              .firstMatch(raw);
-      final RegExpMatch? gen =
-          RegExp(r'(\d+)(?:th|st|nd|rd)\s+gen', caseSensitive: false)
-              .firstMatch(raw);
+      final RegExpMatch? ultra = RegExp(
+        r'core(?:\(tm\))?\s+ultra\s+(\d+)\s*(\d+[a-z]*)?',
+        caseSensitive: false,
+      ).firstMatch(raw);
+      final RegExpMatch? coreI = RegExp(
+        r'i([3579])[-\s]?(\d{3,5})',
+        caseSensitive: false,
+      ).firstMatch(raw);
+      final RegExpMatch? gen = RegExp(
+        r'(\d+)(?:th|st|nd|rd)\s+gen',
+        caseSensitive: false,
+      ).firstMatch(raw);
       if (ultra != null) {
         parts.add('اینتل کور اولترا ${Fa.num(ultra.group(1))}');
-        final String modelDigits =
-            (ultra.group(2) ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+        final String modelDigits = (ultra.group(2) ?? '').replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
+        );
         if (modelDigits.isNotEmpty) {
           parts.add('مدل ${Fa.num(modelDigits)}');
         }
@@ -3032,11 +3158,14 @@ class DeviceProfile {
         parts.add('پردازنده اینتل');
       }
     } else if (low.contains('amd')) {
-      final RegExpMatch? ryzen =
-          RegExp(r'ryzen\s+(\d+)\s*(\d{3,5})?', caseSensitive: false)
-              .firstMatch(raw);
-      final RegExpMatch? epyc =
-          RegExp(r'epyc\s+(\d{3,5})', caseSensitive: false).firstMatch(raw);
+      final RegExpMatch? ryzen = RegExp(
+        r'ryzen\s+(\d+)\s*(\d{3,5})?',
+        caseSensitive: false,
+      ).firstMatch(raw);
+      final RegExpMatch? epyc = RegExp(
+        r'epyc\s+(\d{3,5})',
+        caseSensitive: false,
+      ).firstMatch(raw);
       if (ryzen != null) {
         parts.add('ای ام دی رایزن ${Fa.num(ryzen.group(1))}');
         if ((ryzen.group(2) ?? '').isNotEmpty) {
@@ -3053,14 +3182,18 @@ class DeviceProfile {
       parts.add('پردازنده کوالکام اسنپدراگون');
     } else if (low.contains('apple')) {
       parts.add('پردازنده اپل');
-    } else if (low.contains('virtual') || low.contains('kvm') || low.contains('qemu')) {
+    } else if (low.contains('virtual') ||
+        low.contains('kvm') ||
+        low.contains('qemu')) {
       parts.add('پردازنده مجازی سیستم');
     } else {
       parts.add('پردازنده مرکزی سیستم');
     }
 
-    final RegExpMatch? ghz =
-        RegExp(r'(\d+(?:\.\d+)?)\s*ghz', caseSensitive: false).firstMatch(raw);
+    final RegExpMatch? ghz = RegExp(
+      r'(\d+(?:\.\d+)?)\s*ghz',
+      caseSensitive: false,
+    ).firstMatch(raw);
     if (ghz != null) {
       final double? freq = double.tryParse(ghz.group(1)!);
       if (freq != null && freq > 0) {
@@ -3098,8 +3231,9 @@ class DeviceProfile {
     if (diskTotalMb <= 0) {
       return 0;
     }
-    final int usedMb =
-        diskTotalMb > diskFreeMb ? (diskTotalMb - diskFreeMb) : 0;
+    final int usedMb = diskTotalMb > diskFreeMb
+        ? (diskTotalMb - diskFreeMb)
+        : 0;
     return ((usedMb / diskTotalMb) * 100).clamp(0, 100);
   }
 
@@ -3115,7 +3249,9 @@ class DeviceProfile {
       return 'برق مستقیم شهری';
     }
     if (batteryPercent >= 0 && batteryPercent <= 100) {
-      final String state = powerPlugged ? 'متصل به شارژر' : 'در حال استفاده از باتری';
+      final String state = powerPlugged
+          ? 'متصل به شارژر'
+          : 'در حال استفاده از باتری';
       return '${Fa.num(batteryPercent)} درصد ($state)';
     }
     return powerPlugged ? 'متصل به شارژر' : 'در حال استفاده از باتری';
@@ -3154,7 +3290,9 @@ class DeviceProfile {
         low.contains('wintun')) {
       return 'کارت شبکه مجازی';
     }
-    if (low.contains('mobile') || low.contains('lte') || low.contains('cellular')) {
+    if (low.contains('mobile') ||
+        low.contains('lte') ||
+        low.contains('cellular')) {
       return 'مودم همراه';
     }
     return 'کارت شبکه کابلی';
@@ -3246,10 +3384,14 @@ class DeviceProfile {
       localIp: JsonX.text(json['localIp']),
       mac: JsonX.text(json['mac']),
       batteryOptimized: JsonX.boolean(json['batteryOptimized']),
-      canRequestInstallPackages:
-          JsonX.boolean(json['canRequestInstallPackages'], fallback: true),
-      notificationGranted:
-          JsonX.boolean(json['notificationGranted'], fallback: true),
+      canRequestInstallPackages: JsonX.boolean(
+        json['canRequestInstallPackages'],
+        fallback: true,
+      ),
+      notificationGranted: JsonX.boolean(
+        json['notificationGranted'],
+        fallback: true,
+      ),
     );
   }
 
@@ -3260,31 +3402,29 @@ enum UpdateChannel { stable, beta }
 
 extension UpdateChannelX on UpdateChannel {
   String get storageValue => switch (this) {
-        UpdateChannel.stable => 'stable',
-        UpdateChannel.beta => 'beta',
-      };
+    UpdateChannel.stable => 'stable',
+    UpdateChannel.beta => 'beta',
+  };
 
   String get label => switch (this) {
-        UpdateChannel.stable => 'اصلی (پایدار)',
-        UpdateChannel.beta => 'بتا (آزمایشی)',
-      };
+    UpdateChannel.stable => 'اصلی (پایدار)',
+    UpdateChannel.beta => 'بتا (آزمایشی)',
+  };
 
   String get shortLabel => switch (this) {
-        UpdateChannel.stable => 'پایدار',
-        UpdateChannel.beta => 'بتا',
-      };
+    UpdateChannel.stable => 'پایدار',
+    UpdateChannel.beta => 'بتا',
+  };
 
   String get subtitle => switch (this) {
-        UpdateChannel.stable =>
-          'فقط انتشارهای نهایی و تست شده برای استفاده روزمره',
-        UpdateChannel.beta =>
-          'دریافت زودتر قابلیت های جدید و بهینه سازی های آزمایشی پیش از انتشار نهایی',
-      };
+    UpdateChannel.stable => 'فقط انتشارهای نهایی و تست شده برای استفاده روزمره',
+    UpdateChannel.beta => 'دریافت زودتر قابلیت های جدید و بهینه سازی های آزمایشی پیش از انتشار نهایی',
+  };
 
   static UpdateChannel fromStorage(String? raw) =>
       raw?.trim().toLowerCase() == 'beta'
-          ? UpdateChannel.beta
-          : UpdateChannel.stable;
+      ? UpdateChannel.beta
+      : UpdateChannel.stable;
 }
 
 class UpdateInfo {
@@ -3326,8 +3466,7 @@ class UpdateInfo {
       mandatory: JsonX.boolean(json['mandatory']),
       sizeBytes: JsonX.integer(json['size']),
       publishedAt: JsonX.dateTime(json['published_at']),
-      preRelease:
-          JsonX.boolean(json['prerelease']) || isPreReleaseTag(tag),
+      preRelease: JsonX.boolean(json['prerelease']) || isPreReleaseTag(tag),
       tagName: tag,
       assetName: JsonX.text(json['asset_name']),
     );
@@ -3347,7 +3486,10 @@ class UpdateInfo {
     final String stripped = raw
         .trim()
         .replaceFirst(RegExp(r'^[vV]'), '')
-        .replaceFirst(RegExp(r'-(?:android|windows)$', caseSensitive: false), '');
+        .replaceFirst(
+          RegExp(r'-(?:android|windows)$', caseSensitive: false),
+          '',
+        );
     final RegExpMatch? match = RegExp(
       r'^(\d+\.\d+\.\d+(?:[-.](?:alpha|beta|rc|pre|preview|dev|nightly|canary)(?:[.-]?\d+)?)?)',
       caseSensitive: false,
@@ -3372,19 +3514,19 @@ class UpdateInfo {
   }
 
   static int _preRank(String label) => switch (label) {
-        'dev' || 'nightly' || 'canary' => 1,
-        'alpha' => 2,
-        'beta' || 'pre' || 'preview' => 3,
-        'rc' => 4,
-        _ => 0,
-      };
+    'dev' || 'nightly' || 'canary' => 1,
+    'alpha' => 2,
+    'beta' || 'pre' || 'preview' => 3,
+    'rc' => 4,
+    _ => 0,
+  };
 
   static ({List<int> core, String preLabel, int preNum}) _parseSemver(
     String value,
   ) {
     final String clean = normalizeVersion(value).toLowerCase();
-    final RegExpMatch? coreMatch =
-        RegExp(r'(\d+)(?:\.(\d+))?(?:\.(\d+))?').firstMatch(clean);
+    final RegExpMatch? coreMatch = RegExp(r'(\d+)(?:\.(\d+))?(?:\.(\d+))?')
+        .firstMatch(clean);
     final List<int> core = <int>[
       int.tryParse(coreMatch?.group(1) ?? '') ?? 0,
       int.tryParse(coreMatch?.group(2) ?? '') ?? 0,
@@ -3400,8 +3542,7 @@ class UpdateInfo {
     );
   }
 
-  bool get isNewer =>
-      compareVersions(version, AppConfig.installedVersion) > 0;
+  bool get isNewer => compareVersions(version, AppConfig.installedVersion) > 0;
 
   bool get isCurrentVersion =>
       compareVersions(version, AppConfig.installedVersion) == 0;
@@ -3727,16 +3868,16 @@ class AppAnnouncement {
   static const String defaultButtonText = 'عضویت در کانال رسمی';
 
   static AppAnnouncement fallback() => AppAnnouncement(
-        enabled: true,
-        version: 1,
-        title: defaultTitle,
-        body: defaultBody,
-        buttonText: defaultButtonText,
-        buttonUrl: AppConfig.channelUrl,
-        intervalHours: 168,
-        startsAt: 0,
-        updatedAt: 0,
-      );
+    enabled: true,
+    version: 1,
+    title: defaultTitle,
+    body: defaultBody,
+    buttonText: defaultButtonText,
+    buttonUrl: AppConfig.channelUrl,
+    intervalHours: 168,
+    startsAt: 0,
+    updatedAt: 0,
+  );
 
   bool get isScheduledInFuture =>
       startsAt > 0 &&
@@ -3775,29 +3916,35 @@ class AppAnnouncement {
       startsAt == other.startsAt;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'enabled': enabled,
-        'version': version,
-        'title': title,
-        'body': body,
-        'button_text': buttonText,
-        'button_url': buttonUrl,
-        'interval_hours': intervalHours,
-        'starts_at': startsAt,
-        'updated_at': updatedAt,
-      };
+    'enabled': enabled,
+    'version': version,
+    'title': title,
+    'body': body,
+    'button_text': buttonText,
+    'button_url': buttonUrl,
+    'interval_hours': intervalHours,
+    'starts_at': startsAt,
+    'updated_at': updatedAt,
+  };
 
   factory AppAnnouncement.fromJson(Map<String, dynamic> json) {
     if (json.isEmpty) return fallback();
     final String title = JsonX.text(json['title'], defaultTitle).trim();
     final String body = JsonX.text(json['body'], defaultBody).trim();
-    final String buttonText =
-        JsonX.text(json['button_text'], defaultButtonText).trim();
-    final String buttonUrl =
-        JsonX.text(json['button_url'], AppConfig.channelUrl).trim();
+    final String buttonText = JsonX.text(
+      json['button_text'],
+      defaultButtonText,
+    ).trim();
+    final String buttonUrl = JsonX.text(
+      json['button_url'],
+      AppConfig.channelUrl,
+    ).trim();
     final int version = JsonX.integer(json['version'], 1);
     final int interval = JsonX.integer(json['interval_hours'], 168);
     return AppAnnouncement(
-      enabled: json.containsKey('enabled') ? JsonX.boolean(json['enabled']) : true,
+      enabled: json.containsKey('enabled')
+          ? JsonX.boolean(json['enabled'])
+          : true,
       version: version < 1 ? 1 : version,
       title: title.isEmpty ? defaultTitle : title,
       body: body.isEmpty ? defaultBody : body,
@@ -3914,35 +4061,38 @@ class PromoAnnouncement {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'enabled': enabled,
-        'version': version,
-        'title': title,
-        'body': body,
-        'image_url': imageUrl,
-        'button_text': buttonText,
-        'button_url': buttonUrl,
-        'interval_hours': intervalHours,
-        'starts_at': startsAt,
-        'updated_at': updatedAt,
-        'id': id,
-        'items': items
-            .map((PromoAnnouncement item) => item.toJson())
-            .toList(growable: false),
-      };
+    'enabled': enabled,
+    'version': version,
+    'title': title,
+    'body': body,
+    'image_url': imageUrl,
+    'button_text': buttonText,
+    'button_url': buttonUrl,
+    'interval_hours': intervalHours,
+    'starts_at': startsAt,
+    'updated_at': updatedAt,
+    'id': id,
+    'items': items
+        .map((PromoAnnouncement item) => item.toJson())
+        .toList(growable: false),
+  };
 
   factory PromoAnnouncement.fromJson(Map<String, dynamic> json) {
     if (json.isEmpty) return empty;
     final String title = JsonX.text(json['title'], defaultTitle).trim();
     final String body = JsonX.text(json['body']).trim();
     final String imageUrl = JsonX.text(json['image_url']).trim();
-    final String buttonText =
-        JsonX.text(json['button_text'], defaultButtonText).trim();
+    final String buttonText = JsonX.text(
+      json['button_text'],
+      defaultButtonText,
+    ).trim();
     final String buttonUrl = JsonX.text(json['button_url']).trim();
     final int version = JsonX.integer(json['version'], 1);
     final int interval = JsonX.integer(json['interval_hours'], 24);
     return PromoAnnouncement(
-      enabled:
-          json.containsKey('enabled') ? JsonX.boolean(json['enabled']) : false,
+      enabled: json.containsKey('enabled')
+          ? JsonX.boolean(json['enabled'])
+          : false,
       version: version < 1 ? 1 : version,
       title: title.isEmpty ? defaultTitle : title,
       body: body,
@@ -4034,29 +4184,29 @@ class SecurityThreat {
   }
 
   Map<String, dynamic> toAlertPayload() => <String, dynamic>{
-        'key': key,
-        'name': name,
-        'category': category,
-        'severity': severity,
-        'target': target.isNotEmpty ? target : packageName,
-      };
+    'key': key,
+    'name': name,
+    'category': category,
+    'severity': severity,
+    'target': target.isNotEmpty ? target : packageName,
+  };
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'key': key,
-        'name': name,
-        'category': category,
-        'severity': severity,
-        'target': target,
-        'detail': detail,
-        'remediationKind': remediationKind,
-        'processName': processName,
-        'packageName': packageName,
-        'path': path,
-        'sha256': sha256,
-        'active': active,
-        'signedValid': signedValid,
-        'blockedByPolicy': blockedByPolicy,
-      };
+    'key': key,
+    'name': name,
+    'category': category,
+    'severity': severity,
+    'target': target,
+    'detail': detail,
+    'remediationKind': remediationKind,
+    'processName': processName,
+    'packageName': packageName,
+    'path': path,
+    'sha256': sha256,
+    'active': active,
+    'signedValid': signedValid,
+    'blockedByPolicy': blockedByPolicy,
+  };
 
   factory SecurityThreat.fromJson(Map<String, dynamic> json) {
     return SecurityThreat(
@@ -4111,14 +4261,14 @@ class NeutralizedSecurityEvent {
   }
 
   Map<String, dynamic> toAlertPayload() => <String, dynamic>{
-        'key': key,
-        'name': name,
-        'category': category,
-        'severity': severity,
-        'action': action,
-        'target': target,
-        'detail': detail,
-      };
+    'key': key,
+    'name': name,
+    'category': category,
+    'severity': severity,
+    'action': action,
+    'target': target,
+    'detail': detail,
+  };
 }
 
 class SecurityScanResult {
@@ -4150,16 +4300,15 @@ class SecurityScanResult {
     int? scannedAtMs,
     bool? storageAccessGranted,
     List<SecurityThreat>? threats,
-  }) =>
-      SecurityScanResult(
-        clean: clean ?? this.clean,
-        scannedProcesses: scannedProcesses ?? this.scannedProcesses,
-        scannedApps: scannedApps ?? this.scannedApps,
-        scannedFiles: scannedFiles ?? this.scannedFiles,
-        scannedAtMs: scannedAtMs ?? this.scannedAtMs,
-        storageAccessGranted: storageAccessGranted ?? this.storageAccessGranted,
-        threats: threats ?? this.threats,
-      );
+  }) => SecurityScanResult(
+    clean: clean ?? this.clean,
+    scannedProcesses: scannedProcesses ?? this.scannedProcesses,
+    scannedApps: scannedApps ?? this.scannedApps,
+    scannedFiles: scannedFiles ?? this.scannedFiles,
+    scannedAtMs: scannedAtMs ?? this.scannedAtMs,
+    storageAccessGranted: storageAccessGranted ?? this.storageAccessGranted,
+    threats: threats ?? this.threats,
+  );
 
   factory SecurityScanResult.fromJson(Map<String, dynamic> json) {
     final List<SecurityThreat> items = JsonX.asList(json['threats'])
@@ -4172,21 +4321,23 @@ class SecurityScanResult {
       scannedApps: JsonX.integer(json['scannedApps']),
       scannedFiles: JsonX.integer(json['scannedFiles']),
       scannedAtMs: JsonX.integer(json['scannedAtMs']),
-      storageAccessGranted:
-          JsonX.boolean(json['storageAccessGranted'], fallback: true),
+      storageAccessGranted: JsonX.boolean(
+        json['storageAccessGranted'],
+        fallback: true,
+      ),
       threats: items,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'clean': clean,
-        'scannedProcesses': scannedProcesses,
-        'scannedApps': scannedApps,
-        'scannedFiles': scannedFiles,
-        'scannedAtMs': scannedAtMs,
-        'storageAccessGranted': storageAccessGranted,
-        'threats': threats.map((SecurityThreat t) => t.toJson()).toList(),
-      };
+    'clean': clean,
+    'scannedProcesses': scannedProcesses,
+    'scannedApps': scannedApps,
+    'scannedFiles': scannedFiles,
+    'scannedAtMs': scannedAtMs,
+    'storageAccessGranted': storageAccessGranted,
+    'threats': threats.map((SecurityThreat t) => t.toJson()).toList(),
+  };
 
   static const SecurityScanResult empty = SecurityScanResult();
 }
@@ -4213,4 +4364,3 @@ class RemediationResult {
     );
   }
 }
-

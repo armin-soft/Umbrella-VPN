@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_config.dart';
+import '../../core/persian.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../data/gateway_client.dart';
@@ -647,7 +648,7 @@ class _LogsPageState extends State<LogsPage> {
           const SizedBox(height: AppMetrics.space3),
           Text(
             Fa.num(
-              'گزارش ها برای پشتیبانی مفید است | ${AppConfig.appName} ${AppConfig.version}',
+              'گزارش ها برای پشتیبانی مفید است | ${AppConfig.appName} ${Fa.version(AppConfig.version)}',
             ),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: colors.textSecondary,

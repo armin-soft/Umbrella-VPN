@@ -22,6 +22,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
     required this.textPrimary,
     required this.textSecondary,
     required this.primary,
+    required this.secondary,
+    required this.accent,
     required this.primarySoft,
     required this.primaryDeep,
     required this.success,
@@ -41,6 +43,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
   final Color textPrimary;
   final Color textSecondary;
   final Color primary;
+  final Color secondary;
+  final Color accent;
   final Color primarySoft;
   final Color primaryDeep;
   final Color success;
@@ -60,6 +64,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
     textPrimary: Color(0xFFF3F5F9),
     textSecondary: Color(0xFF9AA2B4),
     primary: Color(0xFFE11D2E),
+    secondary: Color(0xFFFF5566),
+    accent: Color(0xFFFFB300),
     primarySoft: Color(0xFF3A1017),
     primaryDeep: Color(0xFF8E0E1B),
     success: Color(0xFF22C55E),
@@ -80,6 +86,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
     textPrimary: Color(0xFF10131C),
     textSecondary: Color(0xFF5B6478),
     primary: Color(0xFFD21027),
+    secondary: Color(0xFFB00F22),
+    accent: Color(0xFFB45309),
     primarySoft: Color(0xFFFDE7EA),
     primaryDeep: Color(0xFF9B0C1D),
     success: Color(0xFF15803D),
@@ -101,6 +109,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
     Color? textPrimary,
     Color? textSecondary,
     Color? primary,
+    Color? secondary,
+    Color? accent,
     Color? primarySoft,
     Color? primaryDeep,
     Color? success,
@@ -120,6 +130,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       primary: primary ?? this.primary,
+      secondary: secondary ?? this.secondary,
+      accent: accent ?? this.accent,
       primarySoft: primarySoft ?? this.primarySoft,
       primaryDeep: primaryDeep ?? this.primaryDeep,
       success: success ?? this.success,
@@ -147,6 +159,8 @@ class UmbrellaColors extends ThemeExtension<UmbrellaColors> {
       textPrimary: mix(textPrimary, other.textPrimary),
       textSecondary: mix(textSecondary, other.textSecondary),
       primary: mix(primary, other.primary),
+      secondary: mix(secondary, other.secondary),
+      accent: mix(accent, other.accent),
       primarySoft: mix(primarySoft, other.primarySoft),
       primaryDeep: mix(primaryDeep, other.primaryDeep),
       success: mix(success, other.success),
@@ -168,16 +182,16 @@ extension UmbrellaThemeX on BuildContext {
           : UmbrellaColors.light);
 
   LinearGradient get brandGradient => LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: <Color>[colors.primary, colors.primaryDeep],
-      );
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: <Color>[colors.primary, colors.secondary, colors.primaryDeep],
+  );
 
   LinearGradient get surfaceGradient => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[colors.surface, colors.backgroundAlt],
-      );
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[colors.surface, colors.backgroundAlt],
+  );
 }
 
 class AppMetrics {
@@ -214,8 +228,8 @@ class AppMetrics {
     final double h = size.width < 420
         ? space3
         : (size.width < breakpointPhone
-            ? space4
-            : (size.width < breakpointNav ? space5 : space6));
+              ? space4
+              : (size.width < breakpointNav ? space5 : space6));
     final double v = size.height < 520
         ? space2
         : (size.height < 700 || size.width < 420 ? space3 : h);
@@ -351,12 +365,16 @@ class AppTheme {
       final double y = b.computeLuminance();
       return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
     }
+
     double worst(Color foreground) {
       final double a = contrast(foreground, start);
       final double b = contrast(foreground, end);
       return a < b ? a : b;
     }
-    return worst(Colors.white) >= worst(Colors.black) ? Colors.white : Colors.black;
+
+    return worst(Colors.white) >= worst(Colors.black)
+        ? Colors.white
+        : Colors.black;
   }
 
   static final ThemeData _darkCache = _base(
@@ -397,39 +415,99 @@ class AppTheme {
 
   static ThemeData _skinned(OccasionSkin skin, Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
-    final UmbrellaColors base = dark ? UmbrellaColors.dark : UmbrellaColors.light;
-    final Color primary = dark
-        ? Color.lerp(skin.primary, Colors.white, 0.18)!
-        : skin.primary;
-    final Color secondary = dark
-        ? Color.lerp(skin.secondary, Colors.white, 0.12)!
-        : skin.secondary;
-    final Color accent = dark
-        ? Color.lerp(skin.accent, Colors.white, 0.08)!
-        : skin.accent;
+    final UmbrellaColors base = dark
+        ? UmbrellaColors.dark
+        : UmbrellaColors.light;
+    final Color background = Color.lerp(
+      base.background,
+      skin.primary,
+      dark ? 0.16 : 0.05,
+    )!;
+    final Color backgroundAlt = Color.lerp(
+      base.backgroundAlt,
+      skin.secondary,
+      dark ? 0.14 : 0.06,
+    )!;
+    final Color surface = Color.lerp(
+      base.surface,
+      skin.primary,
+      dark ? 0.12 : 0.04,
+    )!;
+    final Color surfaceHigh = Color.lerp(
+      base.surfaceHigh,
+      skin.secondary,
+      dark ? 0.16 : 0.08,
+    )!;
+    final Color border = Color.lerp(
+      base.border,
+      skin.accent,
+      dark ? 0.28 : 0.22,
+    )!;
+    final Color primary = _readableOn(skin.primary, surface, dark);
+    final Color secondary = _readableOn(skin.secondary, surface, dark);
+    final Color accent = _readableOn(skin.accent, surface, dark);
     final Color soft = dark
-        ? Color.lerp(base.background, primary, 0.22)!
-        : Color.lerp(Colors.white, primary, 0.1)!;
-    final Color deep = Color.lerp(primary, Colors.black, dark ? 0.35 : 0.25)!;
+        ? Color.lerp(background, primary, 0.28)!
+        : Color.lerp(Colors.white, primary, 0.12)!;
+    final Color deep = Color.lerp(primary, Colors.black, dark ? 0.3 : 0.28)!;
     final UmbrellaColors palette = base.copyWith(
+      background: background,
+      backgroundAlt: backgroundAlt,
+      surface: surface,
+      surfaceHigh: surfaceHigh,
+      border: border,
+      textSecondary: _readableOn(
+        Color.lerp(base.textSecondary, skin.accent, 0.25)!,
+        surface,
+        dark,
+        ratio: 4.5,
+      ),
       primary: primary,
+      secondary: secondary,
+      accent: accent,
       primarySoft: soft,
       primaryDeep: deep,
-    );
-    final ColorScheme scheme =
-        (dark ? _darkCache : _lightCache).colorScheme.copyWith(
-      primary: primary,
+      info: accent,
       onPrimary: _onSkinColor(primary),
-      secondary: secondary,
-      onSecondary: _onSkinColor(secondary),
-      tertiary: accent,
-      onTertiary: _onSkinColor(accent),
     );
+    final ColorScheme scheme = (dark ? _darkCache : _lightCache).colorScheme
+        .copyWith(
+          primary: primary,
+          onPrimary: _onSkinColor(primary),
+          secondary: secondary,
+          onSecondary: _onSkinColor(secondary),
+          tertiary: accent,
+          onTertiary: _onSkinColor(accent),
+          surface: surface,
+          onSurface: palette.textPrimary,
+        );
     return _base(palette: palette, brightness: brightness, scheme: scheme);
   }
 
+  static double _contrast(Color a, Color b) {
+    final double x = a.computeLuminance();
+    final double y = b.computeLuminance();
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+  }
+
+  static Color _readableOn(
+    Color color,
+    Color surface,
+    bool dark, {
+    double ratio = 4.5,
+  }) {
+    Color result = color;
+    for (int i = 0; i < 40 && _contrast(result, surface) < ratio; i++) {
+      result = Color.lerp(result, dark ? Colors.white : Colors.black, 0.06)!;
+    }
+    return result;
+  }
+
   static Color _onSkinColor(Color color) =>
-      color.computeLuminance() > 0.4 ? const Color(0xFF10131C) : Colors.white;
+      _contrast(Colors.white, color) >=
+          _contrast(const Color(0xFF10131C), color)
+      ? Colors.white
+      : const Color(0xFF10131C);
 
   static ThemeData _base({
     required UmbrellaColors palette,
@@ -437,21 +515,96 @@ class AppTheme {
     required ColorScheme scheme,
   }) {
     final TextTheme text = TextTheme(
-      displayLarge: TextStyle(fontSize: AppMetrics.fontDisplayLarge, fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
-      displayMedium: TextStyle(fontSize: AppMetrics.fontDisplayMedium, fontWeight: FontWeight.w900, color: palette.textPrimary, height: 1.25),
-      displaySmall: TextStyle(fontSize: AppMetrics.fontDisplaySmall, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
-      headlineLarge: TextStyle(fontSize: AppMetrics.fontHeadlineLarge, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.3),
-      headlineMedium: TextStyle(fontSize: AppMetrics.fontHeadlineMedium, fontWeight: FontWeight.w800, color: palette.textPrimary, height: 1.35),
-      headlineSmall: TextStyle(fontSize: AppMetrics.fontHeadlineSmall, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      titleLarge: TextStyle(fontSize: AppMetrics.fontTitleLarge, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      titleMedium: TextStyle(fontSize: AppMetrics.fontTitleMedium, fontWeight: FontWeight.w600, color: palette.textPrimary, height: 1.5),
-      titleSmall: TextStyle(fontSize: AppMetrics.fontTitleSmall, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.5),
-      bodyLarge: TextStyle(fontSize: AppMetrics.fontBodyLarge, fontWeight: FontWeight.w500, color: palette.textPrimary, height: 1.7),
-      bodyMedium: TextStyle(fontSize: AppMetrics.fontBody, fontWeight: FontWeight.w400, color: palette.textPrimary, height: 1.75),
-      bodySmall: TextStyle(fontSize: AppMetrics.fontSmall, fontWeight: FontWeight.w400, color: palette.textSecondary, height: 1.7),
-      labelLarge: TextStyle(fontSize: AppMetrics.fontLabelLarge, fontWeight: FontWeight.w700, color: palette.textPrimary, height: 1.4),
-      labelMedium: TextStyle(fontSize: AppMetrics.fontLabelMedium, fontWeight: FontWeight.w600, color: palette.textSecondary, height: 1.4),
-      labelSmall: TextStyle(fontSize: AppMetrics.fontLabelSmall, fontWeight: FontWeight.w500, color: palette.textSecondary, height: 1.4),
+      displayLarge: TextStyle(
+        fontSize: AppMetrics.fontDisplayLarge,
+        fontWeight: FontWeight.w900,
+        color: palette.textPrimary,
+        height: 1.25,
+      ),
+      displayMedium: TextStyle(
+        fontSize: AppMetrics.fontDisplayMedium,
+        fontWeight: FontWeight.w900,
+        color: palette.textPrimary,
+        height: 1.25,
+      ),
+      displaySmall: TextStyle(
+        fontSize: AppMetrics.fontDisplaySmall,
+        fontWeight: FontWeight.w800,
+        color: palette.textPrimary,
+        height: 1.3,
+      ),
+      headlineLarge: TextStyle(
+        fontSize: AppMetrics.fontHeadlineLarge,
+        fontWeight: FontWeight.w800,
+        color: palette.textPrimary,
+        height: 1.3,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: AppMetrics.fontHeadlineMedium,
+        fontWeight: FontWeight.w800,
+        color: palette.textPrimary,
+        height: 1.35,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: AppMetrics.fontHeadlineSmall,
+        fontWeight: FontWeight.w700,
+        color: palette.textPrimary,
+        height: 1.4,
+      ),
+      titleLarge: TextStyle(
+        fontSize: AppMetrics.fontTitleLarge,
+        fontWeight: FontWeight.w700,
+        color: palette.textPrimary,
+        height: 1.4,
+      ),
+      titleMedium: TextStyle(
+        fontSize: AppMetrics.fontTitleMedium,
+        fontWeight: FontWeight.w600,
+        color: palette.textPrimary,
+        height: 1.5,
+      ),
+      titleSmall: TextStyle(
+        fontSize: AppMetrics.fontTitleSmall,
+        fontWeight: FontWeight.w600,
+        color: palette.textSecondary,
+        height: 1.5,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: AppMetrics.fontBodyLarge,
+        fontWeight: FontWeight.w500,
+        color: palette.textPrimary,
+        height: 1.7,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: AppMetrics.fontBody,
+        fontWeight: FontWeight.w400,
+        color: palette.textPrimary,
+        height: 1.75,
+      ),
+      bodySmall: TextStyle(
+        fontSize: AppMetrics.fontSmall,
+        fontWeight: FontWeight.w400,
+        color: palette.textSecondary,
+        height: 1.7,
+      ),
+      labelLarge: TextStyle(
+        fontSize: AppMetrics.fontLabelLarge,
+        fontWeight: FontWeight.w700,
+        color: palette.textPrimary,
+        height: 1.4,
+      ),
+      labelMedium: TextStyle(
+        fontSize: AppMetrics.fontLabelMedium,
+        fontWeight: FontWeight.w600,
+        color: palette.textSecondary,
+        height: 1.4,
+      ),
+      labelSmall: TextStyle(
+        fontSize: AppMetrics.fontLabelSmall,
+        fontWeight: FontWeight.w500,
+        color: palette.textSecondary,
+        height: 1.4,
+      ),
     );
 
     return ThemeData(
@@ -485,8 +638,14 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppMetrics.radiusXl),
           side: BorderSide(color: palette.border),
         ),
-        titleTextStyle: text.titleLarge?.copyWith(fontFamily: fontFamily, fontSize: AppMetrics.fontTitle),
-        contentTextStyle: text.bodyMedium?.copyWith(fontFamily: fontFamily, fontSize: AppMetrics.fontBody),
+        titleTextStyle: text.titleLarge?.copyWith(
+          fontFamily: fontFamily,
+          fontSize: AppMetrics.fontTitle,
+        ),
+        contentTextStyle: text.bodyMedium?.copyWith(
+          fontFamily: fontFamily,
+          fontSize: AppMetrics.fontBody,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: palette.surface,
@@ -508,12 +667,17 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
           side: BorderSide(color: palette.border),
         ),
-        textStyle: TextStyle(fontFamily: fontFamily, color: palette.textPrimary),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: palette.textPrimary,
+        ),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
           backgroundColor: WidgetStatePropertyAll<Color>(palette.surface),
-          surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+          surfaceTintColor: const WidgetStatePropertyAll<Color>(
+            Colors.transparent,
+          ),
           shadowColor: WidgetStatePropertyAll<Color>(palette.shadow),
           elevation: const WidgetStatePropertyAll<double>(12),
           padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
@@ -558,8 +722,15 @@ class AppTheme {
       visualDensity: VisualDensity.standard,
       extensions: <ThemeExtension<dynamic>>[palette],
       textTheme: text,
-      dividerTheme: DividerThemeData(color: palette.border, thickness: 1, space: 1),
-      iconTheme: IconThemeData(color: palette.textSecondary, size: AppMetrics.iconMd),
+      dividerTheme: DividerThemeData(
+        color: palette.border,
+        thickness: 1,
+        space: 1,
+      ),
+      iconTheme: IconThemeData(
+        color: palette.textSecondary,
+        size: AppMetrics.iconMd,
+      ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: palette.surfaceHigh,
@@ -582,7 +753,10 @@ class AppTheme {
         filled: true,
         fillColor: palette.surfaceHigh,
         isDense: true,
-        hintStyle: TextStyle(color: palette.textSecondary, fontFamily: fontFamily),
+        hintStyle: TextStyle(
+          color: palette.textSecondary,
+          fontFamily: fontFamily,
+        ),
         labelStyle: TextStyle(
           color: palette.textSecondary,
           fontFamily: fontFamily,
@@ -721,8 +895,9 @@ class AppTheme {
         ),
         menuStyle: MenuStyle(
           backgroundColor: WidgetStatePropertyAll<Color>(palette.surface),
-          surfaceTintColor:
-              const WidgetStatePropertyAll<Color>(Colors.transparent),
+          surfaceTintColor: const WidgetStatePropertyAll<Color>(
+            Colors.transparent,
+          ),
           shadowColor: WidgetStatePropertyAll<Color>(palette.shadow),
           side: WidgetStatePropertyAll<BorderSide>(
             BorderSide(color: palette.border),
@@ -830,7 +1005,10 @@ class BrandAssets {
 
   static String forOccasion(String base, String? occasionId) {
     if (occasionId == null || !occasionGifIds.contains(occasionId)) return base;
-    final String stem = base.substring(base.lastIndexOf('/') + 1, base.lastIndexOf('.'));
+    final String stem = base.substring(
+      base.lastIndexOf('/') + 1,
+      base.lastIndexOf('.'),
+    );
     return 'assets/images/$stem-$occasionId.gif';
   }
 

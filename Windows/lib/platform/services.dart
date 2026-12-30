@@ -26,7 +26,9 @@ class SoundService {
       _statePlayer,
       _alertPlayer,
     ]) {
-      unawaited(player.setReleaseMode(ReleaseMode.stop).catchError((Object _) {}));
+      unawaited(
+        player.setReleaseMode(ReleaseMode.stop).catchError((Object _) {}),
+      );
     }
   }
 
@@ -42,7 +44,16 @@ class SoundService {
   DateTime? _lastAlertEventAt;
 
   Future<void> play(String name) async {
-    if (!enabled || !const <String>{'click', 'connect', 'disconnect', 'error', 'notify'}.contains(name)) return;
+    if (!enabled ||
+        !const <String>{
+          'click',
+          'connect',
+          'disconnect',
+          'error',
+          'notify',
+          'occasion',
+        }.contains(name))
+      return;
     final DateTime now = DateTime.now();
     final AudioPlayer player;
     if (name == 'click') {
@@ -55,7 +66,8 @@ class SoundService {
     } else if (name == 'connect' || name == 'disconnect') {
       if (_lastStateEvent == name &&
           _lastStateEventAt != null &&
-          now.difference(_lastStateEventAt!) < const Duration(milliseconds: 500)) {
+          now.difference(_lastStateEventAt!) <
+              const Duration(milliseconds: 500)) {
         return;
       }
       _lastStateEvent = name;
@@ -64,7 +76,8 @@ class SoundService {
     } else {
       if (_lastAlertEvent == name &&
           _lastAlertEventAt != null &&
-          now.difference(_lastAlertEventAt!) < const Duration(milliseconds: 500)) {
+          now.difference(_lastAlertEventAt!) <
+              const Duration(milliseconds: 500)) {
         return;
       }
       _lastAlertEvent = name;
@@ -76,12 +89,18 @@ class SoundService {
       if (!enabled) {
         return;
       }
-      await player.play(AssetSource('sounds/$name.wav'), volume: name == 'click' ? 0.55 : 0.85);
+      await player.play(
+        AssetSource('sounds/$name.wav'),
+        volume: name == 'click' ? 0.55 : 0.85,
+      );
       _failureReported = false;
     } catch (_) {
       if (!_failureReported) {
         _failureReported = true;
-        AppLogger.instance.add('پخش صدای برنامه ناموفق بود؛ خروجی صدا و تنظیمات ویندوز را بررسی کنید.', level: 'warning');
+        AppLogger.instance.add(
+          'پخش صدای برنامه ناموفق بود؛ خروجی صدا و تنظیمات ویندوز را بررسی کنید.',
+          level: 'warning',
+        );
       }
     }
   }
@@ -96,8 +115,9 @@ class SoundService {
 class WindowService with WindowListener {
   WindowService(this._native);
 
-  static const MethodChannel _sessionChannel =
-      MethodChannel('ir.umbrella.app/session');
+  static const MethodChannel _sessionChannel = MethodChannel(
+    'ir.umbrella.app/session',
+  );
 
   final NativeBridge _native;
   bool closeToTray = true;
@@ -116,22 +136,33 @@ class WindowService with WindowListener {
 
   static Color _backgroundFor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFF07080B)
-          : const Color(0xFFF5F6FA);
+      ? const Color(0xFF07080B)
+      : const Color(0xFFF5F6FA);
 
-  static ({Size initial, Size minimum}) fitWindowToWorkArea(Size desired, Size? workArea) {
+  static ({Size initial, Size minimum}) fitWindowToWorkArea(
+    Size desired,
+    Size? workArea,
+  ) {
     const Size preferredMinimum = Size(800, 480);
-    final bool valid = workArea != null && workArea.width.isFinite &&
-        workArea.height.isFinite && workArea.width > 0 && workArea.height > 0;
+    final bool valid =
+        workArea != null &&
+        workArea.width.isFinite &&
+        workArea.height.isFinite &&
+        workArea.width > 0 &&
+        workArea.height > 0;
     final Size minimum = valid
-        ? Size(math.min(preferredMinimum.width, workArea.width),
-            math.min(preferredMinimum.height, workArea.height))
+        ? Size(
+            math.min(preferredMinimum.width, workArea.width),
+            math.min(preferredMinimum.height, workArea.height),
+          )
         : preferredMinimum;
     double fit(double requested, double min, double? max) =>
         math.max(min, max == null ? requested : math.min(requested, max));
     return (
-      initial: Size(fit(desired.width, minimum.width, valid ? workArea.width : null),
-          fit(desired.height, minimum.height, valid ? workArea.height : null)),
+      initial: Size(
+        fit(desired.width, minimum.width, valid ? workArea.width : null),
+        fit(desired.height, minimum.height, valid ? workArea.height : null),
+      ),
       minimum: minimum,
     );
   }
@@ -261,9 +292,9 @@ class WindowService with WindowListener {
     } catch (_) {}
     try {
       await _native.trayDestroy().timeout(
-            const Duration(milliseconds: 250),
-            onTimeout: () => false,
-          );
+        const Duration(milliseconds: 250),
+        onTimeout: () => false,
+      );
     } catch (_) {}
     bool ranCleanup = false;
     try {
@@ -275,13 +306,11 @@ class WindowService with WindowListener {
         );
         ranCleanup = true;
       }
-    } catch (_) {
-    }
+    } catch (_) {}
     try {
-      await _native.shutdownCores(skipIfClean: ranCleanup).timeout(
-            const Duration(milliseconds: 600),
-            onTimeout: () => 0,
-          );
+      await _native
+          .shutdownCores(skipIfClean: ranCleanup)
+          .timeout(const Duration(milliseconds: 600), onTimeout: () => 0);
     } catch (_) {}
     try {
       await windowManager.setPreventClose(false);
@@ -355,7 +384,8 @@ class TrayService {
     final String exe = Platform.resolvedExecutable;
     final String sep = Platform.pathSeparator;
     final String dir = exe.substring(0, exe.lastIndexOf(sep));
-    final String bundled = '$dir${sep}data${sep}flutter_assets${sep}assets'
+    final String bundled =
+        '$dir${sep}data${sep}flutter_assets${sep}assets'
         '${sep}icons${sep}tray$sep$file';
     if (File(bundled).existsSync()) {
       return bundled;
@@ -398,13 +428,20 @@ class TrayService {
     }
   }
 
-  Future<bool> balloon(String title, String body, {bool warning = false}) async {
+  Future<bool> balloon(
+    String title,
+    String body, {
+    bool warning = false,
+  }) async {
     if (!_initialized) {
       return false;
     }
     final String cleanTitle = AppNotification.summarizeTitle(title, body);
-    final String cleanBody =
-        AppNotification.summarizeBody(body, title: title, maxChars: 105);
+    final String cleanBody = AppNotification.summarizeBody(
+      body,
+      title: title,
+      maxChars: 105,
+    );
     return _native.trayBalloon(
       title: cleanTitle,
       body: cleanBody,
@@ -422,10 +459,12 @@ class TrayService {
     }
     _lastPromoBalloonAt = DateTime.now();
     _lastPromoActionUrl = actionUrl.trim();
-    final String cleanTitle =
-        Fa.num(title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim());
-    final String cleanBody =
-        Fa.num(AppNotification.summarizeBody(body, title: cleanTitle, maxChars: 140));
+    final String cleanTitle = Fa.num(
+      title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim(),
+    );
+    final String cleanBody = Fa.num(
+      AppNotification.summarizeBody(body, title: cleanTitle, maxChars: 140),
+    );
     await _native.trayBalloon(
       title: cleanTitle,
       body: cleanBody.isEmpty ? cleanTitle : cleanBody,
@@ -473,7 +512,9 @@ class IpService {
     String proxyUser = '',
     String proxyPassword = '',
   }) async {
-    if (!force && proxy.isEmpty && _cache.ip.isNotEmpty &&
+    if (!force &&
+        proxy.isEmpty &&
+        _cache.ip.isNotEmpty &&
         DateTime.now().difference(_cachedAt) < const Duration(minutes: 3)) {
       return _cache;
     }
@@ -491,8 +532,10 @@ class IpService {
       inner.findProxy = (Uri _) => 'PROXY $proxy';
       inner.connectionTimeout = const Duration(seconds: 5);
       if (proxyUser.isNotEmpty && proxyPassword.isNotEmpty) {
-        final HttpClientBasicCredentials creds =
-            HttpClientBasicCredentials(proxyUser, proxyPassword);
+        final HttpClientBasicCredentials creds = HttpClientBasicCredentials(
+          proxyUser,
+          proxyPassword,
+        );
         final int sep = proxy.lastIndexOf(':');
         if (sep > 0) {
           final String pHost = proxy.substring(0, sep);
@@ -503,9 +546,9 @@ class IpService {
         }
         inner.authenticateProxy =
             (String host, int port, String scheme, String? realm) async {
-          inner.addProxyCredentials(host, port, realm ?? '', creds);
-          return true;
-        };
+              inner.addProxyCredentials(host, port, realm ?? '', creds);
+              return true;
+            };
       }
       temporary = IOClient(inner);
       client = temporary;
@@ -531,23 +574,27 @@ class IpService {
           if (json['success'] == false || json['status'] == 'fail') {
             continue;
           }
-          final Map<String, dynamic> connection = JsonX.asMap(json['connection']);
+          final Map<String, dynamic> connection = JsonX.asMap(
+            json['connection'],
+          );
           final Object? rawTz = json['timezone'];
           final String timezone = rawTz is Map
               ? JsonX.text(rawTz['id'])
               : JsonX.text(rawTz ?? json['timezone_id']);
           final GeoInfo geo = GeoInfo.fromJson(<String, dynamic>{
-            'ip': json['ip'] ??
+            'ip':
+                json['ip'] ??
                 json['query'] ??
                 json['ip_addr'] ??
                 json['ip_address'],
             'city': json['city'],
             'country': json['country'] ?? json['country_name'],
-            'countryCode': json['country_code'] ??
-                json['countryCode'] ??
-                json['cc'],
-            'region': json['region'] ?? json['regionName'] ?? json['region_name'],
-            'isp': json['isp'] ??
+            'countryCode':
+                json['country_code'] ?? json['countryCode'] ?? json['cc'],
+            'region':
+                json['region'] ?? json['regionName'] ?? json['region_name'],
+            'isp':
+                json['isp'] ??
                 json['org'] ??
                 connection['isp'] ??
                 JsonX.asMap(json['asn'])['org'],
@@ -664,7 +711,7 @@ class UpdateService {
     }
     if (_releaseListFailed &&
         (channel != UpdateChannel.stable || _latestReleaseFailed)) {
-      throw const SocketException('Release catalog unavailable');
+      throw const SocketException('فهرست انتشارها در دسترس نیست');
     }
     return (available: null, releases: const <UpdateInfo>[]);
   }
@@ -674,10 +721,7 @@ class UpdateService {
   }) async {
     try {
       final http.Response response = await _client
-          .get(
-            Uri.parse(AppConfig.updateManifestUrl),
-            headers: _headers,
-          )
+          .get(Uri.parse(AppConfig.updateManifestUrl), headers: _headers)
           .timeout(const Duration(seconds: 12));
       if (response.statusCode >= 300) {
         return null;
@@ -710,8 +754,9 @@ class UpdateService {
         _releaseListFailed = true;
         return <UpdateInfo>[];
       }
-      final Object? decoded =
-          jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+      final Object? decoded = jsonDecode(
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+      );
       final List<Object?> items = JsonX.asList(decoded);
       final List<UpdateInfo> parsed = <UpdateInfo>[];
       for (final Object? raw in items) {
@@ -747,8 +792,10 @@ class UpdateService {
       final Map<String, dynamic> json = JsonX.asMap(
         jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true)),
       );
-      final UpdateInfo? info =
-          parseGithubRelease(json, includePreReleases: false);
+      final UpdateInfo? info = parseGithubRelease(
+        json,
+        includePreReleases: false,
+      );
       if (info == null) {
         return null;
       }
@@ -848,7 +895,8 @@ class UpdateService {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
       if (url.isEmpty) continue;
-      final bool wrongArch = name.contains('arm64') ||
+      final bool wrongArch =
+          name.contains('arm64') ||
           name.contains('-x86') ||
           name.contains('_x86') ||
           name.contains('win32');
@@ -868,9 +916,8 @@ class UpdateService {
   }
 
   static String _extractDigestSha256(String digest) {
-    final RegExpMatch? match = RegExp(
-      r'^(?:sha256:)?([0-9a-fA-F]{64})$',
-    ).firstMatch(digest.trim());
+    final RegExpMatch? match = RegExp(r'^(?:sha256:)?([0-9a-fA-F]{64})$')
+        .firstMatch(digest.trim());
     return match?.group(1)?.toLowerCase() ?? '';
   }
 
@@ -887,9 +934,9 @@ class UpdateService {
   }
 
   Map<String, String> get _headers => <String, String>{
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
-      };
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
+  };
 
   static bool _isLegacyWindowsReleaseTag(String tag) {
     final String normalized = tag.trim().toLowerCase();
@@ -924,14 +971,15 @@ class UpdateService {
         if (response.statusCode >= 300) {
           continue;
         }
-        final String body =
-            utf8.decode(response.bodyBytes, allowMalformed: true);
+        final String body = utf8.decode(
+          response.bodyBytes,
+          allowMalformed: true,
+        );
         final String parsed = parseSha256Sums(body, assetName: assetName);
         if (parsed.isNotEmpty) {
           return parsed;
         }
-      } on Exception {
-      }
+      } on Exception {}
     }
     return '';
   }
@@ -979,8 +1027,9 @@ class UpdateService {
     final String raw = info.assetName.isNotEmpty
         ? info.assetName
         : Uri.tryParse(info.url)?.pathSegments.lastOrNull ?? '';
-    final String cleaned =
-        raw.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '').trim();
+    final String cleaned = raw
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '')
+        .trim();
     if (cleaned.toLowerCase().endsWith('.exe') ||
         cleaned.toLowerCase().endsWith('.msi')) {
       return cleaned;
@@ -990,8 +1039,7 @@ class UpdateService {
 
   Future<bool> _matchesSha256(File file, String expectedHex) async {
     final _DigestCapture capture = _DigestCapture();
-    final ByteConversionSink hashSink =
-        sha256.startChunkedConversion(capture);
+    final ByteConversionSink hashSink = sha256.startChunkedConversion(capture);
     await for (final List<int> chunk in file.openRead()) {
       hashSink.add(chunk);
     }
@@ -1045,16 +1093,18 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      final int existing =
-          await partFile.exists() ? await partFile.length() : 0;
+      final int existing = await partFile.exists()
+          ? await partFile.length()
+          : 0;
 
       final http.Request request = http.Request('GET', downloadUri);
       request.headers['User-Agent'] = 'Umbrella-Windows/${AppConfig.version}';
       if (existing > 0) {
         request.headers['Range'] = 'bytes=$existing-';
       }
-      final http.StreamedResponse response =
-          await _client.send(request).timeout(const Duration(seconds: 30));
+      final http.StreamedResponse response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
       if (existing > 0 &&
           (response.statusCode == 200 || response.statusCode == 416)) {
         await response.stream.drain<void>();
@@ -1072,13 +1122,14 @@ class UpdateService {
       final bool resuming = existing > 0 && response.statusCode == 206;
       final int total = resuming
           ? (_rangeTotal(response.headers['content-range']) ??
-              existing + (response.contentLength ?? 0))
+                existing + (response.contentLength ?? 0))
           : ((response.contentLength ?? 0) > 0
-              ? response.contentLength!
-              : info.sizeBytes);
+                ? response.contentLength!
+                : info.sizeBytes);
       final _DigestCapture capture = _DigestCapture();
-      final ByteConversionSink hashSink =
-          sha256.startChunkedConversion(capture);
+      final ByteConversionSink hashSink = sha256.startChunkedConversion(
+        capture,
+      );
       if (resuming) {
         await for (final List<int> chunk in partFile.openRead()) {
           hashSink.add(chunk);
@@ -1090,8 +1141,9 @@ class UpdateService {
       sink = activeSink;
       int received = resuming ? existing : 0;
 
-      await for (final List<int> chunk
-          in response.stream.timeout(const Duration(seconds: 45))) {
+      await for (final List<int> chunk in response.stream.timeout(
+        const Duration(seconds: 45),
+      )) {
         if (isCancelled?.call() == true) {
           await activeSink.close();
           sink = null;
@@ -1128,8 +1180,7 @@ class UpdateService {
         return null;
       }
 
-      final String actualSha256 =
-          capture.value?.toString().toLowerCase() ?? '';
+      final String actualSha256 = capture.value?.toString().toLowerCase() ?? '';
       if (actualSha256 != expectedSha256) {
         if (await partFile.exists()) {
           await partFile.delete();
@@ -1186,7 +1237,7 @@ class UpdateService {
     }
     final String args = silentRelaunch
         ? '/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS '
-            '/SP- /RelaunchAfterUpdate=1'
+              '/SP- /RelaunchAfterUpdate=1'
         : '';
     return native.runElevated(file.path, args: args);
   }
@@ -1198,20 +1249,20 @@ class UpdateService {
     try {
       await for (final FileSystemEntity entity in dir.list()) {
         if (entity is! File) continue;
-        final String base =
-            entity.path.split(Platform.pathSeparator).last.toLowerCase();
+        final String base = entity.path
+            .split(Platform.pathSeparator)
+            .last
+            .toLowerCase();
         if (base == keepName.toLowerCase()) continue;
         if (base.endsWith('.exe') ||
             base.endsWith('.msi') ||
             base.endsWith('.part')) {
           try {
             await entity.delete();
-          } on FileSystemException {
-          }
+          } on FileSystemException {}
         }
       }
-    } on FileSystemException {
-    }
+    } on FileSystemException {}
   }
 }
 
@@ -1314,9 +1365,9 @@ class Occasion {
   }
 
   static (int, int) _tabularHijri(DateTime date) {
-    final int dayNumber = DateTime.utc(date.year, date.month, date.day)
-            .millisecondsSinceEpoch ~/
-        Duration.millisecondsPerDay +
+    final int dayNumber =
+        DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay +
         2440587;
     int year = (30 * (dayNumber - 1948438)) ~/ 10631 + 1;
     while (_hijriDayNumber(year, 1, 1) > dayNumber) {
@@ -1342,8 +1393,11 @@ class Occasion {
   static bool _isChaharshanbeSuriEve(DateTime date) {
     if (date.weekday != DateTime.tuesday) return false;
     final DateTime wednesday = DateTime(date.year, date.month, date.day + 1);
-    final DateTime nextWednesday =
-        DateTime(date.year, date.month, date.day + 8);
+    final DateTime nextWednesday = DateTime(
+      date.year,
+      date.month,
+      date.day + 8,
+    );
     return Fa.jalali(wednesday).month == 12 &&
         Fa.jalali(nextWednesday).month == 1;
   }
@@ -1390,8 +1444,7 @@ class ForceUpdateControl {
       if (decoded is! Map) return;
       _enabled = decoded['enabled'] == true;
       _minVersion = JsonX.text(decoded['min_version']).trim();
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void apply(Map<String, dynamic> json) {
@@ -1409,10 +1462,12 @@ class ForceUpdateControl {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _storageKey,
-        jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
+        jsonEncode(<String, Object>{
+          'enabled': _enabled,
+          'min_version': _minVersion,
+        }),
       );
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 }
 
@@ -1452,8 +1507,9 @@ class OccasionService {
   Future<void> load() async {
     if (_items.isNotEmpty) return;
     try {
-      final String raw =
-          await rootBundle.loadString('assets/data/occasions.json');
+      final String raw = await rootBundle.loadString(
+        'assets/data/occasions.json',
+      );
       final Map<String, dynamic> json = JsonX.asMap(jsonDecode(raw));
       _items = JsonX.asList(json['items'])
           .map((Object? item) => Occasion.fromJson(JsonX.asMap(item)))
@@ -1475,13 +1531,15 @@ class OccasionService {
     if (control != null) {
       if (!control.enabled) return null;
       if (control.key != 'auto') {
-        for (final Occasion occasion in _items) {
+        for (final Occasion occasion in items) {
           if (occasion.id == control.key) return occasion;
         }
-        return null;
       }
     }
-    for (final Occasion occasion in _items) {
+    for (final Occasion occasion in items) {
+      if (occasion.occursOn(now)) return occasion;
+    }
+    for (final Occasion occasion in items) {
       if (occasion.isActiveOn(now)) return occasion;
     }
     return null;
@@ -1500,7 +1558,8 @@ class OccasionService {
     final Occasion? today = activeAt(now);
     if (today == null || shown.contains(noticeKey(today, now))) return null;
     final OccasionControl? control = _control;
-    final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
+    final bool pickedByServer =
+        control != null && control.enabled && control.key != 'auto';
     if (!today.occursOn(now) && !pickedByServer) return null;
     return today;
   }
@@ -1529,12 +1588,17 @@ class AppLogger extends ChangeNotifier {
 
   final List<LogLine> _lines = <LogLine>[];
   final List<String> _previousCrashes = <String>[];
-  List<LogLine> get lines => List<LogLine>.unmodifiable(_lines.reversed.toList());
+  List<LogLine> get lines =>
+      List<LogLine>.unmodifiable(_lines.reversed.toList());
 
   void attachPreviousCrashes(List<String> reports) {
     _previousCrashes
       ..clear()
-      ..addAll(reports.map((String item) => redact(item).trim()).where((String item) => item.isNotEmpty));
+      ..addAll(
+        reports
+            .map((String item) => redact(item).trim())
+            .where((String item) => item.isNotEmpty),
+      );
   }
 
   static final RegExp _proxyUriPattern = RegExp(
@@ -1624,8 +1688,10 @@ class AppLogger extends ChangeNotifier {
         .map((String line) {
           final int indentEnd = line.length - line.trimLeft().length;
           final String indent = line.substring(0, indentEnd);
-          final String body =
-              line.substring(indentEnd).replaceAll(_inlineSpacesPattern, ' ').trimRight();
+          final String body = line
+              .substring(indentEnd)
+              .replaceAll(_inlineSpacesPattern, ' ')
+              .trimRight();
           return '$indent$body';
         })
         .join('\n');
@@ -1643,14 +1709,14 @@ class AppLogger extends ChangeNotifier {
     final List<LogDetail> safeDetails = details.isEmpty
         ? const <LogDetail>[]
         : details
-            .map(
-              (LogDetail detail) => LogDetail(
-                title: redact(detail.title).trim(),
-                text: redact(detail.text).trim(),
-              ),
-            )
-            .where((LogDetail detail) => detail.text.isNotEmpty)
-            .toList(growable: false);
+              .map(
+                (LogDetail detail) => LogDetail(
+                  title: redact(detail.title).trim(),
+                  text: redact(detail.text).trim(),
+                ),
+              )
+              .where((LogDetail detail) => detail.text.isNotEmpty)
+              .toList(growable: false);
     if (_lines.isNotEmpty &&
         _lines.last.message == clean &&
         _lines.last.level == level) {
@@ -1702,8 +1768,9 @@ class AppLogger extends ChangeNotifier {
     final String raw = Platform.operatingSystemVersion;
     final RegExpMatch? build = RegExp(r'\(Build (\d+)\)').firstMatch(raw);
     final String edition = _windowsEdition(raw);
-    final String arch =
-        Platform.version.contains('arm64') ? 'آرم ۶۴ بیت' : '۶۴ بیت';
+    final String arch = Platform.version.contains('arm64')
+        ? 'آرم ۶۴ بیت'
+        : '۶۴ بیت';
     if (!Platform.isWindows) {
       return Fa.num('${Platform.operatingSystem} $raw');
     }
@@ -1731,13 +1798,13 @@ class AppLogger extends ChangeNotifier {
   }
 
   String environmentTextSync() => <String>[
-        'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
-        'سیستم: ${_systemLabel()}',
-        'پیوند هسته های پردازنده: ${Fa.num(Platform.numberOfProcessors)}',
-        'پورت کنترل هسته: ${Fa.num(AppConfig.coreGrpcPort)}',
-        'پورت رابط هسته: ${Fa.num(AppConfig.coreClashPort)}',
-        'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
-      ].join('\n');
+    'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
+    'سیستم: ${_systemLabel()}',
+    'پیوند هسته های پردازنده: ${Fa.num(Platform.numberOfProcessors)}',
+    'پورت کنترل هسته: ${Fa.num(AppConfig.coreGrpcPort)}',
+    'پورت رابط هسته: ${Fa.num(AppConfig.coreClashPort)}',
+    'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
+  ].join('\n');
 
   String exportText() {
     final StringBuffer buffer = StringBuffer();
@@ -1796,14 +1863,17 @@ class AppLogger extends ChangeNotifier {
 
   Future<String> saveToFile() async {
     final Directory dir = await getApplicationSupportDirectory();
-    final Directory logs = Directory('${dir.path}${Platform.pathSeparator}logs');
+    final Directory logs = Directory(
+      '${dir.path}${Platform.pathSeparator}logs',
+    );
     await logs.create(recursive: true);
     final DateTime now = DateTime.now();
     final String stamp =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}'
         '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
-    final File file =
-        File('${logs.path}${Platform.pathSeparator}umbrella-$stamp.log');
+    final File file = File(
+      '${logs.path}${Platform.pathSeparator}umbrella-$stamp.log',
+    );
     final String env = await environmentText();
     await file.writeAsString('$env\n\n${exportText()}', flush: true);
     return file.path;

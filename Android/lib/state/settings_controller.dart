@@ -12,8 +12,8 @@ class SettingsController extends ChangeNotifier {
   SettingsController({
     required NativeBridge native,
     required SoundService sound,
-  })  : _native = native,
-        _sound = sound;
+  }) : _native = native,
+       _sound = sound;
 
   final NativeBridge _native;
   final SoundService _sound;
@@ -66,8 +66,9 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final Map<String, dynamic> json =
-        LocalStore.instance.readJson(StoreKeys.settings);
+    final Map<String, dynamic> json = LocalStore.instance.readJson(
+      StoreKeys.settings,
+    );
     if (json.isNotEmpty) {
       _settings = AppSettings.fromJson(json);
     }
@@ -77,7 +78,9 @@ class SettingsController extends ChangeNotifier {
       unawaited(_native.setAutostart(true));
     }
     if (Platform.isAndroid) {
-      unawaited(_native.setNotificationsEnabled(_settings.notificationsEnabled));
+      unawaited(
+        _native.setNotificationsEnabled(_settings.notificationsEnabled),
+      );
     }
     await _restoreOrExpireDebugSession();
     notifyListeners();
@@ -108,7 +111,10 @@ class SettingsController extends ChangeNotifier {
       );
     });
     _pendingSave = save.catchError((Object error) {
-      AppLogger.instance.add('ذخیره تنظیمات ناموفق بود: $error', level: 'error');
+      AppLogger.instance.add(
+        'ذخیره تنظیمات ناموفق بود: $error',
+        level: 'error',
+      );
     });
     await save;
     if (!applyNative) {
@@ -121,8 +127,14 @@ class SettingsController extends ChangeNotifier {
       await _native.setNotificationsEnabled(next.notificationsEnabled);
     }
     if (previous.perAppProxyMode != next.perAppProxyMode ||
-        !_sameStrings(previous.perAppIncludePackages, next.perAppIncludePackages) ||
-        !_sameStrings(previous.perAppExcludePackages, next.perAppExcludePackages)) {
+        !_sameStrings(
+          previous.perAppIncludePackages,
+          next.perAppIncludePackages,
+        ) ||
+        !_sameStrings(
+          previous.perAppExcludePackages,
+          next.perAppExcludePackages,
+        )) {
       await _native.setPerAppProxy(
         mode: next.perAppProxyMode,
         includePackages: next.perAppIncludePackages,
@@ -154,12 +166,14 @@ class SettingsController extends ChangeNotifier {
     } else if (_settings.theme == ThemePreference.light) {
       isDark = false;
     } else {
-      final Brightness current = effectiveBrightness ??
+      final Brightness current =
+          effectiveBrightness ??
           WidgetsBinding.instance.platformDispatcher.platformBrightness;
       isDark = current == Brightness.dark;
     }
-    final ThemePreference next =
-        isDark ? ThemePreference.light : ThemePreference.dark;
+    final ThemePreference next = isDark
+        ? ThemePreference.light
+        : ThemePreference.dark;
     await setTheme(next);
   }
 
@@ -172,9 +186,11 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> migrateConnectionMode() async {
-    final Map<String, dynamic> stored =
-        LocalStore.instance.readJson(StoreKeys.settings);
-    final bool needsModeMigration = stored.isNotEmpty &&
+    final Map<String, dynamic> stored = LocalStore.instance.readJson(
+      StoreKeys.settings,
+    );
+    final bool needsModeMigration =
+        stored.isNotEmpty &&
         (stored['connectionModeVersion'] !=
                 AppSettings.currentTunnelOnlyVersion ||
             stored.containsKey('serviceMode') ||
@@ -194,7 +210,10 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setBatteryOptimization(bool value) async {
-    await update(_settings.copyWith(batteryOptimization: value), applyNative: false);
+    await update(
+      _settings.copyWith(batteryOptimization: value),
+      applyNative: false,
+    );
   }
 
   Future<void> setNotifications(bool value) async {
@@ -258,7 +277,10 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setMixedPort(int port) async {
-    if (!LanSharing.isValidPort(port, forbiddenPort: _settings.lanSharingPort)) {
+    if (!LanSharing.isValidPort(
+      port,
+      forbiddenPort: _settings.lanSharingPort,
+    )) {
       throw const FormatException(
         'پورت باید بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت اشتراک باشد',
       );
@@ -358,7 +380,8 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setChain(ChainSettings chain) async {
-    if (chain.enabled && chain.validationError != null) throw FormatException(chain.validationError!);
+    if (chain.enabled && chain.validationError != null)
+      throw FormatException(chain.validationError!);
     await update(_settings.copyWith(chain: chain));
   }
 
@@ -366,14 +389,28 @@ class SettingsController extends ChangeNotifier {
     if (rules.length > 64) throw const FormatException('حداکثر ۶۴ قانون');
     final Set<String> seen = <String>{};
     for (final AppRouteRule rule in rules) {
-      if (rule.validationError != null) throw FormatException(rule.validationError!);
-      if (!seen.add(rule.process.trim().toLowerCase())) throw const FormatException('قانون تکراری برای برنامه');
+      if (rule.validationError != null)
+        throw FormatException(rule.validationError!);
+      if (!seen.add(rule.process.trim().toLowerCase()))
+        throw const FormatException('قانون تکراری برای برنامه');
     }
     await update(_settings.copyWith(appRoutes: rules));
   }
 
   Future<void> setOccasionEffects(bool value) async {
     await update(_settings.copyWith(occasionEffects: value));
+  }
+
+  Future<void> setOccasionIntensity(double value) async {
+    await update(_settings.copyWith(occasionIntensity: value.clamp(0.0, 1.0)));
+  }
+
+  Future<void> setOccasionSound(bool value) async {
+    await update(_settings.copyWith(occasionSound: value));
+  }
+
+  Future<void> setOccasionIcon(bool value) async {
+    await update(_settings.copyWith(occasionIcon: value));
   }
 
   Future<void> setCheckUpdates(bool value) async {
@@ -385,7 +422,9 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setPingInterval(int seconds) async {
-    await update(_settings.copyWith(pingIntervalSeconds: seconds.clamp(30, 900)));
+    await update(
+      _settings.copyWith(pingIntervalSeconds: seconds.clamp(30, 900)),
+    );
   }
 
   Future<void> rememberProfile({
@@ -409,14 +448,12 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> startDiagnosticSession({String level = 'debug'}) async {
     final String normalized = CoreLogLevel.normalize(level);
-    final String target =
-        (normalized == 'debug' || normalized == 'trace') ? normalized : 'debug';
+    final String target = (normalized == 'debug' || normalized == 'trace')
+        ? normalized
+        : 'debug';
     final DateTime expires = DateTime.now().add(const Duration(minutes: 10));
     await _writeDebugUntil(expires);
-    await update(
-      _settings.copyWith(logLevel: target),
-      applyNative: false,
-    );
+    await update(_settings.copyWith(logLevel: target), applyNative: false);
     _scheduleDebugRevertAt(expires);
     notifyListeners();
   }
@@ -482,8 +519,7 @@ class SettingsController extends ChangeNotifier {
       unawaited(_writeDebugUntil(null));
       return;
     }
-    final DateTime expires =
-        DateTime.now().add(const Duration(minutes: 10));
+    final DateTime expires = DateTime.now().add(const Duration(minutes: 10));
     unawaited(_writeDebugUntil(expires));
     _scheduleDebugRevertAt(expires);
   }

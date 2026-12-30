@@ -274,7 +274,7 @@ class CoreRuntime {
     final String sep = Platform.pathSeparator;
     await Directory('$runDir${sep}data').create(recursive: true);
     if (cancelled()) {
-      throw const FormatException('Core preparation cancelled');
+      throw const FormatException('آماده سازی هسته لغو شد');
     }
 
     final File linksFile = File(linksPath);
@@ -309,7 +309,7 @@ class CoreRuntime {
         tempPath: '$runDir${sep}tmp',
       );
       if (cancelled()) {
-        throw const FormatException('Core preparation cancelled');
+        throw const FormatException('آماده سازی هسته لغو شد');
       }
       if (!parsed.ok) {
         throw FormatException(

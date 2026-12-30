@@ -210,7 +210,7 @@ Future<void> main(List<String> arguments) async {
           auth.account.canConnect &&
           !security.hasBlockingThreats,
     );
-    vpn.loadBenchmarksAndEvents();
+    vpn.loadSecurityEvents();
     security.onThreatBlockedWhileConnected = (List<SecurityThreat> threats) {
       final String names =
           threats.take(2).map((SecurityThreat t) => t.name).join('، ');
@@ -344,6 +344,9 @@ Future<void> main(List<String> arguments) async {
       }
     };
     await OccasionService.instance.load();
+    OccasionService.instance.publishToday(
+      OccasionService.instance.activeAt(DateTime.now()),
+    );
     await ForceUpdateControl.instance.load();
 
     SupportAutoReporter.attach(auth: auth, vpn: vpn, native: native);

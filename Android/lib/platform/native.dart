@@ -142,8 +142,9 @@ class NativeBridge {
   NativeBridge();
 
   static const MethodChannel _channel = MethodChannel('ir.umbrella.app/native');
-  static const EventChannel _serviceChannel =
-      EventChannel('ir.umbrella.app/service_events');
+  static const EventChannel _serviceChannel = EventChannel(
+    'ir.umbrella.app/service_events',
+  );
 
   bool _available = true;
   bool get available => _available;
@@ -173,8 +174,10 @@ class NativeBridge {
     _serviceEvents ??= _serviceChannel
         .receiveBroadcastStream()
         .where((Object? event) => event is Map)
-        .map((Object? event) =>
-            AndroidServiceEvent.fromMap(event! as Map<Object?, Object?>));
+        .map(
+          (Object? event) =>
+              AndroidServiceEvent.fromMap(event! as Map<Object?, Object?>),
+        );
     return _serviceEvents!;
   }
 
@@ -191,11 +194,13 @@ class NativeBridge {
       }
     }
     final String ascii = normalized.toString();
-    final RegExpMatch? sixDigit = RegExp(r'(?<!\d)\d{6}(?!\d)').firstMatch(ascii);
+    final RegExpMatch? sixDigit = RegExp(r'(?<!\d)\d{6}(?!\d)')
+        .firstMatch(ascii);
     if (sixDigit != null) {
       return sixDigit.group(0) ?? '';
     }
-    final RegExpMatch? fallback = RegExp(r'(?<!\d)\d{4,8}(?!\d)').firstMatch(ascii);
+    final RegExpMatch? fallback = RegExp(r'(?<!\d)\d{4,8}(?!\d)')
+        .firstMatch(ascii);
     return fallback?.group(0) ?? '';
   }
 
@@ -209,10 +214,9 @@ class NativeBridge {
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {
-    await _invoke<bool>(
-      'setNotificationsEnabled',
-      <String, dynamic>{'enabled': enabled},
-    );
+    await _invoke<bool>('setNotificationsEnabled', <String, dynamic>{
+      'enabled': enabled,
+    });
   }
 
   Future<void> updateConnectedNotification({
@@ -220,18 +224,25 @@ class NativeBridge {
     required String body,
     bool alert = false,
   }) async {
-    await _invoke<bool>(
-      'updateConnectedNotification',
-      <String, dynamic>{
-        'title': title,
-        'body': body,
-        'alert': alert,
-      },
-    );
+    await _invoke<bool>('updateConnectedNotification', <String, dynamic>{
+      'title': title,
+      'body': body,
+      'alert': alert,
+    });
   }
 
-  Future<void> showOccasionNotice({required String title, required String body}) async {
-    await _invoke<bool>('showOccasionNotice', <String, dynamic>{'title': title, 'body': body});
+  Future<void> showOccasionNotice({
+    required String title,
+    required String body,
+  }) async {
+    await _invoke<bool>('showOccasionNotice', <String, dynamic>{
+      'title': title,
+      'body': body,
+    });
+  }
+
+  Future<void> setOccasionIcon(String group) async {
+    await _invoke<bool>('setOccasionIcon', <String, dynamic>{'group': group});
   }
 
   Future<void> cancelOccasionNotice() async {
@@ -243,14 +254,11 @@ class NativeBridge {
     required String body,
     bool warning = false,
   }) async {
-    await _invoke<bool>(
-      'showTrayBalloon',
-      <String, dynamic>{
-        'title': title,
-        'body': body,
-        'warning': warning,
-      },
-    );
+    await _invoke<bool>('showTrayBalloon', <String, dynamic>{
+      'title': title,
+      'body': body,
+      'warning': warning,
+    });
   }
 
   Future<bool> showPromoBalloon({
@@ -265,7 +273,8 @@ class NativeBridge {
         'title': title,
         'body': body,
         'actionUrl': actionUrl,
-        if (imageBytes != null && imageBytes.isNotEmpty) 'imageBytes': imageBytes,
+        if (imageBytes != null && imageBytes.isNotEmpty)
+          'imageBytes': imageBytes,
       },
     );
     return shown ?? false;
@@ -274,14 +283,17 @@ class NativeBridge {
   Stream<String> smsCodeEvents() {
     return serviceEvents()
         .where((AndroidServiceEvent event) => event.type == 'smsCode')
-        .map((AndroidServiceEvent event) =>
-            extractSmsVerificationCode(event.message))
+        .map(
+          (AndroidServiceEvent event) =>
+              extractSmsVerificationCode(event.message),
+        )
         .where((String code) => code.isNotEmpty);
   }
 
   Future<Map<String, dynamic>> getPlatformInfo() async {
-    final Map<Object?, Object?>? raw =
-        await _invoke<Map<Object?, Object?>>('getPlatformInfo');
+    final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+      'getPlatformInfo',
+    );
     return JsonX.asMap(raw);
   }
 
@@ -336,8 +348,9 @@ class NativeBridge {
   }
 
   Future<Map<String, dynamic>> getCoreStatus() async {
-    final Map<Object?, Object?>? raw =
-        await _invoke<Map<Object?, Object?>>('getCoreStatus');
+    final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+      'getCoreStatus',
+    );
     return JsonX.asMap(raw);
   }
 
@@ -388,8 +401,8 @@ class NativeBridge {
     final Uint8List bytes = bodyRaw is Uint8List
         ? bodyRaw
         : (bodyRaw is List
-            ? Uint8List.fromList(bodyRaw.cast<int>())
-            : Uint8List(0));
+              ? Uint8List.fromList(bodyRaw.cast<int>())
+              : Uint8List(0));
     return CoreFetchNativeResult(
       ok: JsonX.boolean(map['ok']),
       statusCode: JsonX.integer(map['statusCode']),
@@ -401,8 +414,7 @@ class NativeBridge {
   }
 
   Future<List<InstalledAppInfo>> getInstalledApps() async {
-    final List<Object?>? raw =
-        await _invoke<List<Object?>>('getInstalledApps');
+    final List<Object?>? raw = await _invoke<List<Object?>>('getInstalledApps');
     if (raw == null) return const <InstalledAppInfo>[];
     return raw
         .whereType<Map<Object?, Object?>>()
@@ -416,22 +428,18 @@ class NativeBridge {
     List<String>? includePackages,
     List<String>? excludePackages,
   }) async {
-    final bool? ok = await _invoke<bool>(
-      'setPerAppProxy',
-      <String, dynamic>{
-        'mode': mode,
-        if (includePackages != null) 'includePackages': includePackages,
-        if (excludePackages != null) 'excludePackages': excludePackages,
-      },
-    );
+    final bool? ok = await _invoke<bool>('setPerAppProxy', <String, dynamic>{
+      'mode': mode,
+      if (includePackages != null) 'includePackages': includePackages,
+      if (excludePackages != null) 'excludePackages': excludePackages,
+    });
     return ok ?? false;
   }
 
   Future<bool> setAutostart(bool enabled) async {
-    final bool? ok = await _invoke<bool>(
-      'setStartOnBoot',
-      <String, dynamic>{'enabled': enabled},
-    );
+    final bool? ok = await _invoke<bool>('setStartOnBoot', <String, dynamic>{
+      'enabled': enabled,
+    });
     return ok ?? false;
   }
 
@@ -456,23 +464,27 @@ class NativeBridge {
       <String, dynamic>{'path': path},
     );
     final Map<String, dynamic> map = JsonX.asMap(raw);
-    return (
-      ok: JsonX.boolean(map['ok']),
-      reason: JsonX.text(map['reason']),
-    );
+    return (ok: JsonX.boolean(map['ok']), reason: JsonX.text(map['reason']));
   }
 
   Future<List<String>> consumeRecentNativeCrashes() async {
-    final List<Object?>? raw =
-        await _invoke<List<Object?>>('consumeRecentCrashes');
+    final List<Object?>? raw = await _invoke<List<Object?>>(
+      'consumeRecentCrashes',
+    );
     if (raw == null) return const <String>[];
-    return raw.map((Object? e) => e?.toString() ?? '').where((String s) => s.isNotEmpty).toList();
+    return raw
+        .map((Object? e) => e?.toString() ?? '')
+        .where((String s) => s.isNotEmpty)
+        .toList();
   }
 
   Future<List<String>> getLanIps() async {
     final List<Object?>? raw = await _invoke<List<Object?>>('getLanIps');
     if (raw == null) return const <String>[];
-    return raw.map((Object? e) => e?.toString() ?? '').where((String s) => s.isNotEmpty).toList();
+    return raw
+        .map((Object? e) => e?.toString() ?? '')
+        .where((String s) => s.isNotEmpty)
+        .toList();
   }
 
   static Future<NativeHttpResponse?> performHttpRequest({
@@ -488,23 +500,22 @@ class NativeBridge {
     bool followRedirects = true,
   }) async {
     try {
-      final Map<Object?, Object?>? raw =
-          await _channel.invokeMethod<Map<Object?, Object?>>(
-        'httpRequest',
-        <String, dynamic>{
-          'method': method,
-          'url': url,
-          'headers': headers,
-          if (body.isNotEmpty) 'bodyBytes': Uint8List.fromList(utf8.encode(body)),
-          'timeoutMs': timeoutMs,
-          if (proxyHost != null && proxyHost.isNotEmpty) 'proxyHost': proxyHost,
-          if (proxyPort > 0) 'proxyPort': proxyPort,
-          if (proxyPort > 0 && proxyUser.isNotEmpty) 'proxyUser': proxyUser,
-          if (proxyPort > 0 && proxyPassword.isNotEmpty)
-            'proxyPassword': proxyPassword,
-          'followRedirects': followRedirects,
-        },
-      );
+      final Map<Object?, Object?>? raw = await _channel
+          .invokeMethod<Map<Object?, Object?>>('httpRequest', <String, dynamic>{
+            'method': method,
+            'url': url,
+            'headers': headers,
+            if (body.isNotEmpty)
+              'bodyBytes': Uint8List.fromList(utf8.encode(body)),
+            'timeoutMs': timeoutMs,
+            if (proxyHost != null && proxyHost.isNotEmpty)
+              'proxyHost': proxyHost,
+            if (proxyPort > 0) 'proxyPort': proxyPort,
+            if (proxyPort > 0 && proxyUser.isNotEmpty) 'proxyUser': proxyUser,
+            if (proxyPort > 0 && proxyPassword.isNotEmpty)
+              'proxyPassword': proxyPassword,
+            'followRedirects': followRedirects,
+          });
       if (raw == null) return null;
       final int status = JsonX.integer(raw['statusCode']);
       final Map<String, String> respHeaders = <String, String>{};
@@ -516,8 +527,8 @@ class NativeBridge {
       final Uint8List bytes = bytesObj is Uint8List
           ? bytesObj
           : (bytesObj is List
-              ? Uint8List.fromList(bytesObj.cast<int>())
-              : Uint8List(0));
+                ? Uint8List.fromList(bytesObj.cast<int>())
+                : Uint8List(0));
       return NativeHttpResponse(
         ok: status > 0,
         statusCode: status,
@@ -585,8 +596,7 @@ class NativeBridge {
           if (!addr.isLoopback) return addr.address;
         }
       }
-    } on Object {
-    }
+    } on Object {}
     return '';
   }
 
@@ -620,21 +630,27 @@ class NativeBridge {
       uptimeSeconds: JsonX.integer(info['uptimeSeconds']),
       localIp: ips.isNotEmpty ? ips.first : await localIp(),
       batteryOptimized: JsonX.boolean(info['batteryOptimized']),
-      canRequestInstallPackages:
-          JsonX.boolean(info['canRequestInstallPackages'], fallback: true),
-      notificationGranted:
-          JsonX.boolean(info['notificationGranted'], fallback: true),
+      canRequestInstallPackages: JsonX.boolean(
+        info['canRequestInstallPackages'],
+        fallback: true,
+      ),
+      notificationGranted: JsonX.boolean(
+        info['notificationGranted'],
+        fallback: true,
+      ),
     );
   }
 
   Future<int?> processCpuTimeMicros([int? targetPid]) async {
     try {
-      final String stat =
-          await File('/proc/${targetPid ?? pid}/stat').readAsString();
+      final String stat = await File('/proc/${targetPid ?? pid}/stat')
+          .readAsString();
       final int closeParen = stat.lastIndexOf(')');
       if (closeParen < 0) return null;
-      final List<String> fields =
-          stat.substring(closeParen + 2).trim().split(RegExp(r'\s+'));
+      final List<String> fields = stat
+          .substring(closeParen + 2)
+          .trim()
+          .split(RegExp(r'\s+'));
       if (fields.length < 13) return null;
       final int? utime = int.tryParse(fields[11]);
       final int? stime = int.tryParse(fields[12]);
@@ -647,8 +663,9 @@ class NativeBridge {
 
   Future<int> closeConflictingVpns() async {
     if (!available) return 0;
-    final Map<Object?, Object?>? raw =
-        await _invoke<Map<Object?, Object?>>('closeConflictingVpns');
+    final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+      'closeConflictingVpns',
+    );
     if (raw == null) return 0;
     return JsonX.integer(raw['closedCount']);
   }
@@ -659,11 +676,11 @@ class NativeBridge {
     if (bridge.runtimeType != NativeBridge || !bridge.available) {
       return null;
     }
-    final Map<Object?, Object?>? raw =
-        await bridge._invoke<Map<Object?, Object?>>(
-      'scanDeviceSecurity',
-      const <String, dynamic>{'quick': true},
-    );
+    final Map<Object?, Object?>? raw = await bridge
+        ._invoke<Map<Object?, Object?>>(
+          'scanDeviceSecurity',
+          const <String, dynamic>{'quick': true},
+        );
     if (raw == null) {
       return null;
     }
@@ -680,15 +697,12 @@ class NativeBridge {
     if (bridge.runtimeType != NativeBridge || !bridge.available) {
       return;
     }
-    await bridge._invoke<bool>(
-      'syncBackgroundSecurityAuth',
-      <String, dynamic>{
-        'gatewayBase': gatewayBase,
-        'token': token,
-        'deviceId': deviceId,
-        'appVersion': appVersion,
-      },
-    );
+    await bridge._invoke<bool>('syncBackgroundSecurityAuth', <String, dynamic>{
+      'gatewayBase': gatewayBase,
+      'token': token,
+      'deviceId': deviceId,
+      'appVersion': appVersion,
+    });
   }
 
   static Future<void> syncSecurityAllowlist(
@@ -698,14 +712,13 @@ class NativeBridge {
     if (bridge.runtimeType != NativeBridge || !bridge.available) {
       return;
     }
-    await bridge._invoke<bool>(
-      'syncSecurityAllowlist',
-      <String, dynamic>{'entriesJson': entriesJson},
-    );
+    await bridge._invoke<bool>('syncSecurityAllowlist', <String, dynamic>{
+      'entriesJson': entriesJson,
+    });
   }
 
   static Future<List<Map<String, dynamic>>>
-      consumePendingBackgroundSecurityEvents(NativeBridge bridge) async {
+  consumePendingBackgroundSecurityEvents(NativeBridge bridge) async {
     if (bridge.runtimeType != NativeBridge || !bridge.available) {
       return const <Map<String, dynamic>>[];
     }
@@ -723,8 +736,9 @@ class NativeBridge {
   }
 
   Future<SecurityScanResult> scanDeviceSecurity() async {
-    final Map<Object?, Object?>? raw =
-        await _invoke<Map<Object?, Object?>>('scanDeviceSecurity');
+    final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+      'scanDeviceSecurity',
+    );
     if (raw == null) return SecurityScanResult.empty;
     return SecurityScanResult.fromJson(JsonX.asMap(raw));
   }
@@ -771,21 +785,19 @@ class NativeBridge {
     String body = '',
   }) async {
     if (url.trim().isEmpty) return false;
-    final bool? ok = await _invoke<bool>(
-      'openExternalUrl',
-      <String, dynamic>{
-        'url': url.trim(),
-        'title': title,
-        'body': body,
-      },
-    );
+    final bool? ok = await _invoke<bool>('openExternalUrl', <String, dynamic>{
+      'url': url.trim(),
+      'title': title,
+      'body': body,
+    });
     return ok ?? false;
   }
 
   Future<({bool online, String fingerprint})?> networkState() async {
     try {
-      final Map<Object?, Object?>? raw =
-          await _invoke<Map<Object?, Object?>>('networkState');
+      final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
+        'networkState',
+      );
       if (raw == null) return null;
       return (
         online: raw['online'] == true,
@@ -807,8 +819,7 @@ class NativeBridge {
   Future<Map<String, String>> resolveAppLabels(List<String> packages) async {
     if (packages.isEmpty) return const <String, String>{};
     try {
-      final Map<Object?, Object?>? raw =
-          await _invoke<Map<Object?, Object?>>(
+      final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
         'resolveAppLabels',
         <String, dynamic>{'packages': packages},
       );
@@ -833,25 +844,18 @@ class NativeBridge {
   }) async {
     final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
       'hotReloadConfig',
-      <String, dynamic>{
-        'configPath': configPath,
-        'profileName': profileName,
-      },
+      <String, dynamic>{'configPath': configPath, 'profileName': profileName},
     );
     final Map<String, dynamic> map = JsonX.asMap(raw);
-    return (
-      ok: JsonX.boolean(map['ok']),
-      message: JsonX.text(map['message']),
-    );
+    return (ok: JsonX.boolean(map['ok']), message: JsonX.text(map['message']));
   }
 
   Future<bool> isHttpsCaTrusted({required String sha256Hex}) async {
     final String clean = sha256Hex.trim().toLowerCase();
     if (clean.length != 64) return false;
-    final bool? ok = await _invoke<bool>(
-      'isHttpsCaTrusted',
-      <String, dynamic>{'sha256Hex': clean},
-    );
+    final bool? ok = await _invoke<bool>('isHttpsCaTrusted', <String, dynamic>{
+      'sha256Hex': clean,
+    });
     return ok ?? false;
   }
 
@@ -861,10 +865,7 @@ class NativeBridge {
   }) async {
     final Map<Object?, Object?>? raw = await _invoke<Map<Object?, Object?>>(
       'installHttpsCa',
-      <String, dynamic>{
-        'certPath': certPath,
-        'certPem': certPem,
-      },
+      <String, dynamic>{'certPath': certPath, 'certPem': certPem},
     );
     if (raw == null) {
       return (
@@ -887,11 +888,11 @@ class NativeBridge {
   }
 
   Future<bool> updateConnectWidget({required bool connected}) async =>
-      await _invoke<bool>('updateConnectWidget',
-              <String, dynamic>{'connected': connected}) ??
+      await _invoke<bool>('updateConnectWidget', <String, dynamic>{
+        'connected': connected,
+      }) ??
       false;
 
   Future<bool> publishQuickShortcuts() async =>
       await _invoke<bool>('publishQuickShortcuts') ?? false;
-
 }

@@ -45,7 +45,10 @@ class Fa {
 
   static final List<RegExp> _preIpv6Patterns = <RegExp>[
     RegExp(r'\]\([^)\n\uE000-\uF8FF]*\)'),
-    RegExp(r'''href=(?:"[^"\uE000-\uF8FF]*"|'[^'\uE000-\uF8FF]*')''', caseSensitive: false),
+    RegExp(
+      r'''href=(?:"[^"\uE000-\uF8FF]*"|'[^'\uE000-\uF8FF]*')''',
+      caseSensitive: false,
+    ),
     RegExp(
       r'(?<![A-Za-z0-9+.-])(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:|tel:|magnet:)[^\s<>"`\uE000-\uF8FF]+',
       caseSensitive: false,
@@ -90,8 +93,9 @@ class Fa {
   static final RegExp _technicalCodePattern = RegExp(
     r'\b(?=[A-Za-z0-9._/-]*[A-Za-z])(?=[A-Za-z0-9._/-]*\d)[A-Za-z0-9][A-Za-z0-9._/-]*\b',
   );
-  static final RegExp _needsPersianNormalization =
-      RegExp(r'[0-9\u0660-\u0669\u200C]');
+  static final RegExp _needsPersianNormalization = RegExp(
+    r'[0-9\u0660-\u0669\u200C]',
+  );
 
   static String num(Object? value) {
     String text = (value ?? '').toString();
@@ -110,6 +114,13 @@ class Fa {
 
     String keep(Match match) => hold(match[0]!);
 
+    text = text.replaceAllMapped(
+      RegExp(
+        r'\b\d+\.\d+(?:\.\d+)*(?:[-_](?:beta|alpha|rc|pre|preview)[-_.]?\d*)?(?:\+\d+)?\b',
+        caseSensitive: false,
+      ),
+      (Match m) => version(m.group(0)),
+    );
     for (final RegExp pattern in _preIpv6Patterns) {
       text = text.replaceAllMapped(pattern, keep);
     }
@@ -126,10 +137,10 @@ class Fa {
       );
       bool isIpv6 = false;
       try {
-        isIpv6 = InternetAddress.tryParse(addressWithoutZone)?.type ==
+        isIpv6 =
+            InternetAddress.tryParse(addressWithoutZone)?.type ==
             InternetAddressType.IPv6;
-      } on FormatException {
-      }
+      } on FormatException {}
       if (isIpv6) return keep(match);
       return candidate;
     });
@@ -157,6 +168,28 @@ class Fa {
     return result;
   }
 
+  static String version(Object? value) {
+    String text = toEn((value ?? '').toString().trim());
+    text = text.replaceAllMapped(
+      RegExp(
+        r'[-_ ]?(beta|alpha|rc|pre|preview)[-_. ]?(\d+)?',
+        caseSensitive: false,
+      ),
+      (Match m) {
+        final String kind = switch (m.group(1)!.toLowerCase()) {
+          'beta' => 'بتا',
+          'alpha' => 'آلفا',
+          'rc' => 'نامزد انتشار',
+          _ => 'پیش نمایش',
+        };
+        final String n = m.group(2) ?? '';
+        return n.isEmpty ? ' $kind' : ' $kind $n';
+      },
+    );
+    text = text.replaceAll('+', ' ساخت ');
+    return num(text.replaceAll('.', '٫'));
+  }
+
   static String toEn(String input) {
     const String fa = '۰۱۲۳۴۵۶۷۸۹';
     const String ar = '٠١٢٣٤٥٦٧٨٩';
@@ -180,7 +213,8 @@ class Fa {
     if (text.isEmpty) return '';
     final StringBuffer buffer = StringBuffer();
     for (final int rune in text.runes) {
-      final bool isEmoji = (rune >= 0x1F000 && rune <= 0x1FAFF) ||
+      final bool isEmoji =
+          (rune >= 0x1F000 && rune <= 0x1FAFF) ||
           (rune >= 0x2300 && rune <= 0x23FF) ||
           (rune >= 0x2600 && rune <= 0x27BF) ||
           (rune >= 0x2B00 && rune <= 0x2BFF) ||
@@ -190,10 +224,7 @@ class Fa {
         buffer.writeCharCode(rune);
       }
     }
-    return buffer
-        .toString()
-        .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
-        .trim();
+    return buffer.toString().replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim();
   }
 
   static String grouped(NumericValue value) {
@@ -279,7 +310,9 @@ class Fa {
   static String countdown(Duration value) {
     final int minutes = value.inMinutes;
     final int seconds = value.inSeconds.remainder(60);
-    return num('${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}');
+    return num(
+      '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
+    );
   }
 
   static String days(int count) {
@@ -334,8 +367,9 @@ class Fa {
       if (value <= 0) {
         return null;
       }
-      final int ms =
-          value > 2000000000000 ? value.round() : (value * 1000).round();
+      final int ms = value > 2000000000000
+          ? value.round()
+          : (value * 1000).round();
       final DateTime dt = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
       return dt.year < 2000 ? null : dt;
     }
@@ -351,8 +385,8 @@ class Fa {
     if (epoch != null) {
       return parseServerDateTime(epoch);
     }
-    final RegExpMatch? dateOnly =
-        RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw);
+    final RegExpMatch? dateOnly = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$')
+        .firstMatch(raw);
     if (dateOnly != null) {
       final int y = int.parse(dateOnly.group(1)!);
       if (y < 2000) {
@@ -376,8 +410,9 @@ class Fa {
       final int mm = int.parse(naive.group(5)!);
       final int ss = int.parse(naive.group(6) ?? '0');
       final String frac = naive.group(7) ?? '';
-      final int us =
-          frac.isEmpty ? 0 : int.parse(frac.padRight(6, '0').substring(0, 6));
+      final int us = frac.isEmpty
+          ? 0
+          : int.parse(frac.padRight(6, '0').substring(0, 6));
       return DateTime.utc(y, m, d, hh, mm, ss, 0, us).subtract(tehranOffset);
     }
     final DateTime? parsed = DateTime.tryParse(raw.replaceFirst(' ', 'T'));
@@ -494,8 +529,7 @@ class Fa {
   }
 
   static String phoneFa(String raw) {
-    final String clean =
-        toEn(raw).replaceAll(RegExp(r'[^0-9+]'), '').trim();
+    final String clean = toEn(raw).replaceAll(RegExp(r'[^0-9+]'), '').trim();
     if (clean.isEmpty) {
       return 'ثبت نشده';
     }
@@ -553,8 +587,7 @@ class Fa {
 
   static String weekDay(DateTime time) => weekDays[(time.weekday - 1) % 7];
 
-  static String fullDate(DateTime time) =>
-      '${weekDay(time)} ${longDate(time)}';
+  static String fullDate(DateTime time) => '${weekDay(time)} ${longDate(time)}';
 
   static String fullDateTime(DateTime time) =>
       '${fullDate(time)} — ${clock(time)}';
@@ -654,7 +687,8 @@ class JalaliDate {
       334,
     ];
     final int gy2 = (gm > 2) ? (gy + 1) : gy;
-    int days = 355666 +
+    int days =
+        355666 +
         (365 * gy) +
         ((gy2 + 3) ~/ 4) -
         ((gy2 + 99) ~/ 100) +
@@ -683,7 +717,8 @@ class JalaliDate {
 
   DateTime toUtcDate() {
     final int jy = year + 1595;
-    int days = -355668 +
+    int days =
+        -355668 +
         (365 * jy) +
         ((jy ~/ 33) * 8) +
         (((jy % 33) + 3) ~/ 4) +

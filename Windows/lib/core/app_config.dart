@@ -15,9 +15,10 @@ class AppConfig {
   );
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
-  static String get versionLabel => installedVersion;
+  static String get versionLabel => Fa.version(installedVersion);
 
-  static String get versionPhrase => Fa.num('نسخه ${version.split('.').join('٫')}');
+  static String get versionPhrase =>
+      Fa.num('نسخه ${version.split('.').join('٫')}');
   static const String developer = 'آرمین سافت';
   static const String developerSite = 'https://armin-soft.ir';
   static const String supportUrl = 'https://t.me/UmbrellaSupport';
@@ -35,8 +36,7 @@ class AppConfig {
 
   static const String gatewayBase = String.fromEnvironment(
     'UMBRELLA_GATEWAY',
-    defaultValue:
-        'https://armin-soft.ir/Tools/Telegram-BOT/Umbrella-VPN/index.php?AppApi=',
+    defaultValue: 'https://armin-soft.ir/Tools/Telegram-BOT/Umbrella-VPN/index.php?AppApi=',
   );
 
   static const String gatewayStoreKey = 'gateway.base';
@@ -73,14 +73,16 @@ class AppConfig {
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases';
 
   static String directAndroidDownloadUrl([String targetVersion = version]) {
-    final String clean =
-        targetVersion.trim().isEmpty ? version : targetVersion.trim();
+    final String clean = targetVersion.trim().isEmpty
+        ? version
+        : targetVersion.trim();
     return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-$clean-universal.apk';
   }
 
   static String directWindowsDownloadUrl([String targetVersion = version]) {
-    final String clean =
-        targetVersion.trim().isEmpty ? version : targetVersion.trim();
+    final String clean = targetVersion.trim().isEmpty
+        ? version
+        : targetVersion.trim();
     return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-Setup-$clean-x64.exe';
   }
 
@@ -115,5 +117,4 @@ class AppConfig {
   static const String coreSettingsFile = 'umbrella-settings.json';
 
   static const String autostartName = 'UmbrellaVPN';
-
 }

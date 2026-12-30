@@ -19,8 +19,7 @@ class OperatorBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
-    final double height =
-        compact ? AppMetrics.iconLg : AppMetrics.iconBoxSm;
+    final double height = compact ? AppMetrics.iconLg : AppMetrics.iconBoxSm;
     final Widget mark = operator.hasLogo
         ? Container(
             height: height,
@@ -43,8 +42,11 @@ class OperatorBadge extends StatelessWidget {
               fit: BoxFit.contain,
               gaplessPlayback: true,
               filterQuality: FilterQuality.high,
-              errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-                  _FallbackMark(operator: operator, compact: compact),
+              errorBuilder: (
+                BuildContext context,
+                Object error,
+                StackTrace? stack,
+              ) => _FallbackMark(operator: operator, compact: compact),
             ),
           )
         : _FallbackMark(operator: operator, compact: compact);
@@ -59,11 +61,11 @@ class OperatorBadge extends StatelessWidget {
             child: Text(
               Fa.num(operator.label),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: operator == MobileOperator.unknown
-                        ? colors.textSecondary
-                        : colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                color: operator == MobileOperator.unknown
+                    ? colors.textSecondary
+                    : colors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -80,8 +82,7 @@ class _FallbackMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double size =
-        compact ? AppMetrics.iconLg : AppMetrics.iconBoxSm;
+    final double size = compact ? AppMetrics.iconLg : AppMetrics.iconBoxSm;
     return Container(
       width: size,
       height: size,
@@ -140,8 +141,13 @@ class BrandMark extends StatelessWidget {
               fit: BoxFit.cover,
               gaplessPlayback: true,
               filterQuality: FilterQuality.medium,
-              errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-                  Icon(Icons.beach_access_rounded, size: size * 0.8, color: colors.primary),
+              errorBuilder:
+                  (BuildContext context, Object error, StackTrace? stack) =>
+                      Icon(
+                        Icons.beach_access_rounded,
+                        size: size * 0.8,
+                        color: colors.primary,
+                      ),
             ),
           ),
         ),
@@ -149,22 +155,20 @@ class BrandMark extends StatelessWidget {
           const SizedBox(width: AppMetrics.space3),
           Flexible(
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                Fa.num('فیلترشکن آمبرلا'),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-              ),
-              Text(
-                Fa.num('نسل جدید اتصال امن'),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-              ),
-            ],
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  Fa.num('فیلترشکن آمبرلا'),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w900),
+                ),
+                Text(
+                  Fa.num('نسل جدید اتصال امن'),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.textSecondary),
+                ),
+              ],
             ),
           ),
         ],
@@ -174,9 +178,14 @@ class BrandMark extends StatelessWidget {
 }
 
 class OccasionEffectLayer extends StatefulWidget {
-  const OccasionEffectLayer({super.key, required this.occasion});
+  const OccasionEffectLayer({
+    super.key,
+    required this.occasion,
+    this.intensity = 0.6,
+  });
 
   final Occasion occasion;
+  final double intensity;
 
   @override
   State<OccasionEffectLayer> createState() => _OccasionEffectLayerState();
@@ -218,7 +227,8 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
           painter: _OccasionEffectPainter(
             progress: _progress,
             effect: occasion.effect,
-            colors: _occasionColors(occasion.effect, dark),
+            colors: _occasionColors(occasion, dark),
+            intensity: widget.intensity,
             seed: occasion.id.length * 97 + occasion.month * 31 + occasion.day,
           ),
         ),
@@ -227,8 +237,14 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
   }
 }
 
-List<Color> _occasionColors(OccasionEffect effect, bool dark) {
-  switch (effect) {
+List<Color> _occasionColors(Occasion occasion, bool dark) {
+  final List<Color> exact = <Color>[
+    Color(occasion.tint),
+    if (occasion.secondaryTint != null) Color(occasion.secondaryTint!),
+    if (occasion.accentTint != null) Color(occasion.accentTint!),
+  ];
+  if (exact.length > 1) return exact;
+  switch (occasion.effect) {
     case OccasionEffect.snow:
       return dark
           ? const <Color>[Colors.white]
@@ -274,12 +290,14 @@ class _OccasionEffectPainter extends CustomPainter {
     required this.effect,
     required this.colors,
     required this.seed,
+    this.intensity = 0.6,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
   final OccasionEffect effect;
   final List<Color> colors;
   final int seed;
+  final double intensity;
 
   int get _count {
     switch (effect) {
@@ -299,13 +317,16 @@ class _OccasionEffectPainter extends CustomPainter {
     final double t = progress.value;
     final math.Random random = math.Random(seed);
     final bool rising = effect == OccasionEffect.sparks;
-    final int count = _count;
+    final int count = (_count * (0.25 + intensity.clamp(0.0, 1.0) * 1.5))
+        .round();
     for (int i = 0; i < count; i++) {
       final double startX = random.nextDouble();
       final double phase = random.nextDouble();
       final int falls = 1 + random.nextInt(2);
       final double scale = 4.5 + random.nextDouble() * 3.5;
-      final double opacity = 0.75 + random.nextDouble() * 0.25;
+      final double opacity =
+          (0.35 + intensity.clamp(0.0, 1.0) * 0.65) *
+          (0.75 + random.nextDouble() * 0.25);
       final double sway = (random.nextDouble() - 0.5) * 0.06;
       final double spin = random.nextDouble() * math.pi * 2;
       final double fall = (phase + falls * t) % 1.0;
@@ -313,7 +334,8 @@ class _OccasionEffectPainter extends CustomPainter {
       final double y = rising
           ? size.height + 20 - fall * travel
           : fall * travel - 20;
-      final double x = startX * size.width +
+      final double x =
+          startX * size.width +
           math.sin((phase + t) * 2 * math.pi) * size.width * sway;
       final Color color = colors[i % colors.length].withValues(alpha: opacity);
       final double angle = spin + (phase + t) * math.pi;
@@ -460,16 +482,16 @@ class _OccasionEffectPainter extends CustomPainter {
       canvas.save();
       canvas.rotate(k * 2 * math.pi / 5);
       canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(0, -r * 0.5),
-          width: r * 0.8,
-          height: r,
-        ),
+        Rect.fromCenter(center: Offset(0, -r * 0.5), width: r * 0.8, height: r),
         petal,
       );
       canvas.restore();
     }
-    canvas.drawCircle(Offset.zero, r * 0.22, Paint()..color = const Color(0xFFFFF59D));
+    canvas.drawCircle(
+      Offset.zero,
+      r * 0.22,
+      Paint()..color = const Color(0xFFFFF59D),
+    );
     canvas.restore();
   }
 
@@ -497,8 +519,16 @@ class _OccasionEffectPainter extends CustomPainter {
     canvas.drawPath(leaf, Paint()..color = color);
     canvas.drawLine(Offset(0, -r * 0.9), Offset(0, r * 0.85), vein);
     for (final double side in <double>[-1, 1]) {
-      canvas.drawLine(Offset(0, -r * 0.2), Offset(side * r * 0.45, -r * 0.55), vein);
-      canvas.drawLine(Offset(0, r * 0.25), Offset(side * r * 0.4, -r * 0.05), vein);
+      canvas.drawLine(
+        Offset(0, -r * 0.2),
+        Offset(side * r * 0.45, -r * 0.55),
+        vein,
+      );
+      canvas.drawLine(
+        Offset(0, r * 0.25),
+        Offset(side * r * 0.4, -r * 0.05),
+        vein,
+      );
     }
     canvas.restore();
   }
@@ -536,7 +566,9 @@ class _OccasionEffectPainter extends CustomPainter {
     final Path full = Path()
       ..addOval(Rect.fromCircle(center: Offset.zero, radius: r));
     final Path cut = Path()
-      ..addOval(Rect.fromCircle(center: Offset(r * 0.5, -r * 0.2), radius: r * 0.85));
+      ..addOval(
+        Rect.fromCircle(center: Offset(r * 0.5, -r * 0.2), radius: r * 0.85),
+      );
     final Path moon = Path.combine(PathOperation.difference, full, cut);
     final Path star = Path();
     for (int k = 0; k < 10; k++) {

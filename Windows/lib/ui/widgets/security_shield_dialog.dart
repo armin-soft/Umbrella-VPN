@@ -34,23 +34,22 @@ class SecurityShieldLogo extends StatelessWidget {
           fit: BoxFit.cover,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (
-            BuildContext context,
-            Object error,
-            StackTrace? stack,
-          ) =>
-              Container(
-            width: size,
-            height: size,
-            color: danger
-                ? colors.danger.withValues(alpha: 0.14)
-                : colors.success.withValues(alpha: 0.14),
-            child: Icon(
-              danger ? Icons.gpp_bad_rounded : Icons.verified_user_rounded,
-              size: size * 0.6,
-              color: danger ? colors.danger : colors.success,
-            ),
-          ),
+          errorBuilder:
+              (BuildContext context, Object error, StackTrace? stack) =>
+                  Container(
+                    width: size,
+                    height: size,
+                    color: danger
+                        ? colors.danger.withValues(alpha: 0.14)
+                        : colors.success.withValues(alpha: 0.14),
+                    child: Icon(
+                      danger
+                          ? Icons.gpp_bad_rounded
+                          : Icons.verified_user_rounded,
+                      size: size * 0.6,
+                      color: danger ? colors.danger : colors.success,
+                    ),
+                  ),
         ),
       ),
     );
@@ -62,25 +61,26 @@ class SecurityStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final SecurityScannerController? security =
-        context.maybeWatch<SecurityScannerController>();
+    final SecurityScannerController? security = context
+        .maybeWatch<SecurityScannerController>();
     if (security == null) {
       return const SizedBox.shrink();
     }
     final UmbrellaColors colors = context.colors;
     final bool danger = security.hasBlockingThreats;
-    final bool scanning = security.scanning && !security.hasCompletedInitialScan;
+    final bool scanning =
+        security.scanning && !security.hasCompletedInitialScan;
     final Color fg = danger
         ? colors.danger
         : (scanning ? colors.primary : colors.success);
     final Color bg = danger
         ? colors.danger.withValues(alpha: 0.14)
-        : (scanning ? colors.primarySoft : colors.success.withValues(alpha: 0.14));
+        : (scanning
+              ? colors.primarySoft
+              : colors.success.withValues(alpha: 0.14));
 
     return Tooltip(
-      message: danger
-          ? 'تهدید امنیتی شناسایی شد؛ برای مشاهده و حذف کلیک کنید'
-          : 'سپر امنیتی آمبرلا همیشه فعال است؛ لینک های مخرب خودکار مسدود می شوند',
+      message: danger ? 'تهدید امنیتی شناسایی شد؛ برای مشاهده و حذف کلیک کنید' : 'سپر امنیتی آمبرلا همیشه فعال است؛ لینک های مخرب خودکار مسدود می شوند',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -113,10 +113,7 @@ class SecurityStatusBadge extends StatelessWidget {
                     ),
                   )
                 else
-                  SecurityShieldLogo(
-                    danger: danger,
-                    size: AppMetrics.iconMd,
-                  ),
+                  SecurityShieldLogo(danger: danger, size: AppMetrics.iconMd),
                 const SizedBox(width: AppMetrics.space2),
                 Flexible(
                   child: Text(
@@ -205,8 +202,8 @@ class SecurityShieldDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final SecurityScannerController? security =
-        context.maybeWatch<SecurityScannerController>();
+    final SecurityScannerController? security = context
+        .maybeWatch<SecurityScannerController>();
     final ToastController? toasts = context.maybeRead<ToastController>();
     final UmbrellaColors c = context.colors;
     final bool danger = security?.hasThreats ?? false;
@@ -276,186 +273,195 @@ class SecurityShieldDialog extends StatelessWidget {
               ),
               const SizedBox(height: AppMetrics.space3),
               Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-              Wrap(
-                spacing: AppMetrics.space2,
-                runSpacing: AppMetrics.space2,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _StatChip(
-                    icon: Icons.memory_rounded,
-                    label:
-                        'پردازش های اسکن شده: ${Fa.num(report.scannedProcesses)}',
+                  Wrap(
+                    spacing: AppMetrics.space2,
+                    runSpacing: AppMetrics.space2,
+                    children: <Widget>[
+                      _StatChip(
+                        icon: Icons.memory_rounded,
+                        label:
+                            'پردازش های اسکن شده: ${Fa.num(report.scannedProcesses)}',
+                      ),
+                      _StatChip(
+                        icon: Icons.apps_rounded,
+                        label:
+                            'برنامه های بررسی شده: ${Fa.num(report.scannedApps)}',
+                      ),
+                      _StatChip(
+                        icon: Icons.folder_open_rounded,
+                        label:
+                            'فایل ها و تصاویر بررسی شده: ${Fa.num(report.scannedFiles)}',
+                      ),
+                    ],
                   ),
-                  _StatChip(
-                    icon: Icons.apps_rounded,
-                    label:
-                        'برنامه های بررسی شده: ${Fa.num(report.scannedApps)}',
-                  ),
-                  _StatChip(
-                    icon: Icons.folder_open_rounded,
-                    label:
-                        'فایل ها و تصاویر بررسی شده: ${Fa.num(report.scannedFiles)}',
-                  ),
-                ],
-              ),
-              if (security != null && security.lastMessage.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppMetrics.space3),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppMetrics.space3,
-                    vertical: AppMetrics.space2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.surfaceHigh,
-                    borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Text(
-                    Fa.num(security.lastMessage),
-                    style: TextStyle(
-                      fontSize: AppMetrics.fontSmall,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-                      const SizedBox(height: AppMetrics.space3),
-
-                      if (security != null) ...<Widget>[
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: AnimatedBuilder(
-                          animation: security.allowlist,
-                          builder: (BuildContext context, Widget? child) {
-                            final int count = security.allowlist.paths.length;
-                            return OutlinedButton.icon(
-                              key: const ValueKey<String>('security-allowlist-button'),
-                              icon: const Icon(
-                                Icons.shield_outlined,
-                                size: AppMetrics.iconSm,
-                              ),
-                              label: Text(
-                                count == 0
-                                    ? 'معاف از اسکن'
-                                    : 'معاف از اسکن ($count)',
-                              ),
-                              onPressed: () => _showAllowlist(context, security.allowlist),
-                            );
-                          },
+                  if (security != null &&
+                      security.lastMessage.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppMetrics.space3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppMetrics.space3,
+                        vertical: AppMetrics.space2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceHigh,
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusMd,
                         ),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text(
+                        Fa.num(security.lastMessage),
+                        style: TextStyle(
+                          fontSize: AppMetrics.fontSmall,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppMetrics.space3),
+
+                  if (security != null) ...<Widget>[
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: AnimatedBuilder(
+                        animation: security.allowlist,
+                        builder: (BuildContext context, Widget? child) {
+                          final int count = security.allowlist.paths.length;
+                          return OutlinedButton.icon(
+                            key: const ValueKey<String>(
+                              'security-allowlist-button',
+                            ),
+                            icon: const Icon(
+                              Icons.shield_outlined,
+                              size: AppMetrics.iconSm,
+                            ),
+                            label: Text(
+                              count == 0
+                                  ? 'معاف از اسکن'
+                                  : 'معاف از اسکن (${Fa.num(count)})',
+                            ),
+                            onPressed: () =>
+                                _showAllowlist(context, security.allowlist),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppMetrics.space2),
+                  ],
+                  if (danger) ...<Widget>[
+                    for (final SecurityThreat item
+                        in report.threats) ...<Widget>[
+                      _ThreatCard(
+                        item: item,
+                        security: security,
+                        toasts: toasts,
                       ),
                       const SizedBox(height: AppMetrics.space2),
-                      ],
-                      if (danger) ...<Widget>[
-                        for (final SecurityThreat item in report.threats) ...<Widget>[
-                          _ThreatCard(
-                            item: item,
-                            security: security,
-                            toasts: toasts,
-                          ),
-                          const SizedBox(height: AppMetrics.space2),
-                        ],
-                      ],
-                      Container(
-                        key: const ValueKey<String>(
-                          'security-auto-link-protection-card',
-                        ),
-                        padding: const EdgeInsets.all(AppMetrics.space3),
-                        decoration: BoxDecoration(
-                          color: c.surfaceHigh,
-                          borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                          border: Border.all(
-                            color: c.success.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Icon(
-                              Icons.shield_rounded,
-                              size: AppMetrics.iconMd,
-                              color: c.success,
-                            ),
-                            const SizedBox(width: AppMetrics.space2),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    'حفاظت خودکار از لینک ها و وب گردی فعال است',
-                                    style: TextStyle(
-                                      fontSize: AppMetrics.fontSmall,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppMetrics.space1),
-                                  Text(
-                                    'هرگونه لینک تروجانی، فیشینگ یا دانلود مشکوک بدون نیاز به بررسی دستی، در لحظه مسدود و در تلگرام گزارش می شود.',
-                                    style: TextStyle(
-                                      fontSize: AppMetrics.fontCaption,
-                                      color: c.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                    ],
+                  ],
+                  Container(
+                    key: const ValueKey<String>(
+                      'security-auto-link-protection-card',
+                    ),
+                    padding: const EdgeInsets.all(AppMetrics.space3),
+                    decoration: BoxDecoration(
+                      color: c.surfaceHigh,
+                      borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                      border: Border.all(
+                        color: c.success.withValues(alpha: 0.35),
                       ),
-                      const SizedBox(height: AppMetrics.space3),
-                      if (!danger)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppMetrics.space3,
-                          ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Icon(
+                          Icons.shield_rounded,
+                          size: AppMetrics.iconMd,
+                          color: c.success,
+                        ),
+                        const SizedBox(width: AppMetrics.space2),
+                        Expanded(
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const SecurityShieldLogo(
-                                danger: false,
-                                size: AppMetrics.logoLg,
-                              ),
-                              const SizedBox(height: AppMetrics.space3),
                               Text(
-                                'هیچ بدافزار یا وی پی ان ناسازگاری یافت نشد',
-                                textAlign: TextAlign.center,
+                                'حفاظت خودکار از لینک ها و وب گردی فعال است',
                                 style: TextStyle(
-                                  fontSize: AppMetrics.fontButton,
+                                  fontSize: AppMetrics.fontSmall,
                                   fontWeight: FontWeight.w700,
                                   color: c.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: AppMetrics.space2),
+                              const SizedBox(height: AppMetrics.space1),
                               Text(
-                                'پایش لحظه ای لینک های تروجانی، فایل های دانلودی و تصاویر آلوده به طور خودکار در پس زمینه فعال است.',
-                                textAlign: TextAlign.center,
+                                'هرگونه لینک تروجانی، فیشینگ یا دانلود مشکوک بدون نیاز به بررسی دستی، در لحظه مسدود و در تلگرام گزارش می شود.',
                                 style: TextStyle(
-                                  fontSize: AppMetrics.fontSmall,
+                                  fontSize: AppMetrics.fontCaption,
                                   color: c.textSecondary,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      if (neutralized.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: AppMetrics.space2),
-                        Text(
-                          'موارد حذف یا مسدودشده اخیر (ارسال شده به تلگرام)',
-                          style: TextStyle(
-                            fontSize: AppMetrics.fontSmall,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppMetrics.space2),
-                        for (final NeutralizedSecurityEvent ev in neutralized.take(6)) ...<Widget>[
-                          _NeutralizedCard(event: ev),
-                          const SizedBox(height: AppMetrics.space2),
-                        ],
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: AppMetrics.space3),
+                  if (!danger)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppMetrics.space3,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const SecurityShieldLogo(
+                            danger: false,
+                            size: AppMetrics.iconBoxHero,
+                          ),
+                          const SizedBox(height: AppMetrics.space3),
+                          Text(
+                            'هیچ بدافزار یا وی پی ان ناسازگاری یافت نشد',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: AppMetrics.fontButton,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: AppMetrics.space2),
+                          Text(
+                            'پایش لحظه ای لینک های تروجانی، فایل های دانلودی و تصاویر آلوده به طور خودکار در پس زمینه فعال است.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: AppMetrics.fontSmall,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (neutralized.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppMetrics.space2),
+                    Text(
+                      'موارد حذف یا مسدودشده اخیر (ارسال شده به تلگرام)',
+                      style: TextStyle(
+                        fontSize: AppMetrics.fontSmall,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: AppMetrics.space2),
+                    for (final NeutralizedSecurityEvent ev in neutralized.take(
+                      6,
+                    )) ...<Widget>[
+                      _NeutralizedCard(event: ev),
+                      const SizedBox(height: AppMetrics.space2),
                     ],
+                  ],
+                ],
               ),
               const SizedBox(height: AppMetrics.space3),
               Wrap(
@@ -466,7 +472,10 @@ class SecurityShieldDialog extends StatelessWidget {
                 children: <Widget>[
                   OutlinedButton.icon(
                     key: const ValueKey<String>('security-rescan-button'),
-                    icon: const Icon(Icons.radar_rounded, size: AppMetrics.iconSm),
+                    icon: const Icon(
+                      Icons.radar_rounded,
+                      size: AppMetrics.iconSm,
+                    ),
                     label: Text(
                       security?.scanning ?? false
                           ? 'در حال اسکن...'
@@ -478,7 +487,9 @@ class SecurityShieldDialog extends StatelessWidget {
                   ),
                   if (danger && security != null)
                     FilledButton.icon(
-                      key: const ValueKey<String>('security-remediate-all-button'),
+                      key: const ValueKey<String>(
+                        'security-remediate-all-button',
+                      ),
                       style: FilledButton.styleFrom(
                         backgroundColor: c.danger,
                         foregroundColor: c.onPrimary,
@@ -491,8 +502,8 @@ class SecurityShieldDialog extends StatelessWidget {
                       onPressed: security.remediating
                           ? null
                           : () async {
-                              final SecurityScanResult after =
-                                  await security.remediateAll();
+                              final SecurityScanResult after = await security
+                                  .remediateAll();
                               if (toasts != null) {
                                 if (after.clean) {
                                   toasts.success(
@@ -579,7 +590,9 @@ class _ThreatCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: c.danger.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusSm,
+                        ),
                       ),
                       child: Text(
                         item.categoryLabelFa,
@@ -638,11 +651,14 @@ class _ThreatCard extends StatelessWidget {
               onPressed: security == null || security!.remediating
                   ? null
                   : () async {
-                      final RemediationResult res =
-                          await security!.remediateThreat(item);
+                      final RemediationResult res = await security!
+                          .remediateThreat(item);
                       if (toasts != null) {
                         if (res.ok) {
-                          toasts!.success('تهدید برطرف شد', Fa.num(res.message));
+                          toasts!.success(
+                            'تهدید برطرف شد',
+                            Fa.num(res.message),
+                          );
                         } else {
                           toasts!.warning(
                             'پاکسازی نیاز به تکمیل دارد',
@@ -710,7 +726,9 @@ class _NeutralizedCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: c.success.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusSm,
+                        ),
                       ),
                       child: Text(
                         event.actionLabelFa,
@@ -927,7 +945,10 @@ class _AllowlistSection extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'حذف از معاف ها',
-                      icon: const Icon(Icons.close_rounded, size: AppMetrics.iconSm),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: AppMetrics.iconSm,
+                      ),
                       onPressed: () => allowlist.remove(path),
                     ),
                   ],

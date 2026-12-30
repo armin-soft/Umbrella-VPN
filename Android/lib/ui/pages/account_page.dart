@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/safe_url_launcher.dart';
 import '../../core/theme.dart';
+import '../../core/ui_formatters.dart';
 import '../../core/utils.dart';
 import '../../models/models.dart';
 import '../../state/auth_controller.dart';
@@ -279,14 +280,14 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text('مدت مجاز: ${Fa.num(terms.minDays)} تا ${Fa.num(terms.maxDays)} روز'),
-                TextField(controller: days, keyboardType: TextInputType.number,
+                TextField(controller: days, keyboardType: TextInputType.number, inputFormatters: const <TextInputFormatter>[PersianDigitsFormatter()],
                   decoration: const InputDecoration(labelText: 'مدت (روز)'),
                   onChanged: (_) => update(() {})),
                 const SizedBox(height: AppMetrics.space3),
                 Text(
                   'حجم مجاز: ${Fa.num(terms.minGb).replaceAll('.', '٫')} تا ${Fa.num(terms.maxGb).replaceAll('.', '٫')} گیگابایت',
                 ),
-                TextField(controller: gb, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                TextField(controller: gb, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: const <TextInputFormatter>[PersianDigitsFormatter()],
                   decoration: const InputDecoration(labelText: 'حجم (گیگابایت)'),
                   onChanged: (_) => update(() {})),
                 const SizedBox(height: AppMetrics.space4),
@@ -478,7 +479,7 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                             showCheckmark: false,
                             onSelected: (_) {
                               playUiClick(context);
-                              final String next = '$preset';
+                              final String next = Fa.num(preset);
                               controller.value = TextEditingValue(
                                 text: next,
                                 selection: TextSelection.collapsed(
@@ -496,6 +497,9 @@ class _AccountPageState extends State<AccountPage> with WidgetsBindingObserver {
                     controller: controller,
                     autofocus: true,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const <TextInputFormatter>[
+                      PersianDigitsFormatter(),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'مبلغ شارژ (تومان)',
                       prefixIcon: Icon(Icons.payments_outlined),

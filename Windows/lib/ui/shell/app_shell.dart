@@ -61,13 +61,41 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _updateNoticeBusy = false;
 
   static const List<NavDestination> _destinations = <NavDestination>[
-    NavDestination(label: 'اتصال', icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded),
-    NavDestination(label: 'دستگاه من', icon: Icons.computer_outlined, activeIcon: Icons.computer_rounded),
-    NavDestination(label: 'حساب من', icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded),
-    NavDestination(label: 'تنظیمات', icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
-    NavDestination(label: 'گزارش ها', icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded),
-    NavDestination(label: 'درباره', icon: Icons.info_outline_rounded, activeIcon: Icons.info_rounded),
-    NavDestination(label: 'به روز رسانی', icon: Icons.system_update_outlined, activeIcon: Icons.system_update_rounded),
+    NavDestination(
+      label: 'اتصال',
+      icon: Icons.shield_outlined,
+      activeIcon: Icons.shield_rounded,
+    ),
+    NavDestination(
+      label: 'دستگاه من',
+      icon: Icons.computer_outlined,
+      activeIcon: Icons.computer_rounded,
+    ),
+    NavDestination(
+      label: 'حساب من',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+    ),
+    NavDestination(
+      label: 'تنظیمات',
+      icon: Icons.settings_outlined,
+      activeIcon: Icons.settings_rounded,
+    ),
+    NavDestination(
+      label: 'گزارش ها',
+      icon: Icons.receipt_long_outlined,
+      activeIcon: Icons.receipt_long_rounded,
+    ),
+    NavDestination(
+      label: 'درباره',
+      icon: Icons.info_outline_rounded,
+      activeIcon: Icons.info_rounded,
+    ),
+    NavDestination(
+      label: 'به روز رسانی',
+      icon: Icons.system_update_outlined,
+      activeIcon: Icons.system_update_rounded,
+    ),
   ];
 
   @override
@@ -128,10 +156,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       return;
     }
     _assetsPrecached = true;
-    for (final String asset in <String>{
-      BrandAssets.logo,
-      ...BrandAssets.all,
-    }) {
+    for (final String asset in <String>{BrandAssets.logo, ...BrandAssets.all}) {
       unawaited(
         precacheImage(AssetImage(asset), context).catchError((Object _) {}),
       );
@@ -146,11 +171,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (!mounted || _updateNoticeBusy || !LocalStore.instance.isReady) return;
     final UpdateInfo? info = _boundUpdates?.available;
     if (info == null || info.version.isEmpty) return;
-    if ((LocalStore.instance.read(StoreKeys.updateNoticedVersion) ?? '') == info.version) {
+    if ((LocalStore.instance.read(StoreKeys.updateNoticedVersion) ?? '') ==
+        info.version) {
       return;
     }
     const String title = 'نسخه جدید فیلترشکن آمبرلا';
-    final String body = 'نسخه ${info.version} آماده دریافت و نصب است.';
+    final String body =
+        'نسخه ${Fa.version(info.version)} آماده دریافت و نصب است.';
     context.maybeRead<AuthController>()?.recordLocalNotification(
       title: title,
       body: body,
@@ -161,7 +188,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final bool sent = tray != null && await tray.balloon(title, body);
       if (!mounted) return;
       if (sent || tray == null) {
-        await LocalStore.instance.write(StoreKeys.updateNoticedVersion, info.version);
+        await LocalStore.instance.write(
+          StoreKeys.updateNoticedVersion,
+          info.version,
+        );
       }
     } finally {
       _updateNoticeBusy = false;
@@ -182,8 +212,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (_boundAuth?.onAnnouncementUpdated == _onAnnouncementUpdated) {
       _boundAuth?.onAnnouncementUpdated = null;
     }
-    if (_boundAuth?.onPromoAnnouncementUpdated ==
-        _onPromoAnnouncementUpdated) {
+    if (_boundAuth?.onPromoAnnouncementUpdated == _onPromoAnnouncementUpdated) {
       _boundAuth?.onPromoAnnouncementUpdated = null;
     }
     WidgetsBinding.instance.removeObserver(this);
@@ -301,7 +330,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshForceUpdate() async {
-    if (!mounted || _forceUpdateNoticed || !ForceUpdateControl.instance.requiresUpdate) {
+    if (!mounted ||
+        _forceUpdateNoticed ||
+        !ForceUpdateControl.instance.requiresUpdate) {
       return;
     }
     if (widget.windowService.isVisible) return;
@@ -333,7 +364,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final Occasion? due = await OccasionService.instance.pendingNotice(now);
     if (due == null || !mounted) return;
     final TrayService? tray = context.maybeRead<TrayService>();
-    final bool sent = tray != null && await tray.balloon(due.notice, due.subtitle);
+    final bool sent =
+        tray != null && await tray.balloon(due.notice, due.subtitle);
     if (sent) await OccasionService.instance.markNoticeShown(due, now);
   }
 
@@ -357,8 +389,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(auth.syncAnnouncement());
       }
       final UpdateController? updates = context.maybeRead<UpdateController>();
-      final SettingsController? settings =
-          context.maybeRead<SettingsController>();
+      final SettingsController? settings = context
+          .maybeRead<SettingsController>();
       if (updates != null) {
         if (_wasLeftApp) {
           _wasLeftApp = false;
@@ -468,10 +500,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _openShareDialog() {
-    ShareAppDialog.show(
-      context,
-      initialPlatform: ShareTargetPlatform.windows,
-    );
+    ShareAppDialog.show(context, initialPlatform: ShareTargetPlatform.windows);
   }
 
   int _settingsNavVersion = 0;
@@ -506,6 +535,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final SettingsController settings = context.read<SettingsController>();
     final bool occasionEffects = context.select<SettingsController, bool>(
       (SettingsController s) => s.settings.occasionEffects,
+    );
+    final double occasionIntensity = context.select<SettingsController, double>(
+      (SettingsController s) => s.settings.occasionIntensity,
     );
     final UmbrellaColors colors = context.colors;
 
@@ -570,6 +602,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 Positioned.fill(
                                   child: OccasionEffectLayer(
                                     occasion: _occasionToday!,
+                                    intensity: occasionIntensity,
                                   ),
                                 ),
                               Offstage(
@@ -741,16 +774,12 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                           children: <Widget>[
                             Text(
                               Fa.num('اعلان ها'),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                              style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.w900),
                             ),
                             Text(
                               Fa.num(_headerSubtitle(all.length, unread)),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
+                              style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(color: colors.textSecondary),
                             ),
                           ],
@@ -839,17 +868,21 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                           )
                         : ListView.separated(
                             itemCount: items.length,
-                            separatorBuilder:
-                                (BuildContext context, int index) =>
-                                    const SizedBox(height: AppMetrics.space2),
+                            separatorBuilder: (
+                              BuildContext context,
+                              int index,
+                            ) => const SizedBox(height: AppMetrics.space2),
                             itemBuilder: (BuildContext context, int index) {
                               final AppNotification item = items[index];
                               final Color tone = _tone(colors, item.level);
-                              final bool expanded =
-                                  _expandedKeys.contains(item.identityKey);
+                              final bool expanded = _expandedKeys.contains(
+                                item.identityKey,
+                              );
                               return GlassCard(
                                 onTap: () => _onTapItem(item),
-                                padding: const EdgeInsets.all(AppMetrics.space3),
+                                padding: const EdgeInsets.all(
+                                  AppMetrics.space3,
+                                ),
                                 radius: AppMetrics.radiusMd,
                                 borderColor: !item.read
                                     ? colors.primary.withValues(alpha: 0.4)
@@ -921,8 +954,9 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                               ),
                                             ],
                                           ),
-                                          if (item.compactBody.isNotEmpty) ...<
-                                              Widget>[
+                                          if (item
+                                              .compactBody
+                                              .isNotEmpty) ...<Widget>[
                                             const SizedBox(
                                               height: AppMetrics.space1,
                                             ),
@@ -932,14 +966,15 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                                   .textTheme
                                                   .bodySmall
                                                   ?.copyWith(
-                                                    color:
-                                                        colors.textSecondary,
+                                                    color: colors.textSecondary,
                                                     height: 1.5,
                                                   ),
                                             ),
                                           ],
                                           if (expanded &&
-                                              item.historyBody.trim().isNotEmpty &&
+                                              item.historyBody
+                                                  .trim()
+                                                  .isNotEmpty &&
                                               item.historyBody !=
                                                   item.compactBody) ...<Widget>[
                                             const SizedBox(
@@ -952,8 +987,7 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                                   .textTheme
                                                   .bodySmall
                                                   ?.copyWith(
-                                                    color:
-                                                        colors.textSecondary,
+                                                    color: colors.textSecondary,
                                                     height: 1.5,
                                                   ),
                                             ),
@@ -964,15 +998,12 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                                               height: AppMetrics.space2,
                                             ),
                                             Text(
-                                              Fa.num(
-                                                Fa.dateTime(item.sentAt),
-                                              ),
+                                              Fa.num(Fa.dateTime(item.sentAt)),
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .labelSmall
                                                   ?.copyWith(
-                                                    color:
-                                                        colors.textSecondary,
+                                                    color: colors.textSecondary,
                                                     fontSize:
                                                         AppMetrics.fontMicro,
                                                   ),
@@ -989,7 +1020,10 @@ class _NotificationsDialogState extends State<_NotificationsDialog> {
                   ),
                   const SizedBox(height: AppMetrics.space3),
                   OutlinedButton.icon(
-                    onPressed: withUiClick(context, () => Navigator.of(context).pop()),
+                    onPressed: withUiClick(
+                      context,
+                      () => Navigator.of(context).pop(),
+                    ),
                     icon: const Icon(
                       Icons.check_rounded,
                       size: AppMetrics.iconSm,
@@ -1056,17 +1090,15 @@ class _FilterChip extends StatelessWidget {
             Text(
               Fa.num(label),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                    color: fg,
-                  ),
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                color: fg,
+              ),
             ),
             const SizedBox(width: AppMetrics.space1),
             Text(
               Fa.num(count),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w800,
-                  ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w800),
             ),
           ],
         ),

@@ -239,18 +239,22 @@ class _SettingsPageState extends State<SettingsPage>
 
     final SettingsCategory active =
         _section == SettingsCategory.battery && !isLaptop
-            ? SettingsCategory.general : _section!;
+        ? SettingsCategory.general
+        : _section!;
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-        SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): DismissIntent(),
+        SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+            DismissIntent(),
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
-          DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) {
-            setState(() => _section = null);
-            return null;
-          }),
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              setState(() => _section = null);
+              return null;
+            },
+          ),
         },
         child: Focus(
           autofocus: true,
@@ -262,8 +266,7 @@ class _SettingsPageState extends State<SettingsPage>
                     .scale(1)
                     .clamp(1.0, 2.0)
                     .toDouble();
-                final bool compactHeight =
-                    constraints.maxHeight < 500 * scale;
+                final bool compactHeight = constraints.maxHeight < 500 * scale;
                 final Widget heading = PageHeader(
                   title: active.title,
                   eyebrow: 'بخش تنظیمات',
@@ -277,7 +280,10 @@ class _SettingsPageState extends State<SettingsPage>
                         context,
                         () => setState(() => _section = null),
                       ),
-                      icon: const Icon(Icons.arrow_back_rounded, size: AppMetrics.iconSm),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        size: AppMetrics.iconSm,
+                      ),
                       label: const Text('بازگشت به تنظیمات'),
                     ),
                   ],
@@ -286,26 +292,24 @@ class _SettingsPageState extends State<SettingsPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     if (compactHeight)
-                      Flexible(
-                        child: SingleChildScrollView(child: heading),
-                      )
+                      Flexible(child: SingleChildScrollView(child: heading))
                     else
                       heading,
                     const SizedBox(height: AppMetrics.space4),
                     Expanded(
-                  child: SingleChildScrollView(
-                    key: ValueKey<String>('settings-detail-${active.name}'),
-                    child: _buildCategoryContent(
-                      context: context,
-                      category: active,
-                      colors: colors,
-                      settings: settings,
-                      vpn: vpn,
-                      toasts: toasts,
-                      cfg: cfg,
-                      batterySaving: batterySaving,
-                    ),
-                  ),
+                      child: SingleChildScrollView(
+                        key: ValueKey<String>('settings-detail-${active.name}'),
+                        child: _buildCategoryContent(
+                          context: context,
+                          category: active,
+                          colors: colors,
+                          settings: settings,
+                          vpn: vpn,
+                          toasts: toasts,
+                          cfg: cfg,
+                          batterySaving: batterySaving,
+                        ),
+                      ),
                     ),
                   ],
                 );
@@ -336,8 +340,7 @@ class _SettingsPageState extends State<SettingsPage>
             title: 'تنظیمات',
             eyebrow: 'مرکز تنظیمات',
             premium: true,
-            subtitle:
-                'پیکربندی عمومی، مسیریابی، دی ان اس، ورودی و ترفندهای اتصال امن',
+            subtitle: 'پیکربندی عمومی، مسیریابی، دی ان اس، ورودی و ترفندهای اتصال امن',
             icon: Icons.settings_rounded,
             actions: <Widget>[SecurityStatusBadge()],
           ),
@@ -358,11 +361,7 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   _CategoryNavTile(
                     category: categories[i],
-                    badge: _categoryBadge(
-                      context,
-                      categories[i],
-                      cfg,
-                    ),
+                    badge: _categoryBadge(context, categories[i], cfg),
                     onTap: () {
                       playUiClick(context);
                       setState(() => _section = categories[i]);
@@ -393,8 +392,9 @@ class _SettingsPageState extends State<SettingsPage>
               (auth?.filter.bypassIran ?? false) ||
               (auth?.filter.bypassDomains.isNotEmpty ?? false),
         );
-        final int activeApps =
-            cfg.appRoutes.where((AppRouteRule r) => r.enabled).length;
+        final int activeApps = cfg.appRoutes
+            .where((AppRouteRule r) => r.enabled)
+            .length;
         if (activeApps > 0) {
           return Fa.num('$activeApps برنامه');
         }
@@ -447,20 +447,16 @@ class _SettingsPageState extends State<SettingsPage>
       case SettingsCategory.dns:
         return _buildDnsSection(context, colors, settings, vpn, cfg);
       case SettingsCategory.inbound:
-        return _buildInboundSection(
-          context,
-          colors,
-          settings,
-          vpn,
-          cfg,
-        );
+        return _buildInboundSection(context, colors, settings, vpn, cfg);
       case SettingsCategory.tlsTricks:
         return _buildTlsTricksSection(context, colors, settings, vpn, cfg);
     }
   }
 
   Widget _buildBatterySection(
-    SettingsController settings, AppSettings cfg, bool active,
+    SettingsController settings,
+    AppSettings cfg,
+    bool active,
   ) {
     return _Section(
       icon: Icons.battery_saver_rounded,
@@ -474,8 +470,8 @@ class _SettingsPageState extends State<SettingsPage>
           subtitle: !cfg.batteryOptimization
               ? 'خاموش است'
               : active
-                  ? 'اکنون فعال است'
-                  : 'روی باتری یا در حالت صرفه جویی ویندوز فعال می شود',
+              ? 'اکنون فعال است'
+              : 'روی باتری یا در حالت صرفه جویی ویندوز فعال می شود',
           value: cfg.batteryOptimization,
           onChanged: settings.setBatteryOptimization,
         ),
@@ -577,9 +573,37 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.auto_awesome_rounded,
               title: 'جلوه مناسبت ها',
-              subtitle: 'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
+              subtitle:
+                  'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
               value: cfg.occasionEffects,
               onChanged: settings.setOccasionEffects,
+            ),
+
+            const Divider(height: AppMetrics.space3),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppMetrics.space4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    'شدت پس زمینه متحرک مناسبت: ${Fa.percent(cfg.occasionIntensity * 100)}',
+                  ),
+                  Slider(
+                    value: cfg.occasionIntensity,
+                    onChanged: settings.setOccasionIntensity,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.music_note_rounded,
+              title: 'صدای مناسبتی هنگام اتصال',
+              subtitle: 'صدای نرم مخصوص مناسبت فقط هنگام اتصال پخش می شود',
+              value: cfg.occasionSound,
+              onChanged: settings.setOccasionSound,
             ),
           ],
         ),
@@ -628,7 +652,9 @@ class _SettingsPageState extends State<SettingsPage>
               runSpacing: AppMetrics.space2,
               children: <Widget>[
                 ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+                  constraints: BoxConstraints(
+                    minHeight: AppMetrics.controlHeightSmall,
+                  ),
                   child: OutlinedButton.icon(
                     icon: const Icon(
                       Icons.settings_backup_restore_rounded,
@@ -643,14 +669,19 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
                 if (!settings.elevated)
                   ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+                    constraints: BoxConstraints(
+                      minHeight: AppMetrics.controlHeightSmall,
+                    ),
                     child: FilledButton.icon(
                       icon: const Icon(
                         Icons.admin_panel_settings_rounded,
                         size: AppMetrics.iconSm,
                       ),
                       label: const Text('اجرا با دسترسی مدیر'),
-                      onPressed: withUiClick(context, settings.requestElevation),
+                      onPressed: withUiClick(
+                        context,
+                        settings.requestElevation,
+                      ),
                     ),
                   ),
               ],
@@ -675,8 +706,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.route_rounded,
           title: 'قوانین مسیریابی',
-          subtitle:
-              'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
+          subtitle: 'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
             AnchoredSelectField<Ipv6RouteMode>(
               label: 'حالت مسیریابی آی پی نسخه ۶',
@@ -698,13 +728,21 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.lan_outlined,
               title: 'دور زدن شبکه محلی',
-              subtitle: 'ارسال مستقیم ترافیک شبکه خانگی و اداری بدون عبور از تونل',
+              subtitle:
+                  'ارسال مستقیم ترافیک شبکه خانگی و اداری بدون عبور از تونل',
               value: cfg.bypassLan,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBypassLan(v)),
             ),
             const Divider(height: AppMetrics.space3),
-            _buildHttpsAdFilterSection(context, colors, settings, vpn, toasts, cfg),
+            _buildHttpsAdFilterSection(
+              context,
+              colors,
+              settings,
+              vpn,
+              toasts,
+              cfg,
+            ),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
               icon: Icons.travel_explore_rounded,
@@ -718,7 +756,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.speed_outlined,
               title: 'مسدودسازی کوئیک',
-              subtitle: 'هدایت مرورگرها به اتصال پایدار برای جلوگیری از قطع و وصل',
+              subtitle:
+                  'هدایت مرورگرها به اتصال پایدار برای جلوگیری از قطع و وصل',
               value: cfg.blockQuic,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBlockQuic(v)),
@@ -727,8 +766,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.call_split_rounded,
               title: 'اتصال دوگانه',
-              subtitle:
-                  'مسیر پشتیبان با پروتکل دیگر روی همان سرور آماده می ماند تا تعویض سریع باشد',
+              subtitle: 'مسیر پشتیبان با پروتکل دیگر روی همان سرور آماده می ماند تا تعویض سریع باشد',
               value: cfg.dualConnection,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setDualConnection(v)),
@@ -737,8 +775,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.shield_rounded,
               title: 'کلید قطع اضطراری',
-              subtitle:
-                  'با دیواره آتش ویندوز، اگر تونل قطع شود اینترنت بیرون از تونل بسته می ماند؛ دسترسی مدیر لازم است',
+              subtitle: 'با دیواره آتش ویندوز، اگر تونل قطع شود اینترنت بیرون از تونل بسته می ماند؛ دسترسی مدیر لازم است',
               value: cfg.killSwitch,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setKillSwitch(v)),
@@ -747,7 +784,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.track_changes_rounded,
               title: 'مسدودسازی ردیاب و بدافزار در DNS',
-              subtitle: 'دامنه های ردیاب، فیشینگ و بدافزار در سطح DNS بسته می شوند',
+              subtitle:
+                  'دامنه های ردیاب، فیشینگ و بدافزار در سطح DNS بسته می شوند',
               value: cfg.dnsBlockTrackers,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setDnsBlockTrackers(v)),
@@ -765,8 +803,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.videocam_off_outlined,
               title: 'بستن WebRTC',
-              subtitle:
-                  'سرورهای STUN شناخته شده بسته می شوند تا مرورگر نشانی واقعی را آشکار نکند؛ ممکن است تماس تصویری مختل شود',
+              subtitle: 'سرورهای STUN شناخته شده بسته می شوند تا مرورگر نشانی واقعی را آشکار نکند؛ ممکن است تماس تصویری مختل شود',
               value: cfg.webrtcBlock,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setWebrtcBlock(v)),
@@ -777,10 +814,11 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.apps_rounded,
           title: 'مسیریابی بر اساس برنامه',
-          subtitle:
-              'تعیین کنید هر فایل اجرایی ویندوز از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
+          subtitle: 'تعیین کنید هر فایل اجرایی ویندوز از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
           trailing: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+            constraints: BoxConstraints(
+              minHeight: AppMetrics.controlHeightSmall,
+            ),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.add_rounded, size: AppMetrics.iconSm),
               label: const Text('افزودن برنامه'),
@@ -808,9 +846,8 @@ class _SettingsPageState extends State<SettingsPage>
               ? <Widget>[
                   Text(
                     'هنوز قانونی ثبت نشده است؛ همه برنامه ها از مسیر پیش فرض عبور می کنند.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textSecondary),
                   ),
                 ]
               : <Widget>[
@@ -819,8 +856,9 @@ class _SettingsPageState extends State<SettingsPage>
                     _AppRouteTile(
                       rule: cfg.appRoutes[i],
                       onToggle: (bool enabled) async {
-                        final List<AppRouteRule> next =
-                            List<AppRouteRule>.of(cfg.appRoutes);
+                        final List<AppRouteRule> next = List<AppRouteRule>.of(
+                          cfg.appRoutes,
+                        );
                         next[i] = AppRouteRule(
                           process: next[i].process,
                           action: next[i].action,
@@ -832,8 +870,9 @@ class _SettingsPageState extends State<SettingsPage>
                         );
                       },
                       onDelete: () async {
-                        final List<AppRouteRule> next =
-                            List<AppRouteRule>.of(cfg.appRoutes)..removeAt(i);
+                        final List<AppRouteRule> next = List<AppRouteRule>.of(
+                          cfg.appRoutes,
+                        )..removeAt(i);
                         await _applyRuntime(
                           vpn,
                           () => settings.setAppRoutes(next),
@@ -847,7 +886,8 @@ class _SettingsPageState extends State<SettingsPage>
         const _Section(
           icon: Icons.alt_route_rounded,
           title: 'عبور مستقیم سایت ها',
-          subtitle: 'سایت های انتخاب شده خارج از وی پی ان، همگام با ربات تلگرام',
+          subtitle:
+              'سایت های انتخاب شده خارج از وی پی ان، همگام با ربات تلگرام',
           children: <Widget>[BypassControlCard()],
         ),
       ],
@@ -863,8 +903,8 @@ class _SettingsPageState extends State<SettingsPage>
     if (_httpsCaBusy) return;
     setState(() => _httpsCaBusy = true);
     try {
-      final ({bool ok, bool needsManualConfirm, String message}) res =
-          await vpn.installHttpsCa();
+      final ({bool ok, bool needsManualConfirm, String message}) res = await vpn
+          .installHttpsCa();
       if (!mounted) return;
       if (res.ok && vpn.httpsCaTrusted) {
         if (enableAfterInstall && !settings.settings.httpsAdFilter) {
@@ -925,7 +965,11 @@ class _SettingsPageState extends State<SettingsPage>
       builder: (BuildContext dialogContext) => AlertDialog(
         title: Row(
           children: <Widget>[
-            Icon(Icons.shield_rounded, color: colors.info, size: AppMetrics.iconMd),
+            Icon(
+              Icons.shield_rounded,
+              color: colors.info,
+              size: AppMetrics.iconMd,
+            ),
             const SizedBox(width: AppMetrics.space3),
             const Expanded(child: Text('نصب گواهی محلی آمبرلا در ویندوز')),
           ],
@@ -937,10 +981,11 @@ class _SettingsPageState extends State<SettingsPage>
             children: <Widget>[
               Text(
                 'برای حذف تبلیغات درون ویدیویی یوتیوب و بنرهای درون صفحه ای سایت ها، '
-              'نیاز است یک گواهی محلی در مخزن ریشه مطمئن ویندوز (CurrentUser Root) ثبت شود.\n\n'
-              'این گواهی به صورت اختصاصی و تصادفی فقط روی همین کامپیوتر ساخته شده است، '
-              'هیچ ارتباطی با اینترنت ندارد و در هر لحظه از همین صفحه قابل حذف است.',
-                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(height: 1.55),
+                'نیاز است یک گواهی محلی در مخزن ریشه مطمئن ویندوز (CurrentUser Root) ثبت شود.\n\n'
+                'این گواهی به صورت اختصاصی و تصادفی فقط روی همین کامپیوتر ساخته شده است، '
+                'هیچ ارتباطی با اینترنت ندارد و در هر لحظه از همین صفحه قابل حذف است.',
+                style: Theme.of(dialogContext).textTheme.bodySmall
+                    ?.copyWith(height: 1.55),
               ),
             ],
           ),
@@ -954,7 +999,10 @@ class _SettingsPageState extends State<SettingsPage>
             child: const Text('انصراف'),
           ),
           FilledButton.icon(
-            icon: const Icon(Icons.verified_user_rounded, size: AppMetrics.iconSm),
+            icon: const Icon(
+              Icons.verified_user_rounded,
+              size: AppMetrics.iconSm,
+            ),
             label: const Text('نصب گواهی محلی'),
             onPressed: withUiClick(
               dialogContext,
@@ -1021,8 +1069,7 @@ class _SettingsPageState extends State<SettingsPage>
         ToggleRow(
           icon: Icons.filter_center_focus_rounded,
           title: 'فیلتر عمیق تبلیغات HTTPS (یوتیوب و وبسایت ها)',
-          subtitle:
-              'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
+          subtitle: 'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
           value: cfg.httpsAdFilter,
           onChanged: (bool next) async {
             if (!next) {
@@ -1054,8 +1101,8 @@ class _SettingsPageState extends State<SettingsPage>
               color: trusted
                   ? colors.success.withValues(alpha: 0.35)
                   : (cfg.httpsAdFilter
-                      ? colors.warning.withValues(alpha: 0.45)
-                      : colors.border),
+                        ? colors.warning.withValues(alpha: 0.45)
+                        : colors.border),
             ),
           ),
           child: Column(
@@ -1071,7 +1118,9 @@ class _SettingsPageState extends State<SettingsPage>
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(
-                        trusted ? Icons.verified_rounded : Icons.gpp_maybe_rounded,
+                        trusted
+                            ? Icons.verified_rounded
+                            : Icons.gpp_maybe_rounded,
                         size: AppMetrics.iconSm,
                         color: trusted ? colors.success : colors.warning,
                       ),
@@ -1080,8 +1129,8 @@ class _SettingsPageState extends State<SettingsPage>
                         label: trusted
                             ? 'گواهی محلی در ویندوز نصب است'
                             : (cfg.httpsAdFilter
-                                ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
-                                : 'نیازمند نصب یک باره گواهی محلی'),
+                                  ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
+                                  : 'نیازمند نصب یک باره گواهی محلی'),
                         color: trusted ? colors.success : colors.warning,
                         dense: true,
                       ),
@@ -1093,16 +1142,25 @@ class _SettingsPageState extends State<SettingsPage>
                     children: <Widget>[
                       if (!trusted)
                         ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+                          constraints: BoxConstraints(
+                            minHeight: AppMetrics.controlHeightSmall,
+                          ),
                           child: FilledButton.icon(
                             icon: _httpsCaBusy
                                 ? const SizedBox(
                                     width: AppMetrics.iconSm,
                                     height: AppMetrics.iconSm,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
-                                : const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
-                            label: Text(_httpsCaBusy ? 'در حال نصب...' : 'نصب گواهی محلی'),
+                                : const Icon(
+                                    Icons.download_rounded,
+                                    size: AppMetrics.iconSm,
+                                  ),
+                            label: Text(
+                              _httpsCaBusy ? 'در حال نصب...' : 'نصب گواهی محلی',
+                            ),
                             onPressed: _httpsCaBusy
                                 ? null
                                 : withUiClick(
@@ -1118,9 +1176,14 @@ class _SettingsPageState extends State<SettingsPage>
                         )
                       else
                         ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+                          constraints: BoxConstraints(
+                            minHeight: AppMetrics.controlHeightSmall,
+                          ),
                           child: OutlinedButton.icon(
-                            icon: const Icon(Icons.delete_outline_rounded, size: AppMetrics.iconSm),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: AppMetrics.iconSm,
+                            ),
                             label: const Text('حذف گواهی'),
                             onPressed: _httpsCaBusy
                                 ? null
@@ -1135,9 +1198,14 @@ class _SettingsPageState extends State<SettingsPage>
                           ),
                         ),
                       ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+                        constraints: BoxConstraints(
+                          minHeight: AppMetrics.controlHeightSmall,
+                        ),
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.refresh_rounded, size: AppMetrics.iconSm),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            size: AppMetrics.iconSm,
+                          ),
                           label: const Text('بررسی وضعیت'),
                           onPressed: withUiClick(context, () async {
                             final bool ok = await vpn.refreshHttpsCaStatus();
@@ -1161,9 +1229,8 @@ class _SettingsPageState extends State<SettingsPage>
                 const SizedBox(height: AppMetrics.space3),
                 Text(
                   'محدوده فیلتر عمیق HTTPS:',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: AppMetrics.space2),
                 Wrap(
@@ -1175,22 +1242,28 @@ class _SettingsPageState extends State<SettingsPage>
                       selected: !isBroad,
                       onSelected: (bool sel) {
                         if (sel && isBroad) {
-                          unawaited(_applyRuntime(
-                            vpn,
-                            () => settings.setHttpsAdFilterMode('smart'),
-                          ));
+                          unawaited(
+                            _applyRuntime(
+                              vpn,
+                              () => settings.setHttpsAdFilterMode('smart'),
+                            ),
+                          );
                         }
                       },
                     ),
                     ChoiceChip(
-                      label: const Text('گسترده (همه سایت ها به جز بانک ها و پیام رسان ها)'),
+                      label: const Text(
+                        'گسترده (همه سایت ها به جز بانک ها و پیام رسان ها)',
+                      ),
                       selected: isBroad,
                       onSelected: (bool sel) {
                         if (sel && !isBroad) {
-                          unawaited(_applyRuntime(
-                            vpn,
-                            () => settings.setHttpsAdFilterMode('broad'),
-                          ));
+                          unawaited(
+                            _applyRuntime(
+                              vpn,
+                              () => settings.setHttpsAdFilterMode('broad'),
+                            ),
+                          );
                         }
                       },
                     ),
@@ -1202,32 +1275,29 @@ class _SettingsPageState extends State<SettingsPage>
                 Text(
                   Fa.num(vpn.httpsFilterState.labelFa),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: vpn.httpsFilterState ==
-                                HttpsFilterState.running
-                            ? colors.success
-                            : colors.warning,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: vpn.httpsFilterState == HttpsFilterState.running
+                        ? colors.success
+                        : colors.warning,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
-              if (vpn.isHttpsFilterProxyActive || stats.interceptedConnections > 0) ...<Widget>[
+              if (vpn.isHttpsFilterProxyActive ||
+                  stats.interceptedConnections > 0) ...<Widget>[
                 const SizedBox(height: AppMetrics.space2),
                 Text(
                   Fa.num(
                     'اتصال بررسی شده: ${stats.interceptedConnections}  |  تبلیغ خنثی شده: ${stats.blockedRequests}  |  صفحه تمیز شده: ${stats.injectedHtmlPages + stats.prunedJsonResponses}',
                   ),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textSecondary),
                 ),
               ],
               const SizedBox(height: AppMetrics.space2),
               Text(
                 'راهنمای یوتیوب بدون تبلیغ: در مرورگرهای Chrome و Edge پس از نصب گواهی و روشن کردن این گزینه، تبلیغات یوتیوب و سایت ها خودکار حذف می شوند؛ برای بهترین نتیجه در مرورگرهای دیگر نیز می توانید افزونه رایگان uBlock Origin را نصب کنید.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                      height: 1.5,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textSecondary, height: 1.5),
               ),
             ],
           ),
@@ -1254,13 +1324,13 @@ class _SettingsPageState extends State<SettingsPage>
     ];
     final List<SelectOption<DnsDomainStrategy>> strategyOptions =
         <SelectOption<DnsDomainStrategy>>[
-      for (final DnsDomainStrategy s in DnsDomainStrategy.values)
-        SelectOption<DnsDomainStrategy>(
-          value: s,
-          label: s.label,
-          icon: s.icon,
-        ),
-    ];
+          for (final DnsDomainStrategy s in DnsDomainStrategy.values)
+            SelectOption<DnsDomainStrategy>(
+              value: s,
+              label: s.label,
+              icon: s.icon,
+            ),
+        ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1292,8 +1362,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.flash_on_rounded,
               title: 'فعال سازی دی ان اس مجازی',
-              subtitle:
-                  'پاسخ فوری با نشانی مجازی برای کاهش تاخیر باز شدن دامنه ها در حالت تونل کامل',
+              subtitle: 'پاسخ فوری با نشانی مجازی برای کاهش تاخیر باز شدن دامنه ها در حالت تونل کامل',
               value: cfg.enableFakeDns,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setEnableFakeDns(v)),
@@ -1304,8 +1373,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.router_outlined,
           title: 'دی ان اس پروکسی ها (مستقیم)',
-          subtitle:
-              'برای پیدا کردن نشانی سرورهای پروکسی و سایت های بدون فیلتر استفاده می شود',
+          subtitle: 'برای پیدا کردن نشانی سرورهای پروکسی و سایت های بدون فیلتر استفاده می شود',
           children: <Widget>[
             AnchoredSelectField<String>(
               label: 'دی ان اس مستقیم',
@@ -1344,16 +1412,15 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.login_rounded,
           title: 'تنظیمات تونل کامل',
-          subtitle: 'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
+          subtitle:
+              'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(AppMetrics.space3),
               decoration: BoxDecoration(
                 color: colors.info.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                border: Border.all(
-                  color: colors.info.withValues(alpha: 0.22),
-                ),
+                border: Border.all(color: colors.info.withValues(alpha: 0.22)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1366,10 +1433,8 @@ class _SettingsPageState extends State<SettingsPage>
                         'اتصال فقط از تونل کامل انجام می شود؛ اگر ساخت تونل ناموفق باشد، '
                         'اتصال بدون جایگزین پروکسی متوقف می شود.',
                       ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.textPrimary,
-                            height: 1.5,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.textPrimary, height: 1.5),
                     ),
                   ),
                 ],
@@ -1476,10 +1541,7 @@ class _SettingsPageState extends State<SettingsPage>
                     LanSharing.generateSecret(),
                   );
                 }
-                await _applyRuntime(
-                  vpn,
-                  () => settings.setLocalProxyAuth(v),
-                );
+                await _applyRuntime(vpn, () => settings.setLocalProxyAuth(v));
               },
             ),
           ],
@@ -1491,7 +1553,9 @@ class _SettingsPageState extends State<SettingsPage>
           subtitle:
               'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
           trailing: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: AppMetrics.controlHeightSmall),
+            constraints: BoxConstraints(
+              minHeight: AppMetrics.controlHeightSmall,
+            ),
             child: OutlinedButton.icon(
               icon: const Icon(
                 Icons.qr_code_2_rounded,
@@ -1576,8 +1640,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.content_cut_rounded,
           title: 'تکه تکه سازی بسته ها',
-          subtitle:
-              'تقسیم بسته اولیه اتصال امن به تکه های کوچک با مکث تصادفی برای عبور از بازرسی عمیق شبکه',
+          subtitle: 'تقسیم بسته اولیه اتصال امن به تکه های کوچک با مکث تصادفی برای عبور از بازرسی عمیق شبکه',
           children: <Widget>[
             ToggleRow(
               icon: Icons.call_split_rounded,
@@ -1617,8 +1680,8 @@ class _SettingsPageState extends State<SettingsPage>
                 hint: '۵۰-۲۰۰',
                 validator: (String v) =>
                     TlsTricksSettings.isValidRange(v, min: 0)
-                        ? null
-                        : 'بازه عددی معتبر وارد کنید (مانند ۵۰-۲۰۰)',
+                    ? null
+                    : 'بازه عددی معتبر وارد کنید (مانند ۵۰-۲۰۰)',
                 onSubmit: (String v) =>
                     saveTls(tls.copyWith(fragmentSleep: v.trim())),
               ),
@@ -1634,7 +1697,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.text_fields_rounded,
               title: 'درهم سازی حروف نام سرور',
-              subtitle: 'ترکیب تصادفی حروف در نام دامنه ارسالی هنگام برقراری اتصال',
+              subtitle:
+                  'ترکیب تصادفی حروف در نام دامنه ارسالی هنگام برقراری اتصال',
               value: tls.mixedSniCase,
               onChanged: (bool v) => saveTls(tls.copyWith(mixedSniCase: v)),
             ),
@@ -1657,11 +1721,12 @@ class _SettingsPageState extends State<SettingsPage>
                 label: 'عدد یا بازه بین ۱ تا ۱۶٬۰۰۰ (پیش فرض ۱۲۰۰-۱۵۰۰)',
                 initialValue: tls.paddingSize,
                 hint: '۱۲۰۰-۱۵۰۰',
-                validator: (String v) => TlsTricksSettings.isValidRange(
-                  v,
-                  min: 1,
-                  max: TlsTricksSettings.maxPaddingSize,
-                )
+                validator: (String v) =>
+                    TlsTricksSettings.isValidRange(
+                      v,
+                      min: 1,
+                      max: TlsTricksSettings.maxPaddingSize,
+                    )
                     ? null
                     : 'بازه عددی بین ۱ تا ۱۶٬۰۰۰ وارد کنید (مانند ۱۲۰۰-۱۵۰۰)',
                 onSubmit: (String v) =>
@@ -1717,16 +1782,15 @@ class _CategoryNavTile extends StatelessWidget {
                   Text(
                     Fa.num(category.title),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: AppMetrics.space1),
                   Text(
                     Fa.num(subtitle),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -1790,9 +1854,9 @@ class _EditableValueRow extends StatelessWidget {
               child: Text(
                 title,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: AppMetrics.space2),
@@ -1802,9 +1866,9 @@ class _EditableValueRow extends StatelessWidget {
                 textDirection: ltrValue ? TextDirection.ltr : null,
                 textAlign: TextAlign.end,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: valueColor ?? colors.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  color: valueColor ?? colors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: AppMetrics.space2),
@@ -1840,8 +1904,8 @@ class _AppRouteTile extends StatelessWidget {
       color: rule.action == AppRouteAction.block
           ? colors.danger
           : (rule.action == AppRouteAction.direct
-              ? colors.info
-              : colors.primary),
+                ? colors.info
+                : colors.primary),
       dense: true,
     );
     return LayoutBuilder(
@@ -1870,9 +1934,9 @@ class _AppRouteTile extends StatelessWidget {
                 Fa.num(rule.process),
                 textDirection: TextDirection.ltr,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             if (!narrow) pill,
@@ -1930,8 +1994,9 @@ class _ValueInputDialog extends StatefulWidget {
 }
 
 class _ValueInputDialogState extends State<_ValueInputDialog> {
-  late final TextEditingController _ctrl =
-      TextEditingController(text: Fa.num(widget.initialValue));
+  late final TextEditingController _ctrl = TextEditingController(
+    text: Fa.num(widget.initialValue),
+  );
   String? _error;
 
   @override
@@ -1972,27 +2037,22 @@ class _ValueInputDialogState extends State<_ValueInputDialog> {
             radius: AppMetrics.radiusSm,
           ),
           const SizedBox(width: AppMetrics.space3),
-          Expanded(
-            child: Text(
-              Fa.num(widget.title),
-            ),
-          ),
+          Expanded(child: Text(Fa.num(widget.title))),
         ],
       ),
       content: TextField(
         controller: _ctrl,
         autofocus: true,
         textDirection: TextDirection.ltr,
-        keyboardType:
-            widget.numericOnly ? TextInputType.number : TextInputType.text,
+        keyboardType: widget.numericOnly
+            ? TextInputType.number
+            : TextInputType.text,
         inputFormatters: widget.numericOnly
             ? <TextInputFormatter>[
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]')),
                 const PersianDigitsFormatter(),
               ]
-            : const <TextInputFormatter>[
-                PersianDigitsFormatter(),
-              ],
+            : const <TextInputFormatter>[PersianDigitsFormatter()],
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           labelText: Fa.num(widget.label),
@@ -2052,10 +2112,7 @@ class _Section extends StatelessWidget {
 }
 
 class _ThemeCardSelector extends StatelessWidget {
-  const _ThemeCardSelector({
-    required this.selected,
-    required this.onChanged,
-  });
+  const _ThemeCardSelector({required this.selected, required this.onChanged});
 
   final ThemePreference selected;
   final ValueChanged<ThemePreference> onChanged;
@@ -2064,10 +2121,10 @@ class _ThemeCardSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     const List<(ThemePreference, String, String)> items =
         <(ThemePreference, String, String)>[
-      (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
-      (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
-      (ThemePreference.system, 'هماهنگ با ویندوز', 'تغییر خودکار با سیستم'),
-    ];
+          (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
+          (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
+          (ThemePreference.system, 'هماهنگ با ویندوز', 'تغییر خودکار با سیستم'),
+        ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double scale = MediaQuery.textScalerOf(context)
@@ -2075,15 +2132,15 @@ class _ThemeCardSelector extends StatelessWidget {
             .clamp(1.0, 2.0)
             .toDouble();
         Widget card(int i) => _ThemeOptionCard(
-              preference: items[i].$1,
-              title: items[i].$2,
-              subtitle: items[i].$3,
-              selected: selected == items[i].$1,
-              onTap: () {
-                playUiClick(context);
-                onChanged(items[i].$1);
-              },
-            );
+          preference: items[i].$1,
+          title: items[i].$2,
+          subtitle: items[i].$3,
+          selected: selected == items[i].$1,
+          onTap: () {
+            playUiClick(context);
+            onChanged(items[i].$1);
+          },
+        );
         if (constraints.maxWidth / scale < AppMetrics.controlMaxWidth) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2169,9 +2226,9 @@ class _ThemeOptionCard extends StatelessWidget {
                     child: Text(
                       title,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   Icon(
@@ -2186,9 +2243,8 @@ class _ThemeOptionCard extends StatelessWidget {
               const SizedBox(height: AppMetrics.space1),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
               ),
             ],
           ),

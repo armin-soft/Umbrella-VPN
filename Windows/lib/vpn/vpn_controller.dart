@@ -110,7 +110,6 @@ extension VpnStatusX on VpnStatus {
       this == VpnStatus.disconnecting;
 
   bool get active => this == VpnStatus.connected || busy;
-
 }
 
 class ConnectOutcome {
@@ -434,21 +433,8 @@ class VpnController extends ChangeNotifier {
     _livePingAt = _livePing > 0 ? DateTime.now() : null;
   }
 
-  final Map<String, EntryBenchmark> _benchmarks =
-      <String, EntryBenchmark>{};
-  Map<String, EntryBenchmark> get benchmarks =>
-      Map<String, EntryBenchmark>.unmodifiable(_benchmarks);
-  bool _benchmarking = false;
   DualPathPlan? _dualPlan;
   final List<SecurityEvent> _securityEvents = <SecurityEvent>[];
-
-  double _benchmarkScore(VpnNode node) {
-    final EntryBenchmark? bench = _benchmarks[node.id];
-    if (bench == null || !bench.usable || !bench.isFresh(DateTime.now())) {
-      return -1e9;
-    }
-    return BenchmarkScoring.score(bench, _settings.connectionProfile);
-  }
 
   void recordSecurityEvent(String kind, String detail) {
     _securityEvents.add(
@@ -471,29 +457,9 @@ class VpnController extends ChangeNotifier {
     );
   }
 
-  void loadBenchmarksAndEvents() {
+  void loadSecurityEvents() {
     try {
-      final String? raw = LocalStore.instance.read('vpn.benchmarks.v1');
-      if (raw != null && raw.isNotEmpty) {
-        final Object? decoded = jsonDecode(raw);
-        if (decoded is List) {
-          for (final Object? item in decoded) {
-            if (item is Map) {
-              final EntryBenchmark bench = EntryBenchmark.fromJson(
-                item.map<String, dynamic>(
-                  (Object? k, Object? v) =>
-                      MapEntry<String, dynamic>('$k', v),
-                ),
-              );
-              if (bench.nodeId.isNotEmpty) {
-                _benchmarks[bench.nodeId] = bench;
-              }
-            }
-          }
-        }
-      }
-      final String? rawEvents =
-          LocalStore.instance.read('security.events.v1');
+      final String? rawEvents = LocalStore.instance.read('security.events.v1');
       if (rawEvents != null && rawEvents.isNotEmpty) {
         final Object? decoded = jsonDecode(rawEvents);
         if (decoded is List) {
@@ -511,20 +477,7 @@ class VpnController extends ChangeNotifier {
           }
         }
       }
-    } on FormatException {
-    }
-  }
-
-  void _saveBenchmarks() {
-    unawaited(
-      LocalStore.instance.write(
-        'vpn.benchmarks.v1',
-        jsonEncode(<Map<String, dynamic>>[
-          for (final EntryBenchmark bench in _benchmarks.values)
-            bench.toJson(),
-        ]),
-      ),
-    );
+    } on FormatException {}
   }
 
   final Set<String> _networkSecrets = <String>{};
@@ -569,7 +522,7 @@ class VpnController extends ChangeNotifier {
     SelectionMode.roundRobin ||
     SelectionMode.consistentHash ||
     SelectionMode.stickySession => 'balance',
-    SelectionMode.auto || SelectionMode.fastest || SelectionMode.manual => 'lowest',
+    SelectionMode.auto || SelectionMode.manual => 'lowest',
   };
 
   Future<bool> _selectAndVerifyOutbound() async {
@@ -1079,12 +1032,6 @@ class VpnController extends ChangeNotifier {
           return aPinned ? -1 : 1;
         }
         return _byPing(a, b);
-      case SelectionMode.fastest:
-        final int byScore = _benchmarkScore(b).compareTo(_benchmarkScore(a));
-        if (byScore != 0) {
-          return byScore;
-        }
-        break;
       case SelectionMode.auto:
       case SelectionMode.manual:
         break;
@@ -1407,8 +1354,6 @@ class VpnController extends ChangeNotifier {
     required bool emergencyOnly,
     required bool Function(VpnNode node) accepts,
     bool advanceRoundRobin = true,
-    Map<String, EntryBenchmark> benchmarks =
-        const <String, EntryBenchmark>{},
     ConnectionProfile profile = ConnectionProfile.balanced,
     bool dualConnection = false,
   }) {
@@ -1471,7 +1416,6 @@ class VpnController extends ChangeNotifier {
         stickyMinutes: stickyMinutes,
         allowFailover: allowFailover,
         advanceRoundRobin: advance,
-        benchmarks: benchmarks,
         profile: profile,
       );
       return result.node ?? all.first;
@@ -1693,7 +1637,6 @@ class VpnController extends ChangeNotifier {
             allowFailover: _settings.autoFailover,
             emergencyOnly: _emergencySession,
             accepts: (VpnNode node) => usable(node) && !node.disabled,
-            benchmarks: _benchmarks,
             profile: _settings.connectionProfile,
             dualConnection: _settings.dualConnection,
           )
@@ -1930,7 +1873,6 @@ class VpnController extends ChangeNotifier {
       emergencyOnly: true,
       advanceRoundRobin: false,
       accepts: accepts,
-      benchmarks: _benchmarks,
       profile: _settings.connectionProfile,
       dualConnection: _settings.dualConnection,
     );
@@ -1993,12 +1935,6 @@ class VpnController extends ChangeNotifier {
         rest.sort(
           (VpnNode a, VpnNode b) =>
               _stableHash(a.id).compareTo(_stableHash(b.id)),
-        );
-        break;
-      case SelectionMode.fastest:
-        rest.sort(
-          (VpnNode a, VpnNode b) =>
-              _benchmarkScore(b).compareTo(_benchmarkScore(a)),
         );
         break;
       case SelectionMode.stickySession:
@@ -2287,8 +2223,7 @@ class VpnController extends ChangeNotifier {
         _dualPlan = DualPathPlan.plan(<VpnNode>[
           node,
           ..._nodes.where(
-            (VpnNode n) =>
-                n.id != node.id && usable(n) && !n.disabled,
+            (VpnNode n) => n.id != node.id && usable(n) && !n.disabled,
           ),
         ]);
         final VpnNode? standby = _dualPlan?.standby;
@@ -2304,7 +2239,13 @@ class VpnController extends ChangeNotifier {
       onTunnelConnected?.call();
       _balancer.markConnected(node.id);
       _startTimers(initialPingMs: initialDelayMs);
-      unawaited(_sound.play('connect'));
+      unawaited(
+        _sound.play(
+          OccasionService.instance.active != null && _settings.occasionSound
+              ? 'occasion'
+              : 'connect',
+        ),
+      );
       unawaited(
         _tray.update(
           state: 'connected',
@@ -2698,7 +2639,6 @@ class VpnController extends ChangeNotifier {
       advanceRoundRobin: false,
       accepts: (VpnNode n) =>
           usable(n) && !n.disabled && !DirectProfile.handles(n),
-      benchmarks: _benchmarks,
       profile: _settings.connectionProfile,
       dualConnection: _settings.dualConnection,
     );
@@ -4683,40 +4623,6 @@ class VpnController extends ChangeNotifier {
     );
     if (ms > 0) {
       _setLivePing(ms);
-      _notify();
-    }
-  }
-
-  Future<Map<String, EntryBenchmark>> benchmarkEntries({
-    int maxNodes = 12,
-  }) async {
-    if (_benchmarking || _status.active || _status.busy) {
-      return benchmarks;
-    }
-    _benchmarking = true;
-    _notify();
-    try {
-      final List<VpnNode> targets = _nodes
-          .where((VpnNode node) => usable(node) && !node.disabled)
-          .toList();
-      final Map<String, EntryBenchmark> results =
-          await _corePing.benchmarkEntries(
-        targets,
-        settings: _settings,
-        maxNodes: maxNodes,
-        onPhase: (String phase) {
-          _notify();
-        },
-      );
-      _benchmarks.addAll(results);
-      _saveBenchmarks();
-      recordSecurityEvent(
-        'benchmark',
-        'سنجش سرعت ${results.length} مسیر انجام شد.',
-      );
-      return benchmarks;
-    } finally {
-      _benchmarking = false;
       _notify();
     }
   }

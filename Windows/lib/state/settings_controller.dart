@@ -14,9 +14,9 @@ class SettingsController extends ChangeNotifier {
     required NativeBridge native,
     required SoundService sound,
     required WindowService window,
-  })  : _native = native,
-        _sound = sound,
-        _window = window;
+  }) : _native = native,
+       _sound = sound,
+       _window = window;
 
   final NativeBridge _native;
   final SoundService _sound;
@@ -71,8 +71,9 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final Map<String, dynamic> json =
-        LocalStore.instance.readJson(StoreKeys.settings);
+    final Map<String, dynamic> json = LocalStore.instance.readJson(
+      StoreKeys.settings,
+    );
     if (json.isNotEmpty) {
       _settings = AppSettings.fromJson(json);
     }
@@ -84,9 +85,7 @@ class SettingsController extends ChangeNotifier {
       ..notificationsEnabled = _settings.notificationsEnabled;
     if (Platform.isWindows) {
       if (_settings.startWithWindows) {
-        unawaited(
-          _native.setAutostart(true, appName: AppConfig.autostartName),
-        );
+        unawaited(_native.setAutostart(true, appName: AppConfig.autostartName));
       } else {
         unawaited(() async {
           final bool registered = await _native.autostartEnabled(
@@ -133,7 +132,10 @@ class SettingsController extends ChangeNotifier {
       );
     });
     _pendingSave = save.catchError((Object error) {
-      AppLogger.instance.add('ذخیره تنظیمات ناموفق بود: $error', level: 'error');
+      AppLogger.instance.add(
+        'ذخیره تنظیمات ناموفق بود: $error',
+        level: 'error',
+      );
     });
     await save;
     if (!applyNative) {
@@ -161,12 +163,14 @@ class SettingsController extends ChangeNotifier {
     } else if (_settings.theme == ThemePreference.light) {
       isDark = false;
     } else {
-      final Brightness current = effectiveBrightness ??
+      final Brightness current =
+          effectiveBrightness ??
           WidgetsBinding.instance.platformDispatcher.platformBrightness;
       isDark = current == Brightness.dark;
     }
-    final ThemePreference next =
-        isDark ? ThemePreference.light : ThemePreference.dark;
+    final ThemePreference next = isDark
+        ? ThemePreference.light
+        : ThemePreference.dark;
     await setTheme(next);
   }
 
@@ -179,9 +183,11 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> migrateConnectionMode() async {
-    final Map<String, dynamic> stored =
-        LocalStore.instance.readJson(StoreKeys.settings);
-    final bool needsModeMigration = stored.isNotEmpty &&
+    final Map<String, dynamic> stored = LocalStore.instance.readJson(
+      StoreKeys.settings,
+    );
+    final bool needsModeMigration =
+        stored.isNotEmpty &&
         (stored['connectionModeVersion'] !=
                 AppSettings.currentTunnelOnlyVersion ||
             stored.containsKey('serviceMode') ||
@@ -197,7 +203,10 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setBatteryOptimization(bool value) async {
-    await update(_settings.copyWith(batteryOptimization: value), applyNative: false);
+    await update(
+      _settings.copyWith(batteryOptimization: value),
+      applyNative: false,
+    );
   }
 
   Future<void> setNotifications(bool value) async {
@@ -239,7 +248,10 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setMixedPort(int port) async {
-    if (!LanSharing.isValidPort(port, forbiddenPort: _settings.lanSharingPort)) {
+    if (!LanSharing.isValidPort(
+      port,
+      forbiddenPort: _settings.lanSharingPort,
+    )) {
       throw const FormatException(
         'پورت باید بین ۱۰۲۴ تا ۶۵۵۳۵ و متفاوت از پورت اشتراک باشد',
       );
@@ -355,7 +367,8 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setChain(ChainSettings chain) async {
-    if (chain.enabled && chain.validationError != null) throw FormatException(chain.validationError!);
+    if (chain.enabled && chain.validationError != null)
+      throw FormatException(chain.validationError!);
     await update(_settings.copyWith(chain: chain));
   }
 
@@ -363,8 +376,10 @@ class SettingsController extends ChangeNotifier {
     if (rules.length > 64) throw const FormatException('حداکثر ۶۴ قانون');
     final Set<String> seen = <String>{};
     for (final AppRouteRule rule in rules) {
-      if (rule.validationError != null) throw FormatException(rule.validationError!);
-      if (!seen.add(rule.process.trim().toLowerCase())) throw const FormatException('قانون تکراری برای برنامه');
+      if (rule.validationError != null)
+        throw FormatException(rule.validationError!);
+      if (!seen.add(rule.process.trim().toLowerCase()))
+        throw const FormatException('قانون تکراری برای برنامه');
     }
     await update(_settings.copyWith(appRoutes: rules));
   }
@@ -373,20 +388,30 @@ class SettingsController extends ChangeNotifier {
     await update(_settings.copyWith(occasionEffects: value));
   }
 
+  Future<void> setOccasionIntensity(double value) async {
+    await update(_settings.copyWith(occasionIntensity: value.clamp(0.0, 1.0)));
+  }
+
+  Future<void> setOccasionSound(bool value) async {
+    await update(_settings.copyWith(occasionSound: value));
+  }
+
+  Future<void> setOccasionIcon(bool value) async {
+    await update(_settings.copyWith(occasionIcon: value));
+  }
+
   Future<void> setShowSpeedInTray(bool value) async {
     await update(_settings.copyWith(showSpeedInTray: value));
   }
 
   Future<void> startDiagnosticSession({String level = 'debug'}) async {
     final String normalized = CoreLogLevel.normalize(level);
-    final String target =
-        (normalized == 'debug' || normalized == 'trace') ? normalized : 'debug';
+    final String target = (normalized == 'debug' || normalized == 'trace')
+        ? normalized
+        : 'debug';
     final DateTime expires = DateTime.now().add(const Duration(minutes: 10));
     await _writeDebugUntil(expires);
-    await update(
-      _settings.copyWith(logLevel: target),
-      applyNative: false,
-    );
+    await update(_settings.copyWith(logLevel: target), applyNative: false);
     _scheduleDebugRevertAt(expires);
     notifyListeners();
   }
@@ -452,8 +477,7 @@ class SettingsController extends ChangeNotifier {
       unawaited(_writeDebugUntil(null));
       return;
     }
-    final DateTime expires =
-        DateTime.now().add(const Duration(minutes: 10));
+    final DateTime expires = DateTime.now().add(const Duration(minutes: 10));
     unawaited(_writeDebugUntil(expires));
     _scheduleDebugRevertAt(expires);
   }

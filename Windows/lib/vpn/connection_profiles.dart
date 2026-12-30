@@ -1,190 +1,8 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
 import '../models/models.dart';
-
-class EntryBenchmark {
-  const EntryBenchmark({
-    required this.nodeId,
-    required this.downloadMbps,
-    required this.uploadMbps,
-    required this.latencyMs,
-    required this.jitterMs,
-    required this.lossPercent,
-    required this.measuredAt,
-    this.samples = const <double>[],
-  });
-
-  final String nodeId;
-  final double downloadMbps;
-  final double uploadMbps;
-  final int latencyMs;
-  final double jitterMs;
-
-  final double lossPercent;
-  final DateTime measuredAt;
-
-  final List<double> samples;
-
-  bool get usable => downloadMbps > 0 && lossPercent < 100;
-
-  bool isFresh(DateTime now, {Duration ttl = const Duration(hours: 6)}) =>
-      now.difference(measuredAt) <= ttl;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'nodeId': nodeId,
-        'downloadMbps': downloadMbps,
-        'uploadMbps': uploadMbps,
-        'latencyMs': latencyMs,
-        'jitterMs': jitterMs,
-        'lossPercent': lossPercent,
-        'measuredAt': measuredAt.toIso8601String(),
-        'samples': samples,
-      };
-
-  factory EntryBenchmark.fromJson(Map<String, dynamic> json) {
-    double numOf(Object? value) =>
-        value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
-    return EntryBenchmark(
-      nodeId: '${json['nodeId'] ?? ''}',
-      downloadMbps: numOf(json['downloadMbps']),
-      uploadMbps: numOf(json['uploadMbps']),
-      latencyMs: numOf(json['latencyMs']).round(),
-      jitterMs: numOf(json['jitterMs']),
-      lossPercent: numOf(json['lossPercent']).clamp(0, 100),
-      measuredAt:
-          DateTime.tryParse('${json['measuredAt'] ?? ''}') ?? DateTime.now(),
-      samples: <double>[
-        for (final Object? item in (json['samples'] as List? ?? const []))
-          numOf(item),
-      ],
-    );
-  }
-
-  static ({double jitterMs, double lossPercent, int latencyMs}) probeStats(
-    List<int> probesMs,
-  ) {
-    if (probesMs.isEmpty) {
-      return (jitterMs: 0, lossPercent: 100, latencyMs: 0);
-    }
-    final List<int> ok = probesMs.where((int ms) => ms > 0).toList();
-    final double loss = (probesMs.length - ok.length) * 100 / probesMs.length;
-    if (ok.isEmpty) {
-      return (jitterMs: 0, lossPercent: 100, latencyMs: 0);
-    }
-    final List<int> sorted = List<int>.of(ok)..sort();
-    final int median = sorted[sorted.length ~/ 2];
-    double jitter = 0;
-    if (ok.length > 1) {
-      double sum = 0;
-      for (int i = 1; i < ok.length; i++) {
-        sum += (ok[i] - ok[i - 1]).abs();
-      }
-      jitter = sum / (ok.length - 1);
-    }
-    return (jitterMs: jitter, lossPercent: loss, latencyMs: median);
-  }
-}
-
-class BenchmarkScoring {
-  const BenchmarkScoring._();
-
-  static double score(EntryBenchmark bench, ConnectionProfile profile) {
-    if (!bench.usable) {
-      return -1e9;
-    }
-    final double down = math.log(1 + bench.downloadMbps);
-    final double up = math.log(1 + bench.uploadMbps);
-    final double latencyPenalty = bench.latencyMs / 100;
-    final double jitterPenalty = bench.jitterMs / 20;
-    final double lossPenalty = bench.lossPercent / 2;
-    return switch (profile) {
-      ConnectionProfile.balanced =>
-        down * 3 + up - latencyPenalty - jitterPenalty - lossPenalty,
-      ConnectionProfile.gaming =>
-        down - latencyPenalty * 3 - jitterPenalty * 3 - lossPenalty * 3,
-      ConnectionProfile.streaming =>
-        down * 4 + up * 0.5 - latencyPenalty * 0.5 - lossPenalty,
-      ConnectionProfile.p2p =>
-        down * 2 + up * 2 - latencyPenalty - lossPenalty,
-    };
-  }
-
-  static List<VpnNode> rank(
-    List<VpnNode> nodes,
-    Map<String, EntryBenchmark> benchmarks,
-    ConnectionProfile profile, {
-    DateTime? now,
-  }) {
-    final DateTime at = now ?? DateTime.now();
-    final List<VpnNode> measured = <VpnNode>[];
-    final List<VpnNode> rest = <VpnNode>[];
-    for (final VpnNode node in nodes) {
-      final EntryBenchmark? bench = benchmarks[node.id];
-      if (bench != null && bench.usable && bench.isFresh(at)) {
-        measured.add(node);
-      } else {
-        rest.add(node);
-      }
-    }
-    measured.sort((VpnNode a, VpnNode b) => score(benchmarks[b.id]!, profile)
-        .compareTo(score(benchmarks[a.id]!, profile)));
-    return <VpnNode>[...measured, ...rest];
-  }
-
-  static VpnNode? fastest(
-    List<VpnNode> nodes,
-    Map<String, EntryBenchmark> benchmarks,
-    ConnectionProfile profile, {
-    DateTime? now,
-  }) {
-    final List<VpnNode> ranked = rank(nodes, benchmarks, profile, now: now);
-    if (ranked.isEmpty) {
-      return null;
-    }
-    final EntryBenchmark? bench = benchmarks[ranked.first.id];
-    return bench != null && bench.usable ? ranked.first : null;
-  }
-}
-
-class SpeedChartData {
-  const SpeedChartData({
-    required this.points,
-    required this.maxMbps,
-    required this.averageMbps,
-    required this.peakMbps,
-  });
-
-  final List<({double x, double y})> points;
-  final double maxMbps;
-  final double averageMbps;
-  final double peakMbps;
-
-  static SpeedChartData fromSamples(List<double> samplesMbps) {
-    if (samplesMbps.isEmpty) {
-      return const SpeedChartData(
-          points: [], maxMbps: 0, averageMbps: 0, peakMbps: 0);
-    }
-    final double peak = samplesMbps.reduce(math.max);
-    final double average =
-        samplesMbps.reduce((double a, double b) => a + b) / samplesMbps.length;
-    final double scale = peak <= 0 ? 1 : peak;
-    return SpeedChartData(
-      points: <({double x, double y})>[
-        for (int i = 0; i < samplesMbps.length; i++)
-          (
-            x: samplesMbps.length == 1 ? 0 : i / (samplesMbps.length - 1),
-            y: (samplesMbps[i] / scale).clamp(0, 1),
-          ),
-      ],
-      maxMbps: peak,
-      averageMbps: average,
-      peakMbps: peak,
-    );
-  }
-}
 
 class DualPathPlan {
   const DualPathPlan({required this.primary, required this.standby});
@@ -192,9 +10,7 @@ class DualPathPlan {
   final VpnNode primary;
   final VpnNode? standby;
 
-  static DualPathPlan? plan(
-    List<VpnNode> rankedNodes,
-  ) {
+  static DualPathPlan? plan(List<VpnNode> rankedNodes) {
     if (rankedNodes.isEmpty) {
       return null;
     }
@@ -291,10 +107,12 @@ class IspFilterReport {
           ? 'هیچ مسیری پاسخ نداد؛ احتمال قطع بودن سرور یا اینترنت است.'
           : 'نشانه ای از فیلترینگ پروتکل یا پورت دیده نشد.';
     } else {
-      final String blockedNames =
-          blocked.map((NodeProtocol p) => p.label).join('، ');
-      final String workingNames =
-          working.map((NodeProtocol p) => p.label).join('، ');
+      final String blockedNames = blocked
+          .map((NodeProtocol p) => p.label)
+          .join('، ');
+      final String workingNames = working
+          .map((NodeProtocol p) => p.label)
+          .join('، ');
       recommendation =
           'به نظر می رسد ارائه دهنده اینترنت $blockedNames را مسدود کرده است؛ '
           'اتصال به صورت خودکار به $workingNames منتقل می شود.';
@@ -349,27 +167,33 @@ class LeakReport {
     final List<String> details = <String>[];
     final Set<String> unexpectedDns = observedDnsServers
         .map((String s) => s.trim().toLowerCase())
-        .where((String s) =>
-            s.isNotEmpty &&
-            !expectedDnsServers
-                .map((String e) => e.trim().toLowerCase())
-                .contains(s))
+        .where(
+          (String s) =>
+              s.isNotEmpty &&
+              !expectedDnsServers
+                  .map((String e) => e.trim().toLowerCase())
+                  .contains(s),
+        )
         .toSet();
     final bool dnsLeak = unexpectedDns.isNotEmpty;
     if (dnsLeak) {
       details.add(
-          'نشت DNS: درخواست ها به سرور ناشناخته ${unexpectedDns.join('، ')} می روند.');
+        'نشت DNS: درخواست ها به سرور ناشناخته ${unexpectedDns.join('، ')} می روند.',
+      );
     }
     final bool ipv6Leak =
         ipv6ShouldBeBlocked && (observedIpv6 ?? '').trim().isNotEmpty;
     if (ipv6Leak) {
       details.add('نشت IPv6: نشانی $observedIpv6 بیرون از تونل دیده شد.');
     }
-    final bool webrtcLeak = webrtcPublicIps.any((String ip) =>
-        ip.trim().isNotEmpty && ip.trim() != (tunnelExitIp ?? '').trim());
+    final bool webrtcLeak = webrtcPublicIps.any(
+      (String ip) =>
+          ip.trim().isNotEmpty && ip.trim() != (tunnelExitIp ?? '').trim(),
+    );
     if (webrtcLeak) {
       details.add(
-          'نشت WebRTC: مرورگر نشانی عمومی دیگری را آشکار می کند؛ در تنظیمات مرورگر WebRTC را محدود کنید.');
+        'نشت WebRTC: مرورگر نشانی عمومی دیگری را آشکار می کند؛ در تنظیمات مرورگر WebRTC را محدود کنید.',
+      );
     }
     if (details.isEmpty) {
       details.add('نشت DNS، IPv6 یا WebRTC دیده نشد.');
@@ -440,16 +264,16 @@ class SecurityEvent {
   final String detail;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'at': at.toIso8601String(),
-        'kind': kind,
-        'detail': detail,
-      };
+    'at': at.toIso8601String(),
+    'kind': kind,
+    'detail': detail,
+  };
 
   factory SecurityEvent.fromJson(Map<String, dynamic> json) => SecurityEvent(
-        at: DateTime.tryParse('${json['at'] ?? ''}') ?? DateTime.now(),
-        kind: '${json['kind'] ?? ''}',
-        detail: '${json['detail'] ?? ''}',
-      );
+    at: DateTime.tryParse('${json['at'] ?? ''}') ?? DateTime.now(),
+    kind: '${json['kind'] ?? ''}',
+    detail: '${json['detail'] ?? ''}',
+  );
 }
 
 class SecurityReports {
@@ -464,8 +288,9 @@ class SecurityReports {
     required DateTime now,
   }) {
     final DateTime from = now.subtract(const Duration(days: 7));
-    final List<SecurityEvent> week =
-        events.where((SecurityEvent e) => !e.at.isBefore(from)).toList();
+    final List<SecurityEvent> week = events
+        .where((SecurityEvent e) => !e.at.isBefore(from))
+        .toList();
     int count(String kind) =>
         week.where((SecurityEvent e) => e.kind == kind).length;
     final StringBuffer out = StringBuffer()
@@ -478,8 +303,10 @@ class SecurityReports {
       ..writeln('اسکن پیوند و دانلود: ${count('link-scan')}')
       ..writeln('تعویض مسیر دوگانه: ${count('dual-switch')}');
     final List<SecurityEvent> notable = week
-        .where((SecurityEvent e) =>
-            e.kind == 'blocked-threat' || e.kind == 'isp-filter')
+        .where(
+          (SecurityEvent e) =>
+              e.kind == 'blocked-threat' || e.kind == 'isp-filter',
+        )
         .toList();
     if (notable.isNotEmpty) {
       out.writeln('رویدادهای مهم:');
@@ -498,14 +325,16 @@ class SecurityReports {
     final StringBuffer out = StringBuffer()
       ..writeln('گزارش شفافیت آمبرلا')
       ..writeln(
-          'همه رویدادهای زیر فقط روی همین دستگاه ثبت شده اند و برای ساخت این گزارش هیچ داده ای ارسال نشده است.')
+        'همه رویدادهای زیر فقط روی همین دستگاه ثبت شده اند و برای ساخت این گزارش هیچ داده ای ارسال نشده است.',
+      )
       ..writeln('تعداد کل رویدادهای ثبت شده: ${events.length}');
     final List<String> kinds = byKind.keys.toList()..sort();
     for (final String kind in kinds) {
       out.writeln('- $kind: ${byKind[kind]}');
     }
     out.writeln(
-        'آمبرلا تاریخچه مرور، محتوای ترافیک یا فایل های شما را ثبت نمی کند.');
+      'آمبرلا تاریخچه مرور، محتوای ترافیک یا فایل های شما را ثبت نمی کند.',
+    );
     return out.toString().trim();
   }
 }

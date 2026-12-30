@@ -240,14 +240,17 @@ class _SettingsPageState extends State<SettingsPage>
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-        SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): DismissIntent(),
+        SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+            DismissIntent(),
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
-          DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) {
-            setState(() => _section = null);
-            return null;
-          }),
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              setState(() => _section = null);
+              return null;
+            },
+          ),
         },
         child: Focus(
           autofocus: true,
@@ -264,51 +267,55 @@ class _SettingsPageState extends State<SettingsPage>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                PageHeader(
-                  title: active.title,
-                  eyebrow: 'بخش تنظیمات',
-                  premium: true,
-                  subtitle: active.detailSubtitle,
-                  icon: active.icon,
-                  actions: <Widget>[
-                    OutlinedButton.icon(
-                      key: const ValueKey<String>('settings-back-button'),
-                      onPressed: withUiClick(
-                        context,
-                        () => setState(() => _section = null),
-                      ),
-                      icon: const Icon(Icons.arrow_back_rounded, size: AppMetrics.iconSm),
-                      label: const Text('بازگشت به تنظیمات'),
+                    PageHeader(
+                      title: active.title,
+                      eyebrow: 'بخش تنظیمات',
+                      premium: true,
+                      subtitle: active.detailSubtitle,
+                      icon: active.icon,
+                      actions: <Widget>[
+                        OutlinedButton.icon(
+                          key: const ValueKey<String>('settings-back-button'),
+                          onPressed: withUiClick(
+                            context,
+                            () => setState(() => _section = null),
+                          ),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            size: AppMetrics.iconSm,
+                          ),
+                          label: const Text('بازگشت به تنظیمات'),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppMetrics.space4),
+                    const SizedBox(height: AppMetrics.space4),
                   ],
                 );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     if (compactHeight)
-                      Flexible(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 180),
                         child: SingleChildScrollView(child: headerBlock),
                       )
                     else
                       headerBlock,
-                Expanded(
-                  child: SingleChildScrollView(
-                    key: ValueKey<String>('settings-detail-${active.name}'),
-                    child: _buildCategoryContent(
-                      context: context,
-                      category: active,
-                      colors: colors,
-                      settings: settings,
-                      vpn: vpn,
-                      toasts: toasts,
-                      cfg: cfg,
-                      batterySaving: batterySaving,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: ValueKey<String>('settings-detail-${active.name}'),
+                        child: _buildCategoryContent(
+                          context: context,
+                          category: active,
+                          colors: colors,
+                          settings: settings,
+                          vpn: vpn,
+                          toasts: toasts,
+                          cfg: cfg,
+                          batterySaving: batterySaving,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
                   ],
                 );
               },
@@ -335,12 +342,9 @@ class _SettingsPageState extends State<SettingsPage>
             title: 'تنظیمات',
             eyebrow: 'مرکز تنظیمات',
             premium: true,
-            subtitle:
-                'پیکربندی عمومی، مسیریابی، دی ان اس، ورودی و ترفندهای اتصال امن',
+            subtitle: 'پیکربندی عمومی، مسیریابی، دی ان اس، ورودی و ترفندهای اتصال امن',
             icon: Icons.settings_rounded,
-            actions: <Widget>[
-              SecurityStatusBadge(),
-            ],
+            actions: <Widget>[SecurityStatusBadge()],
           ),
           const SizedBox(height: AppMetrics.space4),
           GlassCard(
@@ -359,11 +363,7 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   _CategoryNavTile(
                     category: categories[i],
-                    badge: _categoryBadge(
-                      context,
-                      categories[i],
-                      cfg,
-                    ),
+                    badge: _categoryBadge(context, categories[i], cfg),
                     onTap: () {
                       playUiClick(context);
                       setState(() => _section = categories[i]);
@@ -441,20 +441,16 @@ class _SettingsPageState extends State<SettingsPage>
       case SettingsCategory.dns:
         return _buildDnsSection(context, colors, settings, vpn, cfg);
       case SettingsCategory.inbound:
-        return _buildInboundSection(
-          context,
-          colors,
-          settings,
-          vpn,
-          cfg,
-        );
+        return _buildInboundSection(context, colors, settings, vpn, cfg);
       case SettingsCategory.tlsTricks:
         return _buildTlsTricksSection(context, colors, settings, vpn, cfg);
     }
   }
 
   Widget _buildBatterySection(
-    SettingsController settings, AppSettings cfg, bool active,
+    SettingsController settings,
+    AppSettings cfg,
+    bool active,
   ) {
     return _Section(
       icon: Icons.battery_saver_rounded,
@@ -468,8 +464,8 @@ class _SettingsPageState extends State<SettingsPage>
           subtitle: !cfg.batteryOptimization
               ? 'خاموش است'
               : active
-                  ? 'اکنون فعال است'
-                  : 'در حالت صرفه جویی باتری فعال می شود',
+              ? 'اکنون فعال است'
+              : 'در حالت صرفه جویی باتری فعال می شود',
           value: cfg.batteryOptimization,
           onChanged: settings.setBatteryOptimization,
         ),
@@ -479,7 +475,10 @@ class _SettingsPageState extends State<SettingsPage>
           runSpacing: AppMetrics.space2,
           children: <Widget>[
             OutlinedButton.icon(
-              icon: const Icon(Icons.battery_alert_rounded, size: AppMetrics.iconSm),
+              icon: const Icon(
+                Icons.battery_alert_rounded,
+                size: AppMetrics.iconSm,
+              ),
               label: const Text('لغو محدودیت باتری'),
               onPressed: withUiClick(
                 context,
@@ -564,9 +563,45 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.auto_awesome_rounded,
               title: 'جلوه مناسبت ها',
-              subtitle: 'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
+              subtitle:
+                  'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
               value: cfg.occasionEffects,
               onChanged: settings.setOccasionEffects,
+            ),
+
+            const Divider(height: AppMetrics.space3),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppMetrics.space4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    'شدت پس زمینه متحرک مناسبت: ${Fa.percent(cfg.occasionIntensity * 100)}',
+                  ),
+                  Slider(
+                    value: cfg.occasionIntensity,
+                    onChanged: settings.setOccasionIntensity,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.music_note_rounded,
+              title: 'صدای مناسبتی هنگام اتصال',
+              subtitle: 'صدای نرم مخصوص مناسبت فقط هنگام اتصال پخش می شود',
+              value: cfg.occasionSound,
+              onChanged: settings.setOccasionSound,
+            ),
+            const Divider(height: AppMetrics.space3),
+            ToggleRow(
+              icon: Icons.apps_rounded,
+              title: 'آیکون مناسبتی برنامه',
+              subtitle: 'در اندروید آیکون برنامه با مناسبت عوض می شود',
+              value: cfg.occasionIcon,
+              onChanged: settings.setOccasionIcon,
             ),
           ],
         ),
@@ -649,9 +684,8 @@ class _SettingsPageState extends State<SettingsPage>
                     label: const Text('تنظیمات اتصال همیشگی'),
                     onPressed: withUiClick(
                       context,
-                      () => context
-                          .read<NativeBridge>()
-                          .openVpnSystemSettings(),
+                      () =>
+                          context.read<NativeBridge>().openVpnSystemSettings(),
                     ),
                   ),
                 ),
@@ -677,8 +711,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.route_rounded,
           title: 'قوانین مسیریابی',
-          subtitle:
-              'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
+          subtitle: 'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
             AnchoredSelectField<Ipv6RouteMode>(
               label: 'حالت مسیریابی آی پی نسخه ۶',
@@ -700,13 +733,21 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.lan_outlined,
               title: 'دور زدن شبکه محلی',
-              subtitle: 'ارسال مستقیم ترافیک شبکه خانگی و اداری بدون عبور از تونل',
+              subtitle:
+                  'ارسال مستقیم ترافیک شبکه خانگی و اداری بدون عبور از تونل',
               value: cfg.bypassLan,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBypassLan(v)),
             ),
             const Divider(height: AppMetrics.space3),
-            _buildHttpsAdFilterSection(context, colors, settings, vpn, toasts, cfg),
+            _buildHttpsAdFilterSection(
+              context,
+              colors,
+              settings,
+              vpn,
+              toasts,
+              cfg,
+            ),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
               icon: Icons.travel_explore_rounded,
@@ -720,7 +761,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.speed_outlined,
               title: 'مسدودسازی کوئیک',
-              subtitle: 'هدایت مرورگرها به اتصال پایدار برای جلوگیری از قطع و وصل',
+              subtitle:
+                  'هدایت مرورگرها به اتصال پایدار برای جلوگیری از قطع و وصل',
               value: cfg.blockQuic,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBlockQuic(v)),
@@ -731,8 +773,7 @@ class _SettingsPageState extends State<SettingsPage>
         const _Section(
           icon: Icons.apps_rounded,
           title: 'مسیریابی بر اساس برنامه',
-          subtitle:
-              'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
+          subtitle: 'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
           children: <Widget>[AdvancedNetworkSettings()],
         ),
         const SizedBox(height: AppMetrics.space5),
@@ -755,8 +796,8 @@ class _SettingsPageState extends State<SettingsPage>
     if (_httpsCaBusy) return;
     setState(() => _httpsCaBusy = true);
     try {
-      final ({bool ok, bool needsManualConfirm, String message}) res =
-          await vpn.installHttpsCa();
+      final ({bool ok, bool needsManualConfirm, String message}) res = await vpn
+          .installHttpsCa();
       if (!mounted) return;
       if (vpn.httpsCaTrusted) {
         if (enableAfterInstall && !settings.settings.httpsAdFilter) {
@@ -776,7 +817,9 @@ class _SettingsPageState extends State<SettingsPage>
       } else {
         toasts.warning(
           'اماده سازی گواهی ناموفق بود',
-          res.message.isEmpty ? 'دوباره تلاش کنید یا تنظیمات امنیت را باز کنید.' : res.message,
+          res.message.isEmpty
+              ? 'دوباره تلاش کنید یا تنظیمات امنیت را باز کنید.'
+              : res.message,
         );
       }
     } finally {
@@ -798,7 +841,11 @@ class _SettingsPageState extends State<SettingsPage>
           scrollable: true,
           title: Row(
             children: <Widget>[
-              Icon(Icons.shield_rounded, color: colors.info, size: AppMetrics.iconMd),
+              Icon(
+                Icons.shield_rounded,
+                color: colors.info,
+                size: AppMetrics.iconMd,
+              ),
               const SizedBox(width: AppMetrics.space3),
               const Expanded(child: Text('نصب گواهی محلی آمبرلا در اندروید')),
             ],
@@ -816,9 +863,8 @@ class _SettingsPageState extends State<SettingsPage>
                 const SizedBox(height: AppMetrics.space2),
                 Text(
                   exportMessage,
-                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                        color: colors.info,
-                      ),
+                  style: Theme.of(dialogContext).textTheme.bodySmall
+                      ?.copyWith(color: colors.info),
                 ),
               ],
               const SizedBox(height: AppMetrics.space3),
@@ -828,9 +874,8 @@ class _SettingsPageState extends State<SettingsPage>
                 '۲. گزینه CA certificate -> Install anyway را بزنید.\n'
                 '۳. فایل Umbrella-HTTPS-CA.crt را از پوشه Downloads انتخاب کنید.\n'
                 '۴. پس از بازگشت، وضعیت گواهی به صورت خودکار سبز می شود.',
-                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                      height: 1.55,
-                    ),
+                style: Theme.of(dialogContext).textTheme.bodySmall
+                    ?.copyWith(height: 1.55),
               ),
             ],
           ),
@@ -911,8 +956,7 @@ class _SettingsPageState extends State<SettingsPage>
         ToggleRow(
           icon: Icons.filter_center_focus_rounded,
           title: 'فیلتر عمیق تبلیغات HTTPS (یوتیوب و وبسایت ها)',
-          subtitle:
-              'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
+          subtitle: 'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
           value: cfg.httpsAdFilter,
           onChanged: (bool next) async {
             if (!next) {
@@ -944,8 +988,8 @@ class _SettingsPageState extends State<SettingsPage>
               color: trusted
                   ? colors.success.withValues(alpha: 0.35)
                   : (cfg.httpsAdFilter
-                      ? colors.warning.withValues(alpha: 0.45)
-                      : colors.border),
+                        ? colors.warning.withValues(alpha: 0.45)
+                        : colors.border),
             ),
           ),
           child: Column(
@@ -961,7 +1005,9 @@ class _SettingsPageState extends State<SettingsPage>
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(
-                        trusted ? Icons.verified_rounded : Icons.gpp_maybe_rounded,
+                        trusted
+                            ? Icons.verified_rounded
+                            : Icons.gpp_maybe_rounded,
                         size: AppMetrics.iconSm,
                         color: trusted ? colors.success : colors.warning,
                       ),
@@ -970,8 +1016,8 @@ class _SettingsPageState extends State<SettingsPage>
                         label: trusted
                             ? 'گواهی محلی نصب و معتبر است'
                             : (cfg.httpsAdFilter
-                                ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
-                                : 'نیازمند نصب یک باره گواهی محلی'),
+                                  ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
+                                  : 'نیازمند نصب یک باره گواهی محلی'),
                         color: trusted ? colors.success : colors.warning,
                         dense: true,
                       ),
@@ -991,10 +1037,19 @@ class _SettingsPageState extends State<SettingsPage>
                                 ? const SizedBox(
                                     width: AppMetrics.iconSm,
                                     height: AppMetrics.iconSm,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
-                                : const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
-                            label: Text(_httpsCaBusy ? 'در حال آماده سازی...' : 'نصب گواهی محلی'),
+                                : const Icon(
+                                    Icons.download_rounded,
+                                    size: AppMetrics.iconSm,
+                                  ),
+                            label: Text(
+                              _httpsCaBusy
+                                  ? 'در حال آماده سازی...'
+                                  : 'نصب گواهی محلی',
+                            ),
                             onPressed: _httpsCaBusy
                                 ? null
                                 : withUiClick(
@@ -1013,7 +1068,10 @@ class _SettingsPageState extends State<SettingsPage>
                           minHeight: AppMetrics.minTouchTarget,
                         ),
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.refresh_rounded, size: AppMetrics.iconSm),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            size: AppMetrics.iconSm,
+                          ),
                           label: const Text('بررسی وضعیت'),
                           onPressed: withUiClick(context, () async {
                             final bool ok = await vpn.refreshHttpsCaStatus();
@@ -1024,7 +1082,9 @@ class _SettingsPageState extends State<SettingsPage>
                                 vpn.scheduleLiveReload();
                               }
                             } else {
-                              toasts.info('گواهی محلی هنوز در سیستم نصب نشده است');
+                              toasts.info(
+                                'گواهی محلی هنوز در سیستم نصب نشده است',
+                              );
                             }
                           }),
                         ),
@@ -1037,9 +1097,8 @@ class _SettingsPageState extends State<SettingsPage>
                 const SizedBox(height: AppMetrics.space3),
                 Text(
                   'محدوده فیلتر عمیق HTTPS:',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: AppMetrics.space2),
                 Wrap(
@@ -1051,22 +1110,28 @@ class _SettingsPageState extends State<SettingsPage>
                       selected: !isBroad,
                       onSelected: (bool sel) {
                         if (sel && isBroad) {
-                          unawaited(_applyRuntime(
-                            vpn,
-                            () => settings.setHttpsAdFilterMode('smart'),
-                          ));
+                          unawaited(
+                            _applyRuntime(
+                              vpn,
+                              () => settings.setHttpsAdFilterMode('smart'),
+                            ),
+                          );
                         }
                       },
                     ),
                     ChoiceChip(
-                      label: const Text('گسترده (همه سایت ها به جز بانک ها و پیام رسان ها)'),
+                      label: const Text(
+                        'گسترده (همه سایت ها به جز بانک ها و پیام رسان ها)',
+                      ),
                       selected: isBroad,
                       onSelected: (bool sel) {
                         if (sel && !isBroad) {
-                          unawaited(_applyRuntime(
-                            vpn,
-                            () => settings.setHttpsAdFilterMode('broad'),
-                          ));
+                          unawaited(
+                            _applyRuntime(
+                              vpn,
+                              () => settings.setHttpsAdFilterMode('broad'),
+                            ),
+                          );
                         }
                       },
                     ),
@@ -1078,32 +1143,29 @@ class _SettingsPageState extends State<SettingsPage>
                 Text(
                   Fa.num(vpn.httpsFilterState.labelFa),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: vpn.httpsFilterState ==
-                                HttpsFilterState.running
-                            ? colors.success
-                            : colors.warning,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: vpn.httpsFilterState == HttpsFilterState.running
+                        ? colors.success
+                        : colors.warning,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
-              if (vpn.isHttpsFilterProxyActive || stats.interceptedConnections > 0) ...<Widget>[
+              if (vpn.isHttpsFilterProxyActive ||
+                  stats.interceptedConnections > 0) ...<Widget>[
                 const SizedBox(height: AppMetrics.space2),
                 Text(
                   Fa.num(
                     'اتصال بررسی شده: ${stats.interceptedConnections}  |  تبلیغ خنثی شده: ${stats.blockedRequests}  |  صفحه تمیز شده: ${stats.injectedHtmlPages + stats.prunedJsonResponses}',
                   ),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textSecondary),
                 ),
               ],
               const SizedBox(height: AppMetrics.space2),
               Text(
                 'راهنمای یوتیوب بدون تبلیغ: پس از نصب گواهی و روشن کردن این گزینه، برای حذف کامل تبلیغات ویدیویی یوتیوب را در مرورگر گوشی (یا با افزونه های ضدتبلیغ) باز کنید؛ برنامه رسمی یوتیوب به دلیل قفل گواهی داخلی بدون فیلتر عبور می کند تا دچار خطای اتصال نشود.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                      height: 1.5,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textSecondary, height: 1.5),
               ),
             ],
           ),
@@ -1130,13 +1192,13 @@ class _SettingsPageState extends State<SettingsPage>
     ];
     final List<SelectOption<DnsDomainStrategy>> strategyOptions =
         <SelectOption<DnsDomainStrategy>>[
-      for (final DnsDomainStrategy s in DnsDomainStrategy.values)
-        SelectOption<DnsDomainStrategy>(
-          value: s,
-          label: s.label,
-          icon: s.icon,
-        ),
-    ];
+          for (final DnsDomainStrategy s in DnsDomainStrategy.values)
+            SelectOption<DnsDomainStrategy>(
+              value: s,
+              label: s.label,
+              icon: s.icon,
+            ),
+        ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1168,8 +1230,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.flash_on_rounded,
               title: 'فعال سازی دی ان اس مجازی',
-              subtitle:
-                  'پاسخ فوری با نشانی مجازی برای کاهش تاخیر باز شدن دامنه ها در حالت تونل کامل',
+              subtitle: 'پاسخ فوری با نشانی مجازی برای کاهش تاخیر باز شدن دامنه ها در حالت تونل کامل',
               value: cfg.enableFakeDns,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setEnableFakeDns(v)),
@@ -1180,8 +1241,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.router_outlined,
           title: 'دی ان اس پروکسی ها (مستقیم)',
-          subtitle:
-              'برای پیدا کردن نشانی سرورهای پروکسی و سایت های بدون فیلتر استفاده می شود',
+          subtitle: 'برای پیدا کردن نشانی سرورهای پروکسی و سایت های بدون فیلتر استفاده می شود',
           children: <Widget>[
             AnchoredSelectField<String>(
               label: 'دی ان اس مستقیم',
@@ -1220,16 +1280,15 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.login_rounded,
           title: 'تنظیمات تونل کامل',
-          subtitle: 'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
+          subtitle:
+              'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(AppMetrics.space3),
               decoration: BoxDecoration(
                 color: colors.info.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                border: Border.all(
-                  color: colors.info.withValues(alpha: 0.22),
-                ),
+                border: Border.all(color: colors.info.withValues(alpha: 0.22)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1242,10 +1301,8 @@ class _SettingsPageState extends State<SettingsPage>
                         'اتصال فقط از تونل کامل انجام می شود؛ اگر ساخت تونل ناموفق باشد، '
                         'اتصال بدون جایگزین پروکسی متوقف می شود.',
                       ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.textPrimary,
-                            height: 1.5,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.textPrimary, height: 1.5),
                     ),
                   ),
                 ],
@@ -1352,10 +1409,7 @@ class _SettingsPageState extends State<SettingsPage>
                     LanSharing.generateSecret(),
                   );
                 }
-                await _applyRuntime(
-                  vpn,
-                  () => settings.setLocalProxyAuth(v),
-                );
+                await _applyRuntime(vpn, () => settings.setLocalProxyAuth(v));
               },
             ),
           ],
@@ -1454,8 +1508,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.content_cut_rounded,
           title: 'تکه تکه سازی بسته ها',
-          subtitle:
-              'تقسیم بسته اولیه اتصال امن به تکه های کوچک با مکث تصادفی برای عبور از بازرسی عمیق شبکه',
+          subtitle: 'تقسیم بسته اولیه اتصال امن به تکه های کوچک با مکث تصادفی برای عبور از بازرسی عمیق شبکه',
           children: <Widget>[
             ToggleRow(
               icon: Icons.call_split_rounded,
@@ -1495,8 +1548,8 @@ class _SettingsPageState extends State<SettingsPage>
                 hint: '۵۰-۲۰۰',
                 validator: (String v) =>
                     TlsTricksSettings.isValidRange(v, min: 0)
-                        ? null
-                        : 'بازه عددی معتبر وارد کنید (مانند ۵۰-۲۰۰)',
+                    ? null
+                    : 'بازه عددی معتبر وارد کنید (مانند ۵۰-۲۰۰)',
                 onSubmit: (String v) =>
                     saveTls(tls.copyWith(fragmentSleep: v.trim())),
               ),
@@ -1512,7 +1565,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.text_fields_rounded,
               title: 'درهم سازی حروف نام سرور',
-              subtitle: 'ترکیب تصادفی حروف در نام دامنه ارسالی هنگام برقراری اتصال',
+              subtitle:
+                  'ترکیب تصادفی حروف در نام دامنه ارسالی هنگام برقراری اتصال',
               value: tls.mixedSniCase,
               onChanged: (bool v) => saveTls(tls.copyWith(mixedSniCase: v)),
             ),
@@ -1535,11 +1589,12 @@ class _SettingsPageState extends State<SettingsPage>
                 label: 'عدد یا بازه بین ۱ تا ۱۶٬۰۰۰ (پیش فرض ۱۲۰۰-۱۵۰۰)',
                 initialValue: tls.paddingSize,
                 hint: '۱۲۰۰-۱۵۰۰',
-                validator: (String v) => TlsTricksSettings.isValidRange(
-                  v,
-                  min: 1,
-                  max: TlsTricksSettings.maxPaddingSize,
-                )
+                validator: (String v) =>
+                    TlsTricksSettings.isValidRange(
+                      v,
+                      min: 1,
+                      max: TlsTricksSettings.maxPaddingSize,
+                    )
                     ? null
                     : 'بازه عددی بین ۱ تا ۱۶٬۰۰۰ وارد کنید (مانند ۱۲۰۰-۱۵۰۰)',
                 onSubmit: (String v) =>
@@ -1580,8 +1635,12 @@ class _CategoryNavTile extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (BuildContext ctx, BoxConstraints constraints) {
-            final double textScale = MediaQuery.textScalerOf(ctx).scale(1).clamp(1.0, 2.0).toDouble();
-            final bool stackBadge = badge != null && constraints.maxWidth / textScale < 360;
+            final double textScale = MediaQuery.textScalerOf(ctx)
+                .scale(1)
+                .clamp(1.0, 2.0)
+                .toDouble();
+            final bool stackBadge =
+                badge != null && constraints.maxWidth / textScale < 360;
             final Widget? badgeWidget = badge == null
                 ? null
                 : Pill(
@@ -1591,46 +1650,46 @@ class _CategoryNavTile extends StatelessWidget {
                     dense: true,
                   );
             final Widget titleRow = Row(
-          children: <Widget>[
-            IconSquare(
-              icon: category.icon,
-              color: accent,
-              size: AppMetrics.iconBoxMd,
-              radius: AppMetrics.radiusMd,
-            ),
-            const SizedBox(width: AppMetrics.space4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    Fa.num(category.title),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+              children: <Widget>[
+                IconSquare(
+                  icon: category.icon,
+                  color: accent,
+                  size: AppMetrics.iconBoxMd,
+                  radius: AppMetrics.radiusMd,
+                ),
+                const SizedBox(width: AppMetrics.space4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        Fa.num(category.title),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: AppMetrics.space1),
+                      Text(
+                        Fa.num(subtitle),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textSecondary),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppMetrics.space1),
-                  Text(
-                    Fa.num(subtitle),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                  ),
+                ),
+                if (!stackBadge && badge != null) ...<Widget>[
+                  badgeWidget!,
+                  const SizedBox(width: AppMetrics.space2),
                 ],
-              ),
-            ),
-            if (!stackBadge && badge != null) ...<Widget>[
-              badgeWidget!,
-              const SizedBox(width: AppMetrics.space2),
-            ],
-            Icon(
-              Icons.chevron_left_rounded,
-              size: AppMetrics.iconMd,
-              color: colors.textSecondary,
-            ),
-          ],
+                Icon(
+                  Icons.chevron_left_rounded,
+                  size: AppMetrics.iconMd,
+                  color: colors.textSecondary,
+                ),
+              ],
             );
             if (!stackBadge) return titleRow;
             return Column(
@@ -1638,7 +1697,10 @@ class _CategoryNavTile extends StatelessWidget {
               children: <Widget>[
                 titleRow,
                 const SizedBox(height: AppMetrics.space2),
-                Align(alignment: AlignmentDirectional.centerStart, child: badgeWidget!),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: badgeWidget!,
+                ),
               ],
             );
           },
@@ -1672,46 +1734,44 @@ class _EditableValueRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
       onTap: withUiClick(context, onTap),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: AppMetrics.minTouchTarget,
-        ),
+        constraints: const BoxConstraints(minHeight: AppMetrics.minTouchTarget),
         child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppMetrics.space2,
-          vertical: AppMetrics.space2,
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(icon, size: AppMetrics.iconMd, color: colors.textSecondary),
-            const SizedBox(width: AppMetrics.space3),
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppMetrics.space2,
+            vertical: AppMetrics.space2,
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: AppMetrics.iconMd, color: colors.textSecondary),
+              const SizedBox(width: AppMetrics.space3),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: AppMetrics.space2),
-            Flexible(
-              child: Text(
-                Fa.num(value),
-                textDirection: ltrValue ? TextDirection.ltr : null,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: valueColor ?? colors.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
+              const SizedBox(width: AppMetrics.space2),
+              Flexible(
+                child: Text(
+                  Fa.num(value),
+                  textDirection: ltrValue ? TextDirection.ltr : null,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: valueColor ?? colors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: AppMetrics.space2),
-            Icon(
-              Icons.edit_rounded,
-              size: AppMetrics.iconXs,
-              color: colors.textSecondary,
-            ),
-          ],
-        ),
+              const SizedBox(width: AppMetrics.space2),
+              Icon(
+                Icons.edit_rounded,
+                size: AppMetrics.iconXs,
+                color: colors.textSecondary,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1740,8 +1800,9 @@ class _ValueInputDialog extends StatefulWidget {
 }
 
 class _ValueInputDialogState extends State<_ValueInputDialog> {
-  late final TextEditingController _ctrl =
-      TextEditingController(text: Fa.num(widget.initialValue));
+  late final TextEditingController _ctrl = TextEditingController(
+    text: Fa.num(widget.initialValue),
+  );
   String? _error;
 
   @override
@@ -1781,27 +1842,22 @@ class _ValueInputDialogState extends State<_ValueInputDialog> {
             radius: AppMetrics.radiusSm,
           ),
           const SizedBox(width: AppMetrics.space3),
-          Expanded(
-            child: Text(
-              Fa.num(widget.title),
-            ),
-          ),
+          Expanded(child: Text(Fa.num(widget.title))),
         ],
       ),
       content: TextField(
         controller: _ctrl,
         autofocus: true,
         textDirection: TextDirection.ltr,
-        keyboardType:
-            widget.numericOnly ? TextInputType.number : TextInputType.text,
+        keyboardType: widget.numericOnly
+            ? TextInputType.number
+            : TextInputType.text,
         inputFormatters: widget.numericOnly
             ? <TextInputFormatter>[
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]')),
                 const PersianDigitsFormatter(),
               ]
-            : const <TextInputFormatter>[
-                PersianDigitsFormatter(),
-              ],
+            : const <TextInputFormatter>[PersianDigitsFormatter()],
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           labelText: Fa.num(widget.label),
@@ -1861,10 +1917,7 @@ class _Section extends StatelessWidget {
 }
 
 class _ThemeCardSelector extends StatelessWidget {
-  const _ThemeCardSelector({
-    required this.selected,
-    required this.onChanged,
-  });
+  const _ThemeCardSelector({required this.selected, required this.onChanged});
 
   final ThemePreference selected;
   final ValueChanged<ThemePreference> onChanged;
@@ -1873,10 +1926,10 @@ class _ThemeCardSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     const List<(ThemePreference, String, String)> items =
         <(ThemePreference, String, String)>[
-      (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
-      (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
-      (ThemePreference.system, 'هماهنگ با سیستم', 'تغییر خودکار با سیستم'),
-    ];
+          (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
+          (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
+          (ThemePreference.system, 'هماهنگ با سیستم', 'تغییر خودکار با سیستم'),
+        ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double scale = MediaQuery.textScalerOf(context)
@@ -1991,9 +2044,9 @@ class _ThemeOptionCard extends StatelessWidget {
                     child: Text(
                       title,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   Icon(
@@ -2008,9 +2061,8 @@ class _ThemeOptionCard extends StatelessWidget {
               const SizedBox(height: AppMetrics.space1),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
               ),
             ],
           ),

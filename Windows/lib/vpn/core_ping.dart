@@ -9,8 +9,6 @@ import 'cores.dart';
 import 'umbrella_core.dart';
 import 'link_preparation.dart';
 import 'vpn_controller.dart';
-import 'connection_profiles.dart';
-import 'speed_test.dart';
 import 'tunnel_probe.dart';
 import 'verified_probe.dart';
 
@@ -40,8 +38,7 @@ class CorePinger {
             const Duration(milliseconds: 500),
             onTimeout: () => -1,
           );
-        } on Exception {
-        }
+        } on Exception {}
       }),
     );
   }
@@ -63,30 +60,34 @@ class CorePinger {
     _stopped = false;
     final String? exe =
         await _provisioner.locateBinary(UmbrellaCore.engineBinary) ??
-            await _provisioner.locateBinary(VpnController.umbrellaCliBinary);
+        await _provisioner.locateBinary(VpnController.umbrellaCliBinary);
     if (exe == null || exe.isEmpty) {
       return delays;
     }
 
-    final List<VpnNode> ordered = nodes
-        .where((VpnNode node) =>
-            supports(node) &&
-            VpnController.usable(node) &&
-            node.host.isNotEmpty &&
-            node.port > 0)
-        .toList()
-      ..sort((VpnNode a, VpnNode b) {
-        if (a.hasPing != b.hasPing) {
-          return a.hasPing ? -1 : 1;
-        }
-        return a.pingMs.compareTo(b.pingMs);
-      });
+    final List<VpnNode> ordered =
+        nodes
+            .where(
+              (VpnNode node) =>
+                  supports(node) &&
+                  VpnController.usable(node) &&
+                  node.host.isNotEmpty &&
+                  node.port > 0,
+            )
+            .toList()
+          ..sort((VpnNode a, VpnNode b) {
+            if (a.hasPing != b.hasPing) {
+              return a.hasPing ? -1 : 1;
+            }
+            return a.pingMs.compareTo(b.pingMs);
+          });
     if (ordered.isEmpty) {
       return delays;
     }
     final int limit = maxNodes < 1 ? _maxNodes : maxNodes;
-    final List<VpnNode> targets =
-        ordered.length > limit ? ordered.sublist(0, limit) : ordered;
+    final List<VpnNode> targets = ordered.length > limit
+        ? ordered.sublist(0, limit)
+        : ordered;
 
     final Directory runDir = Directory(
       '${_provisioner.dataDir}${Platform.pathSeparator}run',
@@ -132,179 +133,6 @@ class CorePinger {
     return delays;
   }
 
-  Future<Map<String, EntryBenchmark>> benchmarkEntries(
-    List<VpnNode> nodes, {
-    required AppSettings settings,
-    int maxNodes = 12,
-    int downloadLimit = 1000000,
-    int uploadLimit = 500000,
-    void Function(String phase)? onPhase,
-  }) async {
-    final Map<String, EntryBenchmark> results =
-        <String, EntryBenchmark>{};
-    _stopped = false;
-    final String? exe =
-        await _provisioner.locateBinary(UmbrellaCore.engineBinary) ??
-            await _provisioner.locateBinary(VpnController.umbrellaCliBinary);
-    if (exe == null || exe.isEmpty) {
-      return results;
-    }
-    final List<VpnNode> targets = nodes
-        .where((VpnNode node) =>
-            supports(node) &&
-            VpnController.usable(node) &&
-            node.host.isNotEmpty &&
-            node.port > 0)
-        .take(maxNodes < 1 ? 1 : maxNodes)
-        .toList();
-    final Directory runDir = Directory(
-      '${_provisioner.dataDir}${Platform.pathSeparator}run',
-    );
-    await runDir.create(recursive: true);
-    final String workDir = File(exe).parent.path;
-    for (final VpnNode node in targets) {
-      if (_stopped) {
-        break;
-      }
-      onPhase?.call(node.name);
-      final EntryBenchmark? bench = await _benchmarkOne(
-        exe: exe,
-        workDir: workDir,
-        runDir: runDir,
-        node: node,
-        settings: settings,
-        port: _firstPort + 40,
-        downloadLimit: downloadLimit,
-        uploadLimit: uploadLimit,
-      );
-      if (bench != null) {
-        results[node.id] = bench;
-      }
-    }
-    return results;
-  }
-
-  Future<EntryBenchmark?> _benchmarkOne({
-    required String exe,
-    required String workDir,
-    required Directory runDir,
-    required VpnNode node,
-    required AppSettings settings,
-    required int port,
-    required int downloadLimit,
-    required int uploadLimit,
-  }) async {
-    final String link = VpnController.linkFor(node);
-    if (link.isEmpty) {
-      return null;
-    }
-    final Directory slotDir = Directory(
-      '${runDir.path}${Platform.pathSeparator}bench',
-    );
-    final File config = File(
-      '${slotDir.path}${Platform.pathSeparator}bench.txt',
-    );
-    final File settingsFile = File(
-      '${slotDir.path}${Platform.pathSeparator}${AppConfig.coreSettingsFile}',
-    );
-    Process? process;
-    try {
-      await slotDir.create(recursive: true);
-      final PreparedLinks prepared = await LinkPreparation.prepare(
-        <String>[link],
-        resolveEndpoints: false,
-      );
-      await config.writeAsString('${prepared.links.single}\n', flush: true);
-      await settingsFile.writeAsString(
-        jsonEncode(
-          UmbrellaCore.settingsJson(
-            tun: false,
-            systemProxy: false,
-            port: port,
-            networkSettings: settings,
-            isolatedProbe: true,
-          ),
-        ),
-        flush: true,
-      );
-      final File runtime = await CoreRuntime.compile(
-        executable: exe,
-        workDir: workDir,
-        runDir: slotDir.path,
-        linksPath: config.path,
-        settingsPath: settingsFile.path,
-        clashApiPort: 0,
-        cancelled: () => _stopped,
-        onStarted: _running.add,
-        onFinished: _running.remove,
-      );
-      process = await Process.start(
-        exe,
-        <String>['srun', '-c', runtime.path, '-D', slotDir.path],
-        workingDirectory: workDir,
-        environment: UmbrellaCore.ownerEnvironment(),
-        runInShell: false,
-      );
-      _running.add(process);
-      process.stdout.listen((List<int> _) {}, onError: (Object _) {});
-      process.stderr.listen((List<int> _) {}, onError: (Object _) {});
-      if (!await _waitForPort(port, const Duration(seconds: 5))) {
-        return null;
-      }
-      if (!await VerifiedProbe.check(
-        proxyPort: port,
-        timeout: const Duration(seconds: 5),
-      )) {
-        return null;
-      }
-      final List<int> probes = <int>[];
-      for (int i = 0; i < 5 && !_stopped; i++) {
-        probes.add(
-          await TunnelProbe.latency(
-            proxyPort: port,
-            timeout: const Duration(seconds: 3),
-          ),
-        );
-      }
-      final stats = EntryBenchmark.probeStats(probes);
-      final SpeedTestRunner runner = SpeedTestRunner();
-      try {
-        final SpeedTestResult speed = await runner.run(
-          proxyPort: port,
-          downloadLimit: downloadLimit,
-          uploadLimit: uploadLimit,
-          timeout: const Duration(seconds: 25),
-        );
-        return EntryBenchmark(
-          nodeId: node.id,
-          downloadMbps: speed.download.megabitsPerSecond,
-          uploadMbps: speed.upload.megabitsPerSecond,
-          latencyMs: stats.latencyMs,
-          jitterMs: stats.jitterMs,
-          lossPercent: stats.lossPercent,
-          measuredAt: DateTime.now(),
-          samples: <double>[
-            for (final SpeedSample sample in speed.downloadSamples)
-              sample.megabitsPerSecond,
-          ],
-        );
-      } finally {
-        runner.cancel();
-      }
-    } catch (_) {
-      return null;
-    } finally {
-      if (process != null) {
-        process.kill();
-        await process.exitCode.timeout(
-          const Duration(seconds: 2),
-          onTimeout: () => -1,
-        );
-        _running.remove(process);
-      }
-    }
-  }
-
   Future<int> _measureOne({
     required String exe,
     required String workDir,
@@ -334,10 +162,9 @@ class CorePinger {
     bool sinkClosed = false;
     try {
       await slotDir.create(recursive: true);
-      final PreparedLinks prepared = await LinkPreparation.prepare(
-        <String>[link],
-        resolveEndpoints: false,
-      );
+      final PreparedLinks prepared = await LinkPreparation.prepare(<String>[
+        link,
+      ], resolveEndpoints: false);
       if (_stopped) {
         return -1;
       }
@@ -379,9 +206,8 @@ class CorePinger {
         runInShell: false,
       );
       _running.add(process);
-      sink = File(
-        '${runDir.path}${Platform.pathSeparator}ping-$slot.log',
-      ).openWrite(mode: FileMode.write);
+      sink = File('${runDir.path}${Platform.pathSeparator}ping-$slot.log')
+          .openWrite(mode: FileMode.write);
       final IOSink activeSink = sink;
       void writePingBytes(List<int> data) {
         if (!sinkClosed) {
@@ -391,14 +217,8 @@ class CorePinger {
         }
       }
 
-      stdoutSub = process.stdout.listen(
-        writePingBytes,
-        onError: (Object _) {},
-      );
-      stderrSub = process.stderr.listen(
-        writePingBytes,
-        onError: (Object _) {},
-      );
+      stdoutSub = process.stdout.listen(writePingBytes, onError: (Object _) {});
+      stderrSub = process.stderr.listen(writePingBytes, onError: (Object _) {});
 
       if (!await _waitForPort(port, const Duration(milliseconds: 5000))) {
         return -1;
@@ -472,7 +292,9 @@ class CorePinger {
       }
       final List<String> lines = await log.readAsLines();
       final Iterable<String> errors = lines
-          .where((String line) => line.contains('ERROR') || line.contains('FATAL'))
+          .where(
+            (String line) => line.contains('ERROR') || line.contains('FATAL'),
+          )
           .take(2);
       return errors.join(' | ');
     } catch (_) {

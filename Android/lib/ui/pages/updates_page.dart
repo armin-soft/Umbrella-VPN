@@ -60,30 +60,31 @@ class _UpdatesPageState extends State<UpdatesPage> {
       return;
     }
     final UpdateController updates = context.read<UpdateController>();
-    if (updates.checking ||
-        updates.downloading ||
-        updates.installing) {
+    if (updates.checking || updates.downloading || updates.installing) {
       return;
     }
-    final bool needsImmediateCheck = updates.available == null &&
+    final bool needsImmediateCheck =
+        updates.available == null &&
         (updates.lastCheckedAt == null || updates.error.isNotEmpty);
     if (!needsImmediateCheck && !updates.autoCheckDue) {
       return;
     }
-    unawaited(updates.loadSkipped().then((_) {
-      if (!mounted ||
-          updates.checking ||
-          updates.downloading ||
-          updates.installing) {
-        return;
-      }
-      if (updates.available == null &&
-          (updates.lastCheckedAt == null || updates.error.isNotEmpty)) {
-        unawaited(updates.check(silent: false, ignoreSkipped: true));
-      } else if (updates.autoCheckDue) {
-        unawaited(updates.checkIfDue(silent: true));
-      }
-    }));
+    unawaited(
+      updates.loadSkipped().then((_) {
+        if (!mounted ||
+            updates.checking ||
+            updates.downloading ||
+            updates.installing) {
+          return;
+        }
+        if (updates.available == null &&
+            (updates.lastCheckedAt == null || updates.error.isNotEmpty)) {
+          unawaited(updates.check(silent: false, ignoreSkipped: true));
+        } else if (updates.autoCheckDue) {
+          unawaited(updates.checkIfDue(silent: true));
+        }
+      }),
+    );
   }
 
   @override
@@ -107,7 +108,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
             eyebrow: 'به روز رسانی برنامه',
             premium: true,
             subtitle: Fa.num(
-              'نسخه نصب شده ${AppConfig.installedVersion}  •  کانال ${updates.channel.label}'
+              'نسخه نصب شده ${Fa.version(AppConfig.installedVersion)}  •  کانال ${updates.channel.label}'
               '${updates.lastCheckedAt != null ? '  •  آخرین بررسی ${Fa.relative(updates.lastCheckedAt)}' : ''}',
             ),
             icon: Icons.system_update_rounded,
@@ -132,8 +133,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 SectionHeader(
                   icon: Icons.tune_rounded,
                   title: 'کانال دریافت نسخه',
-                  subtitle:
-                      'بین انتشار اصلی پایدار و نسخه بتا انتخاب کنید؛ دانلود و نصب هر دو کاملاً داخل برنامه انجام می شود',
+                  subtitle: 'بین انتشار اصلی پایدار و نسخه بتا انتخاب کنید؛ دانلود و نصب هر دو کاملاً داخل برنامه انجام می شود',
                 ),
                 const SizedBox(height: AppMetrics.space4),
                 LayoutBuilder(
@@ -156,13 +156,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       channel: UpdateChannel.beta,
                       selected: updates.channel == UpdateChannel.beta,
                       disabled: updates.checking || activeTransfer,
-                      onTap: () => _onSelectChannel(
-                        updates,
-                        toasts,
-                        UpdateChannel.beta,
-                      ),
+                      onTap: () =>
+                          _onSelectChannel(updates, toasts, UpdateChannel.beta),
                     );
-                    if (constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0) >= AppMetrics.breakpointCompact) {
+                    if (constraints.maxWidth /
+                            MediaQuery.textScalerOf(context)
+                                .scale(1)
+                                .clamp(1.0, 2.0) >=
+                        AppMetrics.breakpointCompact) {
                       return IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,9 +206,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
                   Expanded(
                     child: Text(
                       Fa.num(updates.error),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: colors.textPrimary),
                     ),
                   ),
                 ],
@@ -236,8 +236,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
                         : 'دانلود مستقیم، بررسی اصالت فایل و نصب خودکار در برنامه',
                     trailing: Pill(
                       label: available.preRelease ? 'نسخه بتا' : 'انتشار اصلی',
-                      color:
-                          available.preRelease ? colors.info : colors.success,
+                      color: available.preRelease
+                          ? colors.info
+                          : colors.success,
                       dense: true,
                     ),
                   ),
@@ -247,8 +248,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       padding: const EdgeInsets.all(AppMetrics.space4),
                       decoration: BoxDecoration(
                         color: colors.surfaceHigh.withValues(alpha: 0.45),
-                        borderRadius:
-                            BorderRadius.circular(AppMetrics.radiusLg),
+                        borderRadius: BorderRadius.circular(
+                          AppMetrics.radiusLg,
+                        ),
                         border: Border.all(color: colors.border),
                       ),
                       child: Column(
@@ -256,9 +258,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
                         children: <Widget>[
                           Text(
                             'تغییرات این نسخه',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
+                            style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: colors.textPrimary,
@@ -318,20 +318,20 @@ class _UpdatesPageState extends State<UpdatesPage> {
                           label: updates.installing
                               ? 'در حال نصب خودکار...'
                               : (updates.downloading
-                                  ? Fa.num(
-                                      'دریافت ${Fa.percent(updates.progress * 100)}',
-                                    )
-                                  : 'دانلود و بروز رسانی'),
+                                    ? Fa.num(
+                                        'دریافت ${Fa.percent(updates.progress * 100)}',
+                                      )
+                                    : 'دانلود و بروز رسانی'),
                           icon: Icons.system_update_alt_rounded,
                           loading: activeTransfer,
                           height: AppMetrics.controlHeightSmall,
                           onPressed: activeTransfer
                               ? null
                               : () => _installUpdate(
-                                    updates,
-                                    toasts,
-                                    release: available,
-                                  ),
+                                  updates,
+                                  toasts,
+                                  release: available,
+                                ),
                         ),
                       ),
                       if (updates.downloading && !updates.installing)
@@ -340,8 +340,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
                             minHeight: AppMetrics.minTouchTarget,
                           ),
                           child: OutlinedButton.icon(
-                            onPressed:
-                                withUiClick(context, updates.cancelDownload),
+                            onPressed: withUiClick(
+                              context,
+                              updates.cancelDownload,
+                            ),
                             icon: const Icon(
                               Icons.close_rounded,
                               size: AppMetrics.iconSm,
@@ -367,8 +369,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 subtitle: Fa.num(
                   updates.channel == UpdateChannel.beta &&
                           AppConfig.preRelease.isEmpty
-                      ? 'نسخه پایدار نصب شده (${AppConfig.installedVersion}) از آخرین بتای کانال ${updates.channel.label} جدیدتر است.'
-                      : 'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) در کانال ${updates.channel.label} استفاده می کنید.',
+                      ? 'نسخه پایدار نصب شده (${Fa.version(AppConfig.installedVersion)}) از آخرین بتای کانال ${updates.channel.label} جدیدتر است.'
+                      : 'شما هم اکنون از آخرین نسخه (${Fa.version(AppConfig.installedVersion)}) در کانال ${updates.channel.label} استفاده می کنید.',
                 ),
                 trailing: Pill(
                   label: 'به روز',
@@ -394,9 +396,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
                           )
                         : 'اطلاعات آخرین نسخه هنوز دریافت نشده است؛ برای بررسی و دریافت بروز رسانی اقدام کنید.',
                     trailing: Pill(
-                      label: updates.checking ? 'در حال بررسی' : 'نیاز به بررسی',
-                      color:
-                          updates.checking ? colors.primary : colors.warning,
+                      label: updates.checking
+                          ? 'در حال بررسی'
+                          : 'نیاز به بررسی',
+                      color: updates.checking ? colors.primary : colors.warning,
                       dense: true,
                     ),
                   ),
@@ -422,21 +425,21 @@ class _UpdatesPageState extends State<UpdatesPage> {
                           label: updates.installing
                               ? 'در حال نصب خودکار...'
                               : (updates.downloading
-                                  ? Fa.num(
-                                      'دریافت ${Fa.percent(updates.progress * 100)}',
-                                    )
-                                  : (updates.checking
-                                      ? 'در حال بررسی...'
-                                      : 'بروز رسانی')),
+                                    ? Fa.num(
+                                        'دریافت ${Fa.percent(updates.progress * 100)}',
+                                      )
+                                    : (updates.checking
+                                          ? 'در حال بررسی...'
+                                          : 'بروز رسانی')),
                           icon: Icons.system_update_alt_rounded,
                           loading: updates.checking || activeTransfer,
                           height: AppMetrics.controlHeightSmall,
                           onPressed: (updates.checking || activeTransfer)
                               ? null
                               : () => _onDownloadAndInstallUpdates(
-                                    updates,
-                                    toasts,
-                                  ),
+                                  updates,
+                                  toasts,
+                                ),
                         ),
                       ),
                       if (updates.downloading && !updates.installing)
@@ -445,8 +448,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
                             minHeight: AppMetrics.minTouchTarget,
                           ),
                           child: OutlinedButton.icon(
-                            onPressed:
-                                withUiClick(context, updates.cancelDownload),
+                            onPressed: withUiClick(
+                              context,
+                              updates.cancelDownload,
+                            ),
                             icon: const Icon(
                               Icons.close_rounded,
                               size: AppMetrics.iconSm,
@@ -504,22 +509,21 @@ class _UpdatesPageState extends State<UpdatesPage> {
                             ],
                       current: item.isCurrentVersion,
                       preRelease: item.preRelease,
-                      installLabel: (item.url.isNotEmpty &&
+                      installLabel:
+                          (item.url.isNotEmpty &&
                               UpdateService.hasValidSha256(item.sha256) &&
                               item.isNewer)
                           ? 'بروز رسانی'
                           : null,
                       busy: activeTransfer || updates.checking,
-                      downloadingThis: activeTransfer &&
+                      downloadingThis:
+                          activeTransfer &&
                           updates.activeDownloadVersion == item.version,
-                      onInstall: (item.url.isNotEmpty &&
+                      onInstall:
+                          (item.url.isNotEmpty &&
                               UpdateService.hasValidSha256(item.sha256) &&
                               item.isNewer)
-                          ? () => _installUpdate(
-                                updates,
-                                toasts,
-                                release: item,
-                              )
+                          ? () => _installUpdate(updates, toasts, release: item)
                           : null,
                     ),
               ],
@@ -555,10 +559,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
         'بسته به روز رسانی برای نصب در سیستم آماده و باز شد.',
       );
     } else if (updates.error.isNotEmpty) {
-      toasts.error(
-        'به روز رسانی انجام نشد',
-        updates.error,
-      );
+      toasts.error('به روز رسانی انجام نشد', updates.error);
     }
   }
 
@@ -580,7 +581,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
         toasts.info(
           'نسخه جدیدتری موجود نیست',
           Fa.num(
-            'شما هم اکنون از آخرین نسخه (${AppConfig.installedVersion}) استفاده می کنید.',
+            'شما هم اکنون از آخرین نسخه (${Fa.version(AppConfig.installedVersion)}) استفاده می کنید.',
           ),
         );
       }
@@ -646,9 +647,7 @@ class _ChannelOptionCard extends StatelessWidget {
             padding: const EdgeInsets.all(AppMetrics.space4),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-              border: Border.all(
-                color: selected ? accent : colors.border,
-              ),
+              border: Border.all(color: selected ? accent : colors.border),
             ),
             child: Row(
               children: <Widget>[
@@ -670,9 +669,7 @@ class _ChannelOptionCard extends StatelessWidget {
                         children: <Widget>[
                           Text(
                             Fa.num('کانال ${channel.label}'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
+                            style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: colors.textPrimary,
@@ -686,9 +683,9 @@ class _ChannelOptionCard extends StatelessWidget {
                       Text(
                         Fa.num(channel.subtitle),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: colors.textSecondary,
-                              height: 1.55,
-                            ),
+                          color: colors.textSecondary,
+                          height: 1.55,
+                        ),
                       ),
                     ],
                   ),
@@ -766,17 +763,15 @@ class _VersionRow extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       'نسخه',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        Fa.num(version),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                        Fa.version(version),
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
                     Pill(
@@ -785,14 +780,17 @@ class _VersionRow extends StatelessWidget {
                       dense: true,
                     ),
                     if (current)
-                      Pill(label: 'نصب شده', color: colors.primary, dense: true),
+                      Pill(
+                        label: 'نصب شده',
+                        color: colors.primary,
+                        dense: true,
+                      ),
                   ],
                 ),
                 Text(
                   Fa.num(date),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.textSecondary),
                 ),
               ],
             ),
@@ -806,17 +804,12 @@ class _VersionRow extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    '•  ',
-                    style: TextStyle(color: colors.primary),
-                  ),
+                  Text('•  ', style: TextStyle(color: colors.primary)),
                   Expanded(
                     child: Text(
                       Fa.num(noteItems[i]),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colors.textSecondary,
-                            height: 1.6,
-                          ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: colors.textSecondary, height: 1.6),
                     ),
                   ),
                 ],
@@ -826,13 +819,8 @@ class _VersionRow extends StatelessWidget {
             const SizedBox(height: AppMetrics.space3),
             OutlinedButton.icon(
               onPressed: busy ? null : withUiClick(context, onInstall!),
-              icon: const Icon(
-                Icons.download_rounded,
-                size: AppMetrics.iconSm,
-              ),
-              label: Text(
-                downloadingThis ? 'در حال دریافت...' : installLabel!,
-              ),
+              icon: const Icon(Icons.download_rounded, size: AppMetrics.iconSm),
+              label: Text(downloadingThis ? 'در حال دریافت...' : installLabel!),
             ),
           ],
         ],

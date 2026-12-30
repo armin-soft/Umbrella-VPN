@@ -24,11 +24,15 @@ class SoundService {
       _statePlayer,
       _alertPlayer,
     ]) {
-      unawaited(player.setReleaseMode(ReleaseMode.stop).catchError((Object _) {}));
+      unawaited(
+        player.setReleaseMode(ReleaseMode.stop).catchError((Object _) {}),
+      );
     }
     if (!kIsWeb && Platform.isAndroid) {
       unawaited(
-        _clickPlayer.setPlayerMode(PlayerMode.lowLatency).catchError((Object _) {}),
+        _clickPlayer
+            .setPlayerMode(PlayerMode.lowLatency)
+            .catchError((Object _) {}),
       );
       final AudioContext sfxContext = AudioContext(
         android: const AudioContextAndroid(
@@ -60,8 +64,14 @@ class SoundService {
 
   Future<void> play(String name) async {
     if (!enabled ||
-        !const <String>{'click', 'connect', 'disconnect', 'error', 'notify'}
-            .contains(name)) {
+        !const <String>{
+          'click',
+          'connect',
+          'disconnect',
+          'error',
+          'notify',
+          'occasion',
+        }.contains(name)) {
       return;
     }
     final DateTime now = DateTime.now();
@@ -76,7 +86,8 @@ class SoundService {
     } else if (name == 'connect' || name == 'disconnect') {
       if (_lastStateEvent == name &&
           _lastStateEventAt != null &&
-          now.difference(_lastStateEventAt!) < const Duration(milliseconds: 500)) {
+          now.difference(_lastStateEventAt!) <
+              const Duration(milliseconds: 500)) {
         return;
       }
       _lastStateEvent = name;
@@ -85,7 +96,8 @@ class SoundService {
     } else {
       if (_lastAlertEvent == name &&
           _lastAlertEventAt != null &&
-          now.difference(_lastAlertEventAt!) < const Duration(milliseconds: 500)) {
+          now.difference(_lastAlertEventAt!) <
+              const Duration(milliseconds: 500)) {
         return;
       }
       _lastAlertEvent = name;
@@ -97,7 +109,7 @@ class SoundService {
       if (!enabled) return;
       await player.play(
         AssetSource('sounds/$name.wav'),
-        volume: name == 'click' ? 0.55 : 0.85,
+        volume: name == 'click' ? 0.55 : (name == 'occasion' ? 0.5 : 0.85),
       );
       _failureReported = false;
     } catch (_) {
@@ -126,9 +138,7 @@ class WindowService {
   bool get isVisible => _visible;
   bool get isHiddenToTray => !_visible;
 
-  Future<void> init({
-    Brightness initialBrightness = Brightness.dark,
-  }) async {
+  Future<void> init({Brightness initialBrightness = Brightness.dark}) async {
     syncBrightness(initialBrightness);
     onVisibilityChanged?.call();
   }
@@ -148,14 +158,15 @@ class WindowService {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-        systemNavigationBarColor:
-            isDark ? const Color(0xFF0A0C10) : const Color(0xFFF5F6FA),
-        systemNavigationBarIconBrightness:
-            isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: isDark
+            ? const Color(0xFF0A0C10)
+            : const Color(0xFFF5F6FA),
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
       ),
     );
   }
-
 }
 
 class TrayService {
@@ -202,8 +213,14 @@ class TrayService {
 
   Future<void> cancelOccasionNotice() => _native.cancelOccasionNotice();
 
-  Future<bool> balloon(String title, String body, {bool warning = false}) async {
-    final String cleanTitle = Fa.num(AppNotification.summarizeTitle(title, body));
+  Future<bool> balloon(
+    String title,
+    String body, {
+    bool warning = false,
+  }) async {
+    final String cleanTitle = Fa.num(
+      AppNotification.summarizeTitle(title, body),
+    );
     final String cleanBody = Fa.num(
       AppNotification.summarizeBody(body, title: title, maxChars: 105),
     );
@@ -226,7 +243,9 @@ class TrayService {
     String actionUrl = '',
     Uint8List? imageBytes,
   }) async {
-    final String cleanTitle = Fa.num(title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim());
+    final String cleanTitle = Fa.num(
+      title.trim().isEmpty ? 'پیشنهاد ویژه آمبرلا' : title.trim(),
+    );
     final String cleanBody = Fa.num(body.trim());
     if (!notificationsEnabled) return;
     AppLogger.instance.add(
@@ -248,13 +267,12 @@ class TrayService {
       );
     }
   }
-
 }
 
 class IpService {
   IpService({http.Client? client})
-      : _injectedClient = client != null,
-        _client = client ?? _createClient(direct: true);
+    : _injectedClient = client != null,
+      _client = client ?? _createClient(direct: true);
 
   final bool _injectedClient;
   final http.Client _client;
@@ -267,8 +285,9 @@ class IpService {
     final HttpClient inner = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8)
       ..idleTimeout = const Duration(seconds: 10);
-    inner.findProxy =
-        direct ? (Uri _) => 'DIRECT' : HttpClient.findProxyFromEnvironment;
+    inner.findProxy = direct
+        ? (Uri _) => 'DIRECT'
+        : HttpClient.findProxyFromEnvironment;
     return IOClient(inner);
   }
 
@@ -298,8 +317,10 @@ class IpService {
       inner.findProxy = (Uri _) => 'PROXY $proxy';
       inner.connectionTimeout = const Duration(seconds: 5);
       if (proxyUser.isNotEmpty && proxyPassword.isNotEmpty) {
-        final HttpClientBasicCredentials creds =
-            HttpClientBasicCredentials(proxyUser, proxyPassword);
+        final HttpClientBasicCredentials creds = HttpClientBasicCredentials(
+          proxyUser,
+          proxyPassword,
+        );
         final int sep = proxy.lastIndexOf(':');
         if (sep > 0) {
           final String pHost = proxy.substring(0, sep);
@@ -310,9 +331,9 @@ class IpService {
         }
         inner.authenticateProxy =
             (String host, int port, String scheme, String? realm) async {
-          inner.addProxyCredentials(host, port, realm ?? '', creds);
-          return true;
-        };
+              inner.addProxyCredentials(host, port, realm ?? '', creds);
+              return true;
+            };
       }
       temporary = IOClient(inner);
       client = temporary;
@@ -338,23 +359,27 @@ class IpService {
           if (json['success'] == false || json['status'] == 'fail') {
             continue;
           }
-          final Map<String, dynamic> connection = JsonX.asMap(json['connection']);
+          final Map<String, dynamic> connection = JsonX.asMap(
+            json['connection'],
+          );
           final Object? rawTz = json['timezone'];
           final String timezone = rawTz is Map
               ? JsonX.text(rawTz['id'])
               : JsonX.text(rawTz ?? json['timezone_id']);
           final GeoInfo geo = GeoInfo.fromJson(<String, dynamic>{
-            'ip': json['ip'] ??
+            'ip':
+                json['ip'] ??
                 json['query'] ??
                 json['ip_addr'] ??
                 json['ip_address'],
             'city': json['city'],
             'country': json['country'] ?? json['country_name'],
-            'countryCode': json['country_code'] ??
-                json['countryCode'] ??
-                json['cc'],
-            'region': json['region'] ?? json['regionName'] ?? json['region_name'],
-            'isp': json['isp'] ??
+            'countryCode':
+                json['country_code'] ?? json['countryCode'] ?? json['cc'],
+            'region':
+                json['region'] ?? json['regionName'] ?? json['region_name'],
+            'isp':
+                json['isp'] ??
                 json['org'] ??
                 connection['isp'] ??
                 JsonX.asMap(json['asn'])['org'],
@@ -393,9 +418,9 @@ class IpService {
 
 class UpdateService {
   UpdateService({http.Client? client, String? preferredAbi})
-      : _injectedClient = client != null,
-        _preferredAbi = preferredAbi ?? 'arm64-v8a',
-        _client = client ?? _createClient();
+    : _injectedClient = client != null,
+      _preferredAbi = preferredAbi ?? 'arm64-v8a',
+      _client = client ?? _createClient();
 
   final bool _injectedClient;
   final String _preferredAbi;
@@ -414,9 +439,9 @@ class UpdateService {
       RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(value.trim());
 
   Map<String, String> get _headers => <String, String>{
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Umbrella-Android/${AppConfig.version}',
-      };
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+  };
 
   Future<({UpdateInfo? available, List<UpdateInfo> releases})> fetchCatalog({
     required UpdateChannel channel,
@@ -437,7 +462,9 @@ class UpdateService {
       }
     }
 
-    final List<UpdateInfo> all = await _fetchReleases(includePreReleases: includeBeta);
+    final List<UpdateInfo> all = await _fetchReleases(
+      includePreReleases: includeBeta,
+    );
     if (all.isEmpty && channel == UpdateChannel.stable) {
       final UpdateInfo? single = await _checkLatestRelease();
       if (single != null) {
@@ -452,7 +479,7 @@ class UpdateService {
     if (all.isEmpty &&
         _releaseListFailed &&
         (channel != UpdateChannel.stable || _latestReleaseFailed)) {
-      throw const SocketException('Release catalog unavailable');
+      throw const SocketException('فهرست انتشارها در دسترس نیست');
     }
     UpdateInfo? best;
     for (final UpdateInfo item in all) {
@@ -506,8 +533,10 @@ class UpdateService {
       final List<UpdateInfo> items = <UpdateInfo>[];
       for (final Object? entry in list) {
         final Map<String, dynamic> map = JsonX.asMap(entry);
-        final UpdateInfo? parsed =
-            await _parseGithubRelease(map, includePreReleases: includePreReleases);
+        final UpdateInfo? parsed = await _parseGithubRelease(
+          map,
+          includePreReleases: includePreReleases,
+        );
         if (parsed != null) items.add(parsed);
       }
       items.sort(
@@ -574,7 +603,8 @@ class UpdateService {
     if (sha.isEmpty && releaseBody.isNotEmpty) {
       sha = _extractBodySha256(releaseBody, assetName: assetName);
     }
-    if (sha.isEmpty && UpdateInfo.compareVersions(version, AppConfig.installedVersion) > 0) {
+    if (sha.isEmpty &&
+        UpdateInfo.compareVersions(version, AppConfig.installedVersion) > 0) {
       sha = await _shaForRelease(tag: tag, assetName: assetName);
     }
     return UpdateInfo(
@@ -596,14 +626,14 @@ class UpdateService {
     final RegExp? exactAbiPattern = abi.isNotEmpty
         ? RegExp('(^|[-_])${RegExp.escape(abi)}([-_.]|\$)')
         : null;
-    final RegExp universalApkPattern =
-        RegExp(r'(^|[-_])universal([-_.]|$)');
+    final RegExp universalApkPattern = RegExp(r'(^|[-_])universal([-_.]|$)');
     Map<String, dynamic>? universalApk;
     for (final Map<String, dynamic> asset in assets) {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
       if (url.isEmpty || !name.endsWith('.apk')) continue;
-      final bool isExactAbi = exactAbiPattern != null &&
+      final bool isExactAbi =
+          exactAbiPattern != null &&
           !(abi == 'x86' && name.contains('x86_64')) &&
           exactAbiPattern.hasMatch(name);
       if (isExactAbi) {
@@ -617,8 +647,8 @@ class UpdateService {
   }
 
   static String _extractDigestSha256(String digest) {
-    final RegExpMatch? match =
-        RegExp(r'^(?:sha256:)?([0-9a-fA-F]{64})$').firstMatch(digest.trim());
+    final RegExpMatch? match = RegExp(r'^(?:sha256:)?([0-9a-fA-F]{64})$')
+        .firstMatch(digest.trim());
     return match?.group(1)?.toLowerCase() ?? '';
   }
 
@@ -697,8 +727,9 @@ class UpdateService {
     final String raw = info.assetName.isNotEmpty
         ? info.assetName
         : Uri.tryParse(info.url)?.pathSegments.lastOrNull ?? '';
-    final String cleaned =
-        raw.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '').trim();
+    final String cleaned = raw
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '')
+        .trim();
     if (cleaned.toLowerCase().endsWith('.apk')) {
       return cleaned;
     }
@@ -766,8 +797,9 @@ class UpdateService {
       }
 
       partFile = File('${target.path}.part');
-      final int existing =
-          await partFile.exists() ? await partFile.length() : 0;
+      final int existing = await partFile.exists()
+          ? await partFile.length()
+          : 0;
 
       final http.Request req = http.Request('GET', downloadUri)
         ..headers.addAll(<String, String>{
@@ -775,8 +807,9 @@ class UpdateService {
           'User-Agent': 'Umbrella-Android/${AppConfig.version}',
           if (existing > 0) 'Range': 'bytes=$existing-',
         });
-      final http.StreamedResponse streamed =
-          await _client.send(req).timeout(const Duration(seconds: 30));
+      final http.StreamedResponse streamed = await _client
+          .send(req)
+          .timeout(const Duration(seconds: 30));
       if (existing > 0 &&
           (streamed.statusCode == 200 || streamed.statusCode == 416)) {
         await streamed.stream.drain<void>();
@@ -794,17 +827,18 @@ class UpdateService {
       final bool resuming = existing > 0 && streamed.statusCode == 206;
       final int total = resuming
           ? (_rangeTotal(streamed.headers['content-range']) ??
-              existing + (streamed.contentLength ?? 0))
+                existing + (streamed.contentLength ?? 0))
           : ((streamed.contentLength ?? 0) > 0
-              ? streamed.contentLength!
-              : info.sizeBytes);
+                ? streamed.contentLength!
+                : info.sizeBytes);
       int received = resuming ? existing : 0;
       final IOSink activeSink = partFile.openWrite(
         mode: resuming ? FileMode.append : FileMode.write,
       );
       sink = activeSink;
-      await for (final List<int> chunk
-          in streamed.stream.timeout(const Duration(seconds: 45))) {
+      await for (final List<int> chunk in streamed.stream.timeout(
+        const Duration(seconds: 45),
+      )) {
         if (isCancelled != null && isCancelled()) {
           await activeSink.close();
           sink = null;
@@ -813,8 +847,9 @@ class UpdateService {
         }
         activeSink.add(chunk);
         received += chunk.length;
-        final double progress =
-            total > 0 ? (received / total).clamp(0.0, 0.99) : 0.0;
+        final double progress = total > 0
+            ? (received / total).clamp(0.0, 0.99)
+            : 0.0;
         onProgress(progress, received, total);
       }
       await activeSink.flush();
@@ -839,8 +874,7 @@ class UpdateService {
     } on Object {
       try {
         await sink?.close();
-      } on Object {
-      }
+      } on Object {}
       return null;
     }
   }
@@ -896,18 +930,18 @@ class UpdateService {
     try {
       await for (final FileSystemEntity entity in dir.list()) {
         if (entity is! File) continue;
-        final String base =
-            entity.path.split(Platform.pathSeparator).last.toLowerCase();
+        final String base = entity.path
+            .split(Platform.pathSeparator)
+            .last
+            .toLowerCase();
         if (base == keepName.toLowerCase()) continue;
         if (base.endsWith('.apk') || base.endsWith('.part')) {
           try {
             await entity.delete();
-          } on FileSystemException {
-          }
+          } on FileSystemException {}
         }
       }
-    } on FileSystemException {
-    }
+    } on FileSystemException {}
   }
 
   void dispose() {
@@ -1028,9 +1062,9 @@ class Occasion {
   }
 
   static (int, int) _tabularHijri(DateTime date) {
-    final int dayNumber = DateTime.utc(date.year, date.month, date.day)
-            .millisecondsSinceEpoch ~/
-        Duration.millisecondsPerDay +
+    final int dayNumber =
+        DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay +
         2440587;
     int year = (30 * (dayNumber - 1948438)) ~/ 10631 + 1;
     while (_hijriDayNumber(year, 1, 1) > dayNumber) {
@@ -1056,8 +1090,11 @@ class Occasion {
   static bool _isChaharshanbeSuriEve(DateTime date) {
     if (date.weekday != DateTime.tuesday) return false;
     final DateTime wednesday = DateTime(date.year, date.month, date.day + 1);
-    final DateTime nextWednesday =
-        DateTime(date.year, date.month, date.day + 8);
+    final DateTime nextWednesday = DateTime(
+      date.year,
+      date.month,
+      date.day + 8,
+    );
     return Fa.jalali(wednesday).month == 12 &&
         Fa.jalali(nextWednesday).month == 1;
   }
@@ -1104,8 +1141,7 @@ class ForceUpdateControl {
       if (decoded is! Map) return;
       _enabled = decoded['enabled'] == true;
       _minVersion = JsonX.text(decoded['min_version']).trim();
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void apply(Map<String, dynamic> json) {
@@ -1123,10 +1159,12 @@ class ForceUpdateControl {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _storageKey,
-        jsonEncode(<String, Object>{'enabled': _enabled, 'min_version': _minVersion}),
+        jsonEncode(<String, Object>{
+          'enabled': _enabled,
+          'min_version': _minVersion,
+        }),
       );
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 }
 
@@ -1166,8 +1204,9 @@ class OccasionService {
   Future<void> load() async {
     if (_items.isNotEmpty) return;
     try {
-      final String raw =
-          await rootBundle.loadString('assets/data/occasions.json');
+      final String raw = await rootBundle.loadString(
+        'assets/data/occasions.json',
+      );
       final Map<String, dynamic> json = JsonX.asMap(jsonDecode(raw));
       _items = JsonX.asList(json['items'])
           .map((Object? item) => Occasion.fromJson(JsonX.asMap(item)))
@@ -1189,13 +1228,15 @@ class OccasionService {
     if (control != null) {
       if (!control.enabled) return null;
       if (control.key != 'auto') {
-        for (final Occasion occasion in _items) {
+        for (final Occasion occasion in items) {
           if (occasion.id == control.key) return occasion;
         }
-        return null;
       }
     }
-    for (final Occasion occasion in _items) {
+    for (final Occasion occasion in items) {
+      if (occasion.occursOn(now)) return occasion;
+    }
+    for (final Occasion occasion in items) {
       if (occasion.isActiveOn(now)) return occasion;
     }
     return null;
@@ -1214,7 +1255,8 @@ class OccasionService {
     final Occasion? today = activeAt(now);
     if (today == null || shown.contains(noticeKey(today, now))) return null;
     final OccasionControl? control = _control;
-    final bool pickedByServer = control != null && control.enabled && control.key != 'auto';
+    final bool pickedByServer =
+        control != null && control.enabled && control.key != 'auto';
     if (!today.occursOn(now) && !pickedByServer) return null;
     return today;
   }
@@ -1243,14 +1285,17 @@ class AppLogger extends ChangeNotifier {
 
   final List<LogLine> _lines = <LogLine>[];
   final List<String> _previousCrashes = <String>[];
-  List<LogLine> get lines => List<LogLine>.unmodifiable(_lines.reversed.toList());
+  List<LogLine> get lines =>
+      List<LogLine>.unmodifiable(_lines.reversed.toList());
 
   void attachPreviousCrashes(List<String> reports) {
     _previousCrashes
       ..clear()
-      ..addAll(reports
-          .map((String item) => redact(item).trim())
-          .where((String item) => item.isNotEmpty));
+      ..addAll(
+        reports
+            .map((String item) => redact(item).trim())
+            .where((String item) => item.isNotEmpty),
+      );
   }
 
   static final RegExp _proxyUriPattern = RegExp(
@@ -1349,14 +1394,14 @@ class AppLogger extends ChangeNotifier {
     final List<LogDetail> safeDetails = details.isEmpty
         ? const <LogDetail>[]
         : details
-            .map(
-              (LogDetail detail) => LogDetail(
-                title: redact(detail.title).trim(),
-                text: redact(detail.text).trim(),
-              ),
-            )
-            .where((LogDetail detail) => detail.text.isNotEmpty)
-            .toList(growable: false);
+              .map(
+                (LogDetail detail) => LogDetail(
+                  title: redact(detail.title).trim(),
+                  text: redact(detail.text).trim(),
+                ),
+              )
+              .where((LogDetail detail) => detail.text.isNotEmpty)
+              .toList(growable: false);
     if (_lines.isNotEmpty &&
         _lines.last.message == clean &&
         _lines.last.level == level) {
@@ -1406,13 +1451,13 @@ class AppLogger extends ChangeNotifier {
   }
 
   String environmentTextSync() => <String>[
-        'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
-        'سیستم: ${_systemLabel()}',
-        'تعداد هسته پردازنده: ${Fa.num(Platform.numberOfProcessors)}',
-        'پورت کنترل هسته: ${Fa.num(AppConfig.coreGrpcPort)}',
-        'پورت رابط هسته: ${Fa.num(AppConfig.coreClashPort)}',
-        'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
-      ].join('\n');
+    'برنامه: ${AppConfig.appName} ${Fa.num(AppConfig.version)}',
+    'سیستم: ${_systemLabel()}',
+    'تعداد هسته پردازنده: ${Fa.num(Platform.numberOfProcessors)}',
+    'پورت کنترل هسته: ${Fa.num(AppConfig.coreGrpcPort)}',
+    'پورت رابط هسته: ${Fa.num(AppConfig.coreClashPort)}',
+    'زمان گزارش: ${Fa.dateTime(DateTime.now())}',
+  ].join('\n');
 
   String exportText() {
     final StringBuffer buffer = StringBuffer();
@@ -1467,14 +1512,17 @@ class AppLogger extends ChangeNotifier {
 
   Future<String> saveToFile() async {
     final Directory dir = await getApplicationSupportDirectory();
-    final Directory logs = Directory('${dir.path}${Platform.pathSeparator}logs');
+    final Directory logs = Directory(
+      '${dir.path}${Platform.pathSeparator}logs',
+    );
     await logs.create(recursive: true);
     final DateTime now = DateTime.now();
     final String stamp =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}'
         '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
-    final File file =
-        File('${logs.path}${Platform.pathSeparator}umbrella-$stamp.log');
+    final File file = File(
+      '${logs.path}${Platform.pathSeparator}umbrella-$stamp.log',
+    );
     final String env = await environmentText();
     await file.writeAsString('$env\n\n${exportText()}', flush: true);
     return file.path;

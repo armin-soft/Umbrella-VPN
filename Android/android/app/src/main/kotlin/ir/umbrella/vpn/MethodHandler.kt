@@ -7,6 +7,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ContentValues
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -152,6 +153,9 @@ class MethodHandler(
                     ServiceNotification.showStandaloneBalloon(activity, title, body, warning)
                 }
                 true
+            }
+            "setOccasionIcon" -> result.answerNow(call.method) {
+                setOccasionIcon(call.argument<String>("group") ?: "default")
             }
             "showOccasionNotice" -> result.answerNow(call.method) {
                 val title = call.argument<String>("title") ?: ""
@@ -1194,5 +1198,35 @@ class MethodHandler(
         runCatching { scope.cancel() }
         runCatching { baseHttpClient.dispatcher.executorService.shutdown() }
         runCatching { baseHttpClient.connectionPool.evictAll() }
+    }
+
+    private fun setOccasionIcon(group: String): Boolean {
+        val aliases = listOf(
+            "default" to "LauncherDefault",
+            "festive" to "LauncherFestive",
+            "mourning" to "LauncherMourning",
+            "national" to "LauncherNational",
+            "winter" to "LauncherWinter",
+            "nature" to "LauncherNature",
+            "ramadan" to "LauncherRamadan",
+        )
+        val target = aliases.firstOrNull { it.first == group }?.second ?: "LauncherDefault"
+        val pm = activity.packageManager
+        val pkg = activity.packageName
+        pm.setComponentEnabledSetting(
+            ComponentName(pkg, "$pkg.$target"),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        for ((_, name) in aliases) {
+            if (name != target) {
+                pm.setComponentEnabledSetting(
+                    ComponentName(pkg, "$pkg.$name"),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+        return true
     }
 }
