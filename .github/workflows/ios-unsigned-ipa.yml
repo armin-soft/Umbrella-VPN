@@ -6,6 +6,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
     - uses: actions/checkout@v4
       with:
@@ -14,6 +15,7 @@ jobs:
       with:
         flutter-version: 3.50.4
         channel: stable
+        cache: true
     - name: Prepare shared assets and icons
       run: |
         rm -rf iOS/assets iOS/lib
@@ -50,7 +52,9 @@ jobs:
         PY
         test -d iOS/ios/Frameworks/HiddifyCore.xcframework
     - name: Add PacketTunnel extension target
-      run: ruby iOS/ios/add_packet_tunnel.rb
+      run: |
+        ruby iOS/ios/add_packet_tunnel.rb
+        ruby -rxcodeproj -e "p=Xcodeproj::Project.open('iOS/ios/Runner.xcodeproj'); t=p.targets.find{|x| x.name=='PacketTunnel'}; abort 'PacketTunnel target missing' unless t; t.product_reference.path='PacketTunnel.appex'; t.build_configurations.each{|c| c.build_settings['PRODUCT_NAME']='PacketTunnel'}; p.save"
     - name: Build unsigned iOS app
       working-directory: iOS
       run: |
@@ -61,8 +65,11 @@ jobs:
       run: |
         mkdir -p Payload
         cp -R iOS/build/ios/iphoneos/Runner.app Payload/
+        test -d Payload/Runner.app/PlugIns/PacketTunnel.appex
         zip -qry UmbrellaVPN-iOS-unsigned.ipa Payload
         shasum -a 256 UmbrellaVPN-iOS-unsigned.ipa > UmbrellaVPN-iOS-unsigned.ipa.sha256
+        ls -lh UmbrellaVPN-iOS-unsigned.ipa UmbrellaVPN-iOS-unsigned.ipa.sha256
+        cat UmbrellaVPN-iOS-unsigned.ipa.sha256
     - uses: actions/upload-artifact@v4
       with:
         name: UmbrellaVPN-iOS-unsigned
