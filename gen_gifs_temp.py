@@ -2648,7 +2648,7 @@ S = 360
 N = int(os.environ.get("GIF_FRAMES", "12"))
 FRAME_MS = round(2000 / N / 10) * 10
 LOOP_SEC = 2.0
-COLORS = int(os.environ.get("GIF_COLORS", "96"))
+COLORS = int(os.environ.get("GIF_COLORS", "128"))
 SS = 3
 
 def load_medallion(src_bytes):
@@ -2693,7 +2693,7 @@ def desat(img, factor=0.55, dim=1.05):
 STATES = [
     ("Connected", (0, 220, 110), "steady"),
     ("Connecting", (255, 150, 0), "pulse"),
-    ("Disconnected", (130, 155, 190), "dim"),
+    ("Disconnected", (175, 200, 235), "dim"),
     ("Failed", (255, 40, 40), "blink"),
     ("Paused", (160, 90, 255), "breathe"),
     ("Reconnecting", (40, 140, 255), "pulse"),
@@ -3366,8 +3366,8 @@ def particles(canvas, effect, phase):
         start_x = rnd.random()
         start_phase = rnd.random()
         speed = 0.10 + rnd.random() * 0.10
-        scale = 5.5 + rnd.random() * 5.0
-        opacity = (0.35 + 0.6 * 0.65) * (0.75 + rnd.random() * 0.25)
+        scale = 4.8 + rnd.random() * 4.4
+        opacity = (0.35 + 0.6 * 0.65) * (0.62 + rnd.random() * 0.23)
         sway = (rnd.random() - 0.5) * 0.06
         spin = rnd.random() * 2 * math.pi
         fall = (start_phase + speed * LOOP_SEC * phase) % 1.0
@@ -3398,13 +3398,13 @@ def mode_params(mode, frame, phase):
     if mode == "breathe":
         return 0.65 + 0.35 * math.sin(phase * 6.283), phase * 0.5
     if mode == "dim":
-        return 0.75, phase * 0.25
+        return 1.0, phase * 0.25
     return 0.9 + 0.1 * math.sin(phase * 6.283), phase
 
 def make_frames(med, color, mode, occ, hat_img):
     base = desat(med) if color is None else tint(med, color)
     _arr = np.asarray(base).astype(np.float32)
-    _rgb = np.power(np.clip(_arr[..., :3] / 255.0, 0, 1), 0.86) * 255.0
+    _rgb = (0.06 + 0.94 * np.power(np.clip(_arr[..., :3] / 255.0, 0, 1), 0.78)) * 255.0
     _gray = _rgb.mean(axis=2, keepdims=True)
     _arr[..., :3] = np.clip(_gray + (_rgb - _gray) * 1.18, 0, 255)
     base = Image.fromarray(_arr.astype(np.uint8), "RGBA")
@@ -3416,6 +3416,11 @@ def make_frames(med, color, mode, occ, hat_img):
     static.alpha_composite(glow.filter(ImageFilter.GaussianBlur(28)))
     static.alpha_composite(base, (30, 44))
     if occ is not None:
+        _alpha = hat_img.split()[3]
+        for _grow, _col in ((9, (255, 255, 255, 150)), (5, (18, 20, 28, 190))):
+            _sil = Image.new("RGBA", hat_img.size, _col)
+            _sil.putalpha(_alpha.filter(ImageFilter.MaxFilter(_grow)))
+            static.alpha_composite(_sil, (45, 2))
         static.alpha_composite(hat_img, (45, 2))
     frames = []
     for frame in range(N):
@@ -3425,7 +3430,7 @@ def make_frames(med, color, mode, occ, hat_img):
         intensity, rotation = mode_params(mode, frame, phase)
         ring_color = tuple(int(c * (0.35 + 0.65 * intensity))
                            for c in glow_color)
-        ring(draw, 168, ring_color, 6 if intensity > 0.6 else 3, rotation)
+        ring(draw, 168, ring_color, 7 if intensity > 0.6 else 5, rotation)
         if occ is not None:
             ring(draw, 156, hx(occ[2]), 4, -phase * 0.7, arcs=2, span=80)
             particles(canvas, occ[1], phase)
