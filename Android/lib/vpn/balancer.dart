@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import '../features/benchmark.dart';
 import '../models/models.dart';
 
 class SelectionResult {
@@ -144,36 +143,6 @@ class NodeBalancer {
         );
       case SelectionMode.auto:
         final VpnNode? current = _byId(usable, preferredNodeId);
-        if (BenchmarkRegistry.instance.speedAwareEnabled) {
-          final VpnNode? fastest = pickByDownloadSpeed(
-            usable,
-            registry: BenchmarkRegistry.instance,
-            now: _clock(),
-            mode: BenchmarkRegistry.instance.mode,
-          );
-          if (fastest != null) {
-            final double? currentSpeed = current == null
-                ? null
-                : BenchmarkRegistry.instance
-                    .freshDownloadMbps(current.id, _clock());
-            final double? bestSpeed = BenchmarkRegistry.instance
-                .freshDownloadMbps(fastest.id, _clock());
-            if (current != null &&
-                currentSpeed != null &&
-                bestSpeed != null &&
-                currentSpeed >= bestSpeed * 0.85) {
-              return SelectionResult(
-                node: current,
-                reason: 'سرور فعلی از نظر سرعت دانلود واقعی نزدیک به بهترین است.',
-              );
-            }
-            return SelectionResult(
-              node: fastest,
-              reason:
-                  'سریع ترین سرور بر اساس سرعت دانلود واقعی انتخاب شد (${bestSpeed?.toStringAsFixed(1) ?? ''} مگابیت).',
-            );
-          }
-        }
         final VpnNode? best = _bestAuto(usable);
         if (best == null) {
           final VpnNode? fallbackPinned =

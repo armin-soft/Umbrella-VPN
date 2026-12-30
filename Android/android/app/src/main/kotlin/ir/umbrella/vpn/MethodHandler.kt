@@ -264,43 +264,6 @@ class MethodHandler(
             "openCertificateSettings" -> result.answerNow(call.method) {
                 handleOpenCertificateSettings()
             }
-            "vaultAvailable" -> result.answerNow(call.method) {
-                FeatureNative.vaultAvailable()
-            }
-            "vaultEncrypt" -> result.answerNow(call.method) {
-                FeatureNative.vaultEncrypt(call.argument<String>("value") ?: "")
-            }
-            "vaultDecrypt" -> result.answerNow(call.method) {
-                FeatureNative.vaultDecrypt(call.argument<String>("value") ?: "")
-            }
-            "biometricStatus" -> result.answerNow(call.method) {
-                FeatureNative.biometricStatus(activity)
-            }
-            "authenticateBiometric" -> {
-                FeatureNative.authenticate(
-                    activity,
-                    call.argument<String>("title") ?: "قفل آمبرلا",
-                    call.argument<String>("subtitle") ?: "",
-                ) { ok -> result.success(ok) }
-            }
-            "wifiSnapshot" -> result.answerNow(call.method) {
-                FeatureNative.wifiSnapshot(activity)
-            }
-            "usageMinutesToday" -> result.answerNow(call.method) {
-                FeatureNative.usageMinutesToday(activity)
-            }
-            "hasUsageAccess" -> result.answerNow(call.method) {
-                FeatureNative.hasUsageAccess(activity)
-            }
-            "isAlwaysOnVpn" -> result.answerNow(call.method) {
-                FeatureNative.isAlwaysOnVpn(activity)
-            }
-            "setKillSwitchIntent" -> result.answerNow(call.method) {
-                FeatureNative.setKillSwitchIntent(
-                    activity,
-                    call.argument<Boolean>("enabled") ?: false,
-                )
-            }
             "updateConnectWidget" -> result.answerNow(call.method) {
                 FeatureNative.updateConnectWidget(
                     activity,
@@ -309,11 +272,6 @@ class MethodHandler(
             }
             "publishQuickShortcuts" -> result.answerNow(call.method) {
                 FeatureNative.publishQuickShortcuts(activity)
-            }
-            "recognizeSpeech" -> {
-                FeatureNative.recognizeSpeech(activity) { transcript ->
-                    result.success(transcript)
-                }
             }
             else -> result.notImplemented()
         }

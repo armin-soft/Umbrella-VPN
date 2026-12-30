@@ -20,7 +20,6 @@ import '../widgets/common.dart';
 import '../widgets/bypass_control.dart';
 import '../widgets/lan_sharing_dialog.dart';
 import '../widgets/security_shield_dialog.dart';
-import 'features_page.dart';
 
 enum SettingsCategory {
   general,
@@ -358,31 +357,6 @@ class _SettingsPageState extends State<SettingsPage>
                       endIndent: AppMetrics.space4,
                       color: colors.border,
                     ),
-                  if (i == categories.length - 1) ...<Widget>[
-                    ListTile(
-                      leading: Icon(Icons.auto_awesome_rounded,
-                          color: colors.primary),
-                      title: const Text('امکانات پیشرفته'),
-                      subtitle: const Text(
-                          'سرعت واقعی، اتصال دوگانه، کیل سوییچ، خانواده، قفل اثر انگشت و گزارش ها'),
-                      trailing: const Icon(Icons.chevron_left_rounded),
-                      onTap: () {
-                        playUiClick(context);
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (BuildContext context) =>
-                                const FeaturesPage(),
-                          ),
-                        );
-                      },
-                    ),
-                    Divider(
-                      height: AppMetrics.space1,
-                      indent: AppMetrics.space9,
-                      endIndent: AppMetrics.space4,
-                      color: colors.border,
-                    ),
-                  ],
                   _CategoryNavTile(
                     category: categories[i],
                     badge: _categoryBadge(

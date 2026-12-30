@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:umbrella_vpn/core/storage.dart';
 import 'package:umbrella_vpn/core/theme.dart';
-import 'package:umbrella_vpn/features/feature_controller.dart';
 import 'package:umbrella_vpn/platform/native.dart';
 import 'package:umbrella_vpn/platform/services.dart';
 import 'package:umbrella_vpn/state/auth_controller.dart';
@@ -22,7 +21,6 @@ import 'package:umbrella_vpn/ui/pages/about_page.dart';
 import 'package:umbrella_vpn/ui/pages/account_page.dart';
 import 'package:umbrella_vpn/ui/pages/connect_page.dart';
 import 'package:umbrella_vpn/ui/pages/device_page.dart';
-import 'package:umbrella_vpn/ui/pages/features_page.dart';
 import 'package:umbrella_vpn/ui/pages/landing_page.dart';
 import 'package:umbrella_vpn/ui/pages/login_page.dart';
 import 'package:umbrella_vpn/ui/pages/logs_page.dart';
@@ -358,7 +356,6 @@ class _Harness {
     final MockClient empty = MockClient((http.Request _) async => http.Response('[]', 200));
     subs = SubscriptionController(vpn: vpn, auth: auth, client: empty, enableNativeTransport: false);
     updates = UpdateController(native, service: UpdateService(client: empty, preferredAbi: 'arm64-v8a'));
-    features = FeatureController(native: native);
   }
   final _FakeNative native = _FakeNative();
   final _FakeWindow window = _FakeWindow();
@@ -373,7 +370,6 @@ class _Harness {
   late final AuthController auth;
   late final SubscriptionController subs;
   late final UpdateController updates;
-  late final FeatureController features;
 
   Widget wrap(Widget child, double scale, {bool dark = true}) {
     return MultiProvider(
@@ -388,7 +384,6 @@ class _Harness {
         ChangeNotifierProvider<UpdateController>.value(value: updates),
         ChangeNotifierProvider<ToastController>.value(value: toasts),
         ChangeNotifierProvider<PowerController>.value(value: power),
-        ChangeNotifierProvider<FeatureController>.value(value: features),
       ],
       child: MaterialApp(
         theme: dark ? AppTheme.dark() : AppTheme.light(),
@@ -402,7 +397,7 @@ class _Harness {
   }
 
   void dispose() {
-    subs.dispose(); updates.dispose(); features.dispose();
+    subs.dispose(); updates.dispose();
     auth.dispose(); settings.dispose(); power.dispose(); toasts.dispose();
   }
 }
@@ -424,7 +419,6 @@ void main() {
     'connect': (_) => const ConnectPage(),
     'account': (_) => const AccountPage(),
     'device': (_) => const DevicePage(),
-    'features': (_) => const FeaturesPage(),
     'settings': (_) => const SettingsPage(),
     'logs': (_) => const LogsPage(),
     'updates': (_) => const UpdatesPage(),

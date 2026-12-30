@@ -34,10 +34,6 @@ import 'core_ping.dart';
 import 'link_preparation.dart';
 import 'ping.dart';
 import 'tunnel_probe.dart';
-import '../features/benchmark.dart';
-import '../features/core_patch.dart';
-import '../features/feature_controller.dart';
-import 'speed_test.dart';
 import 'verified_probe.dart';
 
 double trafficBytesPerSecond(int delta, Duration elapsed) {
@@ -295,8 +291,6 @@ class VpnController extends ChangeNotifier {
   Future<bool> Function(Uri uri, {required String title, required String body})?
       onLaunchBlockedPage;
 
-  FeatureController? features;
-
   final String Function()? accessGuard;
 
   final Future<String> Function()? securityGuard;
@@ -533,22 +527,6 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  double _liveSpeed = 0;
-  double get liveSpeed => _liveSpeed;
-  DateTime? _speedMeasuredAt;
-  DateTime? get speedMeasuredAt => _speedMeasuredAt;
-  SpeedTestRunner? _speedRunner;
-  SpeedTestResult? _speedResult;
-  SpeedTestResult? get speedResult => _speedResult;
-  bool get speedTesting => _speedRunner != null;
-  String _speedPhase = '';
-  String get speedPhase => _speedPhase;
-  String _speedError = '';
-  String get speedError => _speedError;
-
-  final List<double> _speedSamplesMbps = <double>[];
-  List<double> get speedSamplesMbps =>
-      List<double>.unmodifiable(_speedSamplesMbps);
   final Set<String> _networkSecrets = <String>{};
   ChainSettings _activeChain = const ChainSettings();
   ChainSettings get activeChain => _activeChain;
@@ -3297,42 +3275,6 @@ class VpnController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _applyFeaturePatch(
-    Map<String, dynamic> config,
-    Set<String> profileTags,
-  ) async {
-    final FeatureController? featureLayer = features;
-    if (featureLayer == null || !featureLayer.loaded) return;
-    final DualPathPlan? dualPlan = featureLayer.settings.dualConnection
-        ? DualPathPlan.plan(_nodes, preferredNodeId: _activeNode?.id ?? '')
-        : null;
-    List<String> dualTags = const <String>[];
-    if (dualPlan != null) {
-      String? tagFor(VpnNode node) {
-        for (final String tag in profileTags) {
-          if (tag.contains(node.name) || node.name.contains(tag)) return tag;
-        }
-        return null;
-      }
-
-      final String? a = tagFor(dualPlan.primary);
-      final String? b = tagFor(dualPlan.secondary);
-      if (a != null && b != null && a != b) {
-        dualTags = <String>[a, b];
-      } else if (profileTags.length >= 2) {
-        dualTags = profileTags.take(2).toList();
-      }
-    }
-    CoreFeaturePatch.apply(
-      config,
-      settings: featureLayer.settings,
-      profile: featureLayer.activeProfile,
-      exhaustedApps: await featureLayer.exhaustedAppsNow(),
-      dualPlan: dualPlan,
-      dualMemberTags: dualTags,
-    );
-  }
-
   Future<bool> _applyAndroidRuntimePatch(LaunchPlan plan) async {
     if (_lastLaunchUsedRawConfig || !_native.available || _cancelRequested || _disposed) {
       return true;
@@ -3415,7 +3357,6 @@ class VpnController extends ChangeNotifier {
         localRuleSetPaths: _provisioner.localRuleSetPaths,
         localDataDir: workDataDir,
       );
-      await _applyFeaturePatch(fullCopy, profileTags);
       final String coreLog = _coreLogPath(plan);
       if (coreLog.isNotEmpty && fullCopy['log'] is Map) {
         (fullCopy['log'] as Map<dynamic, dynamic>)['output'] = coreLog;
@@ -3466,7 +3407,6 @@ class VpnController extends ChangeNotifier {
         localRuleSetPaths: _provisioner.localRuleSetPaths,
         localDataDir: workDataDir,
       );
-      await _applyFeaturePatch(decoded, profileTags);
       final String compatEncoded = jsonEncode(decoded);
       if (compatEncoded == rawNormalized) {
         return true;
@@ -4132,85 +4072,13 @@ class VpnController extends ChangeNotifier {
     }
   }
 
-  Future<void> measureSpeed() async {
-    if (_status != VpnStatus.connected ||
-        _speedRunner != null ||
-        (accessGuard?.call() ?? '').isNotEmpty) {
-      return;
-    }
-    final SpeedTestRunner runner = SpeedTestRunner();
-    _speedRunner = runner;
-    _speedResult = null;
-    _speedError = '';
-    _liveSpeed = 0;
-    _speedMeasuredAt = null;
-    _speedSamplesMbps.clear();
-    _notify();
-    try {
-      final int speedPort = _probeProxyPort;
-      final SpeedTestResult result = await runner.run(
-        proxyPort: speedPort,
-        proxyUser: _probeProxyUser,
-        proxyPassword: _probeProxyPassword,
-        allowDirectTunnel: speedPort == 0 && _activePlanTun,
-        onPhase: (String phase) { _speedPhase = phase; _notify(); },
-        onSample: (String phase, double mbps) {
-          _speedSamplesMbps.add(mbps);
-          if (_speedSamplesMbps.length > 240) {
-            _speedSamplesMbps.removeAt(0);
-          }
-          _notify();
-        },
-      );
-      if (identical(_speedRunner, runner) && _status == VpnStatus.connected &&
-          (accessGuard?.call() ?? '').isEmpty) {
-        _speedResult = result;
-        _liveSpeed = result.download.bytesPerSecond;
-        _speedMeasuredAt = result.measuredAt;
-        final VpnNode? active = _activeNode;
-        if (active != null) {
-          BenchmarkRegistry.instance.record(NodeBenchmark(
-            nodeId: active.id,
-            downloadMbps: result.download.megabitsPerSecond,
-            uploadMbps: result.upload.megabitsPerSecond,
-            pingMs: active.pingMs,
-            jitterMs: active.jitterMs,
-            lossPercent: 0,
-            measuredAt: result.measuredAt,
-          ));
-        }
-      }
-    } on SpeedTestCancelled {
-    } catch (_) {
-      if (identical(_speedRunner, runner)) {
-        _speedError = 'سنجش کامل نشد؛ مسیر یا سرویس آزمایش پاسخ معتبر نداد.';
-      }
-    } finally {
-      runner.cancel();
-      if (identical(_speedRunner, runner)) { _speedRunner = null; _speedPhase = ''; }
-      _notify();
-    }
-  }
-
-  void cancelSpeedTest() {
-    _speedRunner?.cancel();
-    _speedRunner = null;
-    _speedPhase = '';
-    _notify();
-  }
-
   void _stopLiveMeasurement() {
-    cancelSpeedTest();
-    _speedResult = null;
-    _speedError = '';
     _liveTimer?.cancel();
     _liveTimer = null;
     _link?.close();
     _link = null;
     _setLivePing(0);
     _sessionStartUtc = null;
-    _liveSpeed = 0;
-    _speedMeasuredAt = null;
   }
 
   bool _statsInFlight = false;
@@ -5300,7 +5168,6 @@ class VpnController extends ChangeNotifier {
     await _stopCoreBlockLogMonitor();
     await _blockServer?.stop();
     await _stopHttpsFilterProxy();
-    cancelSpeedTest();
 
     try {
       await _tray.destroy().timeout(
@@ -5343,7 +5210,6 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<void> _stopCoresOwned() async {
-    cancelSpeedTest();
     _activeChain = const ChainSettings();
     _activePlanTun = false;
     _activeMixedPort = _configuredMixedPort;

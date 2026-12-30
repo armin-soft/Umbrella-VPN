@@ -5,9 +5,6 @@ import 'package:provider/provider.dart';
 
 import 'core/app_config.dart';
 import 'core/theme.dart';
-import 'features/experience.dart';
-import 'features/feature_controller.dart';
-import 'ui/widgets/feature_overlays.dart';
 import 'platform/services.dart';
 import 'state/auth_controller.dart';
 import 'state/settings_controller.dart';
@@ -29,21 +26,10 @@ class UmbrellaApp extends StatelessWidget {
     );
     final ToastController toasts = context.read<ToastController>();
 
-    final FeatureController? features =
-        Provider.of<FeatureController?>(context, listen: false);
     return ValueListenableBuilder<Occasion?>(
       valueListenable: OccasionService.instance.today,
       builder: (BuildContext context, Occasion? occasion, Widget? _) {
-        return ListenableBuilder(
-          listenable: features ?? _NoopListenable.instance,
-          builder: (BuildContext context, Widget? _) {
-        final OccasionSkin? skin = features == null
-            ? _skinFor(occasion)
-            : resolveSkin(
-                settings: features.settings,
-                now: DateTime.now(),
-                occasionSkin: _skinFor(occasion),
-              );
+        final OccasionSkin? skin = _skinFor(occasion);
         return MaterialApp(
           title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
@@ -70,12 +56,9 @@ class UmbrellaApp extends StatelessWidget {
         children: <Widget>[
           RootGate(windowService: windowService),
           ToastOverlay(controller: toasts),
-          if (features != null) FeatureOverlays(controller: features),
         ],
       ),
     );
-          },
-        );
       },
     );
   }
@@ -128,6 +111,3 @@ class _UmbrellaScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
-class _NoopListenable extends ChangeNotifier {
-  static final _NoopListenable instance = _NoopListenable();
-}

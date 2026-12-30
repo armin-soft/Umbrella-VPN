@@ -356,10 +356,6 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == FeatureNative.REQ_SPEECH) {
-            FeatureNative.onSpeechResult(resultCode, data)
-            return
-        }
         when (requestCode) {
             REQ_VPN_PERMISSION -> {
                 vpnPermissionDeferred?.complete(resultCode == RESULT_OK)

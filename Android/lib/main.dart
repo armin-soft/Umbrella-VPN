@@ -13,10 +13,6 @@ import 'core/malicious_link_guard.dart';
 import 'core/safe_url_launcher.dart';
 import 'core/storage.dart';
 import 'core/utils.dart';
-import 'features/benchmark.dart';
-import 'features/feature_controller.dart';
-import 'features/feature_settings.dart';
-import 'features/security_center.dart';
 import 'models/models.dart';
 import 'platform/app_crash_store.dart';
 import 'platform/support_auto_reporter.dart';
@@ -258,36 +254,8 @@ Future<void> main(List<String> arguments) async {
     };
     vpn.updateSettings(settings.settings);
 
-    final FeatureController features = FeatureController(native: native);
-    vpn.features = features;
-    features.onConnectRequested = () async {
-      if (!vpn.status.active) await vpn.connect();
-    };
-    features.onDisconnectRequested = () => vpn.disconnect();
-    features.onSpeedTestRequested = () => vpn.measureSpeed();
-    features.isVpnConnected = () => vpn.isConnected;
-    features.onNotice = (String message) =>
-        toasts.warning('امکانات پیشرفته', message);
-    features.applyModePreset = (ConnectionMode mode) async {
-        final ModePreset preset = ModePreset.of(mode);
-        await settings.update(settings.settings.copyWith(
-          mtu: preset.mtu,
-          blockQuic: preset.blockQuic,
-          turboMode: preset.turboMode,
-          pingIntervalSeconds: preset.pingIntervalSeconds,
-        ));
-      vpn.updateSettings(settings.settings);
-      if (vpn.status.active) vpn.scheduleLiveReload();
-    };
-    await features.load();
     unawaited(native.publishQuickShortcuts());
     unawaited(native.updateConnectWidget(connected: vpn.isConnected));
-    final void Function(MaliciousLinkMatch)? previousThreatHandler =
-        SafeUrlLauncher.onThreatBlocked;
-    SafeUrlLauncher.onThreatBlocked = (MaliciousLinkMatch hit) {
-      features.recordEvent(SecurityEventKind.blockedLink, detail: hit.host);
-      previousThreatHandler?.call(hit);
-    };
 
     final PowerController power = PowerController(
       readStatus: native.powerStatus,
@@ -361,11 +329,6 @@ Future<void> main(List<String> arguments) async {
       prevVpnStatus = next;
       unawaited(native.updateConnectWidget(
           connected: next == VpnStatus.connected));
-      if (features.settings.killSwitch &&
-          prev == VpnStatus.connected &&
-          next == VpnStatus.disconnected) {
-        features.recordEvent(SecurityEventKind.killSwitchEngaged);
-      }
       if (auth.signedIn &&
           (next == VpnStatus.connected ||
               (prev == VpnStatus.connected && next == VpnStatus.disconnected))) {
@@ -409,7 +372,6 @@ Future<void> main(List<String> arguments) async {
             value: subscriptions,
           ),
           ChangeNotifierProvider<UpdateController>.value(value: updates),
-          ChangeNotifierProvider<FeatureController>.value(value: features),
         ],
         child: UmbrellaApp(windowService: window),
       ),
