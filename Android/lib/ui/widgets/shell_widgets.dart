@@ -209,15 +209,120 @@ class TitleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
     final VpnStatus? current = status;
-    final Color tone =
-        current == null ? colors.primary : VpnVisuals.color(context, current);
-    final Size viewport = MediaQuery.sizeOf(context);
-    final bool tightWidth = viewport.width < 380;
-    final bool compactHeader = viewport.width < 520;
-    final bool largeText =
-        MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
-    final bool showStatusPill = !(largeText && compactHeader);
+    final Color tone = current == null
+        ? colors.primary
+        : VpnVisuals.color(context, current);
+    final double width = MediaQuery.sizeOf(context).width;
+    final bool compactHeader = width < 560;
     final bool landscapePhone = AppMetrics.isLandscapePhone(context);
+
+    final Widget logo = ClipOval(
+      child: Image.asset(
+        BrandAssets.logo,
+        width: AppMetrics.iconLg,
+        height: AppMetrics.iconLg,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+            Icon(
+              Icons.shield_rounded,
+              size: AppMetrics.iconMd,
+              color: colors.primary,
+            ),
+      ),
+    );
+
+    final Widget title = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        Fa.num(AppConfig.appName),
+        maxLines: 1,
+        softWrap: false,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.w800, color: colors.textPrimary),
+      ),
+    );
+
+    final Widget? pill = current == null
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppMetrics.space3,
+              vertical: AppMetrics.space1,
+            ),
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
+              border: Border.all(color: tone.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: AppMetrics.space2,
+                  height: AppMetrics.space2,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tone,
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: tone.withValues(alpha: 0.5),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppMetrics.space2),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      Fa.num(
+                        current == VpnStatus.connected
+                            ? OccasionService.instance.connectedTitleBar(
+                                current.label,
+                              )
+                            : current.label,
+                      ),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(fontWeight: FontWeight.w800, color: tone),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    final List<Widget> actions = <Widget>[
+      if (onNotifications != null)
+        _HeaderIconButton(
+          icon: Icons.notifications_none_rounded,
+          filledIcon: Icons.notifications_rounded,
+          badge: unread,
+          tooltip: 'اعلان ها',
+          onTap: onNotifications!,
+        ),
+      const _SecurityHeaderButton(),
+      if (onToggleTheme != null)
+        _HeaderIconButton(
+          icon: darkTheme ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+          tooltip: darkTheme ? 'تم روشن' : 'تم تاریک',
+          onTap: onToggleTheme!,
+        ),
+    ];
+
+    final Widget brandRow = Row(
+      children: <Widget>[
+        logo,
+        const SizedBox(width: AppMetrics.space2),
+        Expanded(child: title),
+        ...actions,
+      ],
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -228,154 +333,42 @@ class TitleBar extends StatelessWidget {
         bottom: false,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight:
-                landscapePhone ? AppMetrics.minTouchTarget : AppMetrics.controlHeight,
+            minHeight: landscapePhone
+                ? AppMetrics.minTouchTarget
+                : AppMetrics.controlHeight,
           ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: tightWidth ? AppMetrics.space3 : AppMetrics.space4,
-                    end: AppMetrics.space1,
-                  ),
-                  child: Row(
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: AppMetrics.space4,
+              end: AppMetrics.space2,
+            ),
+            child: compactHeader
+                ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      ClipOval(
-                        child: Image.asset(
-                          BrandAssets.logo,
-                          width: AppMetrics.iconLg,
-                          height: AppMetrics.iconLg,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (
-                            BuildContext context,
-                            Object error,
-                            StackTrace? stack,
-                          ) =>
-                              Icon(
-                            Icons.shield_rounded,
-                            size: AppMetrics.iconMd,
-                            color: colors.primary,
+                      brandRow,
+                      if (pill != null)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppMetrics.space2,
                           ),
+                          child: Center(child: pill),
                         ),
-                      ),
+                    ],
+                  )
+                : Row(
+                    children: <Widget>[
+                      logo,
                       const SizedBox(width: AppMetrics.space2),
-                      Flexible(
-                        child: Text(
-                          Fa.num(compactHeader
-                              ? AppConfig.shortName
-                              : AppConfig.appName),
-                          softWrap: true,
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: colors.textPrimary,
-                                  ),
-                        ),
-                      ),
+                      Expanded(child: title),
+                      if (pill != null) ...<Widget>[
+                        const SizedBox(width: AppMetrics.space3),
+                        Flexible(child: pill),
+                        const SizedBox(width: AppMetrics.space2),
+                      ],
+                      ...actions,
                     ],
                   ),
-                ),
-              ),
-              if (showStatusPill)
-              Flexible(
-                flex: 2,
-                child: Center(
-                  child: current == null
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppMetrics.space1,
-                          ),
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: tightWidth
-                                  ? AppMetrics.space2
-                                  : AppMetrics.space3,
-                              vertical: AppMetrics.space1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tone.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
-                              border: Border.all(
-                                color: tone.withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Container(
-                                  width: AppMetrics.space2,
-                                  height: AppMetrics.space2,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: tone,
-                                    boxShadow: <BoxShadow>[
-                                      BoxShadow(
-                                        color: tone.withValues(alpha: 0.5),
-                                        blurRadius: 6,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppMetrics.space2),
-                                Flexible(
-                                  child: Text(
-                                    Fa.num(current == VpnStatus.connected
-                                        ? (compactHeader
-                                            ? 'متصل'
-                                            : OccasionService.instance
-                                                .connectedTitleBar(
-                                                    current.label))
-                                        : current.label),
-                                    softWrap: true,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          color: tone,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-              if (onNotifications != null)
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppMetrics.space1),
-                  child: _HeaderIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    filledIcon: Icons.notifications_rounded,
-                    badge: unread,
-                    tooltip: 'اعلان ها',
-                    onTap: onNotifications!,
-                  ),
-                ),
-              const _SecurityHeaderButton(),
-              if (onToggleTheme != null)
-                Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: AppMetrics.space1,
-                    end: tightWidth ? AppMetrics.space2 : AppMetrics.space3,
-                  ),
-                  child: _HeaderIconButton(
-                    icon: darkTheme
-                        ? Icons.light_mode_rounded
-                        : Icons.dark_mode_rounded,
-                    tooltip: darkTheme ? 'تم روشن' : 'تم تاریک',
-                    onTap: onToggleTheme!,
-                  ),
-                ),
-            ],
           ),
         ),
       ),

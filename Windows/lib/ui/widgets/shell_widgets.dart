@@ -212,10 +212,6 @@ class TitleBar extends StatelessWidget {
     final Color tone =
         current == null ? colors.primary : VpnVisuals.color(context, current);
 
-    final double windowWidth = MediaQuery.sizeOf(context).width;
-    final double textScale = MediaQuery.textScalerOf(context).scale(1);
-    final bool showAppName = windowWidth >= AppMetrics.breakpointCompact &&
-        !(textScale > 1.0 && windowWidth < AppMetrics.breakpointNav);
     return Container(
       height: AppMetrics.titleBarHeight,
       decoration: BoxDecoration(
@@ -236,7 +232,14 @@ class TitleBar extends StatelessWidget {
               child: Center(
                 child: current == null
                     ? const SizedBox.shrink()
-                    : Row(
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space3, vertical: AppMetrics.space1),
+                        decoration: BoxDecoration(
+                          color: tone.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppMetrics.radiusPill),
+                          border: Border.all(color: tone.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           Container(
@@ -263,6 +266,7 @@ class TitleBar extends StatelessWidget {
                             ),
                           ),
                         ],
+                        ),
                       ),
               ),
             ),
@@ -310,7 +314,9 @@ class TitleBar extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onPanStart: (_) => onDragStart(),
               onDoubleTap: onMaximize,
-              child: Row(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   ClipOval(
@@ -327,17 +333,24 @@ class TitleBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (showAppName) ...<Widget>[
-                    const SizedBox(width: AppMetrics.space2),
-                    Text(
-                      Fa.num(AppConfig.appName),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: colors.textPrimary,
-                          ),
+                  const SizedBox(width: AppMetrics.space2),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        Fa.num(AppConfig.appName),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: colors.textPrimary,
+                            ),
+                      ),
                     ),
-                  ],
+                  ),
                 ],
+                ),
               ),
             ),
           ),
