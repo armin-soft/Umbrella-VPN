@@ -1,0 +1,25 @@
+name: temp-gifs
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  gifs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: python gen_gifs_temp.py
+      - name: Commit and push
+        run: |
+          rm gen_gifs_temp.py .github/workflows/temp-gifs.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Rebuild GIFs logo tinted per connection state"
+          git push origin HEAD:Default
