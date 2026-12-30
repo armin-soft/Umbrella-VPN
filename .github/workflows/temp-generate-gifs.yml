@@ -1,0 +1,20 @@
+name: temp-generate-gifs
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+      - run: pip install --quiet pillow
+      - run: python3 gen_gifs_temp.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm gen_gifs_temp.py .github/workflows/temp-generate-gifs.yml
+          git add -A
+          git commit -m "Rebuild all connection GIFs in logo-hero style for 23 occasions"
+          git push origin Default
