@@ -14,12 +14,12 @@ jobs:
           path: android
           run-id: 52749009195
           github-token: ${{ github.token }}
-      - name: Download Windows artifact (run 52752261002)
+      - name: Download Windows artifact (run 52754245908)
         uses: actions/download-artifact@v4
         with:
           name: UmbrellaVPN-Setup-1.1.4-beta.1-x64
           path: windows
-          run-id: 52752261002
+          run-id: 52754245908
           github-token: ${{ github.token }}
       - name: Verify, publish prerelease, verify checksums, delete old beta
         env:
