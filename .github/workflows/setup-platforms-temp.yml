@@ -32,9 +32,9 @@ jobs:
             echo "$link -> $(readlink "$link")"
             test -e "$link"
           done
-          ls -l BrowserExtension/icons MacOS/Umbrella-VPN.app/Contents/Resources
+          ls -l BrowserExtension/icons MacOS/macos/Runner/Assets.xcassets/AppIcon.appiconset
           for size in 16 32 48 96 128; do test -s "BrowserExtension/icons/icon${size}.png"; done
-          for size in 16 32 64 128 256 512 1024; do test -s "MacOS/Umbrella-VPN.app/Contents/Resources/app_icon_${size}.png"; done
+          for size in 16 32 64 128 256 512 1024; do test -s "MacOS/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_${size}.png"; done
 
       - name: Remove temp files, commit and push
         run: |
