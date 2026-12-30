@@ -981,16 +981,16 @@ class BrandAssets {
   static const String logo = 'assets/images/logo.png';
   static const String iconRound = 'assets/icons/icon_round.png';
 
-  static const String connected = 'assets/images/Connected.gif';
-  static const String connecting = 'assets/images/Connecting.gif';
-  static const String disconnected = 'assets/images/Disconnected.gif';
-  static const String failed = 'assets/images/Failed.gif';
-  static const String paused = 'assets/images/Paused.gif';
-  static const String reconnecting = 'assets/images/Reconnecting.gif';
-  static const String switching = 'assets/images/Switching-Server.gif';
-  static const String noInternet = 'assets/images/No-Internet.gif';
-  static const String turbo = 'assets/images/Turbo-Speed.gif';
-  static const String weakSignal = 'assets/images/Weak-Signal.gif';
+  static const String connected = 'assets/gifs/Connected.gif';
+  static const String connecting = 'assets/gifs/Connecting.gif';
+  static const String disconnected = 'assets/gifs/Disconnected.gif';
+  static const String failed = 'assets/gifs/Failed.gif';
+  static const String paused = 'assets/gifs/Paused.gif';
+  static const String reconnecting = 'assets/gifs/Reconnecting.gif';
+  static const String switching = 'assets/gifs/Switching-Server.gif';
+  static const String noInternet = 'assets/gifs/No-Internet.gif';
+  static const String turbo = 'assets/gifs/Turbo-Speed.gif';
+  static const String weakSignal = 'assets/gifs/Weak-Signal.gif';
   static const String securityShield = 'assets/images/Security-Shield.png';
   static const String securityAlert = 'assets/images/Security-Alert.png';
 
@@ -1026,7 +1026,7 @@ class BrandAssets {
       base.lastIndexOf('/') + 1,
       base.lastIndexOf('.'),
     );
-    return 'assets/images/$stem-$occasionId.gif';
+    return 'assets/gifs/$stem-$occasionId.gif';
   }
 
   static const List<String> connectionStates = <String>[

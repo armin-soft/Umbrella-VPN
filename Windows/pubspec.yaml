@@ -36,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/gifs/
     - assets/icons/
     - assets/icons/operators/
     - assets/icons/tray/
