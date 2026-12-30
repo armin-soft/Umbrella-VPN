@@ -1,0 +1,62 @@
+name: Generate GIFs (temp)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gen-gifs-temp
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pillow and numpy
+        run: python -m pip install --upgrade pip pillow numpy
+
+      - name: Generate GIFs
+        run: python gen_gifs_temp.py
+
+      - name: Verify 240 GIFs each and remove temp files
+        run: |
+          set -euo pipefail
+          for app in Android Windows; do
+            count=$(find "$app/assets/gifs" -maxdepth 1 -type f -name '*.gif' | wc -l)
+            echo "$app GIFs: $count"
+            test "$count" -eq 240
+          done
+          rm gen_gifs_temp.py .github/workflows/gen-gifs-temp.yml
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "Generate GIF assets (240 per app) and remove temp script/workflow"
+          for attempt in 1 2 3 4 5; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; rebasing on latest ${GITHUB_REF_NAME}"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            sleep 5
+          done
+          git push origin "HEAD:${GITHUB_REF_NAME}"
