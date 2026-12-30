@@ -175,7 +175,7 @@ class _AccessCheckCard extends StatelessWidget {
               const InfoRow(
                 icon: Icons.desktop_windows_rounded,
                 label: 'سیستم عامل هدف',
-                value: 'ویندوز ۱۰ و ۱۱ (۶۴ بیت)',
+                value: 'فقط ویندوز ۱۰ و ۱۱ (۶۴ بیت)؛ ۷ و ۸ و ۳۲ بیت نه',
               ),
               const Divider(height: AppMetrics.space2),
               const InfoRow(

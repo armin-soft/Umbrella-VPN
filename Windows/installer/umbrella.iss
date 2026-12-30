@@ -230,7 +230,18 @@ begin
 end;
 
 function InitializeSetup(): Boolean;
+var
+  Version: TWindowsVersion;
 begin
+  GetWindowsVersionEx(Version);
+  if (not IsWin64) or (Version.Major < 10) then
+  begin
+    MsgBox('این برنامه فقط روی ویندوز ۱۰ و ۱۱ نسخه ۶۴ بیت اجرا می شود.' + #13#10 +
+           'ویندوز ۷ و ۸ و نسخه های ۳۲ بیت پشتیبانی نمی شوند.',
+           mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
   CloseAllUmbrellaProcesses('');
   Result := True;
 end;

@@ -30,7 +30,38 @@ import 'vpn/cores.dart';
 import 'vpn/umbrella_core.dart';
 import 'vpn/vpn_controller.dart';
 
+bool _isSupportedWindows() {
+  if (!Platform.isWindows) {
+    return false;
+  }
+  final RegExpMatch? build =
+      RegExp(r'\(Build (\d+)\)').firstMatch(Platform.operatingSystemVersion);
+  final int buildNumber = int.tryParse(build?.group(1) ?? '') ?? 0;
+  return buildNumber >= 10240 && Platform.version.contains('x64');
+}
+
 Future<void> main(List<String> arguments) async {
+  if (!_isSupportedWindows()) {
+    WidgetsFlutterBinding.ensureInitialized();
+    runApp(
+      const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'این برنامه فقط روی ویندوز ۱۰ و ۱۱ نسخه ۶۴ بیت اجرا می شود.\n'
+                'ویندوز ۷ و ۸ و نسخه های ۳۲ بیت پشتیبانی نمی شوند.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
     FlutterError.onError = (FlutterErrorDetails details) {

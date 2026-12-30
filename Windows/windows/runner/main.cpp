@@ -18,6 +18,26 @@ constexpr wchar_t kWindowTitle[] =
     L"\u0641\u06cc\u0644\u062a\u0631\u0634\u06a9\u0646 "
     L"\u0622\u0645\u0628\u0631\u0644\u0627";
 
+bool IsSupportedWindows() {
+  SYSTEM_INFO info{};
+  GetNativeSystemInfo(&info);
+  if (info.wProcessorArchitecture != PROCESSOR_ARCHITECTURE_AMD64) {
+    return false;
+  }
+  using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+  const auto rtl_get_version = reinterpret_cast<RtlGetVersionFn>(
+      GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+  if (rtl_get_version == nullptr) {
+    return false;
+  }
+  OSVERSIONINFOW version{};
+  version.dwOSVersionInfoSize = sizeof(version);
+  if (rtl_get_version(&version) != 0) {
+    return false;
+  }
+  return version.dwMajorVersion >= 10;
+}
+
 void FocusExistingWindow() {
   HWND existing = FindWindowW(kWindowClassName, kWindowTitle);
   if (existing == nullptr) {
@@ -38,6 +58,17 @@ void FocusExistingWindow() {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t* command_line, _In_ int show_command) {
+  if (!IsSupportedWindows()) {
+    MessageBoxW(
+        nullptr,
+        L"\u0627\u06cc\u0646 \u0628\u0631\u0646\u0627\u0645\u0647 "
+        L"\u0641\u0642\u0637 \u0631\u0648\u06cc \u0648\u06cc\u0646\u062f\u0648\u0632 "
+        L"\u06f1\u06f0 \u0648 \u06f1\u06f1 \u0646\u0633\u062e\u0647 "
+        L"\u06f6\u06f4 \u0628\u06cc\u062a \u0627\u062c\u0631\u0627 "
+        L"\u0645\u06cc \u0634\u0648\u062f.",
+        L"Umbrella VPN", MB_OK | MB_ICONERROR);
+    return EXIT_FAILURE;
+  }
   std::vector<std::string> command_line_arguments = GetCommandLineArguments();
   bool has_autostart = false;
   bool has_minimized = false;
