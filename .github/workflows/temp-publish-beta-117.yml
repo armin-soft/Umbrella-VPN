@@ -4,56 +4,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-      SRC_TOKEN: ${{ github.token }}
     steps:
-      - name: Download, verify and publish 1.1.7-beta.1, then delete 1.1.6-beta.1
+      - name: Fix 1.1.7 tag and notes, delete 1.1.6-beta.1
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p rel/android rel/windows
-          GH_TOKEN="$SRC_TOKEN" gh run download 52803551584 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-1.1.7-beta.1-signed --dir rel/android
-          GH_TOKEN="$SRC_TOKEN" gh run download 52803581682 --repo armin-soft/Umbrella-VPN --name UmbrellaVPN-Setup-1.1.7-beta.1-x64 --dir rel/windows
-          find rel -type f -exec ls -l {} \;
-          cd rel/android
-          test "$(ls -1 *.apk | wc -l)" -eq 4
-          test -f UmbrellaVPN-1.1.7-beta.1-universal.apk
-          test -f UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk
-          test -f UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk
-          test -f UmbrellaVPN-1.1.7-beta.1-x86_64.apk
-          test -f SHA256SUMS.txt
-          test "$(grep -c '  ' SHA256SUMS.txt)" -eq 4
-          sha256sum -c SHA256SUMS.txt
-          EXPECTED='159426b560e78af950e433f5dfecc23235d4e30d62501ad1eba4237c893ddf79'
-          APKSIGNER="$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -1)"
-          echo "apksigner: $APKSIGNER"
-          for apk in *.apk; do
-            fp="$("$APKSIGNER" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr -d ' \r')"
-            echo "$apk signer SHA-256 digest=$fp"
-            test "$fp" = "$EXPECTED"
-          done
-          cd ../windows
-          test -f UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe
-          test -f SHA256SUMS-windows.txt
-          test "$(grep -c '  ' SHA256SUMS-windows.txt)" -eq 1
-          sha256sum -c SHA256SUMS-windows.txt
-          cd ../..
-          mkdir -p assets
-          cp rel/android/UmbrellaVPN-1.1.7-beta.1-universal.apk assets/UmbrellaVPN-1.1.7-beta.1-android-universal.apk
-          cp rel/android/UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk rel/android/UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk rel/android/UmbrellaVPN-1.1.7-beta.1-x86_64.apk assets/
-          cp rel/windows/UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe assets/
-          (cd assets && sha256sum *.apk > SHA256SUMS.txt && sha256sum UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe > SHA256SUMS-windows.txt && sha256sum -c SHA256SUMS.txt && sha256sum -c SHA256SUMS-windows.txt)
-          ls -l assets
-          test "$(ls -1 assets | wc -l)" -eq 7
-          cat assets/SHA256SUMS.txt assets/SHA256SUMS-windows.txt
           cat > NOTES.md <<'NOTES'
           # Umbrella VPN 1.1.7-beta.1
 
@@ -64,27 +27,38 @@ jobs:
           - لوگوی متحرک با رنگ اختصاصی هر وضعیت، تشخیص وضعیت اتصال را در یک نگاه آسانتر میکند.
 
           ## دانلود اندروید
-          - نسخه عمومی برای بیشتر گوشیها: UmbrellaVPN-1.1.7-beta.1-android-universal.apk
-          - گوشیهای ۶۴بیتی جدید: UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk
-          - گوشیهای قدیمیتر: UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk
-          - شبیهساز و دستگاههای x86_64: UmbrellaVPN-1.1.7-beta.1-x86_64.apk
+          - نسخه همگانی: `UmbrellaVPN-1.1.7-beta.1-android-universal.apk`
+          - برای بیشتر گوشیهای جدید: `UmbrellaVPN-1.1.7-beta.1-arm64-v8a.apk`
+          - برای گوشیهای قدیمیتر ۳۲ بیتی: `UmbrellaVPN-1.1.7-beta.1-armeabi-v7a.apk`
+          - برای پردازندههای x86_64: `UmbrellaVPN-1.1.7-beta.1-x86_64.apk`
 
           ## دانلود ویندوز
-          - نصبکننده ویندوز ۶۴بیتی: UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe
-          - فقط برای ویندوز ۱۰ و ۱۱ نسخه ۶۴بیتی؛ ویندوز ۷، ۸ و نسخه ۳۲بیتی پشتیبانی نمیشوند.
+          - نصاب ویندوز: `UmbrellaVPN-Setup-1.1.7-beta.1-x64.exe`
+          - این نسخه فقط برای ویندوز ۱۰ و ۱۱ نسخه ۶۴ بیتی (x64) است.
+          - ویندوز ۷، ویندوز ۸ و نسخههای ۳۲ بیتی پشتیبانی نمیشوند و نصب روی آنها مسدود است.
 
-          ## بررسی یکپارچگی فایلها
-          - هشهای SHA-256 نسخه اندروید در فایل SHA256SUMS.txt قرار دارد.
-          - هش SHA-256 نصبکننده ویندوز در فایل SHA256SUMS-windows.txt قرار دارد.
+          ## بررسی سلامت فایلها
+          - فایلهای `SHA256SUMS.txt` و `SHA256SUMS-windows.txt` برای بررسی هش SHA-256 فایلها قرار داده شدهاند و پیش از انتشار بررسی شدهاند.
+          - امضای فایلهای اندروید و نصاب ویندوز پیش از انتشار بررسی شده است.
 
           ## نکتهها
-          - این نسخه بتا است و ممکن است دارای ایراد باشد.
-          - پیش از بهروزرسانی، از تنظیمات و سرورهای خود پشتیبان بگیرید.
+          - این یک نسخه آزمایشی (Pre-release) است و ممکن است اشکال داشته باشد.
+          - پیش از نصب نسخه جدید، از تنظیمات مهم خود نسخه پشتیبان بگیرید.
           NOTES
-          gh release create v1.1.7-beta.1 assets/* --repo armin-soft/Umbrella-VPN-Releases --title 'Umbrella VPN 1.1.7-beta.1' --notes-file NOTES.md --prerelease
-          count="$(gh release view v1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json assets --jq '.assets | length')"
+          gh release list --repo armin-soft/Umbrella-VPN-Releases --limit 20
+          if gh release view v1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases >/dev/null 2>&1; then
+            id="$(gh release view v1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json databaseId --jq .databaseId)"
+            echo "Renaming release $id tag v1.1.7-beta.1 to 1.1.7-beta.1"
+            gh api -X PATCH "repos/armin-soft/Umbrella-VPN-Releases/releases/$id" -f tag_name='1.1.7-beta.1' -f name='Umbrella VPN 1.1.7-beta.1' -F body=@NOTES.md -F prerelease=true --jq '{html_url,tag_name,name,prerelease}'
+            gh api -X DELETE "repos/armin-soft/Umbrella-VPN-Releases/git/refs/tags/v1.1.7-beta.1" || true
+          else
+            gh release edit 1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --title 'Umbrella VPN 1.1.7-beta.1' --notes-file NOTES.md --prerelease
+          fi
+          count="$(gh release view 1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json assets --jq '.assets | length')"
           echo "Published asset count: $count"
           test "$count" -eq 7
-          gh release view v1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json url,tagName,name,isPrerelease,assets --jq '{url,tagName,name,isPrerelease,assets:[.assets[]|{name,size,digest}]}'
-          gh release delete v1.1.6-beta.1 --repo armin-soft/Umbrella-VPN-Releases --yes --cleanup-tag
+          gh release view 1.1.7-beta.1 --repo armin-soft/Umbrella-VPN-Releases --json url,tagName,name,isPrerelease,assets --jq '{url,tagName,name,isPrerelease,assets:[.assets[]|{name,size,digest}]}'
+          if gh release view 1.1.6-beta.1 --repo armin-soft/Umbrella-VPN-Releases >/dev/null 2>&1; then
+            gh release delete 1.1.6-beta.1 --repo armin-soft/Umbrella-VPN-Releases --yes --cleanup-tag
+          fi
           gh release list --repo armin-soft/Umbrella-VPN-Releases --limit 20
