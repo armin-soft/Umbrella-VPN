@@ -49,16 +49,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     platformInterface = platform
     let setup = MobileSetupOptions()
     setup.basePath = shared.path
-    setup.workingPath = working.path
-    setup.tempPath = cache.path
     setup.fixAndroidStack = false
-    setup.logMaxLines = 3000
     setup.debug = false
     setup.mode = 4
-    setup.serviceMode = 0
-    try MobileSetup(setup, platform)
-    MobileSetMemoryLimit(true)
-    try MobileStart(configURL.path, config)
+    var setupError: NSError?
+    MobileSetup(setup, platform, &setupError)
+    if let setupError { throw setupError }
+    var startError: NSError?
+    MobileStart(configURL.path, config, &startError)
+    if let startError { throw startError }
     coreStarted = true
   }
 
@@ -67,7 +66,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping () -> Void
   ) {
     if coreStarted {
-      try? MobileStop()
+      var stopError: NSError?
+      MobileStop(&stopError)
       coreStarted = false
     }
     platformInterface = nil
