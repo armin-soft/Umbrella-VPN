@@ -1,0 +1,27 @@
+name: iOS IPA to branch
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: UmbrellaVPN-iOS-unsigned
+          path: artifact
+          github-token: ${{ github.token }}
+          run-id: 52891203828
+      - run: |
+          ls -lh artifact
+          sha256sum -c artifact/UmbrellaVPN-iOS-unsigned.ipa.sha256 || (cd artifact && sha256sum -c UmbrellaVPN-iOS-unsigned.ipa.sha256)
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git checkout --orphan ios-ipa-artifact
+          git rm -rf . >/dev/null 2>&1 || true
+          cp artifact/UmbrellaVPN-iOS-unsigned.ipa artifact/UmbrellaVPN-iOS-unsigned.ipa.sha256 .
+          git add UmbrellaVPN-iOS-unsigned.ipa UmbrellaVPN-iOS-unsigned.ipa.sha256
+          git commit -m 'iOS unsigned IPA 1.1.8-beta.1 artifact'
+          git push -f origin ios-ipa-artifact
