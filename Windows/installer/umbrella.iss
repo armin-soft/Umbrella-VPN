@@ -50,7 +50,7 @@ VersionInfoProductName={#AppNameEn}
 VersionInfoProductVersion=1.1.9.0
 
 [Languages]
-Name: "english"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"
