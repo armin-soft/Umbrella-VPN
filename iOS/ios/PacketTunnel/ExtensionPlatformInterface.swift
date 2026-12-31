@@ -172,7 +172,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     let content = UNMutableNotificationContent()
     content.title = notification.title ?? "Umbrella VPN"
     content.body = notification.body ?? ""
-    if let subtitle = notification.subtitle, !subtitle.isEmpty {
+    if !notification.subtitle.isEmpty { let subtitle = notification.subtitle
       content.subtitle = subtitle
     }
     let request = UNNotificationRequest(identifier: notification.identifier ?? UUID().uuidString,
@@ -187,7 +187,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     if let failure { throw failure }
   }
 
-  func cancelNotification(_ identifier: String, typeID: Int32) throws {
+  func cancelNotification(_ identifier: String?, typeID: Int32) throws { guard let identifier else { return }
     UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
     UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
   }
