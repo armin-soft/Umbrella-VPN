@@ -1,17 +1,64 @@
-name: Beta remaining platforms 1.1.8-beta.1
+name: Beta remaining platforms
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Version to build, e.g. 1.2.3-beta.1.
+          Leave empty to use the version in Android/pubspec.yaml.
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
+concurrency:
+  group: beta-remaining-${{ github.ref }}
+  cancel-in-progress: false
 env:
-  VERSION: 1.1.8-beta.1
   CORE_VERSION: v5.9.15
   FLUTTER_VERSION: 3.50.4
 jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      prerelease: ${{ steps.resolve.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve version from input or pubspec
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="$INPUT_VERSION"
+          if [ -z "$version" ]; then
+            full=$(sed -n 's/^version:[[:space:]]*//p' Android/pubspec.yaml | head -n1 | tr -d '[:space:]')
+            version="${full%%+*}"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::Invalid version: '$version'"
+            exit 1
+          fi
+          prerelease=''
+          case "$version" in *-*) prerelease="${version#*-}";; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Building remaining platforms for $version (prerelease: ${prerelease:-none})"
   linux:
+    needs: version
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
@@ -44,8 +91,8 @@ jobs:
         working-directory: Linux
         run: |
           set -euo pipefail
-          grep -q "^version: $VERSION" pubspec.yaml
-          sed -i 's|build linux --release|build linux --release --dart-define=UMBRELLA_PRERELEASE=true|' packaging/package-linux.sh
+          grep -Eq "^version:[[:space:]]*$(printf '%s' "$VERSION" | sed 's/\./\\./g')(\\+|$)" pubspec.yaml
+          [ -z "$PRERELEASE" ] || sed -i "s|build linux --release|build linux --release --dart-define=UMBRELLA_PRERELEASE=$PRERELEASE|" packaging/package-linux.sh
           UMBRELLA_CORE_LIB="$CORE_LIB" bash packaging/package-linux.sh --appimage --require-core
           ls -lh dist
       - name: Build deb and verify Linux packages
@@ -63,7 +110,7 @@ jobs:
           chmod 755 "$root/usr/bin/umbrella-vpn"
           cat > "$root/DEBIAN/control" <<EOF
           Package: umbrella-vpn
-          Version: 1.1.8~beta.1
+          Version: ${VERSION/-/'~'}
           Section: net
           Priority: optional
           Architecture: amd64
@@ -79,12 +126,16 @@ jobs:
           dpkg-deb -c "dist/UmbrellaVPN-$VERSION-linux-x86_64.deb" | grep -E 'libUmbrellaCore.so|UmbrellaVPN'
           file "dist/UmbrellaVPN-$VERSION-linux-x86_64.AppImage"
           (cd dist && sha256sum UmbrellaVPN-*)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux
           path: Linux/dist/UmbrellaVPN-*
           if-no-files-found: error
   macos:
+    needs: version
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,7 +146,9 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Flutter
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
@@ -119,8 +172,8 @@ jobs:
         working-directory: MacOS
         run: |
           set -euo pipefail
-          grep -q "^version: $VERSION" pubspec.yaml
-          sed -i '' 's|build macos --release|build macos --release --dart-define=UMBRELLA_PRERELEASE=true|' packaging/package-macos.sh
+          grep -Eq "^version:[[:space:]]*$(printf '%s' "$VERSION" | sed 's/\./\\./g')(\\+|$)" pubspec.yaml
+          [ -z "$PRERELEASE" ] || sed -i '' "s|build macos --release|build macos --release --dart-define=UMBRELLA_PRERELEASE=$PRERELEASE|" packaging/package-macos.sh
           UMBRELLA_CORE_LIB="$CORE_LIB" bash packaging/package-macos.sh --dmg --require-core
           ls -lh dist
       - name: Verify macOS packages
@@ -131,20 +184,26 @@ jobs:
           hdiutil imageinfo "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.dmg" | head -20
           unzip -l "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.zip" | grep -E 'libUmbrellaCore.dylib|\.app/'
           shasum -a 256 UmbrellaVPN-*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-${{ matrix.arch }}
-          path: MacOS/dist/UmbrellaVPN-*
+          path: Mac-OS/dist/UmbrellaVPN-*
           if-no-files-found: error
   extension:
+    needs: version
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '22'
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
       - name: Build Chrome and Firefox extensions
-        working-directory: BrowserExtension
+        working-directory: Browser-Extension
         run: |
           set -euo pipefail
           node scripts/build.mjs
@@ -156,44 +215,23 @@ jobs:
           cp "out/Umbrella-VPN-$VERSION-firefox-extension-$ext_version.zip" "out/Umbrella-VPN-$VERSION-firefox-extension-$ext_version.xpi"
           for f in out/*; do echo "== $f"; unzip -p "$f" manifest.json | python3 -c "import json,sys; m=json.load(sys.stdin); print(m.get('name'), m.get('version'), m.get('manifest_version'))"; done
           sha256sum out/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension
-          path: BrowserExtension/out/*
+          path: Browser-Extension/out/*
           if-no-files-found: error
   publish:
-    needs: [linux, macos, extension]
+    needs: [version, linux, macos, extension]
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Checkout (for the local publish action)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: dist
-          merge-multiple: true
-      - name: Add assets to existing prerelease and update Persian notes
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd dist; rm -f *.sha256; for f in UmbrellaVPN-$VERSION-macos.dmg UmbrellaVPN-$VERSION-macos.zip; do if [ -f "$f" ]; then ext="${f##*.}"; mv "$f" "UmbrellaVPN-$VERSION-macos-${{ matrix.arch }}.$ext"; fi; done; ls -lh
-          sha256sum Umbrella* > SHA256SUMS-remaining.txt
-          cat SHA256SUMS-remaining.txt
-          gh release download "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --pattern SHA256SUMS.txt --output SHA256SUMS-existing.txt --clobber || true
-          if [ -f SHA256SUMS-existing.txt ]; then cat SHA256SUMS-existing.txt SHA256SUMS-remaining.txt | awk '!seen[$2]++' > SHA256SUMS.txt; else cp SHA256SUMS-remaining.txt SHA256SUMS.txt; fi
-          gh release upload "$VERSION" Umbrella* SHA256SUMS-remaining.txt SHA256SUMS.txt --repo armin-soft/Umbrella-VPN-Releases --clobber
-          gh release view "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --json body -q .body > notes.md || true
-          if ! grep -q 'remaining-platforms-1.1.8-beta.1' notes.md; then
-            cat >> notes.md <<'EOF'
-
-          <!-- remaining-platforms-1.1.8-beta.1 -->
-          ## پلتفرم‌های دیگر همین نسخه بتا (1.1.8-beta.1)
-
-          - **لینوکس x86_64:** فایل‌های `tar.gz`، `AppImage` و `deb` با هستهٔ داخلی اضافه شدند.
-          - **مک‌اواس:** فایل‌های `dmg` و `zip` برای Intel (x86_64) و Apple Silicon (arm64) با هستهٔ داخلی اضافه شدند. این نسخه‌ها امضای Apple و notarization ندارند؛ Gatekeeper ممکن است هشدار بدهد و باز کردن آن‌ها نیازمند تأیید دستی کاربر در تنظیمات امنیتی مک است.
-          - **افزونهٔ مرورگر:** نسخهٔ کروم به‌صورت `zip` (نصب دستی/Developer mode) و نسخهٔ فایرفاکس به‌صورت `zip` و `xpi` اضافه شد. فایل `xpi` امضای Mozilla (AMO) ندارد؛ در فایرفاکس معمولی نصب دائمی آن ممکن نیست و فقط برای نصب موقت در Developer/Nightly یا پس از امضای AMO قابل استفاده است.
-          - **اندروید تی‌وی:** نسخهٔ جداگانه‌ای وجود ندارد؛ پشتیبانی Android TV داخل همان برنامهٔ اندروید است و باید از همان APKهای اندروید همین انتشار استفاده شود.
-          - چک‌سام فایل‌های جدید در `SHA256SUMS-remaining.txt` و مجموع چک‌سام‌ها در `SHA256SUMS.txt` قرار دارد.
-          EOF
-            gh release edit "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --notes-file notes.md --prerelease
-          fi
-          echo '=== Final release assets ==='
-          gh api "repos/armin-soft/Umbrella-VPN-Releases/releases/tags/$VERSION" --jq '.assets[] | "\(.name) \(.size) \(.digest // "")"'
+          persist-credentials: false
+      - name: Publish remaining platform assets
+        uses: ./.github/actions/publish-remaining
+        with:
+          version: ${{ needs.version.outputs.version }}
+          releases-token: ${{ secrets.RELEASES_TOKEN }}
+          virustotal-api-key: ${{ secrets.VIRUSTOTAL_API_KEY }}

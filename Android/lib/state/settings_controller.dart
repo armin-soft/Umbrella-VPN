@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/storage.dart';
 import '../models/models.dart';
@@ -120,13 +120,14 @@ class SettingsController extends ChangeNotifier {
     if (!applyNative) {
       return;
     }
-    if (previous.startOnBoot != next.startOnBoot) {
+    if (Platform.isAndroid && previous.startOnBoot != next.startOnBoot) {
       await _native.setAutostart(next.startOnBoot);
     }
     if (previous.notificationsEnabled != next.notificationsEnabled) {
       await _native.setNotificationsEnabled(next.notificationsEnabled);
     }
-    if (previous.perAppProxyMode != next.perAppProxyMode ||
+    if (Platform.isAndroid &&
+        (previous.perAppProxyMode != next.perAppProxyMode ||
         !_sameStrings(
           previous.perAppIncludePackages,
           next.perAppIncludePackages,
@@ -134,7 +135,7 @@ class SettingsController extends ChangeNotifier {
         !_sameStrings(
           previous.perAppExcludePackages,
           next.perAppExcludePackages,
-        )) {
+        ))) {
       await _native.setPerAppProxy(
         mode: next.perAppProxyMode,
         includePackages: next.perAppIncludePackages,

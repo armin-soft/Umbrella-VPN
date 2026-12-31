@@ -50,7 +50,7 @@ foreach ($Rows as $Row) {
 $Device = trim((string)($Row['Device_ID'] ?? ''));
 if ($Device !== '') $Targets[$Device] = $Device;
 }
-if ($Targets === []) return 0; // Never NULL/NULL or broadcast.
+if ($Targets === []) return 0;
 $Db->transaction(static function (Database $Db) use ($Targets, $Uuid, $Title, $Body, $Level, $Event, $UserId): void {
 foreach ($Targets as $Device) {
 $Key = hash('sha256', $UserId . ':' . $Event . ':' . $Device);

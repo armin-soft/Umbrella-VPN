@@ -263,8 +263,8 @@ class CoreFetchClient {
         path: '/hcore.Core/FetchUrl',
       );
       socket.add(_buildFrame(
-        type: 0x01, // HEADERS
-        flags: 0x04, // END_HEADERS
+        type: 0x01,
+        flags: 0x04,
         streamId: 1,
         payload: hpack,
       ));
@@ -275,7 +275,7 @@ class CoreFetchClient {
         timeoutMs: timeout.inMilliseconds.clamp(3000, 30000),
       );
       final Uint8List grpcPayload = Uint8List(5 + body.length);
-      grpcPayload[0] = 0; // uncompressed
+      grpcPayload[0] = 0;
       grpcPayload[1] = (body.length >> 24) & 0xFF;
       grpcPayload[2] = (body.length >> 16) & 0xFF;
       grpcPayload[3] = (body.length >> 8) & 0xFF;
@@ -283,8 +283,8 @@ class CoreFetchClient {
       grpcPayload.setRange(5, 5 + body.length, body);
 
       socket.add(_buildFrame(
-        type: 0x00, // DATA
-        flags: 0x01, // END_STREAM
+        type: 0x00,
+        flags: 0x01,
         streamId: 1,
         payload: grpcPayload,
       ));
@@ -444,7 +444,7 @@ class CoreFetchClient {
   }) {
     final BytesBuilder out = BytesBuilder(copy: false);
     void writeLiteralIndexedName(int index, String value) {
-      out.addByte(index); // index < 15, literal without indexing
+      out.addByte(index);
       final List<int> valBytes = utf8.encode(value);
       _writeHpackInt(out, 0x00, 7, valBytes.length);
       out.add(valBytes);
@@ -460,10 +460,10 @@ class CoreFetchClient {
       out.add(valBytes);
     }
 
-    out.addByte(0x83); // :method POST (static index 3)
-    out.addByte(0x86); // :scheme http (static index 6)
-    writeLiteralIndexedName(4, path); // :path (static index 4)
-    writeLiteralIndexedName(1, authority); // :authority (static index 1)
+    out.addByte(0x83);
+    out.addByte(0x86);
+    writeLiteralIndexedName(4, path);
+    writeLiteralIndexedName(1, authority);
     writeLiteralNewName('content-type', 'application/grpc');
     writeLiteralNewName('te', 'trailers');
     return out.takeBytes();

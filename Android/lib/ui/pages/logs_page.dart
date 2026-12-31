@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -187,7 +187,7 @@ class _LogsPageState extends State<LogsPage> {
         deviceId: deviceId,
         phone: auth?.phone ?? '',
         note: note.trim(),
-        platform: defaultTargetPlatform == TargetPlatform.android ? 'Android' : 'Windows',
+        platform: AppConfig.platformName,
         appVersion: AppConfig.version,
         device: payload.device,
         vpnState: payload.vpnState,

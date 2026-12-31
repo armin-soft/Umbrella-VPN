@@ -46,8 +46,15 @@ class CoreProvisioner {
 
   Future<void> init() async {
     final String appData = Platform.environment['APPDATA'] ?? '';
-    if (appData.isNotEmpty) {
+    final String home = Platform.environment['HOME'] ?? '';
+    if (Platform.isWindows && appData.isNotEmpty) {
       _dataDir = '$appData${Platform.pathSeparator}Umbrella';
+    } else if (Platform.isLinux && home.isNotEmpty) {
+      final String data = Platform.environment['XDG_DATA_HOME'] ??
+          '$home/.local/share';
+      _dataDir = '$data/Umbrella';
+    } else if (Platform.isMacOS && home.isNotEmpty) {
+      _dataDir = '$home/Library/Application Support/Umbrella';
     } else {
       final Directory dir = await getApplicationSupportDirectory();
       _dataDir = '${dir.path}${Platform.pathSeparator}Umbrella';
@@ -176,6 +183,14 @@ class CoreProvisioner {
     ];
     for (final String candidate in candidates) {
       if (await File(candidate).exists()) {
+        if (!Platform.isWindows) {
+          try {
+            final FileStat stat = await File(candidate).stat();
+            if (stat.mode & 0x49 == 0) {
+              await Process.run('chmod', <String>['+x', candidate]);
+            }
+          } on Object {}
+        }
         return candidate;
       }
     }

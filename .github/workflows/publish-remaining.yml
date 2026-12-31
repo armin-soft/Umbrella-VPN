@@ -1,51 +1,34 @@
-name: Publish remaining platforms 1.1.8-beta.1
+name: Publish remaining platforms
 on:
   workflow_dispatch:
     inputs:
-      run_id:
-        description: Build run id with artifacts
+      version:
+        description: Release version/tag to publish to, e.g. 1.2.3-beta.1
         required: true
-        default: '52853722133'
+        type: string
+      run_id:
+        description: Build run id with artifacts (beta-remaining run)
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
-env:
-  VERSION: 1.1.8-beta.1
+concurrency:
+  group: publish-remaining-${{ inputs.version }}
+  cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Checkout (for the local publish action)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: dist
-          merge-multiple: true
+          persist-credentials: false
+      - name: Publish remaining platform assets
+        uses: ./.github/actions/publish-remaining
+        with:
+          version: ${{ inputs.version }}
           run-id: ${{ inputs.run_id }}
-          github-token: ${{ github.token }}
-      - name: Add assets to existing prerelease and update Persian notes
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          set -euo pipefail
-          cd dist; ls -lh
-          sha256sum Umbrella* > SHA256SUMS-remaining.txt
-          cat SHA256SUMS-remaining.txt
-          gh release download "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --pattern SHA256SUMS.txt --output SHA256SUMS-existing.txt --clobber || true
-          if [ -f SHA256SUMS-existing.txt ]; then cat SHA256SUMS-existing.txt SHA256SUMS-remaining.txt | awk '!seen[$2]++' > SHA256SUMS.txt; else cp SHA256SUMS-remaining.txt SHA256SUMS.txt; fi
-          gh release upload "$VERSION" Umbrella* SHA256SUMS-remaining.txt SHA256SUMS.txt --repo armin-soft/Umbrella-VPN-Releases --clobber
-          gh release view "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --json body -q .body > notes.md || true
-          if ! grep -q 'remaining-platforms-1.1.8-beta.1' notes.md; then
-            cat >> notes.md <<'EOF'
-
-          <!-- remaining-platforms-1.1.8-beta.1 -->
-          ## پلتفرم‌های دیگر همین نسخه بتا (1.1.8-beta.1)
-
-          - **لینوکس x86_64:** فایل‌های `tar.gz`، `AppImage` و `deb` با هستهٔ داخلی اضافه شدند.
-          - **مک‌اواس:** فایل‌های `dmg` و `zip` برای Intel (x86_64) و Apple Silicon (arm64) با هستهٔ داخلی اضافه شدند. این نسخه‌ها امضای Apple و notarization ندارند؛ Gatekeeper ممکن است هشدار بدهد و باز کردن آن‌ها نیازمند تأیید دستی کاربر در تنظیمات امنیتی مک است.
-          - **افزونهٔ مرورگر:** نسخهٔ کروم به‌صورت `zip` (نصب دستی/Developer mode) و نسخهٔ فایرفاکس به‌صورت `zip` و `xpi` اضافه شد. فایل `xpi` امضای Mozilla (AMO) ندارد؛ در فایرفاکس معمولی نصب دائمی آن ممکن نیست و فقط برای نصب موقت در Developer/Nightly یا پس از امضای AMO قابل استفاده است.
-          - **اندروید تی‌وی:** نسخهٔ جداگانه‌ای وجود ندارد؛ پشتیبانی Android TV داخل همان برنامهٔ اندروید است و باید از همان APKهای اندروید همین انتشار استفاده شود.
-          - چک‌سام فایل‌های جدید در `SHA256SUMS-remaining.txt` و مجموع چک‌سام‌ها در `SHA256SUMS.txt` قرار دارد.
-          EOF
-            gh release edit "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --notes-file notes.md --prerelease
-          fi
-          echo '=== Final release assets ==='
-          gh api "repos/armin-soft/Umbrella-VPN-Releases/releases/tags/$VERSION" --jq '.assets[] | "\(.name) \(.size) \(.digest // "")"'
+          releases-token: ${{ secrets.RELEASES_TOKEN }}
+          virustotal-api-key: ${{ secrets.VIRUSTOTAL_API_KEY }}

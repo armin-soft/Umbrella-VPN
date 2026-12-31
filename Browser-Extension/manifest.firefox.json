@@ -1,0 +1,47 @@
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "popup/popup.html",
+    "default_title": "Umbrella VPN Proxy"
+  },
+  "background": {
+    "scripts": [
+      "lib/proxy-config.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      },
+      "id": "umbrella-proxy@armin-soft.ir",
+      "strict_min_version": "140.0"
+    }
+  },
+  "description": "پروکسی مرورگر چتر — اتصال SOCKS5/HTTP با تست واقعی IP",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "name": "Umbrella VPN Proxy",
+  "permissions": [
+    "proxy",
+    "storage"
+  ],
+  "version": "1.1.8",
+  "version_name": "1.1.8-beta.1"
+}

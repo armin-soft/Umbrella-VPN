@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import '../core/app_config.dart';
 import '../models/models.dart';
@@ -51,7 +50,7 @@ class SupportAutoReporter {
       await auth.gateway.sendConnectDiagnostic(
         token: auth.session?.token ?? '',
         deviceId: deviceId,
-        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        platform: AppConfig.platformName,
         appVersion: AppConfig.version,
         diagnostic: report,
       );
@@ -102,7 +101,7 @@ class SupportAutoReporter {
         deviceId: deviceId,
         phone: auth.phone,
         note: 'گزارش خودکار خطا ($reason)',
-        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        platform: AppConfig.platformName,
         appVersion: AppConfig.version,
         device: payload.device,
         vpnState: payload.vpnState,

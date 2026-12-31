@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -14,7 +14,7 @@ import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import 'common.dart';
 
-enum ShareTargetPlatform { android, windows }
+enum ShareTargetPlatform { android, windows, ios }
 
 class ShareAppDialog extends StatefulWidget {
   const ShareAppDialog({
@@ -63,6 +63,7 @@ class ShareAppDialog extends StatefulWidget {
     return switch (platform) {
       ShareTargetPlatform.android => AppConfig.directAndroidDownloadUrl(version),
       ShareTargetPlatform.windows => AppConfig.directWindowsDownloadUrl(version),
+      ShareTargetPlatform.ios => AppConfig.directIosDownloadUrl(version),
     };
   }
 
@@ -74,6 +75,7 @@ class ShareAppDialog extends StatefulWidget {
     return switch (platform) {
       ShareTargetPlatform.android => 'UmbrellaVPN-$version-universal.apk',
       ShareTargetPlatform.windows => 'UmbrellaVPN-Setup-$version-x64.exe',
+      ShareTargetPlatform.ios => 'UmbrellaVPN-iOS-unsigned.ipa',
     };
   }
 
@@ -147,8 +149,11 @@ class _ShareAppDialogState extends State<ShareAppDialog> {
         ShareAppDialog.directUrlFor(_platform, updates: updates);
     final String fileName =
         ShareAppDialog.fileNameFor(_platform, updates: updates);
-    final String platformLabel =
-        _platform == ShareTargetPlatform.android ? 'اندروید' : 'ویندوز';
+    final String platformLabel = switch (_platform) {
+      ShareTargetPlatform.android => 'اندروید',
+      ShareTargetPlatform.windows => 'ویندوز',
+      ShareTargetPlatform.ios => 'آیفون',
+    };
 
     return Dialog(
       insetPadding: AppMetrics.responsivePagePadding(context),
@@ -419,6 +424,15 @@ class _SharePlatformSwitch extends StatelessWidget {
             label: 'اندروید',
             active: platform == ShareTargetPlatform.android,
             onTap: () => onChanged(ShareTargetPlatform.android),
+          ),
+          _tab(
+            context,
+            colors,
+            key: const ValueKey<String>('share-platform-ios'),
+            icon: Icons.phone_iphone_rounded,
+            label: 'آیفون',
+            active: platform == ShareTargetPlatform.ios,
+            onTap: () => onChanged(ShareTargetPlatform.ios),
           ),
           _tab(
             context,

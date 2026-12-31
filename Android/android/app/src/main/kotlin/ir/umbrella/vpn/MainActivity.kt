@@ -43,9 +43,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         private const val REQ_NOTIFICATION_PERMISSION = 2002
         private const val REQ_SMS_USER_CONSENT = 2003
         private const val REQ_STORAGE_TREE_ACCESS = 2004
-        private const val REQ_ALL_FILES_ACCESS = 2005
         private const val REQ_LEGACY_STORAGE_ACCESS = 2006
-        private const val REQ_MEDIA_ACCESS = 2007
     }
 
     private val eventHandler = EventHandler()
@@ -293,49 +291,14 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         return withTimeoutOrNull(45_000L) { deferred.await() } ?: false
     }
 
-    fun launchAllFilesAccessSettings(): Boolean {
+    fun launchStorageScanAccess(): Boolean {
         if (UmbrellaSecurityScanner.hasStorageScanAccess(this)) return true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !UmbrellaSecurityScanner.hasMediaScanAccess(this)
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(
-                    Manifest.permission.READ_MEDIA_IMAGES,
-                    Manifest.permission.READ_MEDIA_VIDEO,
-                    Manifest.permission.READ_MEDIA_AUDIO,
-                ),
-                REQ_MEDIA_ACCESS,
-            )
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val appIntent = Intent(
-                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.fromParts("package", packageName, null),
-            )
-            val openedApp = runCatching {
-                @Suppress("DEPRECATION")
-                startActivityForResult(appIntent, REQ_ALL_FILES_ACCESS)
-                true
-            }.getOrDefault(false)
-            if (openedApp) return true
-
-            val allIntent = Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-            val openedAll = runCatching {
-                @Suppress("DEPRECATION")
-                startActivityForResult(allIntent, REQ_ALL_FILES_ACCESS)
-                true
-            }.getOrDefault(false)
-            if (openedAll) return true
-
             return launchStorageTreePicker()
         }
         ActivityCompat.requestPermissions(
             this,
-            arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ),
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
             REQ_LEGACY_STORAGE_ACCESS,
         )
         return true
@@ -391,15 +354,6 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
                     }
                 }
             }
-            REQ_ALL_FILES_ACCESS -> {
-                val hasAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)
-                lastKnownStorageAccess = hasAccess
-                UmbrellaSecurityScanner.invalidateAllCleanCache()
-                if (hasAccess) {
-                    startSecurityFileWatcher()
-                    eventHandler.onSecurityFileEvent("all_files_access")
-                }
-            }
         }
     }
 
@@ -416,8 +370,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
                 notificationPermissionDeferred?.complete(granted)
                 notificationPermissionDeferred = null
             }
-            REQ_LEGACY_STORAGE_ACCESS,
-            REQ_MEDIA_ACCESS, -> {
+            REQ_LEGACY_STORAGE_ACCESS -> {
                 val hasAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this) ||
                     UmbrellaSecurityScanner.hasMediaScanAccess(this)
                 lastKnownStorageAccess = UmbrellaSecurityScanner.hasStorageScanAccess(this)

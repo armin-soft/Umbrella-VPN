@@ -690,16 +690,16 @@ class GatewayClient {
         bytes[1] == 0x50 &&
         bytes[2] == 0x4E &&
         bytes[3] == 0x47) {
-      return true; // PNG
+      return true;
     }
     if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
-      return true; // JPEG
+      return true;
     }
     if (bytes[0] == 0x47 &&
         bytes[1] == 0x49 &&
         bytes[2] == 0x46 &&
         bytes[3] == 0x38) {
-      return true; // GIF
+      return true;
     }
     if (bytes[0] == 0x52 &&
         bytes[1] == 0x49 &&
@@ -709,7 +709,7 @@ class GatewayClient {
         bytes[9] == 0x45 &&
         bytes[10] == 0x42 &&
         bytes[11] == 0x50) {
-      return true; // WEBP
+      return true;
     }
     return ct.startsWith('image/');
   }

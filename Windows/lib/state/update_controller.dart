@@ -305,12 +305,14 @@ class UpdateController extends ChangeNotifier {
         return false;
       }
 
-      _phase = 'بسته نصب اجرا شد؛ برنامه به روز و دوباره باز می شود...';
+      _phase = Platform.isWindows
+          ? 'بسته نصب اجرا شد؛ برنامه به روز و دوباره باز می شود...'
+          : 'بسته نصب باز شد؛ نصب را در پنجره سیستم کامل کنید.';
       _log.add(Fa.num('نصب درون برنامه ای نسخه ${info.version} آغاز شد.'));
       _safeNotify();
 
       final Future<void> Function()? exitHook = onExitForInstall;
-      if (exitHook != null) {
+      if (exitHook != null && Platform.isWindows) {
         await Future<void>.delayed(const Duration(milliseconds: 600));
         await exitHook();
       } else {

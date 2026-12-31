@@ -29,7 +29,7 @@ final class AppGateway {
 private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 private const FREE_PLAN_GB = 3;
 private const FREE_PLAN_DAYS = 1;
-private const MAX_ACTIVITY_BYTES_PER_ITEM = 26843545600; // 25 GiB
+private const MAX_ACTIVITY_BYTES_PER_ITEM = 26843545600;
 private const MAX_ACTIVITY_HITS_PER_ITEM = 10000;
 private const ACTIVITY_BATCHES_PER_MINUTE = 6;
 private function __construct() {
@@ -4268,8 +4268,8 @@ $Platform = trim((string)($DeviceRow['Platform'] ?? ''));
 self::storeSecurityDeviceState($EffectiveDeviceId, $Body);
 
 $Now = time();
-$Cooldown = 86400; // 24 hours per active threat key per device to prevent spam
-$NeutralizedCooldown = 300; // 5 minutes for auto-deleted/blocked download or link alerts
+$Cooldown = 86400;
+$NeutralizedCooldown = 300;
 $AllowedCategories = [
 'malware',
 'conflicting_vpn',
@@ -4308,7 +4308,7 @@ continue;
 $SeenKeys[$Key] = true;
 $Category = strtolower(trim((string)($Item['category'] ?? 'malware')));
 if ($Category === 'conflicting_vpn') {
-continue; // another VPN app running is normal and is not reported as a threat
+continue;
 }
 if (!in_array($Category, $AllowedCategories, true)) {
 $Category = 'malware';

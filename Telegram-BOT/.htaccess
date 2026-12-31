@@ -1,7 +1,7 @@
 # Apache only. On nginx, add equivalent location deny rules in the server block.
 # Only index.php, Pay.php, Logo.png and the Vazirmatn fonts used by Pay.php are public.
 
-<FilesMatch "(^\.env(\..*)?$|^composer\.(json|lock)$|\.(sql|md|log|bak|old|orig|save|swp|zip|tar|gz)$)">
+<FilesMatch "(?i)(^\.env(\..*)?$|^composer\.(json|lock)$|^Run\.sh$|\.(sql|md|log|bak|old|orig|save|swp|zip|tar|gz|sh)$)">
     Require all denied
 </FilesMatch>
 

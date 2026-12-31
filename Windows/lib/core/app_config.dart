@@ -9,10 +9,21 @@ class AppConfig {
   static const String appName = 'فیلترشکن آمبرلا';
   static const String version = '1.1.8';
   static const int buildNumber = 28;
-  static const String preRelease = String.fromEnvironment(
+  static const String _preReleaseDefine = String.fromEnvironment(
     'UMBRELLA_PRERELEASE',
     defaultValue: 'beta.1',
   );
+
+  static String get preRelease {
+    final String value = _preReleaseDefine.trim().toLowerCase();
+    if (value.isEmpty) {
+      return '';
+    }
+    final bool valid = RegExp(
+      r'^(alpha|beta|rc|preview|dev|nightly)(\.\d+)?$',
+    ).hasMatch(value);
+    return valid ? value : 'beta.1';
+  }
   static String get installedVersion =>
       preRelease.isEmpty ? version : '$version-$preRelease';
   static String get versionLabel => Fa.version(installedVersion);
@@ -84,6 +95,20 @@ class AppConfig {
         ? version
         : targetVersion.trim();
     return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-Setup-$clean-x64.exe';
+  }
+
+  static String directLinuxDownloadUrl([String targetVersion = version]) {
+    final String clean = targetVersion.trim().isEmpty
+        ? version
+        : targetVersion.trim();
+    return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-$clean-linux-x86_64.tar.gz';
+  }
+
+  static String directMacosDownloadUrl([String targetVersion = version]) {
+    final String clean = targetVersion.trim().isEmpty
+        ? version
+        : targetVersion.trim();
+    return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-$clean-macos-arm64.dmg';
   }
 
   static const String tunAdapterHint = 'hiddify';

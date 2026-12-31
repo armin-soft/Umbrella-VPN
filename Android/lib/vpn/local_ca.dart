@@ -105,7 +105,7 @@ class LocalCaManager {
       commonName: commonName,
     );
     final Uint8List tbs = _derSequence(<Uint8List>[
-      _derExplicit(0, _derIntegerInt(2)), // v3
+      _derExplicit(0, _derIntegerInt(2)),
       _derUnsignedInteger(_randomSerial()),
       _algIdEcdsaSha256,
       caNameDer,

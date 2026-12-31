@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OccasionSkin {
   const OccasionSkin({
@@ -813,7 +813,53 @@ class AppTheme {
               ? palette.primary
               : palette.surfaceHigh,
         ),
-        trackOutlineColor: WidgetStatePropertyAll<Color>(palette.border),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.focused)
+              ? palette.primary
+              : palette.border,
+        ),
+        trackOutlineWidth: WidgetStateProperty.resolveWith<double?>(
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.focused) ? 2.5 : 1,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.focused)
+              ? palette.primary.withValues(alpha: 0.28)
+              : null,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: palette.textSecondary,
+          minimumSize: const Size(
+            AppMetrics.minTouchTarget,
+            AppMetrics.minTouchTarget,
+          ),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.primary, width: 2.5)
+                : null,
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? palette.primary.withValues(alpha: 0.18)
+                : null,
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          foregroundColor: palette.textPrimary,
+          selectedForegroundColor: palette.onPrimary,
+          selectedBackgroundColor: palette.primary,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide?>(
+            (Set<WidgetState> states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: palette.primary, width: 2.5)
+                : BorderSide(color: palette.border),
+          ),
+        ),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: palette.primary,
@@ -860,6 +906,11 @@ class AppTheme {
         ),
         checkColor: WidgetStatePropertyAll<Color>(palette.onPrimary),
         side: BorderSide(color: palette.border, width: 1.5),
+        overlayColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.focused)
+              ? palette.primary.withValues(alpha: 0.28)
+              : null,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppMetrics.space1),
         ),
@@ -869,6 +920,11 @@ class AppTheme {
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
               ? palette.primary
               : palette.textSecondary,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.focused)
+              ? palette.primary.withValues(alpha: 0.28)
+              : null,
         ),
       ),
       chipTheme: ChipThemeData(

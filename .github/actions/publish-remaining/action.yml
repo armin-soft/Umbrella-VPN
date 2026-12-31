@@ -1,0 +1,119 @@
+name: Publish remaining platform assets
+description: >-
+  Download built remaining-platform artifacts, gate them through VirusTotal,
+  and upload them to the existing Umbrella-VPN-Releases prerelease.
+  Shared by beta-remaining.yml (same-run artifacts) and
+  publish-remaining.yml (artifacts from an earlier run) so the publish
+  logic exists exactly once.
+
+inputs:
+  version:
+    description: Release version/tag to publish to, e.g. 1.2.3-beta.1
+    required: true
+  run-id:
+    description: >-
+      Workflow run id to download artifacts from.
+      Leave empty to use artifacts from the current run.
+    required: false
+    default: ''
+  releases-token:
+    description: Token with write access to armin-soft/Umbrella-VPN-Releases
+    required: true
+  virustotal-api-key:
+    description: VirusTotal Public API key used by the pre-publish scan gate
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout (for the VirusTotal scan script)
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Validate publish inputs (fail-closed)
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        RELEASES_TOKEN: ${{ inputs.releases-token }}
+        VIRUSTOTAL_API_KEY: ${{ inputs.virustotal-api-key }}
+      run: |
+        set -euo pipefail
+        if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+          echo "::error::Invalid version input: '$VERSION'"
+          exit 1
+        fi
+        if [ -z "$RELEASES_TOKEN" ]; then
+          echo "::error::RELEASES_TOKEN secret is not configured; refusing to publish."
+          exit 1
+        fi
+        if [ -z "$VIRUSTOTAL_API_KEY" ]; then
+          echo "::error::VIRUSTOTAL_API_KEY secret is not configured; refusing to publish unscanned assets."
+          exit 1
+        fi
+
+    - name: Download artifacts from the current run
+      if: ${{ inputs.run-id == '' }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        path: dist
+        merge-multiple: true
+
+    - name: Download artifacts from an earlier run
+      if: ${{ inputs.run-id != '' }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        path: dist
+        merge-multiple: true
+        run-id: ${{ inputs.run-id }}
+        github-token: ${{ github.token }}
+
+    - name: VirusTotal scan gate
+      shell: bash
+      env:
+        VIRUSTOTAL_API_KEY: ${{ inputs.virustotal-api-key }}
+        VT_FAIL_APK_DETECTIONS: '1'
+      run: |
+        set -euo pipefail
+        cd dist
+        rm -f ./*.sha256
+        ls -lh
+        shopt -s nullglob
+        assets=(Umbrella*)
+        if [ "${#assets[@]}" -eq 0 ]; then
+          echo "::error::No Umbrella* assets were downloaded; nothing to scan or publish."
+          exit 1
+        fi
+        python3 ../.github/scripts/Virus-Total-Scan.py "${assets[@]}"
+
+    - name: Add assets to existing prerelease and update Persian notes
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.releases-token }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        cd dist
+        ls -lh
+        sha256sum Umbrella* > SHA256SUMS-remaining.txt
+        cat SHA256SUMS-remaining.txt
+        gh release download "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --pattern SHA256SUMS.txt --output SHA256SUMS-existing.txt --clobber || true
+        if [ -f SHA256SUMS-existing.txt ]; then cat SHA256SUMS-existing.txt SHA256SUMS-remaining.txt | awk '!seen[$2]++' > SHA256SUMS.txt; else cp SHA256SUMS-remaining.txt SHA256SUMS.txt; fi
+        gh release upload "$VERSION" Umbrella* SHA256SUMS-remaining.txt SHA256SUMS.txt --repo armin-soft/Umbrella-VPN-Releases --clobber
+        gh release view "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --json body -q .body > notes.md || true
+        if ! grep -q "remaining-platforms-$VERSION" notes.md; then
+          cat >> notes.md <<EOF
+
+        <!-- remaining-platforms-$VERSION -->
+        ## پلتفرم‌های دیگر همین نسخه بتا ($VERSION)
+
+        - **لینوکس x86_64:** فایل‌های \`tar.gz\`، \`AppImage\` و \`deb\` با هستهٔ داخلی اضافه شدند.
+        - **مک‌اواس:** فایل‌های \`dmg\` و \`zip\` برای Intel (x86_64) و Apple Silicon (arm64) با هستهٔ داخلی اضافه شدند. این نسخه‌ها امضای Apple و notarization ندارند؛ Gatekeeper ممکن است هشدار بدهد و باز کردن آن‌ها نیازمند تأیید دستی کاربر در تنظیمات امنیتی مک است.
+        - **افزونهٔ مرورگر:** نسخهٔ کروم به‌صورت \`zip\` (نصب دستی/Developer mode) و نسخهٔ فایرفاکس به‌صورت \`zip\` و \`xpi\` اضافه شد. فایل \`xpi\` امضای Mozilla (AMO) ندارد؛ در فایرفاکس معمولی نصب دائمی آن ممکن نیست و فقط برای نصب موقت در Developer/Nightly یا پس از امضای AMO قابل استفاده است.
+        - **اندروید تی‌وی:** نسخهٔ جداگانه‌ای وجود ندارد؛ پشتیبانی Android TV داخل همان برنامهٔ اندروید است و باید از همان APKهای اندروید همین انتشار استفاده شود.
+        - چک‌سام فایل‌های جدید در \`SHA256SUMS-remaining.txt\` و مجموع چک‌سام‌ها در \`SHA256SUMS.txt\` قرار دارد.
+        EOF
+          gh release edit "$VERSION" --repo armin-soft/Umbrella-VPN-Releases --notes-file notes.md --prerelease
+        fi
+        echo '=== Final release assets ==='
+        gh api "repos/armin-soft/Umbrella-VPN-Releases/releases/tags/$VERSION" --jq '.assets[] | "\(.name) \(.size) \(.digest // "")"'

@@ -100,7 +100,7 @@ class SoundService {
       if (!_failureReported) {
         _failureReported = true;
         AppLogger.instance.add(
-          'پخش صدای برنامه ناموفق بود؛ خروجی صدا و تنظیمات ویندوز را بررسی کنید.',
+          'پخش صدای برنامه ناموفق بود؛ خروجی صدا و تنظیمات سیستم را بررسی کنید.',
           level: 'warning',
         );
       }
@@ -366,7 +366,7 @@ class WindowService with WindowListener {
     if (_quitting) {
       return;
     }
-    if (closeToTray) {
+    if (closeToTray && _native.trayReady) {
       _hiddenToTray = true;
       onVisibilityChanged?.call();
       await windowManager.hide();
@@ -403,6 +403,8 @@ class TrayService {
     'idle': 'state-idle.ico',
   };
 
+  bool get isInitialized => _initialized;
+
   Future<bool> init() async {
     if (_initialized) {
       return true;
@@ -417,10 +419,27 @@ class TrayService {
   }
 
   String _iconPath(String state) {
-    final String file = _iconFiles[state] ?? _iconFiles['idle']!;
     final String exe = Platform.resolvedExecutable;
     final String sep = Platform.pathSeparator;
     final String dir = exe.substring(0, exe.lastIndexOf(sep));
+    if (!Platform.isWindows) {
+      final List<String> candidates = <String>[
+        '$dir${sep}data${sep}flutter_assets${sep}assets'
+            '${sep}images${sep}logo.png',
+        '$dir$sep..${sep}Frameworks${sep}App.framework${sep}Resources'
+            '${sep}flutter_assets${sep}assets${sep}images${sep}logo.png',
+        '$dir${sep}share${sep}icons${sep}hicolor${sep}512x512${sep}apps'
+            '${sep}ir.umbrella.vpn.png',
+        'assets${sep}images${sep}logo.png',
+      ];
+      for (final String candidate in candidates) {
+        if (File(candidate).existsSync()) {
+          return candidate;
+        }
+      }
+      return '';
+    }
+    final String file = _iconFiles[state] ?? _iconFiles['idle']!;
     final String bundled =
         '$dir${sep}data${sep}flutter_assets${sep}assets'
         '${sep}icons${sep}tray$sep$file';
@@ -598,7 +617,7 @@ class IpService {
                 Uri.parse(endpoint),
                 headers: <String, String>{
                   'Accept': 'application/json',
-                  'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
+                  'User-Agent': 'Umbrella-${Platform.operatingSystem}/${AppConfig.version}',
                 },
               )
               .timeout(const Duration(seconds: 5));
@@ -878,8 +897,9 @@ class UpdateService {
         .map(JsonX.asMap)
         .where((Map<String, dynamic> item) => item.isNotEmpty)
         .toList();
-    final Map<String, dynamic>? installerAsset = _pickWindowsInstaller(assets);
-    if (installerAsset == null && !_isLegacyWindowsReleaseTag(tag)) {
+    final Map<String, dynamic>? installerAsset = _pickPlatformAsset(assets);
+    if (installerAsset == null &&
+        !(Platform.isWindows && _isLegacyWindowsReleaseTag(tag))) {
       return null;
     }
     final bool isPreRelease =
@@ -907,7 +927,7 @@ class UpdateService {
       if (coreVersion.isEmpty) {
         return null;
       }
-      assetName = 'UmbrellaVPN-Setup-$coreVersion-x64.exe';
+      assetName = _defaultAssetName(coreVersion);
       url = _installerUrl(tag, coreVersion);
     }
     return UpdateInfo(
@@ -924,32 +944,76 @@ class UpdateService {
     );
   }
 
-  static Map<String, dynamic>? _pickWindowsInstaller(
+  static String get _archTag =>
+      Platform.version.contains('arm64') ? 'arm64' : 'x86_64';
+
+  static String _defaultAssetName(String version) {
+    if (Platform.isLinux) {
+      return 'UmbrellaVPN-$version-linux-$_archTag.tar.gz';
+    }
+    if (Platform.isMacOS) {
+      return 'UmbrellaVPN-$version-macos-$_archTag.dmg';
+    }
+    return 'UmbrellaVPN-Setup-$version-x64.exe';
+  }
+
+  static Map<String, dynamic>? _pickPlatformAsset(
     List<Map<String, dynamic>> assets,
   ) {
-    Map<String, dynamic>? fallbackExe;
+    final List<String> extensions = Platform.isLinux
+        ? const <String>['.appimage', '.tar.gz', '.deb']
+        : Platform.isMacOS
+            ? const <String>['.dmg', '.zip']
+            : const <String>['.exe', '.msi'];
+    Map<String, dynamic>? best;
+    int bestScore = -1;
     for (final Map<String, dynamic> asset in assets) {
       final String name = JsonX.text(asset['name']).toLowerCase();
       final String url = JsonX.text(asset['browser_download_url']);
-      if (url.isEmpty) continue;
-      final bool wrongArch =
-          name.contains('arm64') ||
-          name.contains('-x86') ||
-          name.contains('_x86') ||
-          name.contains('win32');
-      if (wrongArch) continue;
-      if (name.endsWith('.exe') &&
-          name.contains('umbrella') &&
-          name.contains('setup')) {
-        return asset;
+      if (url.isEmpty || !name.contains('umbrella')) {
+        continue;
       }
-      if (fallbackExe == null &&
-          name.contains('umbrella') &&
-          (name.endsWith('.exe') || name.endsWith('.msi'))) {
-        fallbackExe = asset;
+      if (name.endsWith('.sha256') || name.contains('sha256')) {
+        continue;
+      }
+      final int extIndex = extensions.indexWhere(name.endsWith);
+      if (extIndex < 0) {
+        continue;
+      }
+      if (Platform.isWindows) {
+        if (name.contains('arm64') ||
+            name.contains('-x86') ||
+            name.contains('_x86') ||
+            name.contains('win32') ||
+            name.contains('linux') ||
+            name.contains('macos')) {
+          continue;
+        }
+      } else {
+        final String platformWord = Platform.isLinux ? 'linux' : 'macos';
+        if (!name.contains(platformWord)) {
+          continue;
+        }
+        final bool wrongArch = _archTag == 'arm64'
+            ? (name.contains('x86_64') || name.contains('x64'))
+            : (name.contains('arm64') || name.contains('aarch64'));
+        if (wrongArch) {
+          continue;
+        }
+      }
+      int score = (extensions.length - extIndex) * 10;
+      if (Platform.isWindows && name.contains('setup')) {
+        score += 5;
+      }
+      if (name.contains(_archTag) || name.contains('universal')) {
+        score += 3;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = asset;
       }
     }
-    return fallbackExe;
+    return best;
   }
 
   static String _extractDigestSha256(String digest) {
@@ -972,7 +1036,7 @@ class UpdateService {
 
   Map<String, String> get _headers => <String, String>{
     'Accept': 'application/vnd.github+json',
-    'User-Agent': 'Umbrella-Windows/${AppConfig.version}',
+    'User-Agent': 'Umbrella-${Platform.operatingSystem}/${AppConfig.version}',
   };
 
   static bool _isLegacyWindowsReleaseTag(String tag) {
@@ -989,7 +1053,7 @@ class UpdateService {
 
   static String _installerUrl(String tag, String version) =>
       'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/'
-      '${Uri.encodeComponent(tag)}/UmbrellaVPN-Setup-$version-x64.exe';
+      '${Uri.encodeComponent(tag)}/${_defaultAssetName(version)}';
 
   Future<String> _shaForRelease({
     required String tag,
@@ -1039,7 +1103,11 @@ class UpdateService {
       if (wanted.isNotEmpty && file.endsWith(wanted)) {
         return hash;
       }
-      if (wanted.isEmpty && file.endsWith('.exe')) {
+      if (wanted.isEmpty &&
+          (file.endsWith('.exe') ||
+              file.endsWith('.appimage') ||
+              file.endsWith('.tar.gz') ||
+              file.endsWith('.dmg'))) {
         return hash;
       }
     }
@@ -1067,11 +1135,20 @@ class UpdateService {
     final String cleaned = raw
         .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '')
         .trim();
-    if (cleaned.toLowerCase().endsWith('.exe') ||
-        cleaned.toLowerCase().endsWith('.msi')) {
+    final String lower = cleaned.toLowerCase();
+    const List<String> known = <String>[
+      '.exe',
+      '.msi',
+      '.appimage',
+      '.tar.gz',
+      '.deb',
+      '.dmg',
+      '.zip',
+    ];
+    if (known.any(lower.endsWith)) {
       return cleaned;
     }
-    return 'UmbrellaVPN-Setup-${info.version}-x64.exe';
+    return _defaultAssetName(info.version);
   }
 
   Future<bool> _matchesSha256(File file, String expectedHex) async {
@@ -1135,7 +1212,7 @@ class UpdateService {
           : 0;
 
       final http.Request request = http.Request('GET', downloadUri);
-      request.headers['User-Agent'] = 'Umbrella-Windows/${AppConfig.version}';
+      request.headers['User-Agent'] = 'Umbrella-${Platform.operatingSystem}/${AppConfig.version}';
       if (existing > 0) {
         request.headers['Range'] = 'bytes=$existing-';
       }
@@ -1254,8 +1331,16 @@ class UpdateService {
   }) async {
     final String lower = file.path.toLowerCase();
     final String digest = expectedSha256.trim().toLowerCase();
-    if (!hasValidSha256(digest) ||
-        (!lower.endsWith('.exe') && !lower.endsWith('.msi'))) {
+    const List<String> known = <String>[
+      '.exe',
+      '.msi',
+      '.appimage',
+      '.tar.gz',
+      '.deb',
+      '.dmg',
+      '.zip',
+    ];
+    if (!hasValidSha256(digest) || !known.any(lower.endsWith)) {
       return false;
     }
     try {
@@ -1264,6 +1349,28 @@ class UpdateService {
       }
     } on Exception {
       return false;
+    }
+
+    if (!Platform.isWindows) {
+      try {
+        if (lower.endsWith('.appimage')) {
+          await Process.run('chmod', <String>['+x', file.path]);
+          await Process.start(
+            file.path,
+            const <String>[],
+            mode: ProcessStartMode.detached,
+          );
+          return true;
+        }
+        final ProcessResult result = await Process.run(
+          Platform.isMacOS ? 'open' : 'xdg-open',
+          <String>[file.path],
+          runInShell: false,
+        );
+        return result.exitCode == 0;
+      } on Object {
+        return false;
+      }
     }
 
     if (lower.endsWith('.msi')) {
@@ -1293,6 +1400,11 @@ class UpdateService {
         if (base == keepName.toLowerCase()) continue;
         if (base.endsWith('.exe') ||
             base.endsWith('.msi') ||
+            base.endsWith('.appimage') ||
+            base.endsWith('.tar.gz') ||
+            base.endsWith('.deb') ||
+            base.endsWith('.dmg') ||
+            base.endsWith('.zip') ||
             base.endsWith('.part')) {
           try {
             await entity.delete();

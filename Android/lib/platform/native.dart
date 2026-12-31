@@ -167,6 +167,9 @@ class NativeBridge {
     } on PlatformException catch (error) {
       _lastError = '${error.code}: ${error.message ?? method}';
       return null;
+    } on Object catch (error) {
+      _lastError = '$method: $error';
+      return null;
     }
   }
 
@@ -603,7 +606,10 @@ class NativeBridge {
   Future<DeviceProfile> deviceInfo() async {
     final Map<String, dynamic> info = await getPlatformInfo();
     final List<String> ips = await getLanIps();
-    final String deviceName = JsonX.text(info['deviceName'], 'دستگاه اندروید');
+    final String deviceName = JsonX.text(
+      info['deviceName'],
+      Platform.isIOS ? 'دستگاه آیفون' : 'دستگاه اندروید',
+    );
     final String manufacturer = JsonX.text(info['manufacturer']);
     final String model = JsonX.text(info['model']);
     final String osVersion = JsonX.text(info['osVersion']);
@@ -613,7 +619,9 @@ class NativeBridge {
       hostname: deviceName,
       username: '$manufacturer $model'.trim(),
       os: osVersion.isNotEmpty
-          ? 'اندروید ${Fa.num(osVersion)} (سطح ${Fa.num(sdkInt)})'
+          ? (Platform.isIOS
+                ? 'آی‌اواس ${Fa.num(osVersion)}'
+                : 'اندروید ${Fa.num(osVersion)} (سطح ${Fa.num(sdkInt)})')
           : Platform.operatingSystemVersion,
       osDisplayVersion: osVersion,
       osBuild: sdkInt,

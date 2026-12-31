@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_config.dart';
 import '../../core/persian.dart';
@@ -108,10 +108,14 @@ class _ToastCard extends StatelessWidget {
           ),
           child: Material(
             color: Colors.transparent,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: withUiClick(context, onClose),
+            child: TvFocusable(
+              onActivate: withUiClick(context, onClose),
+              borderRadius: AppMetrics.radiusLg,
+              semanticLabel: 'بستن',
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: withUiClick(context, onClose),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppMetrics.space4,
@@ -171,6 +175,7 @@ class _ToastCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
                 ),
               ),
             ),

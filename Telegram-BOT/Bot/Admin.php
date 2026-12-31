@@ -4717,7 +4717,7 @@ if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تنظیم مجدد دیتابیس...', false);
 }
 
-$Schema_File = __DIR__ . '/../Database/Schema.SQL';
+$Schema_File = __DIR__ . '/../Database/Schema.sql';
 
 if (!file_exists($Schema_File)) {
 TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'خطا: فایل ساختار دیتابیس یافت نشد.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([
@@ -5083,7 +5083,7 @@ $Last_Online_Label = Helper::gregorianToJalali($Last_Online_Tehran->format('Y-m-
 }
 }
 
-catch (Throwable) { /* Invalid or zero dates stay unknown. */ }
+catch (Throwable) {  }
 }
 
 $Idle_Days = (int)($U['Days'] ?? 0);

@@ -35,7 +35,10 @@ jobs:
             echo "::error::Could not read version from Android/pubspec.yaml"
             exit 1
           fi
+          prerelease=''
+          case "$name" in *-*) prerelease="${name#*-}";; esac
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           echo "Building version $full"
 
       - name: Set up Java 17
@@ -155,16 +158,19 @@ jobs:
       - name: Build release APKs (universal and split-per-ABI)
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           set -euo pipefail
+          dart_defines=()
+          [ -z "$PRERELEASE" ] || dart_defines+=("--dart-define=UMBRELLA_PRERELEASE=$PRERELEASE")
           flutter build apk --release \
-            --dart-define=UMBRELLA_PRERELEASE=beta.1 \
+            "${dart_defines[@]}" \
             --target-platform android-arm,android-arm64,android-x64
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
             "dist/UmbrellaVPN-${VERSION_NAME}-universal.apk"
           flutter build apk --release --split-per-abi \
-            --dart-define=UMBRELLA_PRERELEASE=beta.1 \
+            "${dart_defines[@]}" \
             --target-platform android-arm,android-arm64,android-x64
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-armeabi-v7a.apk"
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/UmbrellaVPN-${VERSION_NAME}-arm64-v8a.apk"

@@ -1,0 +1,6 @@
+
+PRODUCT_NAME = UmbrellaVPN
+
+PRODUCT_BUNDLE_IDENTIFIER = ir.umbrella.vpn
+
+PRODUCT_COPYRIGHT = Copyright © 2026 Umbrella. All rights reserved.

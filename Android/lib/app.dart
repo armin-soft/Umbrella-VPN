@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_config.dart';
@@ -45,11 +44,7 @@ class UmbrellaApp extends StatelessWidget {
       themeAnimationDuration: Duration.zero,
       locale: const Locale('fa'),
       supportedLocales: const <Locale>[Locale('fa'), Locale('en')],
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scrollBehavior: const _UmbrellaScrollBehavior(),
       builder: (BuildContext context, Widget? child) {
         windowService.syncBrightness(Theme.of(context).brightness);

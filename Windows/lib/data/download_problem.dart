@@ -39,56 +39,56 @@ class DownloadProblem {
 
   static DownloadProblem fromCoreError(int code, {int? statusCode}) {
     switch (code) {
-      case 1: // timeout
+      case 1:
         return const DownloadProblem(
           type: DownloadProblemType.timeout,
           titleFa: 'پاسخ سرور اشتراک دیر رسید',
           hintFa: 'اتصال اینترنت یا وضعیت شبکه را بررسی کنید و دوباره تلاش کنید.',
           mayPass: true,
         );
-      case 2: // dns
+      case 2:
         return const DownloadProblem(
           type: DownloadProblemType.dns,
           titleFa: 'نام دامنه سرور اشتراک پیدا نشد',
           hintFa: 'تنظیمات دی ان اس یا اتصال اینترنت را بررسی کنید.',
           mayPass: true,
         );
-      case 3: // refused
+      case 3:
         return const DownloadProblem(
           type: DownloadProblemType.refused,
           titleFa: 'سرور اشتراک اتصال را نپذیرفت',
           hintFa: 'چند لحظه بعد دوباره امتحان کنید.',
           mayPass: true,
         );
-      case 4: // reset
+      case 4:
         return const DownloadProblem(
           type: DownloadProblemType.reset,
           titleFa: 'ارتباط در مسیر شبکه قطع شد',
           hintFa: 'احتمالاً محدودیت شبکه یا فیلتر در مسیر وجود دارد؛ با اتصال فعال یا شبکه دیگر امتحان کنید.',
           mayPass: true,
         );
-      case 5: // unreachable
+      case 5:
         return const DownloadProblem(
           type: DownloadProblemType.noInternet,
           titleFa: 'دسترسی به اینترنت برقرار نیست',
           hintFa: 'اتصال وای فای یا کابل شبکه را بررسی کنید.',
           mayPass: true,
         );
-      case 6: // tls
+      case 6:
         return const DownloadProblem(
           type: DownloadProblemType.tls,
           titleFa: 'دست دادن امن با سرور اشتراک کامل نشد',
           hintFa: 'ممکن است ترافیک امن محدود شده باشد؛ چند لحظه بعد یا با شبکه دیگر امتحان کنید.',
           mayPass: true,
         );
-      case 7: // certificate
+      case 7:
         return const DownloadProblem(
           type: DownloadProblemType.certificate,
           titleFa: 'گواهی امنیتی سرور تایید نشد',
           hintFa: 'ساعت و تاریخ ویندوز و درستی گواهی شبکه را بررسی کنید.',
           mayPass: false,
         );
-      case 9: // too_large
+      case 9:
         return const DownloadProblem(
           type: DownloadProblemType.tooLarge,
           titleFa: 'حجم فایل اشتراک بیش از حد مجاز است',
@@ -161,27 +161,27 @@ class DownloadProblem {
     }
 
     switch (winError) {
-      case 12002: // ERROR_WINHTTP_TIMEOUT
+      case 12002:
         timedOut = true;
         break;
-      case 12007: // ERROR_WINHTTP_NAME_NOT_RESOLVED
+      case 12007:
         dnsFailed = true;
         break;
-      case 12029: // ERROR_WINHTTP_CANNOT_CONNECT
+      case 12029:
         refused = true;
         break;
-      case 12030: // ERROR_WINHTTP_CONNECTION_ERROR
-      case 12031: // ERROR_WINHTTP_RESEND_REQUEST
+      case 12030:
+      case 12031:
         reset = true;
         break;
-      case 12037: // ERROR_WINHTTP_SECURE_CERT_DATE_INVALID
-      case 12038: // ERROR_WINHTTP_SECURE_CERT_CN_INVALID
-      case 12044: // ERROR_WINHTTP_CLIENT_AUTH_CERT_NEEDED
-      case 12045: // ERROR_WINHTTP_SECURE_INVALID_CA
-      case 12057: // ERROR_WINHTTP_SECURE_CERT_REV_FAILED
+      case 12037:
+      case 12038:
+      case 12044:
+      case 12045:
+      case 12057:
         certificateFailed = true;
         break;
-      case 12175: // ERROR_WINHTTP_SECURE_FAILURE
+      case 12175:
         tlsFailed = true;
         break;
     }

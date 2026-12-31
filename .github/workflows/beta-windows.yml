@@ -42,7 +42,9 @@ jobs:
           if ($issVersion -ne $name) {
             throw "Version mismatch: pubspec.yaml has $name but installer/umbrella.iss AppVersion is $issVersion"
           }
+          $prerelease = if ($name -match '-') { ($name -split '-', 2)[1] } else { '' }
           "name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$prerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Building Umbrella VPN $full for Windows x64"
 
       - name: Set up Flutter 3.50.4
@@ -71,9 +73,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'flutter pub get failed' }
 
       - name: Build Windows release
+        env:
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           $ErrorActionPreference = 'Stop'
-          flutter build windows --release --dart-define=UMBRELLA_PRERELEASE=beta.1
+          $dartDefines = @()
+          if ($env:PRERELEASE) { $dartDefines += "--dart-define=UMBRELLA_PRERELEASE=$env:PRERELEASE" }
+          flutter build windows --release @dartDefines
           if ($LASTEXITCODE -ne 0) { throw 'flutter build windows failed' }
           $bundle = 'build/windows/x64/runner/Release'
           foreach ($exe in @('UmbrellaVPN.exe', 'UmbrellaCli.exe', 'UmbrellaAdmin.exe',
@@ -178,15 +184,14 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $hasCert = [bool]$env:WINDOWS_CERT_PFX_BASE64
-          $hasPass = [bool]$env:WINDOWS_CERT_PASSWORD
-          $signing = $hasCert -and $hasPass
-          if (-not $signing) {
-            Write-Host '::warning title=Unsigned Windows installer::WINDOWS_CERT_PFX_BASE64 / WINDOWS_CERT_PASSWORD secrets are missing or incomplete; building an UNSIGNED installer.'
-            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          } else {
-            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $missing = @()
+          if (-not $env:WINDOWS_CERT_PFX_BASE64) { $missing += 'WINDOWS_CERT_PFX_BASE64' }
+          if (-not $env:WINDOWS_CERT_PASSWORD) { $missing += 'WINDOWS_CERT_PASSWORD' }
+          if ($missing.Count -gt 0) {
+            throw "Missing signing secret(s): $($missing -join ', '). Refusing to build an unsigned installer."
           }
+          $signing = $true
+          "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           $isccCandidates = @(
             'C:/Program Files/Inno Setup 7/ISCC.exe',
@@ -256,6 +261,11 @@ jobs:
             $found = @(Get-ChildItem installer/output -Filter '*.exe' -ErrorAction SilentlyContinue)
             throw "Expected installer $installer not found (output contains: $($found.Name -join ', '))"
           }
+          $installerSig = Get-AuthenticodeSignature $installer
+          if (-not $installerSig.SignerCertificate -or
+              $installerSig.SignerCertificate.Thumbprint -ne $certThumb) {
+            throw "Installer $installerName is not signed with the configured certificate (status: $($installerSig.Status)). Refusing to upload."
+          }
           $size = (Get-Item $installer).Length
           if ($size -lt 10MB) { throw "Installer is suspiciously small: $size bytes" }
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -294,11 +304,7 @@ jobs:
             "- Installer: $env:INSTALLER_NAME ($sizeMb MB)",
             "- SHA-256: ``$env:INSTALLER_SHA256``"
           )
-          if ($env:SIGNED -eq 'true') {
-            $lines += '- Signing: Authenticode-signed with the configured certificate'
-          } else {
-            $lines += '- Signing: **UNSIGNED** (WINDOWS_CERT_PFX_BASE64 / WINDOWS_CERT_PASSWORD secrets missing or incomplete)'
-          }
+          $lines += '- Signing: Authenticode-signed with the configured certificate (build fails closed without it)' 
           $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload Windows beta installer

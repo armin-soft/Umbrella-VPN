@@ -102,7 +102,6 @@ default => 'کد اعلام شده درگاه در فهرست مستندات ش�
 }
 
 private static ?array $RequestError = null;
-public static function lastRequestError(): ?array { return self::$RequestError; }
 public static function requestErrorMessage(): string {
 $Error = self::$RequestError;
 if ($Error === null) return 'ساخت درخواست پرداخت انجام نشد؛ با پشتیبانی پیگیری کنید.';

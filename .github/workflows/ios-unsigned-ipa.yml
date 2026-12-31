@@ -13,15 +13,19 @@ on:
           - macos-15
 permissions:
   contents: read
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         ref: Default
-    - uses: subosito/flutter-action@v2
+        persist-credentials: false
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         flutter-version: 3.50.4
         channel: stable
@@ -57,13 +61,10 @@ jobs:
         if digest.hexdigest() != expected:
             raise SystemExit('hiddify iOS core SHA-256 mismatch')
         with tarfile.open('/tmp/hiddify-lib-ios.tar.gz') as archive:
-            archive.extractall('iOS/ios/Frameworks')
+            archive.extractall('iOS/ios/Frameworks', filter='data')
         print('hiddify iOS core verified and installed.')
         PY
         test -d iOS/ios/Frameworks/HiddifyCore.xcframework
-        true
-        true
-        true
     - name: Add PacketTunnel extension target
       run: |
         ruby iOS/ios/add_packet_tunnel.rb
@@ -84,9 +85,11 @@ jobs:
         shasum -a 256 UmbrellaVPN-iOS-unsigned.ipa > UmbrellaVPN-iOS-unsigned.ipa.sha256
         ls -lh UmbrellaVPN-iOS-unsigned.ipa UmbrellaVPN-iOS-unsigned.ipa.sha256
         cat UmbrellaVPN-iOS-unsigned.ipa.sha256
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: UmbrellaVPN-iOS-unsigned
         path: |
           UmbrellaVPN-iOS-unsigned.ipa
           UmbrellaVPN-iOS-unsigned.ipa.sha256
+        if-no-files-found: error
+        retention-days: 14

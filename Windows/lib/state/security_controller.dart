@@ -166,6 +166,18 @@ class SecurityScannerController extends ChangeNotifier {
     if (localAppData != null && localAppData.isNotEmpty) {
       candidates.add('$localAppData\\Temp');
     }
+    final String? home = Platform.environment['HOME'];
+    if ((Platform.isLinux || Platform.isMacOS) &&
+        home != null &&
+        home.isNotEmpty) {
+      candidates.addAll(<String>[
+        '$home/Downloads',
+        '$home/Downloads/Telegram Desktop',
+        '$home/Desktop',
+        '$home/Documents',
+        '$home/Pictures',
+      ]);
+    }
     for (final String path in candidates.toSet()) {
       try {
         final Directory dir = Directory(path);
@@ -182,7 +194,8 @@ class SecurityScannerController extends ChangeNotifier {
               '.exe', '.dll', '.scr', '.msi', '.bat', '.cmd', '.ps1',
               '.vbs', '.js', '.jse', '.wsf', '.hta', '.jar', '.lnk',
               '.com', '.pif', '.apk', '.zip', '.rar', '.7z', '.iso',
-              '.img',
+              '.img', '.dmg', '.pkg', '.appimage', '.deb', '.rpm', '.sh',
+              '.run', '.tar.gz', '.tgz',
             ];
             if (!watchedExtensions.any(lower.endsWith)) {
               return;

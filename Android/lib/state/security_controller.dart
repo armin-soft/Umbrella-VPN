@@ -702,7 +702,7 @@ class SecurityScannerController extends ChangeNotifier {
       await auth.gateway.reportSecurityAlert(
         token: session.token,
         deviceId: auth.deviceId,
-        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        platform: AppConfig.platformName,
         appVersion: AppConfig.version,
         threats: result.threats,
         neutralized: pendingBatch,

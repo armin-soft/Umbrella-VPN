@@ -68,7 +68,7 @@ static bool executable_dir(char *out, size_t out_size) {
     return false;
   }
   if (slash == path) {
-    slash[1] = '\0'; /* executable in "/" */
+    slash[1] = '\0';
   } else {
     *slash = '\0';
   }
@@ -125,7 +125,7 @@ static parse_cli_fn load_parse_cli(void) {
         report(message);
         return NULL;
       }
-      dlerror(); /* clear any stale error */
+      dlerror();
       parse_cli_fn parse_cli =
           (parse_cli_fn)(void *)dlsym(core, "parseCli");
       if (parse_cli == NULL) {
@@ -177,7 +177,7 @@ static void start_owner_watchdog(void) {
   }
   const pid_t owner = (pid_t)parsed;
   if (kill(owner, 0) != 0 && errno == ESRCH) {
-    _exit(0); /* owner already gone before we even started */
+    _exit(0);
   }
   pthread_t thread;
   if (pthread_create(&thread, NULL, owner_watchdog_thread,

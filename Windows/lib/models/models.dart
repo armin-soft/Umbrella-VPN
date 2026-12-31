@@ -1292,7 +1292,7 @@ class FilterSettings {
       if (b[0] >= 224) return true;
     } else if (addr.type == InternetAddressType.IPv6 && b.length == 16) {
       if (b.every((int x) => x == 0)) return true;
-      if ((b[0] & 0xFE) == 0xFC) return true; // fc00::/7 ULA
+      if ((b[0] & 0xFE) == 0xFC) return true;
     }
     return false;
   }
@@ -2161,8 +2161,8 @@ class SecurityThreat {
 
   final String key;
   final String name;
-  final String category; // malware | conflicting_vpn | adware | suspicious
-  final String severity; // critical | high | medium
+  final String category;
+  final String severity;
   final String target;
   final String detail;
   final String remediationKind;
@@ -2264,11 +2264,11 @@ class NeutralizedSecurityEvent {
 
   final String key;
   final String name;
-  final String category; // malicious_download | malicious_link | malware
+  final String category;
   final String severity;
   final String target;
   final String detail;
-  final String action; // deleted | blocked_connection | quarantined
+  final String action;
   final int timestampMs;
 
   String get actionLabelFa {
@@ -4185,7 +4185,7 @@ class UpdateInfo {
       }
     }
     if (pa.preLabel.isEmpty && pb.preLabel.isEmpty) return 0;
-    if (pa.preLabel.isEmpty) return 1; // پایدار بالاتر از بتای همان نسخه است.
+    if (pa.preLabel.isEmpty) return 1;
     if (pb.preLabel.isEmpty) return -1;
     final int rankCmp = _preRank(pa.preLabel).compareTo(_preRank(pb.preLabel));
     if (rankCmp != 0) return rankCmp;

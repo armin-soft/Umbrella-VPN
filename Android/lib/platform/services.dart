@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -385,7 +385,7 @@ class IpService {
                 Uri.parse(endpoint),
                 headers: <String, String>{
                   'Accept': 'application/json',
-                  'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+                  'User-Agent': 'Umbrella-${AppConfig.platformName}/${AppConfig.version}',
                 },
               )
               .timeout(const Duration(seconds: 5));
@@ -479,7 +479,7 @@ class UpdateService {
 
   Map<String, String> get _headers => <String, String>{
     'Accept': 'application/vnd.github+json',
-    'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+    'User-Agent': 'Umbrella-${AppConfig.platformName}/${AppConfig.version}',
   };
 
   Future<({UpdateInfo? available, List<UpdateInfo> releases})> fetchCatalog({
@@ -630,15 +630,15 @@ class UpdateService {
         .map(JsonX.asMap)
         .where((Map<String, dynamic> item) => item.isNotEmpty)
         .toList();
-    final Map<String, dynamic>? apkAsset = _pickAndroidApk(assets);
-    if (apkAsset == null) {
+    final Map<String, dynamic>? packageAsset = _pickReleaseAsset(assets);
+    if (packageAsset == null) {
       return null;
     }
     final String releaseBody = JsonX.text(json['body']);
-    final String url = JsonX.text(apkAsset['browser_download_url']);
-    final String assetName = JsonX.text(apkAsset['name']);
-    final int size = JsonX.integer(apkAsset['size']);
-    String sha = _extractDigestSha256(JsonX.text(apkAsset['digest']));
+    final String url = JsonX.text(packageAsset['browser_download_url']);
+    final String assetName = JsonX.text(packageAsset['name']);
+    final int size = JsonX.integer(packageAsset['size']);
+    String sha = _extractDigestSha256(JsonX.text(packageAsset['digest']));
     if (sha.isEmpty && releaseBody.isNotEmpty) {
       sha = _extractBodySha256(releaseBody, assetName: assetName);
     }
@@ -660,7 +660,19 @@ class UpdateService {
     );
   }
 
-  Map<String, dynamic>? _pickAndroidApk(List<Map<String, dynamic>> assets) {
+  Map<String, dynamic>? _pickReleaseAsset(
+    List<Map<String, dynamic>> assets,
+  ) {
+    if (Platform.isIOS) {
+      for (final Map<String, dynamic> asset in assets) {
+        final String name = JsonX.text(asset['name']).toLowerCase();
+        final String url = JsonX.text(asset['browser_download_url']);
+        if (url.isNotEmpty && name.endsWith('.ipa')) {
+          return asset;
+        }
+      }
+      return null;
+    }
     final String abi = _preferredAbi.toLowerCase();
     final RegExp? exactAbiPattern = abi.isNotEmpty
         ? RegExp('(^|[-_])${RegExp.escape(abi)}([-_.]|\$)')
@@ -743,7 +755,8 @@ class UpdateService {
       if (wanted.isNotEmpty && file.endsWith(wanted)) {
         return hash;
       }
-      if (wanted.isEmpty && file.endsWith('.apk')) {
+      if (wanted.isEmpty &&
+          (file.endsWith('.apk') || file.endsWith('.ipa'))) {
         return hash;
       }
     }
@@ -769,10 +782,13 @@ class UpdateService {
     final String cleaned = raw
         .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '')
         .trim();
-    if (cleaned.toLowerCase().endsWith('.apk')) {
+    final String lower = cleaned.toLowerCase();
+    if (lower.endsWith('.apk') || lower.endsWith('.ipa')) {
       return cleaned;
     }
-    return 'UmbrellaVPN-${info.version}.apk';
+    return Platform.isIOS
+        ? 'UmbrellaVPN-iOS-unsigned.ipa'
+        : 'UmbrellaVPN-${info.version}.apk';
   }
 
   Future<bool> _matchesSha256(File file, String expectedHex) async {
@@ -843,7 +859,7 @@ class UpdateService {
       final http.Request req = http.Request('GET', downloadUri)
         ..headers.addAll(<String, String>{
           'Accept': 'application/octet-stream',
-          'User-Agent': 'Umbrella-Android/${AppConfig.version}',
+          'User-Agent': 'Umbrella-${AppConfig.platformName}/${AppConfig.version}',
           if (existing > 0) 'Range': 'bytes=$existing-',
         });
       final http.StreamedResponse streamed = await _client
@@ -932,8 +948,11 @@ class UpdateService {
   }) async {
     final String lower = file.path.toLowerCase();
     final String digest = expectedSha256.trim().toLowerCase();
-    if (!hasValidSha256(digest) || !lower.endsWith('.apk')) {
-      return (ok: false, reason: 'invalid_apk_archive');
+    final bool validPackage = Platform.isIOS
+        ? lower.endsWith('.ipa')
+        : lower.endsWith('.apk');
+    if (!hasValidSha256(digest) || !validPackage) {
+      return (ok: false, reason: 'invalid_package_archive');
     }
     try {
       if (!await file.exists()) {
@@ -944,6 +963,9 @@ class UpdateService {
       }
     } on Exception {
       return (ok: false, reason: 'file_not_found');
+    }
+    if (Platform.isIOS) {
+      return (ok: false, reason: 'ios_manual_install');
     }
     return native.installApk(file.path);
   }
@@ -974,7 +996,9 @@ class UpdateService {
             .last
             .toLowerCase();
         if (base == keepName.toLowerCase()) continue;
-        if (base.endsWith('.apk') || base.endsWith('.part')) {
+        if (base.endsWith('.apk') ||
+          base.endsWith('.ipa') ||
+          base.endsWith('.part')) {
           try {
             await entity.delete();
           } on FileSystemException {}

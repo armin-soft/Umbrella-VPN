@@ -206,7 +206,7 @@ return $Stored !== '' ? 'panel' : 'env';
 
 public static function getPlanPrice(int|string $Months): float {
 $Stored = trim((string)Repository::getSetting('Plan_Price_' . $Months, ''));
-$Price = $Stored !== '' ? (float)$Stored : (float)Environment::get('PLAN_PRICE_' . $Months);
+$Price = $Stored !== '' ? (float)$Stored : Environment::getPlanPrice($Months);
 
 return $Price > 0 ? $Price : 0.0;
 }
@@ -224,41 +224,41 @@ return $Month_Price > 0 ? $Month_Price / 30.0 : Environment::getCustomDayRate();
 public static function getCustomMinDays(): int {
 $Stored = trim((string)Repository::getSetting('Custom_Min_Days', ''));
 
-return $Stored !== '' ? max(1, (int)$Stored) : Environment::getCustomMinDays();
+return Environment::clampCustomMinDays($Stored !== '' ? (int)$Stored : Environment::getCustomMinDays());
 }
 
 public static function getCustomMaxDays(): int {
 $Stored = trim((string)Repository::getSetting('Custom_Max_Days', ''));
 
-return $Stored !== '' ? max(1, (int)$Stored) : Environment::getCustomMaxDays();
+return Environment::clampCustomMaxDays($Stored !== '' ? (int)$Stored : Environment::getCustomMaxDays(), self::getCustomMinDays());
 }
 
 public static function getCustomMinGB(): float {
 $Stored = trim((string)Repository::getSetting('Custom_Min_GB', ''));
 
-return $Stored !== '' ? max(0.1, (float)$Stored) : Environment::getCustomMinGB();
+return Environment::clampCustomMinGB($Stored !== '' ? (float)$Stored : Environment::getCustomMinGB());
 }
 
 public static function getCustomMaxGB(): float {
 $Stored = trim((string)Repository::getSetting('Custom_Max_GB', ''));
 
-return $Stored !== '' ? max(0.1, (float)$Stored) : Environment::getCustomMaxGB();
+return Environment::clampCustomMaxGB($Stored !== '' ? (float)$Stored : Environment::getCustomMaxGB(), self::getCustomMinGB());
 }
 
 public static function setCustomMinDays(int $Days): void {
-Repository::setSetting('Custom_Min_Days', (string)max(1, $Days));
+Repository::setSetting('Custom_Min_Days', (string)Environment::clampCustomMinDays($Days));
 }
 
 public static function setCustomMaxDays(int $Days): void {
-Repository::setSetting('Custom_Max_Days', (string)max(1, $Days));
+Repository::setSetting('Custom_Max_Days', (string)Environment::clampCustomMaxDays($Days, self::getCustomMinDays()));
 }
 
 public static function setCustomMinGB(float $GB): void {
-Repository::setSetting('Custom_Min_GB', (string)max(0.1, $GB));
+Repository::setSetting('Custom_Min_GB', (string)Environment::clampCustomMinGB($GB));
 }
 
 public static function setCustomMaxGB(float $GB): void {
-Repository::setSetting('Custom_Max_GB', (string)max(0.1, $GB));
+Repository::setSetting('Custom_Max_GB', (string)Environment::clampCustomMaxGB($GB, self::getCustomMinGB()));
 }
 
 public static function getSupportUrl(): string {

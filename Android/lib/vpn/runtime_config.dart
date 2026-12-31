@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../core/app_config.dart';
 import '../core/malicious_link_guard.dart';
 import '../models/advanced_network.dart';
 import 'https_ad_filter_proxy.dart';
@@ -97,6 +98,7 @@ class RuntimeConfig {
           experimental.remove('clash_api');
         } else {
           clash['external_controller'] = '127.0.0.1:$clashApiPort';
+          clash['secret'] = AppConfig.coreClashSecret;
         }
       }
     }

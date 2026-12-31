@@ -2425,7 +2425,7 @@ class VpnController extends ChangeNotifier {
         }),
       if (proxy)
         _native.disableSystemProxy().then((_) {
-          _log.add('پروکسی سیستمی ویندوز غیرفعال شد.', level: 'warning');
+          _log.add('پروکسی سیستمی غیرفعال شد.', level: 'warning');
         }),
     ];
     if (tasks.isNotEmpty) {
@@ -4745,7 +4745,18 @@ class VpnController extends ChangeNotifier {
   }
 
   Future<bool> _applyKillSwitch() async {
-    if (!_settings.killSwitch || !Platform.isWindows) {
+    if (!_settings.killSwitch) {
+      return true;
+    }
+    if (!Platform.isWindows) {
+      _log.add(
+        'کلید قطع اضطراری روی این سیستم هنوز پشتیبانی نمی شود و فعال نشد.',
+        level: 'warning',
+      );
+      recordSecurityEvent(
+        'kill-switch',
+        'کلید قطع اضطراری روی لینوکس و مک پشتیبانی نمی شود.',
+      );
       return true;
     }
     final List<String> programs = <String>[Platform.resolvedExecutable];

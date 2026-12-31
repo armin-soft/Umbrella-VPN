@@ -164,7 +164,23 @@ return rtrim(self::get('PAYMENT_CALLBACK_URL'), '?&');
 }
 
 public static function getPlanPrice(int|string $Months): float {
-return (float)self::get('PLAN_PRICE_' . $Months);
+return max(0.0, (float)self::get('PLAN_PRICE_' . $Months));
+}
+
+public static function clampCustomMinDays(int $Value): int {
+return max(1, min(3650, $Value));
+}
+
+public static function clampCustomMaxDays(int $Value, int $MinDays): int {
+return max(self::clampCustomMinDays($MinDays), min(3650, $Value));
+}
+
+public static function clampCustomMinGB(float $Value): float {
+return max(0.1, min(100000.0, $Value));
+}
+
+public static function clampCustomMaxGB(float $Value, float $MinGB): float {
+return max(self::clampCustomMinGB($MinGB), min(100000.0, $Value));
 }
 
 public static function getMinimumPaymentAmount(): float {
@@ -172,24 +188,24 @@ return 20000.0;
 }
 
 public static function getCustomDayRate(): float {
-$Month_Price = (float)self::get('PLAN_PRICE_1');
+$Month_Price = self::getPlanPrice(1);
 return $Month_Price > 0 ? $Month_Price / 30.0 : 13333.0;
 }
 
 public static function getCustomMinDays(): int {
-return max(1, min(3650, self::getInt('CUSTOM_MIN_DAYS', 1)));
+return self::clampCustomMinDays(self::getInt('CUSTOM_MIN_DAYS', 1));
 }
 
 public static function getCustomMaxDays(): int {
-return max(self::getCustomMinDays(), min(3650, self::getInt('CUSTOM_MAX_DAYS', 365)));
+return self::clampCustomMaxDays(self::getInt('CUSTOM_MAX_DAYS', 365), self::getCustomMinDays());
 }
 
 public static function getCustomMinGB(): float {
-return max(0.1, min(100000.0, (float)self::get('CUSTOM_MIN_GB', '1')));
+return self::clampCustomMinGB((float)self::get('CUSTOM_MIN_GB', '1'));
 }
 
 public static function getCustomMaxGB(): float {
-return max(self::getCustomMinGB(), min(100000.0, (float)self::get('CUSTOM_MAX_GB', '1000')));
+return self::clampCustomMaxGB((float)self::get('CUSTOM_MAX_GB', '1000'), self::getCustomMinGB());
 }
 
 public static function getAdminFullName(): string {

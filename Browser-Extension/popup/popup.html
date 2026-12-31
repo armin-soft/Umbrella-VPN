@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umbrella VPN Proxy</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <img src="../icons/icon48.png" alt="" width="40" height="40">
+  <div>
+    <h1>چتر <span>Umbrella</span></h1>
+    <p>پروکسی مرورگر</p>
+  </div>
+  <span id="browserBadge" class="badge"></span>
+</header>
+
+<section id="statusCard" class="card status-off">
+  <div class="status-row">
+    <span id="statusDot" class="dot"></span>
+    <strong id="statusText">در حال بررسی…</strong>
+  </div>
+  <dl>
+    <div><dt>IP فعلی</dt><dd id="currentIp" dir="ltr">—</dd></div>
+    <div><dt>IP قبل از اتصال</dt><dd id="baselineIp" dir="ltr">—</dd></div>
+    <div><dt>تأخیر تست</dt><dd id="latency">—</dd></div>
+    <div><dt>آخرین تست</dt><dd id="lastTestAt">—</dd></div>
+  </dl>
+  <p id="statusNote" class="note"></p>
+</section>
+
+<div id="errorBox" class="error" hidden></div>
+<div id="infoBox" class="info" hidden></div>
+
+<section class="card">
+  <label for="endpoint">لینک اشتراک یا آدرس پروکسی</label>
+  <input id="endpoint" dir="ltr" type="text" spellcheck="false"
+         placeholder="socks5://user:pass@host:1080">
+  <button id="parseBtn" type="button" class="ghost">
+    دریافت از اشتراک / تجزیه آدرس
+  </button>
+  <label for="endpointSelect" id="endpointSelectLabel" hidden>پروکسی‌های قابل‌استفاده اشتراک</label>
+  <select id="endpointSelect" dir="ltr" hidden></select>
+  <p class="hint">
+    مرورگر فقط پروکسی SOCKS5/SOCKS4/HTTP/HTTPS اجرا می‌کند؛ اشتراک واتاشی
+    (VLESS/Reality/Trojan/Shadowsocks) برای اپ است و در مرورگر اجرا نمی‌شود.
+    در Chrome پروکسی SOCKS دارای نام کاربری/رمز پشتیبانی نمی‌شود؛ برای آن
+    از Firefox یا پروکسی HTTP دارای رمز استفاده کنید.
+  </p>
+</section>
+
+<section class="card">
+  <div class="grid">
+    <div>
+      <label for="scheme">نوع پروکسی</label>
+      <select id="scheme">
+        <option value="socks5">SOCKS5</option>
+        <option value="socks4">SOCKS4</option>
+        <option value="http">HTTP</option>
+        <option value="https">HTTPS</option>
+      </select>
+    </div>
+    <div>
+      <label for="port">پورت</label>
+      <input id="port" dir="ltr" type="number" min="1" max="65535"
+             placeholder="1080">
+    </div>
+  </div>
+  <label for="host">سرور (هاست)</label>
+  <input id="host" dir="ltr" type="text" spellcheck="false"
+         placeholder="proxy.example.com">
+  <div class="grid">
+    <div>
+      <label for="username">نام کاربری</label>
+      <input id="username" dir="ltr" type="text" autocomplete="off">
+    </div>
+    <div>
+      <label for="password">رمز عبور</label>
+      <input id="password" dir="ltr" type="password" autocomplete="off">
+    </div>
+  </div>
+  <label class="check">
+    <input id="rememberPassword" type="checkbox">
+    ذخیره دائمی رمز (متن ساده در حافظه افزونه) — بدون تیک، رمز فقط تا بستن مرورگر نگه داشته می‌شود
+  </label>
+  <label for="bypass">سایت‌های بدون پروکسی (هر خط یک دامنه)</label>
+  <textarea id="bypass" dir="ltr" rows="3" spellcheck="false"
+            placeholder="localhost&#10;*.local"></textarea>
+</section>
+
+<button id="connectBtn" type="button" class="primary">اتصال</button>
+<button id="testBtn" type="button" class="ghost">تست IP و اتصال</button>
+
+<footer>
+  این افزونه فقط ترافیک همین مرورگر را پروکسی می‌کند و VPN کل سیستم نیست.
+</footer>
+
+<script src="../lib/proxy-config.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

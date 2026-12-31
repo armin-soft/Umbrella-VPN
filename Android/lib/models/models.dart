@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/app_config.dart';
 import '../core/utils.dart';
@@ -3513,7 +3513,7 @@ class UpdateInfo {
       }
     }
     if (pa.preLabel.isEmpty && pb.preLabel.isEmpty) return 0;
-    if (pa.preLabel.isEmpty) return 1; // پایدار بالاتر از بتای همان نسخه است.
+    if (pa.preLabel.isEmpty) return 1;
     if (pb.preLabel.isEmpty) return -1;
     final int rankCmp = _preRank(pa.preLabel).compareTo(_preRank(pb.preLabel));
     if (rankCmp != 0) return rankCmp;
@@ -4138,11 +4138,11 @@ class SecurityThreat {
 
   final String key;
   final String name;
-  final String category; // malware | adware | conflicting_vpn | suspicious
-  final String severity; // critical | high | medium
+  final String category;
+  final String severity;
   final String target;
   final String detail;
-  final String remediationKind; // uninstall | file | vpn_settings
+  final String remediationKind;
   final String processName;
   final String packageName;
   final String path;
@@ -4249,11 +4249,11 @@ class NeutralizedSecurityEvent {
 
   final String key;
   final String name;
-  final String category; // malicious_download | malicious_link | malware
+  final String category;
   final String severity;
   final String target;
   final String detail;
-  final String action; // deleted | blocked_connection | quarantined
+  final String action;
   final int timestampMs;
 
   String get actionLabelFa {

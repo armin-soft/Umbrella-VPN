@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/persian.dart';
 import '../../core/theme.dart';
@@ -441,7 +442,8 @@ class SecurityShieldDialog extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (!report.storageAccessGranted &&
+                      if (Platform.isAndroid &&
+                          !report.storageAccessGranted &&
                           security != null) ...<Widget>[
                         const SizedBox(height: AppMetrics.space2),
                         Container(
@@ -471,7 +473,7 @@ class SecurityShieldDialog extends StatelessWidget {
                                   const SizedBox(width: AppMetrics.space2),
                                   Expanded(
                                     child: Text(
-                                      'مجوز دسترسی کامل مدیریت فایل',
+                                      'دسترسی به پوشه دانلودها برای اسکن',
                                       style: TextStyle(
                                         fontSize: AppMetrics.fontSmall,
                                         fontWeight: FontWeight.w800,
@@ -483,7 +485,7 @@ class SecurityShieldDialog extends StatelessWidget {
                               ),
                               const SizedBox(height: AppMetrics.space1),
                               Text(
-                                'برای اسکن کامل حافظه و پاکسازی خودکار فایل های دانلودی و تصاویر آلوده، دسترسی کامل مدیریت فایل را در تنظیمات اندروید تایید کنید. تمام بررسی ها کاملاً محلی و با رعایت سپر امنیتی گوگل پلی انجام شده و هیچ فایلی به سرور ارسال نمی شود.',
+                                'برای اسکن فایل های دانلودی، پوشه موردنظر را در انتخابگر سیستم اندروید انتخاب کنید؛ آمبرلا به کل حافظه دسترسی نمی خواهد. تمام بررسی ها کاملاً محلی انجام می شود و هیچ فایلی به سرور ارسال نمی شود.',
                                 style: TextStyle(
                                   fontSize: AppMetrics.fontCaption,
                                   color: colors.textSecondary,
@@ -501,7 +503,7 @@ class SecurityShieldDialog extends StatelessWidget {
                                     Icons.folder_open_rounded,
                                     size: AppMetrics.iconSm,
                                   ),
-                                  label: const Text('دسترسی کامل مدیریت فایل'),
+                                  label: const Text('انتخاب پوشه برای اسکن'),
                                   onPressed: () => unawaited(
                                     security.requestStorageScanAccess(),
                                   ),

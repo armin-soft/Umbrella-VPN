@@ -1,0 +1,10 @@
+{
+  "description": "Umbrella VPN browser proxy extension (Chrome + Firefox, Manifest V3)",
+  "name": "umbrella-browser-extension",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check background.js && node --check lib/proxy-config.js && node --check popup/popup.js && node --check scripts/build.mjs"
+  },
+  "version": "1.1.8-beta.1"
+}

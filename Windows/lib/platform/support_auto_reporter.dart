@@ -51,7 +51,7 @@ class SupportAutoReporter {
       await auth.gateway.sendConnectDiagnostic(
         token: auth.session?.token ?? '',
         deviceId: deviceId,
-        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        platform: Platform.operatingSystem,
         appVersion: AppConfig.version,
         diagnostic: report,
       );
@@ -102,7 +102,7 @@ class SupportAutoReporter {
         deviceId: deviceId,
         phone: auth.phone,
         note: 'گزارش خودکار خطا ($reason)',
-        platform: Platform.isAndroid ? 'Android' : 'Windows',
+        platform: Platform.operatingSystem,
         appVersion: AppConfig.version,
         device: payload.device,
         vpnState: payload.vpnState,

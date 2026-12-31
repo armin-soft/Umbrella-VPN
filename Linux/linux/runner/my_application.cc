@@ -2,6 +2,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include "Umbrella_Native.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -22,7 +23,6 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
 
-
   gtk_window_set_title(window, "UmbrellaVPN");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
@@ -41,6 +41,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  umbrella_native_register(view, window, self->dart_entrypoint_arguments);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -66,12 +67,10 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 static void my_application_startup(GApplication* application) {
 
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
 }
 
 static void my_application_shutdown(GApplication* application) {
-
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }

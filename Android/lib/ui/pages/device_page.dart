@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -502,7 +502,7 @@ class _DevicePageState extends State<DevicePage> {
             spacing: AppMetrics.space2,
             runSpacing: AppMetrics.space2,
             children: <Widget>[
-              if (device.batteryOptimized)
+              if (device.batteryOptimized && Platform.isAndroid)
                 FilledButton.icon(
                   icon: const Icon(Icons.battery_saver_rounded, size: AppMetrics.iconSm),
                   label: const Text('لغو محدودیت باتری'),

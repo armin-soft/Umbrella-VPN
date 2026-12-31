@@ -38,24 +38,7 @@ try { AppSchema::ensureInstalled(); } catch (Throwable) {}
 
 public static function install(): void {
 self::ensureDatabase();
-$Database = Database::getInstance();
-$Schema_File = dirname(__DIR__, 2) . '/Database/Schema.SQL';
-$SQL = (string)file_get_contents($Schema_File);
-$Clean = preg_replace('/^\s*--.*$/m', '', $SQL) ?? $SQL;
-$Statements = array_filter(
-array_map('trim', preg_split('/;\s*[\r\n]+/', $Clean) ?: []),
-static fn(string $Block): bool => $Block !== ''
-);
-
-foreach ($Statements as $Statement) {
-try {
-$Database->connection()->exec($Statement);
-}
-
-catch (Throwable $Error) {
-error_log('[Umbrella-Bot][Schema-Install] Statement skipped: ' . $Error->getMessage());
-}
-}
+AppSchema::installSchemaFile();
 }
 
 public static function migrate(): void {
@@ -250,114 +233,7 @@ return null;
 }
 
 private static function ensureTables(): void {
-$Database = Database::getInstance();
-$Tables = [
-'Admin_Logs' => "CREATE TABLE IF NOT EXISTS `Admin_Logs` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`Admin_ID` BIGINT NOT NULL,
-`Action` VARCHAR(50) NOT NULL,
-`Target_User_ID` BIGINT NULL,
-`Details` TEXT NULL,
-`IP_Address` VARCHAR(45) NULL,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-KEY `IDX_Admin_Logs_Admin_ID` (`Admin_ID`),
-KEY `IDX_Admin_Logs_Action` (`Action`),
-KEY `IDX_Admin_Logs_Created_At` (`Created_At`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Tickets' => "CREATE TABLE IF NOT EXISTS `Tickets` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`User_ID` BIGINT NOT NULL,
-`Subject` VARCHAR(255) NOT NULL,
-`Category` ENUM('financial','technical','sales','account','other') NOT NULL DEFAULT 'other',
-`Priority` ENUM('low','medium','high','urgent') NOT NULL DEFAULT 'medium',
-`Status` ENUM('open','pending','answered','closed') NOT NULL DEFAULT 'open',
-`Assigned_Admin` BIGINT NULL,
-`Last_Reply_At` TIMESTAMP NULL,
-`Last_Reply_By` ENUM('user','admin') NULL,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-`Updated_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-`Closed_At` TIMESTAMP NULL,
-PRIMARY KEY (`ID`),
-KEY `IDX_Tickets_User_ID` (`User_ID`),
-KEY `IDX_Tickets_Status` (`Status`),
-KEY `IDX_Tickets_Priority` (`Priority`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Ticket_Messages' => "CREATE TABLE IF NOT EXISTS `Ticket_Messages` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`Ticket_ID` BIGINT UNSIGNED NOT NULL,
-`Sender_ID` BIGINT NOT NULL,
-`Sender_Type` ENUM('user','admin') NOT NULL,
-`Message` TEXT NULL,
-`Photo_File_ID` VARCHAR(255) NULL,
-`Media_JSON` TEXT NULL,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-KEY `IDX_Ticket_Messages_Ticket_ID` (`Ticket_ID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'SMS_Templates' => "CREATE TABLE IF NOT EXISTS `SMS_Templates` (
-`ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-`Code` VARCHAR(50) NOT NULL,
-`Name` VARCHAR(100) NOT NULL,
-`Template` TEXT NOT NULL,
-`Is_Active` TINYINT(1) NOT NULL DEFAULT 1,
-`Updated_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-UNIQUE KEY `UQ_SMS_Templates_Code` (`Code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Notifications' => "CREATE TABLE IF NOT EXISTS `Notifications` (
-`ID` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-`User_ID` BIGINT NULL,
-`Type` VARCHAR(30) NOT NULL,
-`Title` VARCHAR(255) NOT NULL,
-`Message` TEXT NULL,
-`Is_Read` TINYINT(1) NOT NULL DEFAULT 0,
-`Created_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-PRIMARY KEY (`ID`),
-KEY `IDX_Notifications_User_ID` (`User_ID`),
-KEY `IDX_Notifications_Is_Read` (`Is_Read`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Cron_Lock' => "CREATE TABLE IF NOT EXISTS `Cron_Lock` (
-`Job_Name` VARCHAR(100) NOT NULL,
-`Locked_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-`Locked_By` VARCHAR(100) NULL,
-PRIMARY KEY (`Job_Name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-
-'Usage_Snapshots' => "CREATE TABLE IF NOT EXISTS `Usage_Snapshots` (
-`Snapshot_Date` DATE NOT NULL,
-`User_ID` BIGINT NOT NULL,
-`Start_Used_GB` DECIMAL(12,3) NOT NULL DEFAULT 0,
-`Last_Used_GB` DECIMAL(12,3) NOT NULL DEFAULT 0,
-`Total_GB` DECIMAL(12,3) NOT NULL DEFAULT 0,
-`Updated_At` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-PRIMARY KEY (`Snapshot_Date`, `User_ID`),
-KEY `IDX_Usage_Snapshots_User_ID` (`User_ID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-];
-
-foreach ($Tables as $Table_Name => $Create_SQL) {
-$Exists = (int)$Database->scalar(
-"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?",
-[$Table_Name]
-);
-
-if ($Exists === 0) {
-try {
-$Database->connection()->exec($Create_SQL);
-}
-
-catch (Throwable $Error) {
-error_log("[Umbrella-Bot][Schema-Migration] Failed to create table {$Table_Name}: " . $Error->getMessage());
-}
-}
-}
-
+AppSchema::installSchemaFile();
 self::seedDefaultSmsTemplates();
 self::seedSettings();
 }

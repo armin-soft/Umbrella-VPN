@@ -155,13 +155,13 @@ Future<void> main(List<String> arguments) async {
     );
     if (!native.available) {
       AppLogger.instance.add(
-        'پل بومی ویندوز بارگذاری نشد (${native.lastError})؛ '
+        'پل بومی سیستم بارگذاری نشد (${native.lastError})؛ '
         'کارهای حیاتی با نسخه جایگزین انجام می شود.',
         level: 'warning',
       );
     } else {
       AppLogger.instance.add(
-        'پل بومی ویندوز آماده است | دسترسی مدیر: '
+        'پل بومی سیستم آماده است | دسترسی مدیر: '
         '${elevatedNow ? 'بله' : 'خیر'}',
       );
     }
@@ -411,10 +411,12 @@ Future<void> main(List<String> arguments) async {
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await tray.init();
+      final bool trayReady = await tray.init();
       await native.disableSystemProxy();
-      if (startHidden) {
+      if (startHidden && trayReady) {
         await window.hide();
+      } else if (startHidden && !trayReady) {
+        await window.show();
       }
       await subscriptions.loadCached();
       await updates.loadSkipped();

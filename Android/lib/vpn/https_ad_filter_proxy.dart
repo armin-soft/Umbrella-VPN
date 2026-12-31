@@ -573,18 +573,18 @@ ad-slot-renderer {
       if (inString) {
         if (escaped) {
           escaped = false;
-        } else if (cu == 0x5C /* \ */) {
+        } else if (cu == 0x5C ) {
           escaped = true;
-        } else if (cu == 0x22 /* " */) {
+        } else if (cu == 0x22 ) {
           inString = false;
         }
         continue;
       }
-      if (cu == 0x22 /* " */) {
+      if (cu == 0x22 ) {
         inString = true;
-      } else if (cu == 0x7B /* { */) {
+      } else if (cu == 0x7B ) {
         depth++;
-      } else if (cu == 0x7D /* } */) {
+      } else if (cu == 0x7D ) {
         depth--;
         if (depth == 0) {
           return i + 1;
@@ -1656,7 +1656,7 @@ class HttpsAdFilterProxy {
           await socksReader.readExact(lenB[0]);
         }
       }
-      await socksReader.readExact(2); // bound port
+      await socksReader.readExact(2);
 
       final Uint8List leftover = socksReader.takeLeftover();
       if (leftover.isNotEmpty) {
@@ -2087,9 +2087,9 @@ class _HttpStreamReader {
   Future<String?> _readLineCrlf() async {
     while (true) {
       for (int i = 0; i < _buf.length; i++) {
-        if (_buf[i] == 0x0A /* \n */) {
+        if (_buf[i] == 0x0A ) {
           final int lineEnd =
-              (i > 0 && _buf[i - 1] == 0x0D /* \r */) ? i - 1 : i;
+              (i > 0 && _buf[i - 1] == 0x0D ) ? i - 1 : i;
           final String line =
               utf8.decode(_buf.sublist(0, lineEnd), allowMalformed: true);
           _buf.removeRange(0, i + 1);

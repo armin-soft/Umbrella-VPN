@@ -12,9 +12,6 @@ android/*.jks
 android/*.keystore
 android/app/*.jks
 android/app/*.keystore
-android/gradlew
-android/gradlew.bat
-android/gradle/wrapper/gradle-wrapper.jar
 android/app/debug/
 android/app/release/
 android/app/libs/*.aar
@@ -22,3 +19,4 @@ android/app/libs/*.jar
 android/captures/
 cores/cache/
 dist/
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java

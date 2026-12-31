@@ -17,6 +17,10 @@ for arg in "$@"; do
 done
 
 VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1 | cut -d+ -f1)"
+case "$VERSION" in
+  *-*) PRERELEASE="${VERSION#*-}" ;;
+  *) PRERELEASE="" ;;
+esac
 ARCH="$(uname -m)"
 case "$ARCH" in
   x86_64) FLUTTER_ARCH=x64 ;;
@@ -26,13 +30,15 @@ esac
 BUNDLE="build/linux/$FLUTTER_ARCH/release/bundle"
 
 if [ "$BUILD" = 1 ]; then
-  "$FLUTTER" build linux --release
+  "$FLUTTER" build linux --release \
+    --dart-define=UMBRELLA_PRERELEASE="$PRERELEASE"
 fi
 [ -x "$BUNDLE/UmbrellaVPN" ] || {
   echo "bundle not found at $BUNDLE (build first, or drop --no-build)" >&2
   exit 1
 }
 for launcher in UmbrellaCli UmbrellaCoreEngine UmbrellaAdmin; do
+  chmod 755 "$BUNDLE/$launcher" 2>/dev/null || true
   [ -x "$BUNDLE/$launcher" ] || {
     echo "launcher $launcher missing from bundle; linux/CMakeLists.txt" \
          "should have built it from native/" >&2
@@ -45,6 +51,12 @@ if [ -f "$CORE_LIB" ]; then
   mkdir -p "$BUNDLE/cores/umbrella"
   cp "$CORE_LIB" "$BUNDLE/cores/umbrella/libUmbrellaCore.so"
   chmod 755 "$BUNDLE/cores/umbrella/libUmbrellaCore.so"
+  CRONET="$(dirname "$CORE_LIB")/libcronet.so"
+  if [ -f "$CRONET" ]; then
+    cp "$CRONET" "$BUNDLE/cores/umbrella/libcronet.so"
+    chmod 755 "$BUNDLE/cores/umbrella/libcronet.so"
+    echo "staged cronet: $CRONET"
+  fi
   echo "staged core: $CORE_LIB -> $BUNDLE/cores/umbrella/libUmbrellaCore.so"
 elif [ "$REQUIRE_CORE" = 1 ]; then
   echo "core library not found: $CORE_LIB" >&2

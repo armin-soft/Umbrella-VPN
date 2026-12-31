@@ -1,3 +1,4 @@
+import Darwin
 import Flutter
 import NetworkExtension
 import UIKit
@@ -22,62 +23,141 @@ import UserNotifications
       binaryMessenger: registrar.messenger()
     )
     channel.setMethodCallHandler { call, result in
+      let args = call.arguments as? [String: Any] ?? [:]
+      func unsupported() {
+        result(FlutterError(
+          code: "unsupported",
+          message: "\(call.method) is not available on iOS",
+          details: nil
+        ))
+      }
+      func notify(id: String) {
+        let content = UNMutableNotificationContent()
+        content.title = args["title"] as? String ?? "فیلترشکن آمبرلا"
+        content.body = args["body"] as? String ?? ""
+        content.sound = .default
+        let request = UNNotificationRequest(
+          identifier: id, content: content, trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request) { error in
+          DispatchQueue.main.async { result(error == nil) }
+        }
+      }
       switch call.method {
       case "ensureVpnPermission":
-        result(true)
+        NETunnelProviderManager.loadAllFromPreferences { managers, error in
+          if error != nil {
+            result(false)
+            return
+          }
+          result(managers?.contains { $0.isEnabled } ?? false)
+        }
       case "openVpnSystemSettings", "openCertificateSettings":
         if let url = URL(string: UIApplication.openSettingsURLString) {
-          UIApplication.shared.open(url)
+          UIApplication.shared.open(url) { opened in result(opened) }
+        } else {
+          result(false)
         }
-        result(true)
       case "openExternalUrl":
-        let args = call.arguments as? [String: Any]
-        if let raw = args?["url"] as? String, let url = URL(string: raw) {
-          UIApplication.shared.open(url)
-          result(true)
+        if let raw = args["url"] as? String, let url = URL(string: raw) {
+          UIApplication.shared.open(url) { opened in result(opened) }
         } else {
           result(false)
         }
       case "setNotificationsEnabled":
-        let args = call.arguments as? [String: Any]
-        if (args?["enabled"] as? Bool) == true {
+        if (args["enabled"] as? Bool) == true {
           UNUserNotificationCenter.current().requestAuthorization(
             options: [.alert, .badge, .sound]
-          ) { _, _ in }
+          ) { granted, _ in
+            DispatchQueue.main.async { result(granted) }
+          }
+        } else {
+          unsupported()
         }
+      case "showOccasionNotice":
+        notify(id: "umbrella.occasion")
+      case "cancelOccasionNotice":
+        UNUserNotificationCenter.current()
+          .removePendingNotificationRequests(
+            withIdentifiers: ["umbrella.occasion"])
+        UNUserNotificationCenter.current()
+          .removeDeliveredNotifications(
+            withIdentifiers: ["umbrella.occasion"])
         result(true)
-      case "getBatteryOptimizationStatus":
+      case "showTrayBalloon", "showPromoBalloon":
+        notify(id: "umbrella.notice")
+      case "updateConnectedNotification":
+        notify(id: "umbrella.connected")
+      case "foregroundProcess":
+        result("")
+      case "getPlatformInfo":
         UIDevice.current.isBatteryMonitoringEnabled = true
         let level = UIDevice.current.batteryLevel
-        result([
-          "hasBattery": true,
-          "onBattery": UIDevice.current.batteryState == .unplugged,
-          "energySaver": ProcessInfo.processInfo.isLowPowerModeEnabled,
+        let disk = try? FileManager.default.attributesOfFileSystem(
+          forPath: NSHomeDirectory())
+        let diskTotal = (disk?[.systemSize] as? NSNumber)?.int64Value ?? 0
+        let diskFree = (disk?[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+        var info: [String: Any] = [
+          "deviceName": UIDevice.current.name,
+          "manufacturer": "Apple",
+          "model": UIDevice.current.model,
+          "osVersion": UIDevice.current.systemVersion,
+          "sdkInt": 0,
+          "abi": "arm64",
+          "isTelevision": false,
+          "hasLeanback": false,
+          "uiModeType": 0,
+          "ramTotalMb": Int(ProcessInfo.processInfo.physicalMemory / 1048576),
+          "ramUsedMb": 0,
+          "ramLoadPercent": 0,
+          "diskTotalMb": Int(diskTotal / 1048576),
+          "diskFreeMb": Int(diskFree / 1048576),
           "batteryPercent": level >= 0 ? Int(level * 100) : -1,
-          "ignoringBatteryOptimizations": true,
-        ])
-      case "foregroundProcess":
+          "powerPlugged": UIDevice.current.batteryState != .unplugged,
+          "isPowerSaveMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
+          "uptimeSeconds": Int(ProcessInfo.processInfo.systemUptime),
+          "batteryOptimized": false,
+          "canRequestInstallPackages": false,
+          "notificationGranted": false,
+        ]
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          info["notificationGranted"] =
+            settings.authorizationStatus == .authorized
+            || settings.authorizationStatus == .provisional
+          DispatchQueue.main.async { result(info) }
+        }
+      case "getLanIps":
+        result(UmbrellaNetwork.lanIps())
+      case "networkState":
+        let ips = UmbrellaNetwork.lanIps()
         result([
-          "packageName": Bundle.main.bundleIdentifier ?? "",
-          "name": "فیلترشکن آمبرلا",
-          "isSystem": false,
+          "online": !ips.isEmpty,
+          "fingerprint": ips.first ?? "",
         ])
+      case "consumeRecentCrashes", "getInstalledApps",
+           "consumePendingBackgroundSecurityEvents":
+        result([String]())
+      case "resolveAppLabels":
+        result([String: String]())
       case "startCore":
-        let args = call.arguments as? [String: Any]
         UmbrellaTunnel.start(
-          configPath: args?["configPath"] as? String ?? "",
-          settingsJson: args?["settingsJson"] as? String ?? "",
+          configPath: args["configPath"] as? String ?? "",
+          settingsJson: args["settingsJson"] as? String ?? "",
           result: result
         )
       case "getCoreStatus":
         UmbrellaTunnel.status(result: result)
       case "stopCore":
-        NETunnelProviderManager.loadAllFromPreferences { managers, _ in
+        NETunnelProviderManager.loadAllFromPreferences { managers, error in
+          if error != nil {
+            result(false)
+            return
+          }
           managers?.forEach { $0.connection.stopVPNTunnel() }
           result(true)
         }
       default:
-        result(false)
+        unsupported()
       }
     }
     let events = FlutterEventChannel(
@@ -212,5 +292,33 @@ enum UmbrellaTunnel {
         "status": String(describing: status),
       ])
     }
+  }
+}
+
+enum UmbrellaNetwork {
+  static func lanIps() -> [String] {
+    var addresses: [String] = []
+    var interfaces: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&interfaces) == 0, let first = interfaces else {
+      return addresses
+    }
+    defer { freeifaddrs(interfaces) }
+    var pointer: UnsafeMutablePointer<ifaddrs>? = first
+    while let current = pointer {
+      let flags = Int32(current.pointee.ifa_flags)
+      if let addr = current.pointee.ifa_addr,
+         addr.pointee.sa_family == UInt8(AF_INET),
+         flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0 {
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        if getnameinfo(
+          addr, socklen_t(addr.pointee.sa_len),
+          &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST
+        ) == 0 {
+          addresses.append(String(cString: host))
+        }
+      }
+      pointer = current.pointee.ifa_next
+    }
+    return addresses
   }
 }

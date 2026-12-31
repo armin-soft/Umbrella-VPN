@@ -1133,9 +1133,7 @@ class AuthController extends ChangeNotifier {
         deviceName: _device.deviceName,
         platform: _device.platformLabel.isNotEmpty
             ? _device.platformLabel
-            : (defaultTargetPlatform == TargetPlatform.android
-                ? 'Android'
-                : 'Windows'),
+            : AppConfig.platformName,
         appVersion: AppConfig.version,
         securityStatus: secState?['security_status'] as String?,
         scannedAtMs: secState?['scanned_at_ms'] as int?,

@@ -410,6 +410,7 @@ class UpdateController extends ChangeNotifier {
         _error = 'دسترسی نصب برای آمبرلا هنوز فعال نیست؛ در صفحه تنظیمات بازشده '
             'گزینه «اجازه از این منبع» را روشن کنید و به برنامه برگردید.';
         break;
+      case 'invalid_package_archive':
       case 'invalid_apk_archive':
       case 'sha256_mismatch':
         try {
@@ -420,6 +421,13 @@ class UpdateController extends ChangeNotifier {
         }
         _pendingInstallFile = null;
         _error = 'بسته نصب دریافت شده معتبر یا کامل نیست؛ دوباره روی دانلود و نصب بزنید.';
+        break;
+      case 'ios_manual_install':
+        _pendingInstallFile = file;
+        _pendingInstallSha256 = expectedSha256;
+        _pendingInstallVersion = version;
+        _error = 'بسته آیفون دانلود و بررسی شد؛ آی‌اواس اجازه نصب مستقیم از '
+            'داخل برنامه نمی‌دهد. فایل IPA را با ابزار نصب جانبی خودتان نصب کنید.';
         break;
       case 'signature_mismatch':
         _pendingInstallFile = null;

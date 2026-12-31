@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import '../models/models.dart';
@@ -92,6 +93,25 @@ class AppConfig {
         ? version
         : targetVersion.trim();
     return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-Setup-$clean-x64.exe';
+  }
+
+  static String get platformName => switch (Platform.operatingSystem) {
+        'android' => 'Android',
+        'ios' => 'iOS',
+        'windows' => 'Windows',
+        'macos' => 'macOS',
+        'linux' => 'Linux',
+        _ => Platform.operatingSystem,
+      };
+
+  static bool get isIos => Platform.isIOS;
+  static bool get isAndroid => Platform.isAndroid;
+
+  static String directIosDownloadUrl([String targetVersion = version]) {
+    final String clean = targetVersion.trim().isEmpty
+        ? version
+        : targetVersion.trim();
+    return 'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/$clean/UmbrellaVPN-iOS-unsigned.ipa';
   }
 
   static const String tunAdapterHint = 'tun0';

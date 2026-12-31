@@ -94,10 +94,6 @@ return self::DEFAULT_WEBHOOK_URL;
 return rtrim($Url, '/');
 }
 
-public static function ensureRegistered(): void {
-self::register(false);
-}
-
 public static function syncFromCli(): void {
 if (PHP_SAPI !== 'cli') {
 return;

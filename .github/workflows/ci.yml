@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [Default]
+  pull_request:
+    branches: [Default]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  workflows:
+    name: Lint workflows (actionlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads .github/actionlint.yaml automatically.
+      - name: Run actionlint
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+      - name: Syntax-check the VirusTotal scan script
+        run: python3 -m py_compile .github/scripts/Virus-Total-Scan.py
+
+  flutter-analyze:
+    name: Analyze ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [Android, Windows, Linux, MacOS, iOS]
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.project }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Fetch packages and analyze
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter analyze --no-fatal-infos
+
+  version-consistency:
+    name: Pubspec versions match
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare version across platform pubspecs
+        run: |
+          set -euo pipefail
+          versions=$(for f in Android Windows Linux MacOS iOS; do
+            printf '%s ' "$f"
+            sed -n 's/^version:[[:space:]]*//p' "$f/pubspec.yaml" | head -n1
+          done)
+          echo "$versions"
+          unique=$(echo "$versions" | awk '{print $2}' | sort -u | wc -l)
+          if [ "$unique" -ne 1 ]; then
+            echo "::error::Platform pubspec versions differ; keep them in sync before releasing."
+            exit 1
+          fi
+
+  browser-extension:
+    name: Browser extension check and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: Browser-Extension
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Syntax-check and test the extension
+        run: |
+          set -euo pipefail
+          npm run check
+          npm test
+          node scripts/build.mjs
+
+  php-lint:
+    name: PHP syntax lint (Telegram-BOT)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint every PHP file
+        run: |
+          set -euo pipefail
+          php -v
+          find Telegram-BOT -name '*.php' -print0 |
+            xargs -0 -n1 php -l > /dev/null
+          echo 'All PHP files pass php -l.'

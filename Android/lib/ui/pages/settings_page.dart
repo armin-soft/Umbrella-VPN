@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -478,26 +479,28 @@ class _SettingsPageState extends State<SettingsPage>
           value: cfg.batteryOptimization,
           onChanged: settings.setBatteryOptimization,
         ),
-        const Divider(height: AppMetrics.space4),
-        Wrap(
-          spacing: AppMetrics.space2,
-          runSpacing: AppMetrics.space2,
-          children: <Widget>[
-            OutlinedButton.icon(
-              icon: const Icon(
-                Icons.battery_alert_rounded,
+        if (Platform.isAndroid) ...<Widget>[
+          const Divider(height: AppMetrics.space4),
+          Wrap(
+            spacing: AppMetrics.space2,
+            runSpacing: AppMetrics.space2,
+            children: <Widget>[
+              OutlinedButton.icon(
+                icon: const Icon(
+                  Icons.battery_alert_rounded,
                 size: AppMetrics.iconSm,
               ),
-              label: const Text('لغو محدودیت باتری'),
-              onPressed: withUiClick(
-                context,
-                () => context
-                    .read<NativeBridge>()
-                    .requestIgnoreBatteryOptimization(),
+                label: const Text('لغو محدودیت باتری'),
+                onPressed: withUiClick(
+                  context,
+                  () => context
+                      .read<NativeBridge>()
+                      .requestIgnoreBatteryOptimization(),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -530,14 +533,16 @@ class _SettingsPageState extends State<SettingsPage>
           title: 'دستگاه و اتصال خودکار',
           subtitle: 'شروع با دستگاه و رفتار خودکار اتصال',
           children: <Widget>[
-            ToggleRow(
-              icon: Icons.rocket_launch_rounded,
-              title: 'شروع هنگام ورود به سیستم',
-              subtitle: 'اجرای خودکار آمبرلا پس از روشن شدن دستگاه',
-              value: cfg.startOnBoot,
-              onChanged: settings.setStartOnBoot,
-            ),
-            const Divider(height: AppMetrics.space3),
+            if (Platform.isAndroid) ...<Widget>[
+              ToggleRow(
+                icon: Icons.rocket_launch_rounded,
+                title: 'شروع هنگام ورود به سیستم',
+                subtitle: 'اجرای خودکار آمبرلا پس از روشن شدن دستگاه',
+                value: cfg.startOnBoot,
+                onChanged: settings.setStartOnBoot,
+              ),
+              const Divider(height: AppMetrics.space3),
+            ],
             ToggleRow(
               icon: Icons.bolt_rounded,
               title: 'اتصال خودکار در شروع برنامه',
@@ -604,14 +609,16 @@ class _SettingsPageState extends State<SettingsPage>
               value: cfg.occasionSound,
               onChanged: settings.setOccasionSound,
             ),
-            const Divider(height: AppMetrics.space3),
-            ToggleRow(
-              icon: Icons.apps_rounded,
-              title: 'آیکون مناسبتی برنامه',
-              subtitle: 'در اندروید آیکون برنامه با مناسبت عوض می شود',
-              value: cfg.occasionIcon,
-              onChanged: settings.setOccasionIcon,
-            ),
+            if (Platform.isAndroid) ...<Widget>[
+              const Divider(height: AppMetrics.space3),
+              ToggleRow(
+                icon: Icons.apps_rounded,
+                title: 'آیکون مناسبتی برنامه',
+                subtitle: 'در اندروید آیکون برنامه با مناسبت عوض می شود',
+                value: cfg.occasionIcon,
+                onChanged: settings.setOccasionIcon,
+              ),
+            ],
           ],
         ),
         const SizedBox(height: AppMetrics.space5),
@@ -779,13 +786,15 @@ class _SettingsPageState extends State<SettingsPage>
           ],
         ),
         const SizedBox(height: AppMetrics.space5),
-        const _Section(
-          icon: Icons.apps_rounded,
-          title: 'مسیریابی بر اساس برنامه',
-          subtitle: 'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
-          children: <Widget>[AdvancedNetworkSettings()],
-        ),
-        const SizedBox(height: AppMetrics.space5),
+        if (Platform.isAndroid) ...<Widget>[
+          const _Section(
+            icon: Icons.apps_rounded,
+            title: 'مسیریابی بر اساس برنامه',
+            subtitle: 'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
+            children: <Widget>[AdvancedNetworkSettings()],
+          ),
+          const SizedBox(height: AppMetrics.space5),
+        ],
         const _Section(
           icon: Icons.alt_route_rounded,
           title: 'عبور مستقیم سایت ها',

@@ -59,7 +59,7 @@ extension SettingsCategoryX on SettingsCategory {
   String get listSubtitle {
     switch (this) {
       case SettingsCategory.general:
-        return 'پوسته برنامه، سینی ویندوز، اتصال خودکار و گزارش ها';
+        return 'پوسته برنامه، سینی سیستم، اتصال خودکار و گزارش ها';
       case SettingsCategory.battery:
         return 'کاهش مصرف پس زمینه هنگام استفاده از باتری';
       case SettingsCategory.routing:
@@ -76,7 +76,7 @@ extension SettingsCategoryX on SettingsCategory {
   String get detailSubtitle {
     switch (this) {
       case SettingsCategory.general:
-        return 'پوسته برنامه، رفتار پنجره و سینی ویندوز، انتخاب خودکار سرور، اعلان ها و گزارش ها';
+        return 'پوسته برنامه، رفتار پنجره و سینی سیستم، انتخاب خودکار سرور، اعلان ها و گزارش ها';
       case SettingsCategory.battery:
         return 'مدیریت مصرف برنامه هنگام کار با باتری لپ تاپ';
       case SettingsCategory.routing:
@@ -471,7 +471,7 @@ class _SettingsPageState extends State<SettingsPage>
               ? 'خاموش است'
               : active
               ? 'اکنون فعال است'
-              : 'روی باتری یا در حالت صرفه جویی ویندوز فعال می شود',
+              : 'روی باتری یا در حالت صرفه جویی سیستم فعال می شود',
           value: cfg.batteryOptimization,
           onChanged: settings.setBatteryOptimization,
         ),
@@ -493,7 +493,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.palette_rounded,
           title: 'حالت پوسته',
-          subtitle: 'انتخاب رنگ بندی تیره، روشن یا هماهنگ با ویندوز',
+          subtitle: 'انتخاب رنگ بندی تیره، روشن یا هماهنگ با سیستم',
           children: <Widget>[
             _ThemeCardSelector(
               selected: cfg.theme,
@@ -505,12 +505,12 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.desktop_windows_rounded,
           title: 'دسکتاپ و اتصال خودکار',
-          subtitle: 'شروع با ویندوز، سینی سیستم و رفتار خودکار اتصال',
+          subtitle: 'شروع با سیستم، سینی سیستم و رفتار خودکار اتصال',
           children: <Widget>[
             ToggleRow(
               icon: Icons.rocket_launch_rounded,
               title: 'شروع هنگام ورود به سیستم',
-              subtitle: 'اجرای خودکار آمبرلا پس از ورود به ویندوز',
+              subtitle: 'اجرای خودکار آمبرلا پس از ورود به سیستم',
               value: cfg.startWithWindows,
               onChanged: settings.setStartWithWindows,
             ),
@@ -556,7 +556,7 @@ class _SettingsPageState extends State<SettingsPage>
           children: <Widget>[
             ToggleRow(
               icon: Icons.notifications_active_rounded,
-              title: 'اعلان های ویندوز',
+              title: 'اعلان های سیستم',
               subtitle: 'نمایش اعلان های کوتاه برای تغییر وضعیت اتصال و حساب',
               value: cfg.notificationsEnabled,
               onChanged: settings.setNotifications,
@@ -660,10 +660,10 @@ class _SettingsPageState extends State<SettingsPage>
                       Icons.settings_backup_restore_rounded,
                       size: AppMetrics.iconSm,
                     ),
-                    label: const Text('تعمیر شبکه ویندوز'),
+                    label: const Text('تعمیر شبکه سیستم'),
                     onPressed: withUiClick(context, () async {
                       await vpn.restoreNetwork();
-                      toasts.success('تنظیمات شبکه ویندوز بازگردانی شد');
+                      toasts.success('تنظیمات شبکه سیستم بازگردانی شد');
                     }),
                   ),
                 ),
@@ -775,7 +775,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.shield_rounded,
               title: 'کلید قطع اضطراری',
-              subtitle: 'با دیواره آتش ویندوز، اگر تونل قطع شود اینترنت بیرون از تونل بسته می ماند؛ دسترسی مدیر لازم است',
+              subtitle: 'با دیواره آتش سیستم، اگر تونل قطع شود اینترنت بیرون از تونل بسته می ماند؛ دسترسی مدیر لازم است (فعلا فقط ویندوز)',
               value: cfg.killSwitch,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setKillSwitch(v)),
@@ -814,7 +814,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.apps_rounded,
           title: 'مسیریابی بر اساس برنامه',
-          subtitle: 'تعیین کنید هر فایل اجرایی ویندوز از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
+          subtitle: 'تعیین کنید هر فایل اجرایی سیستم از تونل عبور کند، مستقیم وصل شود یا مسدود گردد',
           trailing: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: AppMetrics.controlHeightSmall,
@@ -911,14 +911,14 @@ class _SettingsPageState extends State<SettingsPage>
           await _enableDeepFilter(vpn, settings, toasts);
         }
         toasts.success(
-          'گواهی محلی در ویندوز نصب شد',
+          'گواهی محلی در سیستم نصب شد',
           'فیلتر عمیق HTTPS برای حذف تبلیغات یوتیوب و سایت ها آماده است.',
         );
       } else {
         toasts.warning(
           'نصب گواهی انجام نشد',
           res.message.isEmpty
-              ? 'پنجره تایید گواهی ویندوز تایید نشد؛ برای فعال سازی دوباره تلاش کنید.'
+              ? 'پنجره تایید گواهی سیستم تایید نشد؛ برای فعال سازی دوباره تلاش کنید.'
               : res.message,
         );
       }
@@ -941,7 +941,7 @@ class _SettingsPageState extends State<SettingsPage>
         if (settings.settings.httpsAdFilter) {
           await _applyRuntime(vpn, () => settings.setHttpsAdFilter(false));
         }
-        toasts.info('گواهی محلی از مخزن ویندوز حذف شد');
+        toasts.info('گواهی محلی از مخزن سیستم حذف شد');
       } else {
         toasts.warning(
           'حذف کامل گواهی نیاز به تایید دارد',
@@ -971,7 +971,7 @@ class _SettingsPageState extends State<SettingsPage>
               size: AppMetrics.iconMd,
             ),
             const SizedBox(width: AppMetrics.space3),
-            const Expanded(child: Text('نصب گواهی محلی آمبرلا در ویندوز')),
+            const Expanded(child: Text('نصب گواهی محلی آمبرلا در سیستم')),
           ],
         ),
         content: SingleChildScrollView(
@@ -981,7 +981,7 @@ class _SettingsPageState extends State<SettingsPage>
             children: <Widget>[
               Text(
                 'برای حذف تبلیغات درون ویدیویی یوتیوب و بنرهای درون صفحه ای سایت ها، '
-                'نیاز است یک گواهی محلی در مخزن ریشه مطمئن ویندوز (CurrentUser Root) ثبت شود.\n\n'
+                'نیاز است یک گواهی محلی در مخزن ریشه مطمئن سیستم (CurrentUser Root) ثبت شود.\n\n'
                 'این گواهی به صورت اختصاصی و تصادفی فقط روی همین کامپیوتر ساخته شده است، '
                 'هیچ ارتباطی با اینترنت ندارد و در هر لحظه از همین صفحه قابل حذف است.',
                 style: Theme.of(dialogContext).textTheme.bodySmall
@@ -1127,7 +1127,7 @@ class _SettingsPageState extends State<SettingsPage>
                       const SizedBox(width: AppMetrics.space2),
                       Pill(
                         label: trusted
-                            ? 'گواهی محلی در ویندوز نصب است'
+                            ? 'گواهی محلی در سیستم نصب است'
                             : (cfg.httpsAdFilter
                                   ? 'گواهی نصب نیست (موتور عمیق در حالت ایمن متوقف است)'
                                   : 'نیازمند نصب یک باره گواهی محلی'),
@@ -1211,12 +1211,12 @@ class _SettingsPageState extends State<SettingsPage>
                             final bool ok = await vpn.refreshHttpsCaStatus();
                             if (!mounted) return;
                             if (ok) {
-                              toasts.success('گواهی محلی در ویندوز تایید شد');
+                              toasts.success('گواهی محلی در سیستم تایید شد');
                               if (cfg.httpsAdFilter && vpn.status.active) {
                                 vpn.scheduleLiveReload();
                               }
                             } else {
-                              toasts.info('گواهی محلی در مخزن ویندوز نصب نیست');
+                              toasts.info('گواهی محلی در مخزن سیستم نصب نیست');
                             }
                           }),
                         ),
@@ -2123,7 +2123,7 @@ class _ThemeCardSelector extends StatelessWidget {
         <(ThemePreference, String, String)>[
           (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
           (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
-          (ThemePreference.system, 'هماهنگ با ویندوز', 'تغییر خودکار با سیستم'),
+          (ThemePreference.system, 'هماهنگ با سیستم', 'تغییر خودکار با سیستم'),
         ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {

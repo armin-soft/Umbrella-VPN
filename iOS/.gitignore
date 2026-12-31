@@ -4,3 +4,9 @@ build/
 .flutter-plugins-dependencies
 *.iml
 .idea/
+lib/
+assets/
+ios/Frameworks/
+ios/Pods/
+ios/.symlinks/
+pubspec.lock

@@ -244,7 +244,7 @@ self::db()->execute(
 [$User_ID, $Delta, mb_substr($Reason, 0, 190), mb_substr($Ref, 0, 190), time()]
 );
 } catch (Throwable) {
-return false; // unique(user, ref) lost a race: already applied
+return false;
 }
 return true;
 }
@@ -1007,11 +1007,6 @@ $Bits -= 8;
 }
 }
 return $Out;
-}
-
-public static function totpCode(string $Secret_Base32, ?int $Time = null, int $Period = 30): string {
-$Counter = intdiv($Time ?? time(), max(1, $Period));
-return self::hotpCode($Secret_Base32, $Counter);
 }
 
 public static function hotpCode(string $Secret_Base32, int $Counter): string {

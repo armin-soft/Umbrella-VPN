@@ -10,8 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
+  material_ui: ^1.14.0
   provider: ^6.1.6
   http: ^1.7.0
   shared_preferences: ^2.5.6
@@ -25,8 +24,6 @@ dependencies:
   qr_flutter: ^4.1.0
 
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:

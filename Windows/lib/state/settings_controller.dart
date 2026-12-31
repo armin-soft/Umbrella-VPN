@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -83,22 +82,20 @@ class SettingsController extends ChangeNotifier {
     _window
       ..closeToTray = _settings.closeToTray
       ..notificationsEnabled = _settings.notificationsEnabled;
-    if (Platform.isWindows) {
-      if (_settings.startWithWindows) {
-        unawaited(_native.setAutostart(true, appName: AppConfig.autostartName));
-      } else {
-        unawaited(() async {
-          final bool registered = await _native.autostartEnabled(
-            appName: AppConfig.autostartName,
+    if (_settings.startWithWindows) {
+      unawaited(_native.setAutostart(true, appName: AppConfig.autostartName));
+    } else {
+      unawaited(() async {
+        final bool registered = await _native.autostartEnabled(
+          appName: AppConfig.autostartName,
+        );
+        if (registered && !_settings.startWithWindows) {
+          await update(
+            _settings.copyWith(startWithWindows: true),
+            applyNative: false,
           );
-          if (registered && !_settings.startWithWindows) {
-            await update(
-              _settings.copyWith(startWithWindows: true),
-              applyNative: false,
-            );
-          }
-        }());
-      }
+        }
+      }());
     }
     await _restoreOrExpireDebugSession();
     notifyListeners();

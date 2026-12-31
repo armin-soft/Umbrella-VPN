@@ -1461,10 +1461,11 @@ class UmbrellaCore {
         return false;
       }
     }
-    for (final String name in <String>[coreDll, cronetDll]) {
-      if (!has(dir, name) && !has(root, name)) {
-        return false;
-      }
+    if (!has(dir, coreDll) && !has(root, coreDll)) {
+      return false;
+    }
+    if (Platform.isWindows && !has(dir, cronetDll) && !has(root, cronetDll)) {
+      return false;
     }
     return true;
   }
