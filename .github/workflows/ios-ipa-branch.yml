@@ -5,7 +5,7 @@ permissions:
   actions: read
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -16,7 +16,7 @@ jobs:
           run-id: 52891203828
       - run: |
           ls -lh artifact
-          cd artifact && sha256sum -c UmbrellaVPN-iOS-unsigned.ipa.sha256 && cd ..
+          cd artifact && shasum -a 256 -c UmbrellaVPN-iOS-unsigned.ipa.sha256 && cd ..
           git config user.name github-actions
           git config user.email github-actions@github.com
           git checkout --orphan ios-ipa-artifact
