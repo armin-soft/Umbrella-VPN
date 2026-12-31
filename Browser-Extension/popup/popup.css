@@ -1,7 +1,9 @@
 * { box-sizing: border-box; }
 
 body {
-  width: 360px;
+  width: min(360px, 100vw);
+  max-height: 600px;
+  overflow-y: auto;
   margin: 0;
   padding: 14px;
   background: radial-gradient(120% 90% at 50% 0%, #3a1017 0%, #170a0e 55%, #100609 100%);
@@ -110,3 +112,11 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .info { background: #123524; border: 1px solid #2ecc71; color: #d9ffe8; }
 
 footer { color: #9c757c; font-size: 11px; line-height: 1.8; text-align: center; }
+
+@media (max-width: 300px) {
+  body { padding: 10px; font-size: 13px; }
+  header { flex-wrap: wrap; }
+  .badge { margin-inline-start: 0; }
+  dl, .grid { grid-template-columns: 1fr; }
+  header h1 { font-size: 17px; }
+}

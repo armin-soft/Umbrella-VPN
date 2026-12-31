@@ -800,7 +800,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 ],
               ),
             ),
-          ), baseHeight: 640, onlyWhenScaled: true);
+          ), baseHeight: 640);
         }
 
         return heightFloorScroll(context, outer, Padding(
@@ -897,7 +897,7 @@ class _ConnectPageState extends State<ConnectPage> {
               ],
             ),
           ),
-        ), baseHeight: 640, onlyWhenScaled: true);
+        ), baseHeight: 640);
       },
     );
   }
