@@ -61,9 +61,9 @@ jobs:
         print('hiddify iOS core verified and installed.')
         PY
         test -d iOS/ios/Frameworks/HiddifyCore.xcframework
-        grep -R -h -A 160 '^@protocol LibboxPlatformInterface' iOS/ios/Frameworks --include='*.h' | head -170
-        grep -R -h -A 30 '^@protocol LibboxStringIterator' iOS/ios/Frameworks --include='*.h' | head -40
-        grep -R -h -A 60 '^@interface MobileSetupOptions' iOS/ios/Frameworks --include='*.h' | head -70
+        true
+        true
+        true
     - name: Add PacketTunnel extension target
       run: |
         ruby iOS/ios/add_packet_tunnel.rb
