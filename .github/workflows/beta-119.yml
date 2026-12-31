@@ -1,0 +1,287 @@
+name: Beta 1.1.9 release
+on:
+  workflow_dispatch:
+    inputs:
+      stage: {description: bump or publish, required: true, type: choice, options: [bump, publish]}
+      android_run: {description: beta-signed run id, required: false, type: string}
+      windows_run: {description: beta-windows run id, required: false, type: string}
+      remaining_run: {description: beta-remaining run id, required: false, type: string}
+      ios_run: {description: ios run id, required: false, type: string}
+permissions: {contents: write, actions: read}
+env:
+  VERSION: 1.1.9-beta.1
+  OLD_VERSION: 1.1.8-beta.1
+  REL_REPO: armin-soft/Umbrella-VPN-Releases
+jobs:
+  bump:
+    if: inputs.stage == 'bump'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: Default, fetch-depth: 0}
+      - name: Bump all platforms to 1.1.9-beta.1 build 29
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          reps=[('1.1.8-beta.1+28','1.1.9-beta.1+29'),('1.1.8-beta.1','1.1.9-beta.1'),('1.1.8.0','1.1.9.0'),('1,1,8','1,1,9'),('buildNumber = 28','buildNumber = 29'),("CURRENT_PROJECT_VERSION'] = '28'","CURRENT_PROJECT_VERSION'] = '29'"),("flutter.versionCode') ?: '28'","flutter.versionCode') ?: '29'"),('versionCode = 28','versionCode = 29'),('1.1.8','1.1.9')]
+          skip={'.png','.jpg','.ico','.icns','.so','.dll','.dylib','.jar','.keystore','.jks','.pfx','.zip','.apk','.aab','.ipa','.dmg','.pkg','.deb','.lock','.bin','.dat','.woff','.woff2','.ttf','.otf'}
+          changed=[]
+          for root,dirs,files in os.walk('.'):
+            dirs[:]=[d for d in dirs if d not in {'.git','build','.dart_tool','node_modules'}]
+            for fn in files:
+              p=os.path.join(root,fn)
+              if p.endswith('beta-119.yml') or os.path.splitext(fn)[1] in skip: continue
+              try: s=open(p,encoding='utf-8').read()
+              except Exception: continue
+              o=s
+              for a,b in reps: s=s.replace(a,b)
+              if fn=='pubspec.yaml': s=re.sub(r'(?m)^version:.*$','version: 1.1.9-beta.1+29',s,count=1)
+              if s!=o: open(p,'w',encoding='utf-8').write(s); changed.append(p)
+          print('\n'.join(changed))
+          PY
+          grep -RIn '1\.1\.8' --exclude-dir=.git --exclude='*.lock' --exclude='beta-119.yml' . || true
+          grep -RIn '^version:' --include='pubspec.yaml' .
+          git diff --stat
+      - name: Commit and push to Default only
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then echo already-bumped; else git commit -m 'Bump beta to 1.1.9-beta.1 build 29 all platforms'; git push origin HEAD:Default; fi
+          git log -1 --oneline
+      - name: Draft prerelease, verify stable and old beta
+        env: {GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}'}
+        run: |
+          set -euo pipefail; test -n "$GH_TOKEN"
+          gh release view 1.0.10 --repo "$REL_REPO" --json tagName,isPrerelease,isDraft
+          gh release view "$OLD_VERSION" --repo "$REL_REPO" --json tagName,isPrerelease,isDraft || true
+          gh release view "$VERSION" --repo "$REL_REPO" >/dev/null 2>&1 || gh release create "$VERSION" --repo "$REL_REPO" --draft --prerelease --target Default --title "Umbrella VPN $VERSION" --notes 'در حال ساخت نسخه بتا…'
+          gh release view "$VERSION" --repo "$REL_REPO" --json tagName,isPrerelease,isDraft,url
+  windows-extra:
+    if: inputs.stage == 'publish'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: Default}
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.windows_run }}', github-token: '${{ github.token }}', path: win-in, merge-multiple: true}
+      - name: Portable zip and signed MSIX from signed Setup
+        shell: pwsh
+        env: {CERT_B64: '${{ secrets.WINDOWS_CERT_PFX_BASE64 }}', CERT_PASS: '${{ secrets.WINDOWS_CERT_PASSWORD }}'}
+        run: |
+          $ErrorActionPreference='Stop'
+          $setup=Get-ChildItem -Recurse win-in -Filter '*Setup*.exe' | Select-Object -First 1
+          if(-not $setup){ throw 'Setup exe not found' }
+          choco install innoextract -y --no-progress | Out-Host
+          $inno=(Get-Command innoextract -ErrorAction SilentlyContinue).Source
+          if(-not $inno){ $inno=Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter innoextract.exe | Select-Object -First 1 -ExpandProperty FullName }
+          & $inno $setup.FullName -d extracted
+          $exe=Get-ChildItem -Recurse extracted -Filter 'UmbrellaVPN.exe' | Select-Object -First 1
+          if(-not $exe){ Get-ChildItem -Recurse extracted | Select-Object FullName; throw 'UmbrellaVPN.exe missing' }
+          $app=$exe.Directory.FullName; Write-Host "app=$app fileVersion=$($exe.VersionInfo.FileVersion)"
+          $sig=Get-AuthenticodeSignature $setup.FullName; Write-Host "setup sig $($sig.Status) $($sig.SignerCertificate.Subject)"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path "$app/*" -DestinationPath "out/UmbrellaVPN-$env:VERSION-Windows-x64-Portable.zip" -Force
+          if(-not $env:CERT_B64){ throw 'cert secret missing' }
+          [IO.File]::WriteAllBytes('cert.pfx',[Convert]::FromBase64String($env:CERT_B64))
+          $cert=New-Object Security.Cryptography.X509Certificates.X509Certificate2('cert.pfx',$env:CERT_PASS)
+          Write-Host "cert $($cert.Subject) $($cert.Thumbprint)"
+          [IO.File]::WriteAllBytes('out/UmbrellaVPN-Windows-Signing-Certificate.cer',$cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+          New-Item -ItemType Directory -Force msix/Assets | Out-Null; Copy-Item "$app/*" msix/ -Recurse -Force
+          $logo=Get-ChildItem -Recurse -Filter '*.png' | Where-Object { $_.FullName -match 'Windows' -and $_.Name -match 'icon|logo' } | Select-Object -First 1
+          if($logo){ Copy-Item $logo.FullName msix/Assets/Logo.png -Force } else { Add-Type -AssemblyName System.Drawing; $b=New-Object Drawing.Bitmap 300,300; $g=[Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(20,120,200)); $b.Save('msix/Assets/Logo.png'); $g.Dispose(); $b.Dispose() }
+          $pub=[Security.SecurityElement]::Escape($cert.Subject)
+          $m="<?xml version=`"1.0`" encoding=`"utf-8`"?>`n<Package xmlns=`"http://schemas.microsoft.com/appx/manifest/foundation/windows10`" xmlns:uap=`"http://schemas.microsoft.com/appx/manifest/uap/windows10`" xmlns:rescap=`"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities`" IgnorableNamespaces=`"uap rescap`">`n<Identity Name=`"ArminSoft.UmbrellaVPN`" Publisher=`"$pub`" Version=`"1.1.9.0`" ProcessorArchitecture=`"x64`" />`n<Properties><DisplayName>Umbrella VPN</DisplayName><PublisherDisplayName>Armin Soft</PublisherDisplayName><Logo>Assets\Logo.png</Logo></Properties>`n<Dependencies><TargetDeviceFamily Name=`"Windows.Desktop`" MinVersion=`"10.0.17763.0`" MaxVersionTested=`"10.0.26100.0`" /></Dependencies>`n<Resources><Resource Language=`"fa-IR`" /><Resource Language=`"en-US`" /></Resources>`n<Applications><Application Id=`"UmbrellaVPN`" Executable=`"UmbrellaVPN.exe`" EntryPoint=`"Windows.FullTrustApplication`"><uap:VisualElements DisplayName=`"Umbrella VPN`" Description=`"Umbrella VPN`" BackgroundColor=`"transparent`" Square150x150Logo=`"Assets\Logo.png`" Square44x44Logo=`"Assets\Logo.png`" /></Application></Applications>`n<Capabilities><rescap:Capability Name=`"runFullTrust`" /><Capability Name=`"internetClient`" /></Capabilities>`n</Package>"
+          Set-Content msix/AppxManifest.xml $m -Encoding UTF8
+          $sdk=Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          $msix="out/UmbrellaVPN-$env:VERSION-Windows-x64.msix"
+          & (Join-Path $sdk.FullName 'x64\makeappx.exe') pack /d msix /p $msix /o; if($LASTEXITCODE){ throw 'makeappx failed' }
+          & (Join-Path $sdk.FullName 'x64\signtool.exe') sign /fd SHA256 /f cert.pfx /p $env:CERT_PASS $msix; if($LASTEXITCODE){ throw 'signtool failed' }
+          $ms=Get-AuthenticodeSignature $msix; Write-Host "msix sig $($ms.Status) $($ms.SignerCertificate.Subject)"; if(-not $ms.SignerCertificate){ throw 'msix unsigned' }
+          Remove-Item cert.pfx -Force; Get-ChildItem out | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        with: {name: windows-extra, path: 'out/*', if-no-files-found: error}
+  mac-universal:
+    if: inputs.stage == 'publish'
+    runs-on: macos-14
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.remaining_run }}', github-token: '${{ github.token }}', path: mac-in, merge-multiple: true}
+      - name: Merge x64 and arm64 Universal dmg pkg zip
+        run: |
+          set -euo pipefail; find mac-in -type f | sort
+          XZIP=$(find mac-in -iname '*macOS*x64*.zip' | head -1); AZIP=$(find mac-in -iname '*macOS*arm64*.zip' | head -1)
+          test -n "$XZIP"; test -n "$AZIP"; mkdir -p x a out staging; ditto -x -k "$XZIP" x; ditto -x -k "$AZIP" a
+          XAPP=$(find x -maxdepth 3 -name '*.app' | head -1); AAPP=$(find a -maxdepth 3 -name '*.app' | head -1)
+          test -n "$XAPP"; test -n "$AAPP"; APPNAME=$(basename "$AAPP"); cp -R "$AAPP" "staging/$APPNAME"
+          python3 - "$XAPP" "staging/$APPNAME" <<'PY'
+          import os, subprocess, sys, shutil
+          x,uni=sys.argv[1],sys.argv[2]
+          for root,dirs,files in os.walk(uni):
+            for fn in files:
+              up=os.path.join(root,fn); rel=os.path.relpath(up,uni); xp=os.path.join(x,rel)
+              if os.path.islink(up) or not os.path.exists(xp) or os.path.islink(xp): continue
+              def archs(p):
+                r=subprocess.run(['lipo','-archs',p],capture_output=True,text=True); return r.stdout.strip() if r.returncode==0 else ''
+              xa,ua=archs(xp),archs(up)
+              if xa and ua and xa!=ua:
+                tmp=up+'.fat'; subprocess.run(['lipo','-create',xp,up,'-output',tmp],check=True); shutil.move(tmp,up); print('fat',rel,xa,ua)
+          PY
+          codesign --force --deep --sign - "staging/$APPNAME" || true
+          MAIN=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "staging/$APPNAME/Contents/Info.plist")
+          lipo -info "staging/$APPNAME/Contents/MacOS/$MAIN"
+          lipo -archs "staging/$APPNAME/Contents/MacOS/$MAIN" | grep -q x86_64; lipo -archs "staging/$APPNAME/Contents/MacOS/$MAIN" | grep -q arm64
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "staging/$APPNAME/Contents/Info.plist" || true
+          ditto -c -k --keepParent "staging/$APPNAME" "out/UmbrellaVPN-$VERSION-macOS-Universal.zip"
+          ln -s /Applications staging/Applications
+          hdiutil create -volname 'Umbrella VPN' -srcfolder staging -ov -format UDZO "out/UmbrellaVPN-$VERSION-macOS-Universal.dmg"
+          pkgbuild --component "staging/$APPNAME" --install-location /Applications --identifier ir.umbrella.vpn --version 1.1.9 "out/UmbrellaVPN-$VERSION-macOS-Universal.pkg"
+          ls -lh out; hdiutil verify "out/UmbrellaVPN-$VERSION-macOS-Universal.dmg"
+      - uses: actions/upload-artifact@v4
+        with: {name: mac-universal, path: 'out/*', if-no-files-found: error}
+  publish:
+    if: inputs.stage == 'publish'
+    needs: [windows-extra, mac-universal]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: Default}
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.android_run }}', github-token: '${{ github.token }}', path: in/android, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.windows_run }}', github-token: '${{ github.token }}', path: in/windows, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.remaining_run }}', github-token: '${{ github.token }}', path: in/remaining, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ inputs.ios_run }}', github-token: '${{ github.token }}', path: in/ios, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {path: in/extra, merge-multiple: true}
+      - name: Collect, verify assets, checksums, Persian notes
+        shell: bash
+        run: |
+          set -euo pipefail; find in -type f | sort; mkdir -p dist
+          python3 - <<'PY'
+          import os, shutil, hashlib, re
+          V=os.environ['VERSION']; vt=[]
+          for src in os.listdir('in'):
+            for root,dirs,files in os.walk(os.path.join('in',src)):
+              for fn in files:
+                if 'SHA256' in fn or fn.endswith('.sha256'): continue
+                name=fn
+                if fn.endswith('.ipa'): name=f'UmbrellaVPN-{V}-iOS-unsigned.ipa'
+                shutil.copy2(os.path.join(root,fn),os.path.join('dist',name))
+                if src!='remaining': vt.append('dist/'+name)
+          open('vt-list.txt','w').write('\n'.join(sorted(set(vt))))
+          files=sorted(os.listdir('dist')); print('\n'.join(files))
+          def has(pat): return [f for f in files if re.search(pat,f,re.I)]
+          checks={'apk4':len(has(r'\.apk$'))==4,'setup':bool(has(r'Setup.*\.exe$')),'portable':bool(has(r'Portable\.zip$')),'msix':bool(has(r'\.msix$')),'cer':bool(has(r'\.cer$')),'ipa':bool(has(r'\.ipa$')),'appimage':bool(has(r'\.AppImage$')),'tar':bool(has(r'\.tar\.gz$')),'deb':bool(has(r'\.deb$')),'macUniversal3':len(has(r'macOS-Universal\.(dmg|pkg|zip)$'))==3,'macX64':bool(has(r'macOS.*x64')),'macArm':bool(has(r'macOS.*arm64')),'extension':bool(has(r'(chrome|firefox|extension).*\.(zip|xpi)$'))}
+          print(checks)
+          bad=[k for k,v in checks.items() if not v]
+          if bad: raise SystemExit('missing assets: '+','.join(bad))
+          lines=[]
+          for f in files:
+            h=hashlib.sha256(open('dist/'+f,'rb').read()).hexdigest(); lines.append(f'{h}  {f}')
+          open(f'dist/UmbrellaVPN-{V}-SHA256SUMS.txt','w').write('\n'.join(lines)+'\n')
+          print('\n'.join(lines))
+          PY
+          for f in dist/*.zip dist/*.apk dist/*.ipa dist/*.xpi; do [ -e "$f" ] && unzip -tq "$f" >/dev/null && echo "zip-ok $f"; done
+          ls -lh dist
+      - name: VirusTotal scan gate for non-remaining assets
+        shell: bash
+        env: {VIRUSTOTAL_API_KEY: '${{ secrets.VIRUSTOTAL_API_KEY }}'}
+        run: |
+          set -euo pipefail; test -n "$VIRUSTOTAL_API_KEY"
+          mapfile -t assets < vt-list.txt; printf '%s\n' "${assets[@]}"
+          python3 .github/scripts/Virus-Total-Scan.py "${assets[@]}"
+      - name: Generate Persian advanced release notes table
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+          V=os.environ['VERSION']; base=f'https://github.com/armin-soft/Umbrella-VPN-Releases/releases/download/{V}/'
+          files=sorted(os.listdir('dist'))
+          def meta(f):
+            l=f.lower()
+            if l.endswith('.apk'): return ('🤖 اندروید','arm64-v8a' if 'arm64' in l else 'armeabi-v7a' if 'v7' in l else 'x86_64' if 'x86_64' in l else 'یونیورسال','APK امضاشده','نصب مستقیم؛ برای بیشتر گوشی‌ها arm64-v8a')
+            if 'setup' in l: return ('🪟 ویندوز','x64','نصب‌کننده Setup امضاشده','پیشنهاد اصلی ویندوز')
+            if 'portable' in l: return ('🪟 ویندوز','x64','Portable ZIP','بدون نصب؛ استخراج و اجرا')
+            if l.endswith('.msix'): return ('🪟 ویندوز','x64','MSIX امضاشده','ابتدا گواهی .cer را در Trusted People نصب کنید')
+            if l.endswith('.cer'): return ('🪟 ویندوز','—','گواهی امضا','برای اعتماد به Setup/MSIX')
+            if l.endswith('.ipa'): return ('🍎 iOS','arm64','IPA بدون امضا','نیازمند سایدلود/امضای شخصی؛ App Store نیست')
+            if 'universal' in l: return ('🍏 macOS','Universal (Intel + Apple Silicon)',f.rsplit('.',1)[-1].upper(),'پیشنهاد اصلی مک؛ هر دو معماری')
+            if 'macos' in l: return ('🍏 macOS','Apple Silicon' if 'arm64' in l else 'Intel x64',f.rsplit('.',1)[-1].upper(),'نسخه اختصاصی معماری')
+            if l.endswith('.appimage'): return ('🐧 لینوکس','x86_64','AppImage','chmod +x و اجرا')
+            if l.endswith('.deb'): return ('🐧 لینوکس','amd64','DEB','Debian/Ubuntu')
+            if l.endswith('.tar.gz'): return ('🐧 لینوکس','x86_64','tar.gz','استخراج دستی')
+            if 'chrome' in l: return ('🧩 افزونه مرورگر','—','Chrome/Chromium ZIP','Load unpacked در حالت توسعه‌دهنده')
+            if 'firefox' in l or l.endswith('.xpi'): return ('🧩 افزونه مرورگر','—','Firefox XPI/ZIP','نصب افزونه فایرفاکس')
+            if 'sha256' in l: return ('🔐 بررسی سلامت','—','SHA-256','چک‌سام همه فایل‌ها')
+            return ('📦 سایر','—',f.rsplit('.',1)[-1].upper(),'—')
+          order={'🤖 اندروید':0,'🪟 ویندوز':1,'🍎 iOS':2,'🍏 macOS':3,'🐧 لینوکس':4,'🧩 افزونه مرورگر':5,'🔐 بررسی سلامت':6,'📦 سایر':7}
+          rows=[]
+          for f in sorted(files,key=lambda x:(order.get(meta(x)[0],9),x)):
+            p,a,t,d=meta(f); mb=os.path.getsize('dist/'+f)/1048576
+            rows.append(f'| {p} | {a} | {t} | [{f}]({base}{f}) | {mb:.1f} MB | {d} |')
+          notes=f'''# 🚀 آمبرلا VPN — نسخه بتای {V} (بیلد 29)
+
+          > ⚠️ **نسخه بتا / Pre-release:** برای تست منتشر شده است و ممکن است ناپایدار باشد. نسخه پایدار همچنان [1.0.10](https://github.com/armin-soft/Umbrella-VPN-Releases/releases/tag/1.0.10) است و دست‌نخورده باقی مانده است.
+
+          ## ✨ تغییرات این نسخه
+          - 🔢 ارتقای نسخه همه پلتفرم‌ها به **{V}** با **بیلد 29** (اندروید، ویندوز، iOS، macOS، لینوکس و افزونه مرورگر).
+          - 📱 رفع سرریز/Overflow دکمه اتصال در ارتفاع‌های کم و بهبود چیدمان واکنش‌گرا.
+          - 🖥️ تعیین حداقل اندازه پنجره در نسخه‌های دسکتاپ برای جلوگیری از به‌هم‌ریختگی رابط کاربری.
+          - 🔍 ممیزی و بهبودهای داخلی بر اساس بازبینی کد.
+          - 🪟 افزودن نسخه **Portable** و بسته **MSIX** ویندوز در کنار Setup.
+          - 🍏 افزودن نسخه **macOS Universal** به‌صورت **DMG + PKG + ZIP** برای Intel و Apple Silicon.
+          - 🔐 فایل چک‌سام یکپارچه **SHA-256** برای همه دارایی‌ها و اسکن VirusTotal پیش از انتشار.
+
+          ## 📥 جدول دانلود
+          | پلتفرم | معماری | نوع فایل | فایل دانلود | حجم | توضیح |
+          |---|---|---|---|---:|---|
+          '''+'\n'.join(rows)+f'''
+
+          ## 🧭 راهنمای سریع نصب
+          | پلتفرم | روش پیشنهادی |
+          |---|---|
+          | 🤖 اندروید | APK متناسب با معماری گوشی را نصب کنید؛ در صورت تردید نسخه یونیورسال یا arm64-v8a |
+          | 🪟 ویندوز | Setup برای نصب معمولی، Portable بدون نصب، MSIX پس از نصب گواهی .cer در Trusted People |
+          | 🍎 iOS | IPA بدون امضاست و باید با روش سایدلود/امضای شخصی نصب شود |
+          | 🍏 macOS | نسخه Universal با DMG یا PKG؛ در صورت هشدار Gatekeeper از راست‌کلیک ← Open استفاده کنید |
+          | 🐧 لینوکس | AppImage برای اجرای سریع، DEB برای Debian/Ubuntu، tar.gz برای نصب دستی |
+          | 🧩 افزونه | Chrome از طریق Load unpacked و Firefox از فایل افزونه |
+
+          ## 🔐 امضا و امنیت
+          - اندروید با کلید انتشار پروژه امضا و در CI با apksigner بررسی شده است.
+          - Setup و MSIX ویندوز با گواهی پروژه امضا شده‌اند؛ فایل .cer برای اعتماد دستی ارائه شده است.
+          - macOS به‌صورت ad-hoc امضا شده و notarize نشده است؛ iOS بدون امضاست.
+          - پیش از نصب، هش فایل را با `UmbrellaVPN-{V}-SHA256SUMS.txt` مقایسه کنید.
+
+          ## 🐞 گزارش مشکل
+          در صورت مشاهده باگ، مدل دستگاه، سیستم‌عامل، معماری فایل دانلودشده و مراحل بازتولید را در Issues گزارش کنید.
+          '''
+          open('notes.md','w',encoding='utf-8').write(notes); print(notes)
+          PY
+      - name: Publish prerelease, verify, then delete old beta only
+        shell: bash
+        env: {GH_TOKEN: '${{ secrets.RELEASES_TOKEN }}'}
+        run: |
+          set -euo pipefail; test -n "$GH_TOKEN"
+          gh release view 1.0.10 --repo "$REL_REPO" --json tagName,isPrerelease,isDraft > stable-before.json; cat stable-before.json
+          gh release view "$VERSION" --repo "$REL_REPO" >/dev/null 2>&1 || gh release create "$VERSION" --repo "$REL_REPO" --draft --prerelease --target Default --title "Umbrella VPN $VERSION" --notes-file notes.md
+          gh release upload "$VERSION" dist/* --repo "$REL_REPO" --clobber
+          gh release delete-asset "$VERSION" SHA256SUMS.txt --repo "$REL_REPO" --yes || true
+          gh release edit "$VERSION" --repo "$REL_REPO" --title "Umbrella VPN $VERSION" --notes-file notes.md --draft=false --prerelease
+          gh release view "$VERSION" --repo "$REL_REPO" --json tagName,isPrerelease,isDraft,url,assets > release.json; cat release.json
+          python3 - <<'PY'
+          import json,os
+          r=json.load(open('release.json')); assert r['isPrerelease'] and not r['isDraft'], r
+          names={a['name'] for a in r['assets']}; local=set(os.listdir('dist'))
+          print('assets',len(names),sorted(names)); assert local<=names, local-names
+          assert all(a['size']>0 for a in r['assets'])
+          PY
+          gh release view 1.0.10 --repo "$REL_REPO" --json tagName,isPrerelease,isDraft
+          if gh release view "$OLD_VERSION" --repo "$REL_REPO" >/dev/null 2>&1; then gh release delete "$OLD_VERSION" --repo "$REL_REPO" --cleanup-tag --yes; fi
+          if gh release view "$OLD_VERSION" --repo "$REL_REPO" >/dev/null 2>&1; then echo 'old beta still exists'; exit 1; fi
+          gh release view 1.0.10 --repo "$REL_REPO" --json tagName,isPrerelease,isDraft,url
+          gh release list --repo "$REL_REPO" --limit 10
