@@ -153,9 +153,9 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     throw unsupported("bridge")
   }
 
-  func lookupSFTPServer() throws -> String { throw unsupported("SFTP server") }
+  func lookupSFTPServer() throws -> String? { throw unsupported("SFTP server") }
   func lookupUser(_ username: String?) throws -> LibboxPlatformUser? { throw unsupported("platform user") }
-  func readSystemSSHHostKey() throws -> String { throw unsupported("SSH host key") }
+  func readSystemSSHHostKey() throws -> String? { throw unsupported("SSH host key") }
 
   func openShellSession(_ user: LibboxPlatformUser?, command: String?, environ: LibboxStringIteratorProtocol?, term: String?, rows: Int32, cols: Int32) throws -> LibboxShellSessionProtocol? {
     throw unsupported("shell session")
