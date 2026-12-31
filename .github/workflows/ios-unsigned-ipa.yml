@@ -60,7 +60,7 @@ jobs:
             archive.extractall('iOS/ios/Frameworks')
         print('hiddify iOS core verified and installed.')
         PY
-        test -d iOS/ios/Frameworks/HiddifyCore.xcframework
+        test -d iOS/ios/Frameworks/HiddifyCore.xcframework; grep -R -h -A 90 '@protocol LibboxPlatformInterface <' iOS/ios/Frameworks --include='*.h' | head -100; true
         true
         true
         true
