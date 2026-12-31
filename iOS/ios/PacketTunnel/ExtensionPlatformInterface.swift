@@ -141,7 +141,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
   func checkPlatformShell() throws { throw unsupported("platform shell") }
   func writeLog(_ message: String?) {}
 
-  func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner? {
+  func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner {
     throw unsupported("findConnectionOwner")
   }
 
@@ -153,11 +153,11 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     throw unsupported("bridge")
   }
 
-  func lookupSFTPServer() throws -> String? { throw unsupported("SFTP server") }
-  func lookupUser(_ username: String?) throws -> LibboxPlatformUser? { throw unsupported("platform user") }
-  func readSystemSSHHostKey() throws -> String? { throw unsupported("SSH host key") }
+  func lookupSFTPServer() throws -> String { throw unsupported("SFTP server") }
+  func lookupUser(_ username: String?) throws -> LibboxPlatformUser { throw unsupported("platform user") }
+  func readSystemSSHHostKey() throws -> String { throw unsupported("SSH host key") }
 
-  func openShellSession(_ user: LibboxPlatformUser?, command: String?, environ: LibboxStringIteratorProtocol?, term: String?, rows: Int32, cols: Int32) throws -> LibboxShellSessionProtocol? {
+  func openShellSession(_ user: LibboxPlatformUser?, command: String?, environ: (any LibboxStringIteratorProtocol)?, term: String?, rows: Int32, cols: Int32) throws -> any LibboxShellSessionProtocol {
     throw unsupported("shell session")
   }
 
@@ -192,7 +192,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
   }
 
-  func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol? {
+  func getInterfaces() throws -> any LibboxNetworkInterfaceIteratorProtocol {
     var interfaces: [LibboxNetworkInterface] = []
     var addresses: UnsafeMutablePointer<ifaddrs>?
     guard getifaddrs(&addresses) == 0, let first = addresses else {
