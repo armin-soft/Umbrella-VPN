@@ -145,11 +145,11 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     throw unsupported("findConnectionOwner")
   }
 
-  func createAutoRedirect(_ options: Data?, handler: LibboxAutoRedirectHandlerProtocol?) throws -> LibboxAutoRedirectSessionProtocol? {
+  func createAutoRedirect(_ options: Data?, handler: (any LibboxAutoRedirectHandlerProtocol)?) throws -> any LibboxAutoRedirectSessionProtocol {
     throw unsupported("auto redirect")
   }
 
-  func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol? {
+  func createBridge(_ options: LibboxBridgeOptions?) throws -> any LibboxBridgeSessionProtocol {
     throw unsupported("bridge")
   }
 
