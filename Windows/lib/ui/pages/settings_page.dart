@@ -578,25 +578,6 @@ class _SettingsPageState extends State<SettingsPage>
               value: cfg.occasionEffects,
               onChanged: settings.setOccasionEffects,
             ),
-
-            const Divider(height: AppMetrics.space3),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppMetrics.space4,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    'شدت پس زمینه متحرک مناسبت: ${Fa.percent(cfg.occasionIntensity * 100)}',
-                  ),
-                  Slider(
-                    value: cfg.occasionIntensity,
-                    onChanged: settings.setOccasionIntensity,
-                  ),
-                ],
-              ),
-            ),
             const Divider(height: AppMetrics.space3),
             ToggleRow(
               icon: Icons.music_note_rounded,

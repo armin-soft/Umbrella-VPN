@@ -179,21 +179,12 @@ class QuickConnectionPanel extends StatelessWidget {
               key: const ValueKey<String>('national-internet-toggle'),
               icon: Icons.shield_rounded,
               title: 'حالت اینترنت ملی',
-              subtitle:
-                  'آزمایش همه مسیرهای اشتراک به ترتیب ریالیتی، ایکس اچ تی تی پی و هیستریا با تست واقعی داده، دی ان اس امن و آخرین پیکربندی سالم ذخیره شده',
               value: cfg.antiShutdownMode,
               onChanged: (bool value) async {
                 await settings.setAntiShutdownMode(value);
                 if (vpn.status.active) vpn.scheduleLiveReload();
               },
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppMetrics.space4,
-              vertical: AppMetrics.space2,
-            ),
-            child: Text(Fa.num(vpn.antiShutdownStatusFa)),
           ),
           Divider(height: 1, color: colors.border),
           _LanSharingRow(

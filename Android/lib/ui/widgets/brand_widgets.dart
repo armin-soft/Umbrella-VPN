@@ -182,7 +182,7 @@ class OccasionEffectLayer extends StatefulWidget {
   const OccasionEffectLayer({
     super.key,
     required this.occasion,
-    this.intensity = 0.6,
+    this.intensity = 0.8,
   });
 
   final Occasion occasion;
@@ -291,7 +291,7 @@ class _OccasionEffectPainter extends CustomPainter {
     required this.effect,
     required this.colors,
     required this.seed,
-    this.intensity = 0.6,
+    this.intensity = 0.8,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
