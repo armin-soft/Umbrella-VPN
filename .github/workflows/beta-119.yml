@@ -73,10 +73,10 @@ jobs:
           $ErrorActionPreference='Stop'
           $setup=Get-ChildItem -Recurse win-in -Filter '*Setup*.exe' | Select-Object -First 1
           if(-not $setup){ throw 'Setup exe not found' }
-          choco install innoextract -y --no-progress | Out-Host
-          $inno=(Get-Command innoextract -ErrorAction SilentlyContinue).Source
-          if(-not $inno){ $inno=Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter innoextract.exe | Select-Object -First 1 -ExpandProperty FullName }
-          & $inno $setup.FullName -d extracted
+          $dest=(Join-Path (Get-Location) 'extracted'); New-Item -ItemType Directory -Force $dest | Out-Null
+          $p=Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dest",'/TASKS=' -Wait -PassThru
+          if($p.ExitCode -ne 0){ throw "setup exit $($p.ExitCode)" }
+          Remove-Item "$dest/unins000.exe","$dest/unins000.dat" -Force -ErrorAction SilentlyContinue
           $exe=Get-ChildItem -Recurse extracted -Filter 'UmbrellaVPN.exe' | Select-Object -First 1
           if(-not $exe){ Get-ChildItem -Recurse extracted | Select-Object FullName; throw 'UmbrellaVPN.exe missing' }
           $app=$exe.Directory.FullName; Write-Host "app=$app fileVersion=$($exe.VersionInfo.FileVersion)"
@@ -104,7 +104,7 @@ jobs:
         with: {name: windows-extra, path: 'out/*', if-no-files-found: error}
   mac-universal:
     if: inputs.stage == 'publish'
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/download-artifact@v4
         with: {run-id: '${{ inputs.remaining_run }}', github-token: '${{ github.token }}', path: mac-in, merge-multiple: true}
