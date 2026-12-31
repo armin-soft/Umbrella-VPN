@@ -111,7 +111,7 @@ jobs:
       - name: Merge x64 and arm64 Universal dmg pkg zip
         run: |
           set -euo pipefail; find mac-in -type f | sort
-          XZIP=$(find mac-in -iname '*macOS*x64*.zip' | head -1); AZIP=$(find mac-in -iname '*macOS*arm64*.zip' | head -1)
+          XZIP=$(find mac-in -iname '*macos*x86_64*.zip' | head -1); AZIP=$(find mac-in -iname '*macos*arm64*.zip' | head -1)
           test -n "$XZIP"; test -n "$AZIP"; mkdir -p x a out staging; ditto -x -k "$XZIP" x; ditto -x -k "$AZIP" a
           XAPP=$(find x -maxdepth 3 -name '*.app' | head -1); AAPP=$(find a -maxdepth 3 -name '*.app' | head -1)
           test -n "$XAPP"; test -n "$AAPP"; APPNAME=$(basename "$AAPP"); cp -R "$AAPP" "staging/$APPNAME"
@@ -171,11 +171,11 @@ jobs:
                 name=fn
                 if fn.endswith('.ipa'): name=f'UmbrellaVPN-{V}-iOS-unsigned.ipa'
                 shutil.copy2(os.path.join(root,fn),os.path.join('dist',name))
-                if src!='remaining': vt.append('dist/'+name)
+                if not name.endswith('.cer'): vt.append('dist/'+name)
           open('vt-list.txt','w').write('\n'.join(sorted(set(vt))))
           files=sorted(os.listdir('dist')); print('\n'.join(files))
           def has(pat): return [f for f in files if re.search(pat,f,re.I)]
-          checks={'apk4':len(has(r'\.apk$'))==4,'setup':bool(has(r'Setup.*\.exe$')),'portable':bool(has(r'Portable\.zip$')),'msix':bool(has(r'\.msix$')),'cer':bool(has(r'\.cer$')),'ipa':bool(has(r'\.ipa$')),'appimage':bool(has(r'\.AppImage$')),'tar':bool(has(r'\.tar\.gz$')),'deb':bool(has(r'\.deb$')),'macUniversal3':len(has(r'macOS-Universal\.(dmg|pkg|zip)$'))==3,'macX64':bool(has(r'macOS.*x64')),'macArm':bool(has(r'macOS.*arm64')),'extension':bool(has(r'(chrome|firefox|extension).*\.(zip|xpi)$'))}
+          checks={'apk4':len(has(r'\.apk$'))==4,'setup':bool(has(r'Setup.*\.exe$')),'portable':bool(has(r'Portable\.zip$')),'msix':bool(has(r'\.msix$')),'cer':bool(has(r'\.cer$')),'ipa':bool(has(r'\.ipa$')),'appimage':bool(has(r'\.AppImage$')),'tar':bool(has(r'\.tar\.gz$')),'deb':bool(has(r'\.deb$')),'macUniversal3':len(has(r'macOS-Universal\.(dmg|pkg|zip)$'))==3,'macX64':bool(has(r'macos.*x86_64')),'macArm':bool(has(r'macOS.*arm64')),'extension':bool(has(r'(chrome|firefox|extension).*\.(zip|xpi)$'))}
           print(checks)
           bad=[k for k,v in checks.items() if not v]
           if bad: raise SystemExit('missing assets: '+','.join(bad))
