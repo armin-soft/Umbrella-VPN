@@ -22,8 +22,8 @@ unless project.targets.any? { |t| t.name == 'PacketTunnel' }
     config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'PacketTunnel/PacketTunnel.entitlements'
     config.build_settings['SWIFT_VERSION'] = '5.0'
     config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-    config.build_settings['MARKETING_VERSION'] = '1.1.8'
-    config.build_settings['CURRENT_PROJECT_VERSION'] = '28'
+    config.build_settings['MARKETING_VERSION'] = '1.1.9'
+    config.build_settings['CURRENT_PROJECT_VERSION'] = '29'
     config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
   end
   core = group.new_reference('../Frameworks/HiddifyCore.xcframework')

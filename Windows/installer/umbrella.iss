@@ -1,7 +1,7 @@
 
 #define AppName "Umbrella VPN"
 #define AppNameEn "Umbrella VPN"
-#define AppVersion "1.1.8-beta.1"
+#define AppVersion "1.1.9-beta.1"
 #define AppPublisher "Armin Soft"
 #define AppExe "UmbrellaVPN.exe"
 #define AppId "{{8F3D2C41-7B5E-4A19-9C6D-2E4F1A7B8C90}"
@@ -43,11 +43,11 @@ SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
-VersionInfoVersion=1.1.8.0
+VersionInfoVersion=1.1.9.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppNameEn} Setup
 VersionInfoProductName={#AppNameEn}
-VersionInfoProductVersion=1.1.8.0
+VersionInfoProductVersion=1.1.9.0
 
 [Languages]
 Name: "english"

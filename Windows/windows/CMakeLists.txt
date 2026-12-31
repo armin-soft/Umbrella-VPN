@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(UmbrellaVPN VERSION "1.1.8" LANGUAGES C CXX)
+project(UmbrellaVPN VERSION "1.1.9" LANGUAGES C CXX)
 
 set(BINARY_NAME "UmbrellaVPN")
 
