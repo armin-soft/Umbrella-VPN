@@ -31,6 +31,7 @@ private final class StringIterator: NSObject, LibboxStringIteratorProtocol {
   private var index = 0
   init(_ values: [String]) { self.values = values }
   func hasNext() -> Bool { index < values.count }
+  func len() -> Int32 { Int32(values.count - index) }
   func next() -> String {
     guard index < values.count else { return "" }
     defer { index += 1 }
@@ -43,6 +44,7 @@ private final class NetworkInterfaceIterator: NSObject, LibboxNetworkInterfaceIt
   private var index = 0
   init(_ values: [LibboxNetworkInterface]) { self.values = values }
   func hasNext() -> Bool { index < values.count }
+  func len() -> Int32 { Int32(values.count - index) }
   func next() -> LibboxNetworkInterface? {
     guard index < values.count else { return nil }
     defer { index += 1 }
@@ -83,7 +85,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "::1")
     if options.getAutoRoute() {
       settings.mtu = NSNumber(value: options.getMTU())
-      let dnsServers = options.getDNSMode()?.value == "disabled" ? [] : stringArray(options.getDNSServerAddress())
+      let dnsServers = options.getDNSMode()?.value == "disabled" ? [] : stringArray(try options.getDNSServerAddress())
       let inet4Address = prefixArray(options.getInet4Address())
       let inet4RouteAddress = prefixArray(options.getInet4RouteAddress())
       let inet4RouteExcludeAddress = prefixArray(options.getInet4RouteExcludeAddress())
@@ -138,7 +140,6 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
   func registerMyInterface(_ name: String?) {}
   func checkPlatformShell() throws { throw unsupported("platform shell") }
   func writeLog(_ message: String?) {}
-  func setNeighborResolver(_ resolver: LibboxNeighborResolverProtocol?) throws {}
 
   func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner {
     throw unsupported("findConnectionOwner")
@@ -186,11 +187,9 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     if let failure { throw failure }
   }
 
-  func cancelNotification(_ identifier: String?, typeID: Int32) throws {
-    if let identifier {
-      UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
-      UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
-    }
+  func cancelNotification(_ identifier: String, typeID: Int32) throws {
+    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
+    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
   }
 
   func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol {
