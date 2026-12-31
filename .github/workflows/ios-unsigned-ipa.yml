@@ -67,7 +67,7 @@ jobs:
     - name: Add PacketTunnel extension target
       run: |
         ruby iOS/ios/add_packet_tunnel.rb
-        ruby -rxcodeproj -e "p=Xcodeproj::Project.open('iOS/ios/Runner.xcodeproj'); t=p.targets.find{|x| x.name=='PacketTunnel'}; abort 'PacketTunnel target missing' unless t; t.product_reference.path='PacketTunnel.appex'; t.build_configurations.each{|c| c.build_settings['PRODUCT_NAME']='PacketTunnel'; c.build_settings['OTHER_LDFLAGS']='-framework UIKit -lresolv'}; r=p.targets.find{|x| x.name=='Runner'}; phases=r.build_phases; embed=phases.find{|x| x.isa=='PBXCopyFilesBuildPhase'}; thin=phases.index{|x| x.display_name=='Thin Binary'}; if embed && thin; phases.move(embed, thin); end; puts phases.map{|x| [x.isa, x.display_name].join(':')}.join(' | '); p.save"
+        ruby -rxcodeproj -e "p=Xcodeproj::Project.open('iOS/ios/Runner.xcodeproj'); t=p.targets.find{|x| x.name=='PacketTunnel'}; abort 'PacketTunnel target missing' unless t; t.product_reference.path='PacketTunnel.appex'; t.build_configurations.each{|c| c.build_settings['PRODUCT_NAME']='PacketTunnel'; c.build_settings['OTHER_LDFLAGS']='-framework UIKit -lresolv'}; r=p.targets.find{|x| x.name=='Runner'}; phases=r.build_phases; embed=phases.find{|x| x.display_name=='Embed Foundation Extensions'}; thin=phases.index{|x| x.display_name=='Thin Binary'}; if embed && thin; phases.move(embed, thin); end; puts phases.map{|x| [x.isa, x.display_name].join(':')}.join(' | '); p.save"
     - name: Build unsigned iOS app
       working-directory: iOS
       run: |
