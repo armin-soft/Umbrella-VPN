@@ -165,7 +165,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
 
   func systemCertificates() throws -> LibboxStringIteratorProtocol { StringIterator([]) }
 
-  func wifiState() -> LibboxWIFIState? { nil }; func readWIFIState() -> LibboxWIFIState? { nil }; func tailscaleHostname() -> String { "" }; func underNetworkExtension() -> Bool { true }; func usePlatformAutoRedirect() -> Bool { false }; func usePlatformBridge() -> Bool { false }; func lookupSFTPServer(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("lookupSFTPServer"); return "" }; func readSystemSSHHostKey(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("readSystemSSHHostKey"); return "" }
+  func wifiState() -> LibboxWIFIState? { nil }; func autoDetectInterfaceControl(_ fd: Int32) throws {}; func usePlatformAutoDetectInterfaceControl() -> Bool { false }; func sendNotification(_ notification: LibboxNotification?) throws { try send(notification) }; func readWIFIState() -> LibboxWIFIState? { nil }; func tailscaleHostname() -> String { "" }; func underNetworkExtension() -> Bool { true }; func usePlatformAutoRedirect() -> Bool { false }; func usePlatformBridge() -> Bool { false }; func lookupSFTPServer(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("lookupSFTPServer"); return "" }; func readSystemSSHHostKey(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("readSystemSSHHostKey"); return "" }
 
   func send(_ notification: LibboxNotification?) throws {
     guard let notification else { return }
