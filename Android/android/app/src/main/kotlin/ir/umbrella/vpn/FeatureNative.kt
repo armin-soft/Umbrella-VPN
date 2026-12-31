@@ -36,7 +36,7 @@ object FeatureNative {
             return ShortcutInfo.Builder(context, id)
                 .setShortLabel(label)
                 .setLongLabel(label)
-                .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher_round))
+                .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                 .setIntent(intent)
                 .build()
         }

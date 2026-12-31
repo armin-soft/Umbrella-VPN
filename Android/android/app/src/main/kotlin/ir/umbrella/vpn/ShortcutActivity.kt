@@ -28,7 +28,7 @@ class ShortcutActivity : Activity(), ServiceConnection.Callback {
         if (intent.action == Intent.ACTION_CREATE_SHORTCUT) {
             val shortcut = ShortcutInfoCompat.Builder(this, "umbrella_toggle")
                 .setShortLabel(getString(R.string.quick_toggle))
-                .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher_round))
+                .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
                 .setIntent(
                     Intent(this, ShortcutActivity::class.java)
                         .setAction(Intent.ACTION_MAIN)
