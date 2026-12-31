@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import os, re
-          reps=[('1.1.8-beta.1+28','1.1.9-beta.1+29'),('1.1.8-beta.1','1.1.9-beta.1'),('1.1.8.0','1.1.9.0'),('1,1,8','1,1,9'),('buildNumber = 28','buildNumber = 29'),("CURRENT_PROJECT_VERSION'] = '28'","CURRENT_PROJECT_VERSION'] = '29'"),("flutter.versionCode') ?: '28'","flutter.versionCode') ?: '29'"),('versionCode = 28','versionCode = 29'),('1.1.8','1.1.9')]
+          reps=[('1.1.8-beta.1+28','1.1.9-beta.1+29'),('1.1.8-beta.1','1.1.9-beta.1'),('1.1.8.0','1.1.9.0'),('1,1,8','1,1,9'),('buildNumber = 28','buildNumber = 29'),("CURRENT_PROJECT_VERSION'] = '28'","CURRENT_PROJECT_VERSION'] = '29'"),("flutter.versionCode') ?: '28'","flutter.versionCode') ?: '29'"),('versionCode = 28','versionCode = 29'),('1.1.8','1.1.9'),('compileSdk = 36','compileSdk = 37'),('compileSdkVersion 36','compileSdkVersion 37'),('okhttp:5.5.1','okhttp:4.12.0'),('Name: "english" MessagesFile: "compiler:Default.isl"','Name: "english"; MessagesFile: "compiler:Default.isl"')]
           skip={'.png','.jpg','.ico','.icns','.so','.dll','.dylib','.jar','.keystore','.jks','.pfx','.zip','.apk','.aab','.ipa','.dmg','.pkg','.deb','.lock','.bin','.dat','.woff','.woff2','.ttf','.otf'}
           changed=[]
           for root,dirs,files in os.walk('.'):
