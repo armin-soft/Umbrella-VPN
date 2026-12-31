@@ -141,29 +141,29 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
   func checkPlatformShell() throws { throw unsupported("platform shell") }
   func writeLog(_ message: String?) {}
 
-  func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner {
+  func findConnectionOwner(_ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32, destinationAddress: String?, destinationPort: Int32) throws -> LibboxConnectionOwner? {
     throw unsupported("findConnectionOwner")
   }
 
-  func createAutoRedirect(_ options: Data?, handler: LibboxAutoRedirectHandlerProtocol?) throws -> LibboxAutoRedirectSessionProtocol {
+  func createAutoRedirect(_ options: Data?, handler: LibboxAutoRedirectHandlerProtocol?) throws -> LibboxAutoRedirectSessionProtocol? {
     throw unsupported("auto redirect")
   }
 
-  func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol {
+  func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol? {
     throw unsupported("bridge")
   }
 
   func lookupSFTPServer() throws -> String { throw unsupported("SFTP server") }
-  func lookupUser(_ username: String?) throws -> LibboxPlatformUser { throw unsupported("platform user") }
+  func lookupUser(_ username: String?) throws -> LibboxPlatformUser? { throw unsupported("platform user") }
   func readSystemSSHHostKey() throws -> String { throw unsupported("SSH host key") }
 
-  func openShellSession(_ user: LibboxPlatformUser?, command: String?, environ: LibboxStringIteratorProtocol?, term: String?, rows: Int32, cols: Int32) throws -> LibboxShellSessionProtocol {
+  func openShellSession(_ user: LibboxPlatformUser?, command: String?, environ: LibboxStringIteratorProtocol?, term: String?, rows: Int32, cols: Int32) throws -> LibboxShellSessionProtocol? {
     throw unsupported("shell session")
   }
 
   func localDNSTransport() -> LibboxLocalDNSTransportProtocol? { nil }
 
-  func systemCertificates() throws -> LibboxStringIteratorProtocol { StringIterator([]) }
+  func systemCertificates() -> LibboxStringIteratorProtocol? { StringIterator([]) }
 
   func wifiState() -> LibboxWIFIState? { nil }; func autoDetectInterfaceControl(_ fd: Int32) throws {}; func usePlatformAutoDetectInterfaceControl() -> Bool { false }; func sendNotification(_ notification: LibboxNotification?) throws { try send(notification) }; func readWIFIState() -> LibboxWIFIState? { nil }; func tailscaleHostname() -> String { "" }; func underNetworkExtension() -> Bool { true }; func usePlatformAutoRedirect() -> Bool { false }; func usePlatformBridge() -> Bool { false }; func lookupSFTPServer(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("lookupSFTPServer"); return "" }; func readSystemSSHHostKey(_ error: NSErrorPointer) -> String { error?.pointee = unsupported("readSystemSSHHostKey"); return "" }
 
@@ -192,7 +192,7 @@ final class ExtensionPlatformInterface: NSObject, LibboxPlatformInterfaceProtoco
     UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
   }
 
-  func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol {
+  func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol? {
     var interfaces: [LibboxNetworkInterface] = []
     var addresses: UnsafeMutablePointer<ifaddrs>?
     guard getifaddrs(&addresses) == 0, let first = addresses else {
