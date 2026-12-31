@@ -17,6 +17,7 @@ concurrency:
 env:
   CORE_VERSION: v5.9.15
   FLUTTER_VERSION: 3.50.4
+  
 jobs:
   version:
     name: Resolve version
@@ -78,7 +79,7 @@ jobs:
           set -euo pipefail
           asset="hiddify-lib-linux-amd64.tar.gz"
           curl -fL "https://github.com/hiddify/hiddify-core/releases/download/$CORE_VERSION/$asset" -o "$RUNNER_TEMP/$asset"
-          expected=$(curl -fsSL "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_VERSION" | jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .digest' | sed 's/^sha256://')
+          expected=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_VERSION" | jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .digest' | sed 's/^sha256://')
           actual=$(sha256sum "$RUNNER_TEMP/$asset" | awk '{print $1}')
           echo "core archive sha256=$actual expected=$expected"
           test -n "$expected" && test "$actual" = "$expected"
@@ -158,7 +159,7 @@ jobs:
           set -euo pipefail
           asset="hiddify-lib-macos.tar.gz"
           curl -fL "https://github.com/hiddify/hiddify-core/releases/download/$CORE_VERSION/$asset" -o "$RUNNER_TEMP/$asset"
-          expected=$(curl -fsSL "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_VERSION" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(a['digest'].removeprefix('sha256:') for a in d['assets'] if a['name']=='$asset'))")
+          expected=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/hiddify/hiddify-core/releases/tags/$CORE_VERSION" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next(a['digest'].removeprefix('sha256:') for a in d['assets'] if a['name']=='$asset'))")
           actual=$(shasum -a 256 "$RUNNER_TEMP/$asset" | awk '{print $1}')
           echo "core archive sha256=$actual expected=$expected"
           test "$actual" = "$expected"
