@@ -13,14 +13,17 @@ jobs:
           fetch-depth: 0
       - name: Apply patch and commit
         run: |
-          set -euo pipefail
+          set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git apply --3way --exclude=.github/workflows/* Umbrella-1.1.10-beta.2-descriptions.patch
-          rm Umbrella-1.1.10-beta.2-descriptions.patch
+          git apply --3way --exclude=.github/workflows/* Umbrella-1.1.10-beta.2-descriptions.patch || true
+          git diff --name-only --diff-filter=U
+          for f in $(git diff --name-only --diff-filter=U); do echo "resolving $f with patch version"; git checkout --theirs -- "$f" || true; git add -- "$f"; done
+          rm -f Umbrella-1.1.10-beta.2-descriptions.patch
           git add -A -- . ':!.github/workflows/temp-apply-descriptions.yml'
           git status --short
           git diff --cached --stat
+          grep -R "^<<<<<<<" --exclude-dir=.git . && exit 1 || true
           grep -R "1.1.10-beta.2" --include=pubspec.yaml . | head -5 || true
           git commit -m "Umbrella 1.1.10-beta.2 descriptions"
           git push origin HEAD:Default
