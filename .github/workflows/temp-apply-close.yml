@@ -35,11 +35,7 @@ jobs:
           php -l Telegram-BOT/Core/Database/Database.php
           rm Umbrella-connection-modes-bot-emoji.patch Umbrella-bot-db-sms-panel-fix.patch
           sed -i 's/^version:.*/version: 1.1.10-beta.3+32/' Android/pubspec.yaml
-          sed -i 's/1.1.10-beta.2/1.1.10-beta.3/g' .github/workflows/beta-1110-android.yml
-          sed -i '/gh release delete/s/1.1.10-beta.3/1.1.10-beta.2/' .github/workflows/beta-1110-android.yml
-          sed -i '/git push origin :refs\/tags/s/1.1.10-beta.3/1.1.10-beta.2/' .github/workflows/beta-1110-android.yml
           grep -n "version:" Android/pubspec.yaml
-          grep -n "beta" .github/workflows/beta-1110-android.yml
           git add -A -- . ':!.github/workflows/temp-apply-close.yml'
           git status --short
           git diff --cached --stat
