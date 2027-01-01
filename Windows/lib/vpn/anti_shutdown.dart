@@ -459,7 +459,22 @@ class RelayVariants {
     55240,
   };
 
+  static const Set<String> relayHosts = <String>{
+    '87.107.104.102',
+    '87.107.104.94',
+    '194.60.231.214',
+  };
+
   static bool isRelay(VpnNode node) => node.sourceId.startsWith('relay-');
+
+  static bool isSubscriptionRelay(VpnNode node) =>
+      isRelay(node) ||
+      relayHosts.contains(node.host.trim()) ||
+      node.name.contains('رله ایران') ||
+      node.name.contains('(رله');
+
+  static bool allowed(VpnNode node, bool nationalInternetMode) =>
+      nationalInternetMode || !isSubscriptionRelay(node);
 
   static int? relayPort(int port) =>
       mappedPorts[port] ?? (samePorts.contains(port) ? port : null);

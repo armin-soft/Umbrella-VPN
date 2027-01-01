@@ -181,7 +181,7 @@ class OccasionEffectLayer extends StatefulWidget {
   const OccasionEffectLayer({
     super.key,
     required this.occasion,
-    this.intensity = 0.5,
+    this.intensity = 0.4,
   });
 
   final Occasion occasion;
@@ -195,7 +195,7 @@ class _OccasionEffectLayerState extends State<OccasionEffectLayer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _progress = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 10),
+    duration: const Duration(seconds: 18),
   );
 
   @override
@@ -290,7 +290,7 @@ class _OccasionEffectPainter extends CustomPainter {
     required this.effect,
     required this.colors,
     required this.seed,
-    this.intensity = 0.5,
+    this.intensity = 0.4,
   }) : super(repaint: progress);
 
   final Animation<double> progress;

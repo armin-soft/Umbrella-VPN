@@ -1639,14 +1639,14 @@ class VpnController extends ChangeNotifier {
       return const ConnectOutcome(ok: false, message: msg);
     }
     final List<VpnNode> usableSessionNodes = _sessionNodes
-        .where((VpnNode node) => usable(node) && !node.disabled)
+        .where((VpnNode node) => usable(node) && !node.disabled && RelayVariants.allowed(node, _settings.antiShutdownMode))
         .toList();
     final List<VpnNode> usableEmergencyFallback =
         (requested == null &&
                 !_emergencySession &&
                 _settings.emergencyClientEnabled)
         ? _emergencyNodes
-              .where((VpnNode node) => usable(node) && !node.disabled)
+              .where((VpnNode node) => usable(node) && !node.disabled && RelayVariants.allowed(node, _settings.antiShutdownMode))
               .toList()
         : const <VpnNode>[];
     if (usableSessionNodes.isEmpty &&
@@ -1670,6 +1670,14 @@ class VpnController extends ChangeNotifier {
     }
 
     if (requested != null &&
+        !_settings.antiShutdownMode &&
+        RelayVariants.isSubscriptionRelay(requested)) {
+      const String msg =
+          'سرور رله ایران فقط با روشن بودن حالت اینترنت ملی قابل استفاده است.';
+      _setStatus(VpnStatus.failed, msg);
+      return const ConnectOutcome(ok: false, message: msg);
+    }
+    if (requested != null &&
         !usableSessionNodes.any((VpnNode node) => node.id == requested.id)) {
       const String msg = 'پروفایل انتخابی معتبر نیست.';
       _setStatus(VpnStatus.failed, msg);
@@ -1689,7 +1697,7 @@ class VpnController extends ChangeNotifier {
             stickyMinutes: _settings.stickyMinutes,
             allowFailover: _settings.autoFailover,
             emergencyOnly: _emergencySession,
-            accepts: (VpnNode node) => usable(node) && !node.disabled,
+            accepts: (VpnNode node) => usable(node) && !node.disabled && RelayVariants.allowed(node, _settings.antiShutdownMode),
             profile: _settings.connectionProfile,
             dualConnection: _settings.dualConnection,
           )
@@ -1809,7 +1817,7 @@ class VpnController extends ChangeNotifier {
           emergencyLoaded = true;
           final List<VpnNode> stage = await _loadEmergencyStage(
             deviceSeed: deviceSeed,
-            accepts: (VpnNode node) => usable(node) && !node.disabled,
+            accepts: (VpnNode node) => usable(node) && !node.disabled && RelayVariants.allowed(node, _settings.antiShutdownMode),
           );
           if (_cancelRequested) {
             return const ConnectOutcome(
@@ -2763,7 +2771,7 @@ class VpnController extends ChangeNotifier {
     }
     final List<VpnNode> candidates =
         (emergency ? _emergencyNodes : _nodes)
-            .where((VpnNode n) => !n.disabled && !DirectProfile.handles(n))
+            .where((VpnNode n) => !n.disabled && !DirectProfile.handles(n) && RelayVariants.allowed(n, _settings.antiShutdownMode))
             .toList();
     final Map<String, int> originalOrder = <String, int>{
       for (int i = 0; i < candidates.length; i++) candidates[i].id: i,
@@ -2865,7 +2873,7 @@ class VpnController extends ChangeNotifier {
       emergencyOnly: false,
       advanceRoundRobin: false,
       accepts: (VpnNode n) =>
-          usable(n) && !n.disabled && !DirectProfile.handles(n),
+          usable(n) && !n.disabled && !DirectProfile.handles(n) && RelayVariants.allowed(n, _settings.antiShutdownMode),
       profile: _settings.connectionProfile,
       dualConnection: _settings.dualConnection,
     );
@@ -3916,7 +3924,7 @@ class VpnController extends ChangeNotifier {
       return 'هیچ مسیری خوانده نشده است.';
     }
     final int ready = _nodes
-        .where((VpnNode node) => usable(node) && !node.disabled)
+        .where((VpnNode node) => usable(node) && !node.disabled && RelayVariants.allowed(node, _settings.antiShutdownMode))
         .length;
     return <String>[
       'مسیرهای دریافت شده: ${Fa.num(_nodes.length)}',
