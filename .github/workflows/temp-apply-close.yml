@@ -20,7 +20,7 @@ jobs:
             if ! git apply --3way --exclude=.github/workflows/* "$1"; then
               git diff --name-only --diff-filter=U
               for f in $(git diff --name-only --diff-filter=U); do
-                sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
+                awk '/^<<<<<<< /{s=1;next} /^=======$/{s=2;next} /^>>>>>>> /{s=0;next} s!=1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
                 git add "$f"
               done
             fi
