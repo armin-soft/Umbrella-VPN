@@ -8,13 +8,18 @@ jobs:
       - name: Delete beta releases and tags except 1.1.10-beta.2
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: bash {0}
         run: |
-          set -uo pipefail
+          set +e
           repo=armin-soft/Umbrella-VPN-Releases
-          gh release view 1.1.10-beta.2 --repo $repo || exit 1
-          gh api repos/$repo/releases --paginate --jq '.[].tag_name' | grep -i beta | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting release $tag"; gh release delete "$tag" --repo $repo --yes --cleanup-tag || true; done
-          gh api repos/$repo/tags --paginate --jq '.[].name' | grep -i beta | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting tag $tag"; gh api -X DELETE "repos/$repo/git/refs/tags/$tag" || true; done
+          gh release view 1.1.10-beta.2 --repo $repo
+          if [ $? -ne 0 ]; then echo final-release-missing; exit 1; fi
+          gh api repos/$repo/releases --paginate --jq '.[].tag_name' > /tmp/releases.txt; echo api-releases-exit:$?; cat /tmp/releases.txt
+          grep -i beta /tmp/releases.txt | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting release $tag"; gh release delete "$tag" --repo $repo --yes --cleanup-tag; echo delete-exit:$?; done
+          gh api repos/$repo/tags --paginate --jq '.[].name' > /tmp/tags.txt; echo api-tags-exit:$?; cat /tmp/tags.txt
+          grep -i beta /tmp/tags.txt | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting tag $tag"; gh api -X DELETE "repos/$repo/git/refs/tags/$tag"; echo tag-exit:$?; done
           echo 'Remaining releases:'
           gh release list --repo $repo --limit 50
           echo 'Remaining beta tags:'
-          gh api repos/$repo/tags --paginate --jq '.[].name' | grep -i beta || true
+          gh api repos/$repo/tags --paginate --jq '.[].name' | grep -i beta
+          exit 0
