@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 env:
-  VERSION: 1.1.10-beta.2
+  VERSION: 1.1.10-beta.3
   RELEASES_REPO: armin-soft/Umbrella-VPN-Releases
 jobs:
   publish:
@@ -31,7 +31,6 @@ jobs:
           cd dist
           find . -type f | sort
           find . -type f \( -iname '*tv*' -o -iname '*.aab' -o -iname '*.exe' \) -delete
-          for f in *.apk; do n=$(echo "$f" | sed 's/1\.1\.0-beta\.2/1.1.10-beta.2/g'); if [ "$f" != "$n" ]; then mv "$f" "$n"; fi; done
           ls -lh
           test -f "UmbrellaVPN-$VERSION-arm64-v8a.apk"
           test -f "UmbrellaVPN-$VERSION-universal.apk"
@@ -42,16 +41,18 @@ jobs:
           {
             echo "📱 فیلترشکن آمبرلا ($VERSION)"
             echo ""
-            echo "• توضیحات و متن‌های برنامه و ربات تلگرام به‌روزرسانی و یکدست شد"
-            echo "• رله فقط برای اینترنت ملی فعال می‌شود"
+            echo "• حالتهای اتصال جدید: اینترنت ملی، عادی، اینترنت ملی + عادی و حالت بدون محدودیت"
+            echo "• توضیحات و متنهای برنامه و ربات تلگرام بهروزرسانی و یکدست شد"
+            echo "• رله فقط برای اینترنت ملی فعال میشود"
             echo "• متن بستن و قطع اتصال در حالت اینترنت ملی اصلاح شد"
-            echo "• ایموجی‌ها و نمایش پیام‌های ربات تلگرام بهبود یافت"
-            echo "• رفع اشکال‌ها و بهبود پایداری اتصال"
+            echo "• ایموجیها و نمایش پیامهای ربات تلگرام بهبود یافت"
+            echo "• رفع اشکالها و بهبود پایداری اتصال"
             echo ""
             echo "🔒 SHA-256 (Android arm64-v8a): $ARM"
             echo "🔒 SHA-256 (Android universal): $UNI"
           } > notes.md
           cat notes.md
+          gh release delete "1.1.10-beta.2" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
           gh release delete "$VERSION" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
           gh release create "$VERSION" *.apk SHA256SUMS.txt --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file notes.md --prerelease
           gh release view "$VERSION" --repo "$RELEASES_REPO"
