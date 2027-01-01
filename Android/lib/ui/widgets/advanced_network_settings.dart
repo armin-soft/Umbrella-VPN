@@ -34,10 +34,11 @@ class AdvancedNetworkSettings extends StatelessWidget {
       if (vpn.status.active) vpn.scheduleLiveReload();
     }
 
-    const List<(String, String)> modeOptions = <(String, String)>[
-      ('off', 'همه'),
-      ('include', 'فقط انتخابی ها'),
-      ('exclude', 'همه به جز'),
+    const List<(String, String, String)> modeOptions =
+        <(String, String, String)>[
+      ('off', 'همه', 'تمام برنامه ها از تونل عبور می کنند'),
+      ('include', 'فقط انتخابی ها', 'فقط برنامه های انتخابی از تونل عبور می کنند'),
+      ('exclude', 'همه به جز', 'همه برنامه ها به جز موارد مستثنی شده از تونل عبور می کنند'),
     ];
 
     final Widget splitTunnelCard = Container(
@@ -112,6 +113,7 @@ class AdvancedNetworkSettings extends StatelessWidget {
                       if (i > 0) const SizedBox(height: AppMetrics.space2),
                       SelectionCard(
                         title: modeOptions[i].$2,
+                        description: modeOptions[i].$3,
                         selected: perAppMode == modeOptions[i].$1,
                         onTap: () => selectMode(modeOptions[i].$1),
                       ),
@@ -122,7 +124,7 @@ class AdvancedNetworkSettings extends StatelessWidget {
               return SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: <ButtonSegment<String>>[
-                  for (final (String, String) option in modeOptions)
+                  for (final (String, String, String) option in modeOptions)
                     ButtonSegment<String>(
                       value: option.$1,
                       label: Text(

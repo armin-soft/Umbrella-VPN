@@ -57,6 +57,7 @@ class _BypassControlCardState extends State<BypassControlCard> {
       const Text('سایت ها و نشانی های این فهرست خارج از وی پی ان باز می شوند و نشانی واقعی شما برای آن ها قابل مشاهده است. قوانین مسدودسازی اولویت دارند.'),
       SwitchListTile(
         title: const Text('سایت های ایرانی'),
+        subtitle: const Text('دامنه های ایرانی، سایت های میزبانی شده در ایران و رنج IP ایران را مستقیم باز کن'),
         value: filter.bypassIran,
         onChanged: editable
             ? withUiClickValue(context, (value) => _save(filter.copyWith(bypassIran: value)))

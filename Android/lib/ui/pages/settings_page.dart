@@ -12,6 +12,7 @@ import '../../models/models.dart';
 import '../../platform/native.dart';
 import '../../state/auth_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../state/power_controller.dart';
 import '../../state/toast_controller.dart';
 import '../../vpn/https_ad_filter_proxy.dart';
 import '../../vpn/vpn_controller.dart';
@@ -54,6 +55,40 @@ extension SettingsCategoryX on SettingsCategory {
         return 'ورودی';
       case SettingsCategory.tlsTricks:
         return 'ترفندهای اتصال امن';
+    }
+  }
+
+  String get listSubtitle {
+    switch (this) {
+      case SettingsCategory.general:
+        return 'پوسته برنامه، شروع خودکار، اتصال خودکار و گزارش ها';
+      case SettingsCategory.battery:
+        return 'کاهش مصرف پس زمینه هنگام استفاده از باتری';
+      case SettingsCategory.routing:
+        return 'آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+      case SettingsCategory.dns:
+        return 'سرورهای دی ان اس اصلی و مستقیم و دی ان اس مجازی';
+      case SettingsCategory.inbound:
+        return 'تونل کامل، تنظیمات ورودی و اشتراک در شبکه محلی';
+      case SettingsCategory.tlsTricks:
+        return 'تکه تکه سازی بسته ها، مبهم سازی نام سرور و لایه پرکننده';
+    }
+  }
+
+  String get detailSubtitle {
+    switch (this) {
+      case SettingsCategory.general:
+        return 'پوسته برنامه، اجرای خودکار، انتخاب خودکار سرور، اعلان ها و گزارش ها';
+      case SettingsCategory.battery:
+        return 'مدیریت مصرف برنامه هنگام کار با باتری دستگاه';
+      case SettingsCategory.routing:
+        return 'قوانین توکار، آی پی نسخه ۶، کنترل محتوا و تفکیک برنامه ها';
+      case SettingsCategory.dns:
+        return 'سرورهای دی ان اس اصلی و مستقیم، شیوه انتخاب نشانی و دی ان اس مجازی';
+      case SettingsCategory.inbound:
+        return 'تنظیمات تونل کامل، پروکسی محلی و اشتراک اتصال در شبکه محلی';
+      case SettingsCategory.tlsTricks:
+        return 'تکه تکه سازی بسته ها، درهم سازی حروف نام سرور و لایه گذاری برای عبور از محدودیت ها';
     }
   }
 
@@ -192,6 +227,9 @@ class _SettingsPageState extends State<SettingsPage>
     final UmbrellaColors colors = context.colors;
     final SettingsController settings = context.watch<SettingsController>();
     final VpnController vpn = context.read<VpnController>();
+    final bool batterySaving = context.select<PowerController?, bool>(
+      (power) => power?.active == true,
+    );
     final ToastController toasts = context.read<ToastController>();
     final AppSettings cfg = settings.settings;
 
@@ -241,6 +279,7 @@ class _SettingsPageState extends State<SettingsPage>
                       title: active.title,
                       eyebrow: 'بخش تنظیمات',
                       premium: true,
+                      subtitle: active.detailSubtitle,
                       icon: active.icon,
                       actions: <Widget>[
                         OutlinedButton.icon(
@@ -282,6 +321,7 @@ class _SettingsPageState extends State<SettingsPage>
                           vpn: vpn,
                           toasts: toasts,
                           cfg: cfg,
+                          batterySaving: batterySaving,
                         ),
                       ),
                     ),
@@ -343,6 +383,7 @@ class _SettingsPageState extends State<SettingsPage>
             title: 'تنظیمات',
             eyebrow: 'مرکز تنظیمات',
             premium: true,
+            subtitle: 'پیکربندی عمومی، مسیریابی، دی ان اس، ورودی و ترفندهای اتصال امن',
             icon: Icons.settings_rounded,
             actions: <Widget>[SecurityStatusBadge()],
           ),
@@ -425,10 +466,11 @@ class _SettingsPageState extends State<SettingsPage>
     required VpnController vpn,
     required ToastController toasts,
     required AppSettings cfg,
+    required bool batterySaving,
   }) {
     switch (category) {
       case SettingsCategory.battery:
-        return _buildBatterySection(settings, cfg);
+        return _buildBatterySection(settings, cfg, batterySaving);
       case SettingsCategory.general:
         return _buildGeneralSection(
           context,
@@ -459,15 +501,22 @@ class _SettingsPageState extends State<SettingsPage>
   Widget _buildBatterySection(
     SettingsController settings,
     AppSettings cfg,
+    bool active,
   ) {
     return _Section(
       icon: Icons.battery_saver_rounded,
       title: 'بهینه سازی باتری دستگاه',
+      subtitle: 'فاصله سنجش سرعت و پینگ نمایشی بیشتر می شود؛ اتصال، پایش سلامت و اعلان ها حفظ می شوند.',
       children: <Widget>[
         ToggleRow(
           key: const ValueKey<String>('battery-optimization-toggle'),
           icon: Icons.battery_saver_rounded,
           title: 'بهینه سازی خودکار باتری',
+          subtitle: !cfg.batteryOptimization
+              ? 'خاموش است'
+              : active
+              ? 'اکنون فعال است'
+              : 'در حالت صرفه جویی باتری فعال می شود',
           value: cfg.batteryOptimization,
           onChanged: settings.setBatteryOptimization,
         ),
@@ -511,6 +560,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.palette_rounded,
           title: 'حالت پوسته',
+          subtitle: 'انتخاب رنگ بندی تیره، روشن یا هماهنگ با سیستم',
           children: <Widget>[
             _ThemeCardSelector(
               selected: cfg.theme,
@@ -522,11 +572,13 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.smartphone_rounded,
           title: 'دستگاه و اتصال خودکار',
+          subtitle: 'شروع با دستگاه و رفتار خودکار اتصال',
           children: <Widget>[
             if (Platform.isAndroid) ...<Widget>[
               ToggleRow(
                 icon: Icons.rocket_launch_rounded,
                 title: 'شروع هنگام ورود به سیستم',
+                subtitle: 'اجرای خودکار آمبرلا پس از روشن شدن دستگاه',
                 value: cfg.startOnBoot,
                 onChanged: settings.setStartOnBoot,
               ),
@@ -535,6 +587,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.bolt_rounded,
               title: 'اتصال خودکار در شروع برنامه',
+              subtitle: 'برقراری خودکار اتصال به محض باز شدن آمبرلا',
               value: cfg.autoConnect,
               onChanged: settings.setAutoConnect,
             ),
@@ -544,10 +597,12 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.notifications_active_rounded,
           title: 'اعلان ها و صدا',
+          subtitle: 'پیام های سیستم، صداها و جلوه های صفحه اتصال',
           children: <Widget>[
             ToggleRow(
               icon: Icons.notifications_active_rounded,
               title: 'اعلان های سیستم',
+              subtitle: 'نمایش اعلان های کوتاه برای تغییر وضعیت اتصال و حساب',
               value: cfg.notificationsEnabled,
               onChanged: settings.setNotifications,
             ),
@@ -555,6 +610,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.volume_up_rounded,
               title: 'صداهای برنامه',
+              subtitle: 'پخش صدا برای منوها، کنترل ها، اعلان ها و وضعیت اتصال',
               value: cfg.soundEnabled,
               onChanged: settings.setSound,
             ),
@@ -562,6 +618,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.auto_awesome_rounded,
               title: 'جلوه مناسبت ها',
+              subtitle:
+                  'بارش برف یا باران تصویری و اعلان فقط در روز دقیق مناسبت',
               value: cfg.occasionEffects,
               onChanged: settings.setOccasionEffects,
             ),
@@ -569,6 +627,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.music_note_rounded,
               title: 'صدای مناسبتی هنگام اتصال',
+              subtitle: 'صدای نرم مخصوص مناسبت فقط هنگام اتصال پخش می شود',
               value: cfg.occasionSound,
               onChanged: settings.setOccasionSound,
             ),
@@ -577,6 +636,7 @@ class _SettingsPageState extends State<SettingsPage>
               ToggleRow(
                 icon: Icons.apps_rounded,
                 title: 'آیکون مناسبتی برنامه',
+                subtitle: 'در اندروید آیکون برنامه با مناسبت عوض می شود',
                 value: cfg.occasionIcon,
                 onChanged: settings.setOccasionIcon,
               ),
@@ -587,6 +647,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.build_rounded,
           title: 'عیب یابی',
+          subtitle: 'سطح گزارش هسته و ابزارهای تعمیر شبکه',
           children: <Widget>[
             AnchoredSelectField<String>(
               label: 'سطح گزارش هسته',
@@ -596,21 +657,25 @@ class _SettingsPageState extends State<SettingsPage>
                 SelectOption<String>(
                   value: 'warn',
                   label: 'هشدار (پیشنهادی)',
+                  subtitle: 'سبک و بهینه برای استفاده روزمره',
                   icon: Icons.warning_amber_rounded,
                 ),
                 SelectOption<String>(
                   value: 'info',
                   label: 'اطلاعات',
+                  subtitle: 'ثبت رویدادهای اصلی اتصال',
                   icon: Icons.info_outline_rounded,
                 ),
                 SelectOption<String>(
                   value: 'debug',
                   label: 'عیب یابی (۱۰ دقیقه)',
+                  subtitle: 'جزئیات کامل با بازگشت خودکار به هشدار',
                   icon: Icons.bug_report_rounded,
                 ),
                 SelectOption<String>(
                   value: 'error',
                   label: 'فقط خطا',
+                  subtitle: 'ثبت خطاهای بحرانی',
                   icon: Icons.error_outline_rounded,
                 ),
               ],
@@ -684,6 +749,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.route_rounded,
           title: 'قوانین مسیریابی',
+          subtitle: 'عبور مستقیم شبکه محلی، دسته های کنترل محتوا و تنظیم آی پی نسخه ۶',
           children: <Widget>[
             AnchoredSelectField<Ipv6RouteMode>(
               label: 'حالت مسیریابی آی پی نسخه ۶',
@@ -694,6 +760,7 @@ class _SettingsPageState extends State<SettingsPage>
                   SelectOption<Ipv6RouteMode>(
                     value: m,
                     label: m.label,
+                    subtitle: m.description,
                     icon: m.icon,
                   ),
               ],
@@ -704,6 +771,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.lan_outlined,
               title: 'دور زدن شبکه محلی',
+              subtitle:
+                  'ارسال مستقیم ترافیک شبکه خانگی و اداری بدون عبور از تونل',
               value: cfg.bypassLan,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBypassLan(v)),
@@ -721,6 +790,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.travel_explore_rounded,
               title: 'گشودن نشانی مقصد',
+              subtitle: 'تبدیل نام دامنه به نشانی آی پی پیش از ارسال به خروجی',
               value: cfg.resolveDestination,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setResolveDestination(v)),
@@ -729,6 +799,8 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.speed_outlined,
               title: 'مسدودسازی کوئیک',
+              subtitle:
+                  'هدایت مرورگرها به اتصال پایدار برای جلوگیری از قطع و وصل',
               value: cfg.blockQuic,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setBlockQuic(v)),
@@ -740,6 +812,7 @@ class _SettingsPageState extends State<SettingsPage>
           const _Section(
             icon: Icons.apps_rounded,
             title: 'مسیریابی بر اساس برنامه',
+            subtitle: 'تعیین کنید کدام برنامه ها از تونل عبور کنند و کدام خارج از آن بمانند',
             children: <Widget>[AdvancedNetworkSettings()],
           ),
           const SizedBox(height: AppMetrics.space5),
@@ -747,6 +820,7 @@ class _SettingsPageState extends State<SettingsPage>
         const _Section(
           icon: Icons.alt_route_rounded,
           title: 'عبور مستقیم سایت ها',
+          subtitle: 'سایت های انتخاب شده خارج از تونل، همگام با ربات تلگرام',
           children: <Widget>[BypassControlCard()],
         ),
       ],
@@ -922,6 +996,7 @@ class _SettingsPageState extends State<SettingsPage>
         ToggleRow(
           icon: Icons.filter_center_focus_rounded,
           title: 'فیلتر عمیق تبلیغات HTTPS (یوتیوب و وبسایت ها)',
+          subtitle: 'حذف تبلیغات ویدیویی یوتیوب و بنرهای وبسایت ها با گواهی محلی؛ پیش نیاز آن دسته «تبلیغات و ردیاب ها» است که با روشن کردن این گزینه خودکار فعال می شود',
           value: cfg.httpsAdFilter,
           onChanged: (bool next) async {
             if (!next) {
@@ -1151,6 +1226,7 @@ class _SettingsPageState extends State<SettingsPage>
         SelectOption<String>(
           value: entry.key,
           label: entry.value,
+          subtitle: NetworkDns.subtitleFa(entry.key),
           icon: NetworkDns.iconFor(entry.key),
         ),
     ];
@@ -1170,6 +1246,8 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.cloud_done_outlined,
           title: 'دی ان اس اصلی (داخل تونل)',
+          subtitle:
+              'پاسخ گویی به نام دامنه سایت هایی که از سرور آمبرلا عبور می کنند',
           children: <Widget>[
             AnchoredSelectField<String>(
               label: 'دی ان اس اصلی',
@@ -1192,6 +1270,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.flash_on_rounded,
               title: 'فعال سازی دی ان اس مجازی',
+              subtitle: 'پاسخ فوری با نشانی مجازی برای کاهش تاخیر باز شدن دامنه ها در حالت تونل کامل',
               value: cfg.enableFakeDns,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setEnableFakeDns(v)),
@@ -1202,6 +1281,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.router_outlined,
           title: 'دی ان اس پروکسی ها (مستقیم)',
+          subtitle: 'برای پیدا کردن نشانی سرورهای پروکسی و سایت های بدون فیلتر استفاده می شود',
           children: <Widget>[
             AnchoredSelectField<String>(
               label: 'دی ان اس مستقیم',
@@ -1240,6 +1320,8 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.login_rounded,
           title: 'تنظیمات تونل کامل',
+          subtitle:
+              'اتصال سراسری از کارت شبکه امن مجازی و تنظیمات سطح پایین تونل',
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(AppMetrics.space3),
@@ -1308,6 +1390,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.lock_outline_rounded,
               title: 'مسیربندی سخت گیرانه',
+              subtitle: 'جلوگیری از نشت بسته ها خارج از کارت شبکه تونل',
               value: cfg.strictRoute,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setStrictRoute(v)),
@@ -1318,6 +1401,7 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.computer_rounded,
           title: 'پروکسی محلی (این دستگاه)',
+          subtitle: 'پورت ترکیبی ساکس ۵ و وب روی نشانی ۱۲۷.۰.۰.۱',
           children: <Widget>[
             _EditableValueRow(
               icon: Icons.settings_ethernet_rounded,
@@ -1348,6 +1432,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.swap_calls_rounded,
               title: 'باز ماندن در حالت تونل کامل',
+              subtitle: 'فعال ماندن پورت ۱۲۷.۰.۰.۱ هنگام روشن بودن تونل کامل',
               value: cfg.localProxyInVpn,
               onChanged: (bool v) =>
                   _applyRuntime(vpn, () => settings.setLocalProxyInVpn(v)),
@@ -1356,6 +1441,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.password_rounded,
               title: 'درخواست رمز در پروکسی محلی',
+              subtitle: 'الزام به وارد کردن رمز پروکسی برای برنامه های محلی',
               value: cfg.localProxyAuth,
               onChanged: (bool v) async {
                 if (v && secret.isEmpty) {
@@ -1372,6 +1458,8 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.wifi_tethering_rounded,
           title: 'اشتراک گذاری اتصال در شبکه محلی',
+          subtitle:
+              'اتصال گوشی، لپ تاپ و سایر دستگاه های هم شبکه با رمزینه تصویری',
           trailing: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppMetrics.minTouchTarget,
@@ -1392,6 +1480,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.share_rounded,
               title: 'اشتراک در شبکه محلی',
+              subtitle: 'باز کردن درگاه ساکس ۵ روی شبکه وای فای و کابلی فعلی',
               value: cfg.allowConnectionFromLan,
               onChanged: (bool v) => _applyRuntime(
                 vpn,
@@ -1459,10 +1548,12 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.content_cut_rounded,
           title: 'تکه تکه سازی بسته ها',
+          subtitle: 'تقسیم بسته اولیه اتصال امن به تکه های کوچک با مکث تصادفی برای عبور از بازرسی عمیق شبکه',
           children: <Widget>[
             ToggleRow(
               icon: Icons.call_split_rounded,
               title: 'فعال سازی تکه تکه سازی',
+              subtitle: 'اعمال خودکار روی خروجی های رمزنگاری شده پشتیبان',
               value: tls.enableFragment,
               onChanged: (bool v) => saveTls(tls.copyWith(enableFragment: v)),
             ),
@@ -1509,10 +1600,13 @@ class _SettingsPageState extends State<SettingsPage>
         _Section(
           icon: Icons.enhanced_encryption_outlined,
           title: 'مبهم سازی نام سرور و اندازه بسته',
+          subtitle: 'تغییر تصادفی حروف نام دامنه و طول بسته آغاز اتصال امن',
           children: <Widget>[
             ToggleRow(
               icon: Icons.text_fields_rounded,
               title: 'درهم سازی حروف نام سرور',
+              subtitle:
+                  'ترکیب تصادفی حروف در نام دامنه ارسالی هنگام برقراری اتصال',
               value: tls.mixedSniCase,
               onChanged: (bool v) => saveTls(tls.copyWith(mixedSniCase: v)),
             ),
@@ -1520,6 +1614,7 @@ class _SettingsPageState extends State<SettingsPage>
             ToggleRow(
               icon: Icons.unfold_more_rounded,
               title: 'افزودن لایه پرکننده بسته',
+              subtitle: 'تغییر اندازه بسته آغاز اتصال به بازه دلخواه',
               value: tls.enablePadding,
               onChanged: (bool v) => saveTls(tls.copyWith(enablePadding: v)),
             ),
@@ -1567,6 +1662,7 @@ class _CategoryNavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final UmbrellaColors colors = context.colors;
+    final String subtitle = category.listSubtitle;
     final Color accent = category.accentColor(colors);
 
     return InkWell(
@@ -1615,7 +1711,13 @@ class _CategoryNavTile extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                       ),
-                                          ],
+                      const SizedBox(height: AppMetrics.space1),
+                      Text(
+                        Fa.num(subtitle),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colors.textSecondary),
+                      ),
+                    ],
                   ),
                 ),
                 if (!stackBadge && badge != null) ...<Widget>[
@@ -1821,12 +1923,14 @@ class _Section extends StatelessWidget {
   const _Section({
     required this.icon,
     required this.title,
+    required this.subtitle,
     required this.children,
     this.trailing,
   });
 
   final IconData icon;
   final String title;
+  final String subtitle;
   final List<Widget> children;
   final Widget? trailing;
 
@@ -1840,6 +1944,7 @@ class _Section extends StatelessWidget {
         children: <Widget>[
           SectionHeader(
             title: title,
+            subtitle: subtitle,
             icon: icon,
             trailing: trailing,
           ),
@@ -1859,11 +1964,11 @@ class _ThemeCardSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const List<(ThemePreference, String)> items =
-        <(ThemePreference, String)>[
-          (ThemePreference.dark, 'تیره'),
-          (ThemePreference.light, 'روشن'),
-          (ThemePreference.system, 'هماهنگ با سیستم'),
+    const List<(ThemePreference, String, String)> items =
+        <(ThemePreference, String, String)>[
+          (ThemePreference.dark, 'تیره', 'کنتراست بالا و مناسب شب'),
+          (ThemePreference.light, 'روشن', 'خوانا در محیط های پرنور'),
+          (ThemePreference.system, 'هماهنگ با سیستم', 'تغییر خودکار با سیستم'),
         ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -1880,6 +1985,7 @@ class _ThemeCardSelector extends StatelessWidget {
                 _ThemeOptionCard(
                   preference: items[i].$1,
                   title: items[i].$2,
+                  subtitle: items[i].$3,
                   selected: selected == items[i].$1,
                   onTap: () {
                     playUiClick(context);
@@ -1900,6 +2006,7 @@ class _ThemeCardSelector extends StatelessWidget {
                   child: _ThemeOptionCard(
                     preference: items[i].$1,
                     title: items[i].$2,
+                    subtitle: items[i].$3,
                     selected: selected == items[i].$1,
                     onTap: () {
                       playUiClick(context);
@@ -1920,12 +2027,14 @@ class _ThemeOptionCard extends StatelessWidget {
   const _ThemeOptionCard({
     required this.preference,
     required this.title,
+    required this.subtitle,
     required this.selected,
     required this.onTap,
   });
 
   final ThemePreference preference;
   final String title;
+  final String subtitle;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1989,7 +2098,13 @@ class _ThemeOptionCard extends StatelessWidget {
                   ),
                 ],
               ),
-                          ],
+              const SizedBox(height: AppMetrics.space1),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
+              ),
+            ],
           ),
         ),
       ),

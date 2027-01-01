@@ -291,15 +291,6 @@ object UmbrellaSecurityScanner {
                 detail = "امضای یک تروجان یا ابزار کنترل مخفی دستگاه اندرویدی شناسایی شد.",
             )
         }
-        if (combined.contains("hiddify")) {
-            return SignatureMatch(
-                key = "vpn:hiddify",
-                name = "فیلترشکن ناسازگار هیدیفای",
-                category = "conflicting_vpn",
-                severity = "high",
-                detail = "اپلیکیشن هیدیفای روی دستگاه نصب است؛ پیش از اتصال به آمبرلا باید آن را حذف کنید.",
-            )
-        }
         if (combined.contains("jumpjump") ||
             combined.contains("jump-jump") ||
             combined.contains("jump jump")
@@ -395,7 +386,7 @@ object UmbrellaSecurityScanner {
         val selfPkg = context.packageName
         val results = linkedSetOf<String>()
         val vpnKeywords = listOf(
-            "hiddify", "psiphon", "v2ray", "nekobox", "nekoray", "clash",
+            "psiphon", "v2ray", "nekobox", "nekoray", "clash",
             "mihomo", "flclash", "openvpn", "wireguard", "amnezia",
             "onedotonedotonedotone", "protonvpn", "nordvpn", "expressvpn",
             "surfshark", "windscribe", "mullvad", "shadowsocks",

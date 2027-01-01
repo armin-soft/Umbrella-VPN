@@ -1173,7 +1173,7 @@ class SelectionCard extends StatelessWidget {
   const SelectionCard({
     super.key,
     required this.title,
-    this.description = '',
+    required this.description,
     required this.selected,
     required this.onTap,
     this.icon,
@@ -1213,16 +1213,14 @@ class SelectionCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                 ),
-                if (description.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: AppMetrics.space1),
-                  Text(
-                    Fa.num(description),
+                const SizedBox(height: AppMetrics.space1),
+                Text(
+                  Fa.num(description),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: colors.textSecondary,
                         height: 1.6,
                       ),
-                  ),
-                ],
+                ),
               ],
             ),
           ),

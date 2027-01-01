@@ -495,6 +495,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 _MoreTile(
                   icon: Icons.smartphone_rounded,
                   title: 'دستگاه من',
+                  subtitle: 'مشخصات سخت افزار، حافظه، سیستم عامل، شبکه و شناسه این دستگاه',
                   selected: _index == 1,
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -504,6 +505,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 _MoreTile(
                   icon: Icons.system_update_rounded,
                   title: 'به روز رسانی',
+                  subtitle: hasUpdate
+                      ? 'نسخه جدید آماده دریافت و نصب است'
+                      : 'بررسی انتشارهای جدید برنامه',
                   badge: hasUpdate,
                   selected: _index == 6,
                   onTap: () {
@@ -515,6 +519,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   key: const ValueKey<String>('more-share-app-tile'),
                   icon: Icons.share_rounded,
                   title: 'اشتراک گذاری',
+                  subtitle: 'بارکد و لینک مستقیم دانلود برای اندروید و ویندوز',
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _openShareDialog();
@@ -523,6 +528,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 _MoreTile(
                   icon: Icons.info_rounded,
                   title: 'درباره',
+                  subtitle:
+                      'مشخصات نسخه، راه های ارتباط با پشتیبانی و بررسی دسترسی',
                   selected: _index == 5,
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -819,6 +826,7 @@ class _MoreTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
+    required this.subtitle,
     required this.onTap,
     this.badge = false,
     this.selected = false,
@@ -826,6 +834,7 @@ class _MoreTile extends StatelessWidget {
 
   final IconData icon;
   final String title;
+  final String subtitle;
   final VoidCallback onTap;
   final bool badge;
   final bool selected;
@@ -848,6 +857,11 @@ class _MoreTile extends StatelessWidget {
         Fa.num(title),
         style: Theme.of(context).textTheme.titleSmall
             ?.copyWith(color: tone, fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(
+        Fa.num(subtitle),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: colors.textSecondary),
       ),
       trailing: Icon(Icons.chevron_left_rounded, color: colors.textSecondary),
     );

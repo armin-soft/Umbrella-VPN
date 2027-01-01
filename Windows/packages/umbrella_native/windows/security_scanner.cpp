@@ -1142,19 +1142,6 @@ SignatureHit MatchKnownThreatText(const std::string& text,
         "امضای تروجان کنترل از راه دور یا بدافزار سرقت اطلاعات روی دستگاه شناسایی شد.",
     };
   }
-  if (lower.find("hiddify") != std::string::npos ||
-      lower.find("hiddifynext") != std::string::npos ||
-      lower.find("hiddify-next") != std::string::npos ||
-      lower.find("hiddify desktop") != std::string::npos) {
-    return SignatureHit{
-        true,
-        "vpn:hiddify",
-        "Hiddify / Hiddify Next (فیلترشکن ناسازگار)",
-        "conflicting_vpn",
-        "high",
-        "نرم افزار هیدیفای روی سیستم یافت شد؛ پیش از اتصال به آمبرلا باید آن را حذف کنید.",
-    };
-  }
   if (lower.find("jumpjump") != std::string::npos ||
       lower.find("jump-jump") != std::string::npos ||
       lower.find("jump jump") != std::string::npos) {

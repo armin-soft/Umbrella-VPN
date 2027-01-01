@@ -234,12 +234,6 @@ const char* kForeignCores[] = {
     "psiphon.exe",
     "psiphon3.exe",
     "psiphon-tunnel-core.exe",
-    "hiddify.exe",
-    "hiddifynext.exe",
-    "hiddify-next.exe",
-    "hiddify desktop.exe",
-    "hiddifycli.exe",
-    "hiddifycore.exe",
     "protonvpn.exe",
     "protonvpnservice.exe",
     "protonvpn.client.exe",
@@ -361,7 +355,7 @@ bool IsForeignVpnExeMatch(const std::string& lower_exe,
   }
 
   static const char* kForeignSubstrings[] = {
-      "v2rayn",        "nekobox",       "nekoray",       "hiddify",
+      "v2rayn",        "nekobox",       "nekoray",
       "clash verge",   "clash-verge",   "clash for windows",
       "clash-nyanpasu","flclash",       "mihomo",        "psiphon",
       "wireguard",     "amnezia",       "openvpn",       "surfshark",
@@ -1200,7 +1194,6 @@ int SystemOps::TerminateForeignVpns(
       L"AdGuardVPNService",
       L"Tailscale",
       L"ZeroTierOneService",
-      L"HiddifyCliService",
   };
   SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
   if (scm != nullptr) {

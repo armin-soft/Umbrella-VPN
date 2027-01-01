@@ -40,9 +40,10 @@ class QuickConnectionPanel extends StatelessWidget {
     final ToastController toasts = context.read<ToastController>();
     final AppSettings cfg = settings.settings;
     final bool needsElevation = !settings.elevated;
-    final Color explanationTone = colors.warning;
-    const String explanation =
-        'برای ایجاد تونل کامل، برنامه را با دسترسی مدیر ویندوز اجرا کنید؛ پروکسی جایگزین فعال نمی شود.';
+    final Color explanationTone = needsElevation ? colors.warning : colors.info;
+    final String explanation = needsElevation
+        ? 'برای ایجاد تونل کامل، برنامه را با دسترسی مدیر ویندوز اجرا کنید؛ پروکسی جایگزین فعال نمی شود.'
+        : 'تمام ترافیک دستگاه فقط از تونل کامل عبور می کند؛ در صورت آماده نشدن تونل اتصال برقرار نمی شود.';
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
@@ -63,6 +64,9 @@ class QuickConnectionPanel extends StatelessWidget {
                   child: SectionHeader(
                     icon: Icons.tune_rounded,
                     title: 'تنظیمات اتصال',
+                    subtitle: auth != null
+                        ? 'تونل کامل، اشتراک گذاری شبکه محلی و کنترل محتوا'
+                        : 'تونل کامل و اشتراک گذاری شبکه محلی',
                     trailing: Pill(
                       label: 'تونل کامل',
                       icon: Icons.shield_rounded,
@@ -81,12 +85,11 @@ class QuickConnectionPanel extends StatelessWidget {
               ],
             ),
           ),
-          if (needsElevation) ...<Widget>[
-            Divider(height: 1, color: colors.border),
-            Padding(
-              padding: const EdgeInsets.all(AppMetrics.space4),
-              child: Container(
-                key: const ValueKey<String>('connection-mode-tun-only'),
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.all(AppMetrics.space4),
+            child: Container(
+              key: const ValueKey<String>('connection-mode-tun-only'),
               padding: const EdgeInsets.all(AppMetrics.space3),
               decoration: BoxDecoration(
                 color: explanationTone.withValues(alpha: 0.08),
@@ -99,7 +102,9 @@ class QuickConnectionPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Icon(
-                    Icons.admin_panel_settings_outlined,
+                    needsElevation
+                        ? Icons.admin_panel_settings_outlined
+                        : Icons.shield_rounded,
                     color: explanationTone,
                     size: AppMetrics.iconSm,
                   ),
@@ -115,9 +120,8 @@ class QuickConnectionPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              ),
             ),
-          ],
+          ),
           Divider(height: 1, color: colors.border),
           Padding(
             padding: const EdgeInsets.all(AppMetrics.space4),
@@ -134,6 +138,7 @@ class QuickConnectionPanel extends StatelessWidget {
                   SelectOption<SelectionMode>(
                     value: mode,
                     label: mode.label,
+                    subtitle: mode.description,
                     icon: mode.icon,
                   ),
               ],
@@ -276,14 +281,14 @@ class _LanSharingRow extends StatelessWidget {
           title: Text(
             Fa.num('اشتراک گذاری اتصال'),
           ),
-          subtitle: shared
-              ? Text(
-                  'فعال روی پورت ${Fa.num(port)} در شبکه محلی',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.primary,
-                      ),
-                )
-              : null,
+          subtitle: Text(
+            shared
+                ? 'فعال روی پورت ${Fa.num(port)} در شبکه محلی'
+                : 'اشتراک اینترنت با دستگاه های هم شبکه',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: shared ? colors.primary : colors.textSecondary,
+                ),
+          ),
           onTap: withUiClick(context, onOpenQr),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
