@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 final class Menu {
-public const BACK_LABEL = 'بازگشت به منوی قبل';
+public const BACK_LABEL = '🔙 بازگشت به منوی قبل';
 
-public const HOME_LABEL = 'بازگشت به منوی اصلی';
-public const ADMIN_HOME_LABEL = 'بازگشت به منوی مدیریت';
+public const HOME_LABEL = '🏠 بازگشت به منوی اصلی';
+public const ADMIN_HOME_LABEL = '🛠 بازگشت به منوی مدیریت';
 
 private function __construct() {
 }
@@ -93,8 +93,8 @@ return [self::back($Back_Title, $Back_Call), self::userHome()];
 
 public static function pages(int $Page, int $PageCount, string $Prefix): array {
 $Rows = [];
-if ($Page > 0) $Rows[] = [self::button('صفحه قبل', $Prefix . ($Page - 1))];
-if ($Page + 1 < $PageCount) $Rows[] = [self::button('صفحه بعد', $Prefix . ($Page + 1))];
+if ($Page > 0) $Rows[] = [self::button('⬅️ صفحه قبل', $Prefix . ($Page - 1))];
+if ($Page + 1 < $PageCount) $Rows[] = [self::button('➡️ صفحه بعد', $Prefix . ($Page + 1))];
 return $Rows;
 }
 
