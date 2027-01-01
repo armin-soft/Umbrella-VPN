@@ -1,4 +1,4 @@
-name: Apply descriptions patch
+name: Temp finalize beta
 on:
   workflow_dispatch:
 permissions:
@@ -11,19 +11,13 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-      - name: Apply patch and commit
-        run: |
-          set -uo pipefail
+      - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git apply --3way --exclude=.github/workflows/* Umbrella-1.1.10-beta.2-descriptions.patch || true
-          git diff --name-only --diff-filter=U
-          for f in $(git diff --name-only --diff-filter=U); do echo "resolving $f with patch version"; git checkout --theirs -- "$f" || true; git add -- "$f"; done
-          rm -f Umbrella-1.1.10-beta.2-descriptions.patch
+          grep -Rl "1\.1\.0-beta\.2" --exclude-dir=.git --exclude-dir=.github . | while read f; do sed -i 's/1\.1\.0-beta\.2/1.1.10-beta.2/g' "$f"; echo "bumped $f"; done
+          grep -R "version:" Android/pubspec.yaml
+          grep -R "1\.1\.10-beta\.2" Android/lib/core/app_config.dart | head
           git add -A -- . ':!.github/workflows/temp-apply-descriptions.yml'
-          git status --short
           git diff --cached --stat
-          grep -R "^<<<<<<<" --exclude-dir=.git . && exit 1 || true
-          grep -R "1.1.10-beta.2" --include=pubspec.yaml . | head -5 || true
-          git commit -m "Umbrella 1.1.10-beta.2 descriptions"
+          git commit -m "Umbrella 1.1.10-beta.2" || echo "nothing to commit"
           git push origin HEAD:Default
