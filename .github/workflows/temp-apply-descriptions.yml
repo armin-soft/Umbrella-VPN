@@ -1,0 +1,26 @@
+name: Apply descriptions patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+          fetch-depth: 0
+      - name: Apply patch and commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --exclude=.github/workflows/* Umbrella-1.1.10-beta.2-descriptions.patch
+          rm Umbrella-1.1.10-beta.2-descriptions.patch
+          git add -A -- . ':!.github/workflows/temp-apply-descriptions.yml'
+          git status --short
+          git diff --cached --stat
+          grep -R "1.1.10-beta.2" --include=pubspec.yaml . | head -5 || true
+          git commit -m "Umbrella 1.1.10-beta.2 descriptions"
+          git push origin HEAD:Default
