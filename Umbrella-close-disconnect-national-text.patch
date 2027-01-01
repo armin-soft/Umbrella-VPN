@@ -1,0 +1,593 @@
+diff --git a/Android/android/app/src/main/AndroidManifest.xml b/Android/android/app/src/main/AndroidManifest.xml
+index 06b26e7..d5bcb18 100644
+--- a/Android/android/app/src/main/AndroidManifest.xml
++++ b/Android/android/app/src/main/AndroidManifest.xml
+@@ -202,6 +202,7 @@
+ 
+         <service
+             android:name=".bg.VPNService"
++            android:process=":bg"
+             android:stopWithTask="false"
+             android:exported="false"
+             android:foregroundServiceType="specialUse"
+diff --git a/Android/android/app/src/main/aidl/ir/umbrella/vpn/IService.aidl b/Android/android/app/src/main/aidl/ir/umbrella/vpn/IService.aidl
+index 1de617e..d4e74a0 100644
+--- a/Android/android/app/src/main/aidl/ir/umbrella/vpn/IService.aidl
++++ b/Android/android/app/src/main/aidl/ir/umbrella/vpn/IService.aidl
+@@ -4,6 +4,7 @@ import ir.umbrella.vpn.IServiceCallback;
+ 
+ interface IService {
+     int getStatus();
++    String getLastError();
+     void registerCallback(in IServiceCallback callback);
+     oneway void unregisterCallback(in IServiceCallback callback);
+ }
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MainActivity.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MainActivity.kt
+index 24e060c..eaa1393 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MainActivity.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MainActivity.kt
+@@ -164,6 +164,12 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
+         return true
+     }
+ 
++    fun serviceStatus(): Status = serviceConnection.status
++
++    fun serviceBinderConnected(): Boolean = serviceConnection.isConnected
++
++    fun serviceLastError(): String? = serviceConnection.lastError
++
+     fun reconnectServiceObserver(force: Boolean = true) {
+         if (force || !serviceConnection.isConnected) {
+             serviceConnection.reconnect()
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
+index 017e080..c08bfa0 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
+@@ -90,6 +90,9 @@ class MethodHandler(
+                 result.answer(call.method) { handleStopCore() }
+             }
+             "getCoreStatus" -> result.answerNow(call.method) { buildCoreStatus() }
++            "moveTaskToBack" -> result.answerNow(call.method) {
++                activity.moveTaskToBack(true)
++            }
+             "parseConfig" -> scope.launch {
+                 result.answer(call.method) { handleParseConfig(call) }
+             }
+@@ -435,12 +438,12 @@ class MethodHandler(
+     private suspend fun awaitServiceStopped(maxWaitMs: Long = 10_000L): Boolean {
+         val steps = (maxWaitMs / 50L).toInt().coerceAtLeast(1)
+         for (i in 0 until steps) {
+-            if ((BoxService.status.value ?: Status.Stopped) == Status.Stopped) {
++            if ((activity.serviceStatus()) == Status.Stopped) {
+                 return true
+             }
+             delay(50)
+         }
+-        return (BoxService.status.value ?: Status.Stopped) == Status.Stopped
++        return (activity.serviceStatus()) == Status.Stopped
+     }
+ 
+     private suspend fun handleStartCore(call: MethodCall): Map<String, Any> {
+@@ -451,7 +454,7 @@ class MethodHandler(
+         val normalizedMode = ServiceMode.VPN
+         val enableRawConfig = call.argument<Boolean>("enableRawConfig") ?: false
+ 
+-        val currentStatus = BoxService.status.value ?: Status.Stopped
++        val currentStatus = activity.serviceStatus()
+         if (currentStatus != Status.Stopped && !handleStopCore()) {
+             return mapOf(
+                 "ok" to false,
+@@ -476,35 +479,46 @@ class MethodHandler(
+         }
+         ServiceNotification.resetSessionState()
+         ServiceNotification.cancelStandaloneBalloon()
+-        BoxService.lastStartError = null
++        val previousStartError = activity.serviceLastError()
+         Settings.activeConfigPath = configPath
+         Settings.activeSettingsJson = settingsJson
+         Settings.activeProfileName = profileName
+         Settings.activeEnableRawConfig = enableRawConfig
+ 
++        if (!activity.serviceBinderConnected()) {
++            withContext(Dispatchers.Main) {
++                activity.reconnectServiceObserver(force = true)
++            }
++            for (i in 0 until 80) {
++                if (activity.serviceBinderConnected()) break
++                delay(25)
++            }
++        }
++
+         withContext(Dispatchers.Main) {
+             BoxService.start(activity, startCore = true)
+         }
+ 
+         var entered = false
+         for (i in 0 until 120) {
+-            val statusNow = BoxService.status.value ?: Status.Stopped
++            val statusNow = activity.serviceStatus()
+             if (statusNow != Status.Stopped) {
+                 entered = true
+                 break
+             }
+-            if (BoxService.lastStartError != null) {
++            val currentError = activity.serviceLastError()
++            if (currentError != null && currentError != previousStartError) {
+                 break
+             }
+             delay(25)
+         }
+ 
+         if (!entered) {
+-            val detail = BoxService.lastStartError?.takeIf { it.isNotBlank() }
++            val detail = activity.serviceLastError()?.takeIf { it.isNotBlank() }
+                 ?: "سرویس هسته اندروید آماده اجرا نشد."
+             return mapOf(
+                 "ok" to false,
+-                "error" to if (BoxService.lastStartError != null) "start_failed" else "service_start_timeout",
++                "error" to if (activity.serviceLastError() != null) "start_failed" else "service_start_timeout",
+                 "message" to detail,
+             )
+         }
+@@ -521,7 +535,7 @@ class MethodHandler(
+     }
+ 
+     private suspend fun handleStopCore(): Boolean {
+-        val current = BoxService.status.value ?: Status.Stopped
++        val current = activity.serviceStatus()
+         if (current == Status.Stopped) return true
+ 
+         if (current != Status.Stopping) {
+@@ -533,8 +547,8 @@ class MethodHandler(
+     }
+ 
+     private fun buildCoreStatus(): Map<String, Any> {
+-        val status = BoxService.status.value ?: Status.Stopped
+-        val err = BoxService.lastStartError
++        val status = activity.serviceStatus()
++        val err = activity.serviceLastError()
+         return buildMap {
+             put("status", status.name)
+             put("active", status == Status.Started)
+@@ -550,8 +564,10 @@ class MethodHandler(
+     }
+ 
+     private suspend fun ensureUtilityPortReady(): Int {
+-        if ((BoxService.status.value ?: Status.Stopped) == Status.Stopping) {
+-            awaitServiceStopped(5_000L)
++        when (activity.serviceStatus()) {
++            Status.Started, Status.Starting -> return Settings.grpcServicePort
++            Status.Stopping -> awaitServiceStopped(5_000L)
++            Status.Stopped -> Unit
+         }
+         return BoxService.ensureUtilityCore()
+     }
+@@ -1023,11 +1039,11 @@ class MethodHandler(
+         if (configPath.isBlank() || !File(configPath).exists()) {
+             return mapOf("ok" to false, "message" to "missing configPath")
+         }
+-        var statusNow = BoxService.status.value ?: Status.Stopped
++        var statusNow = activity.serviceStatus()
+         if (statusNow == Status.Starting) {
+             for (i in 0 until 100) {
+                 delay(50)
+-                statusNow = BoxService.status.value ?: Status.Stopped
++                statusNow = activity.serviceStatus()
+                 if (statusNow != Status.Starting) break
+             }
+         }
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/Settings.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/Settings.kt
+index afd34ab..723fb3d 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/Settings.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/Settings.kt
+@@ -25,37 +25,37 @@ object Settings {
+     var baseDir: String
+         get() = prefs.getString("base_dir", "")?.takeIf { it.isNotBlank() }
+             ?: File(UmbrellaApplication.application.filesDir, "umbrella_core").apply { mkdirs() }.path
+-        set(value) = prefs.edit().putString("base_dir", value).apply()
++        set(value) = prefs.edit().putString("base_dir", value).commit()
+ 
+     var workingDir: String
+         get() = prefs.getString("working_dir", "")?.takeIf { it.isNotBlank() }
+             ?: File(UmbrellaApplication.application.getExternalFilesDir(null) ?: UmbrellaApplication.application.filesDir, "umbrella_work").apply { mkdirs() }.path
+-        set(value) = prefs.edit().putString("working_dir", value).apply()
++        set(value) = prefs.edit().putString("working_dir", value).commit()
+ 
+     var tempDir: String
+         get() = prefs.getString("temp_dir", "")?.takeIf { it.isNotBlank() }
+             ?: File(UmbrellaApplication.application.cacheDir, "umbrella_tmp").apply { mkdirs() }.path
+-        set(value) = prefs.edit().putString("temp_dir", value).apply()
++        set(value) = prefs.edit().putString("temp_dir", value).commit()
+ 
+     var activeConfigPath: String
+         get() = prefs.getString("active_config_path", "") ?: ""
+-        set(value) = prefs.edit().putString("active_config_path", value).apply()
++        set(value) = prefs.edit().putString("active_config_path", value).commit()
+ 
+     var activeSettingsJson: String
+         get() = prefs.getString("active_settings_json", "") ?: ""
+-        set(value) = prefs.edit().putString("active_settings_json", value).apply()
++        set(value) = prefs.edit().putString("active_settings_json", value).commit()
+ 
+     var activeProfileName: String
+         get() = prefs.getString("active_profile_name", "فیلترشکن آمبرلا") ?: "فیلترشکن آمبرلا"
+-        set(value) = prefs.edit().putString("active_profile_name", value).apply()
++        set(value) = prefs.edit().putString("active_profile_name", value).commit()
+ 
+     var activeEnableRawConfig: Boolean
+         get() = prefs.getBoolean("active_enable_raw_config", false)
+-        set(value) = prefs.edit().putBoolean("active_enable_raw_config", value).apply()
++        set(value) = prefs.edit().putBoolean("active_enable_raw_config", value).commit()
+ 
+     var notificationsEnabled: Boolean
+         get() = prefs.getBoolean("notifications_enabled", true)
+-        set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
++        set(value) = prefs.edit().putBoolean("notifications_enabled", value).commit()
+ 
+     fun enforceTunOnly(): Boolean {
+         val previousMode = prefs.getString("service_mode", ServiceMode.VPN) ?: ServiceMode.VPN
+@@ -63,64 +63,64 @@ object Settings {
+         prefs.edit()
+             .putString("service_mode", ServiceMode.VPN)
+             .putBoolean("system_proxy_enabled", false)
+-            .apply()
++            .commit()
+         return previousMode != ServiceMode.VPN || previousProxy
+     }
+ 
+     var grpcServicePort: Int
+         get() = prefs.getInt("grpc_service_port", DEFAULT_SERVICE_GRPC_PORT)
+-        set(value) = prefs.edit().putInt("grpc_service_port", value).apply()
++        set(value) = prefs.edit().putInt("grpc_service_port", value).commit()
+ 
+     var grpcUtilityPort: Int
+         get() = prefs.getInt("grpc_utility_port", DEFAULT_UTILITY_GRPC_PORT)
+-        set(value) = prefs.edit().putInt("grpc_utility_port", value).apply()
++        set(value) = prefs.edit().putInt("grpc_utility_port", value).commit()
+ 
+     var debugMode: Boolean
+         get() = prefs.getBoolean("debug_mode", false)
+-        set(value) = prefs.edit().putBoolean("debug_mode", value).apply()
++        set(value) = prefs.edit().putBoolean("debug_mode", value).commit()
+ 
+     var startedByUser: Boolean
+         get() = prefs.getBoolean("started_by_user", false)
+-        set(value) = prefs.edit().putBoolean("started_by_user", value).apply()
++        set(value) = prefs.edit().putBoolean("started_by_user", value).commit()
+ 
+     var startOnBoot: Boolean
+         get() = prefs.getBoolean("start_on_boot", false)
+-        set(value) = prefs.edit().putBoolean("start_on_boot", value).apply()
++        set(value) = prefs.edit().putBoolean("start_on_boot", value).commit()
+ 
+     var dynamicNotification: Boolean
+         get() = prefs.getBoolean("dynamic_notification", true)
+-        set(value) = prefs.edit().putBoolean("dynamic_notification", value).apply()
++        set(value) = prefs.edit().putBoolean("dynamic_notification", value).commit()
+ 
+     var systemProxyEnabled: Boolean
+         get() = false
+-        set(value) = prefs.edit().putBoolean("system_proxy_enabled", false).apply()
++        set(value) = prefs.edit().putBoolean("system_proxy_enabled", false).commit()
+ 
+     var perAppProxyMode: String
+         get() = prefs.getString("per_app_proxy_mode", PerAppProxyMode.OFF) ?: PerAppProxyMode.OFF
+-        set(value) = prefs.edit().putString("per_app_proxy_mode", value).apply()
++        set(value) = prefs.edit().putString("per_app_proxy_mode", value).commit()
+ 
+     val perAppProxyEnabled: Boolean
+         get() = perAppProxyMode == PerAppProxyMode.INCLUDE || perAppProxyMode == PerAppProxyMode.EXCLUDE
+ 
+     var perAppIncludePackages: List<String>
+         get() = decodePackages(prefs.getString("per_app_include_packages", "") ?: "")
+-        set(value) = prefs.edit().putString("per_app_include_packages", encodePackages(value)).apply()
++        set(value) = prefs.edit().putString("per_app_include_packages", encodePackages(value)).commit()
+ 
+     var perAppExcludePackages: List<String>
+         get() = decodePackages(prefs.getString("per_app_exclude_packages", "") ?: "")
+-        set(value) = prefs.edit().putString("per_app_exclude_packages", encodePackages(value)).apply()
++        set(value) = prefs.edit().putString("per_app_exclude_packages", encodePackages(value)).commit()
+ 
+     var bgGatewayBase: String
+         get() = prefs.getString("bg_gateway_base", "") ?: ""
+-        set(value) = prefs.edit().putString("bg_gateway_base", value.trim()).apply()
++        set(value) = prefs.edit().putString("bg_gateway_base", value.trim()).commit()
+ 
+     var bgAuthToken: String
+         get() = prefs.getString("bg_auth_token", "") ?: ""
+-        set(value) = prefs.edit().putString("bg_auth_token", value.trim()).apply()
++        set(value) = prefs.edit().putString("bg_auth_token", value.trim()).commit()
+ 
+     var bgDeviceId: String
+         get() = prefs.getString("bg_device_id", "") ?: ""
+-        set(value) = prefs.edit().putString("bg_device_id", value.trim()).apply()
++        set(value) = prefs.edit().putString("bg_device_id", value.trim()).commit()
+ 
+     var bgAppVersion: String
+         get() = (prefs.getString("bg_app_version", "") ?: "").ifBlank {
+@@ -129,15 +129,15 @@ object Settings {
+                 app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
+             }.getOrDefault("")
+         }
+-        set(value) = prefs.edit().putString("bg_app_version", value.trim()).apply()
++        set(value) = prefs.edit().putString("bg_app_version", value.trim()).commit()
+ 
+     var pendingBgSecurityEventsJson: String
+         get() = prefs.getString("pending_bg_security_events_json", "") ?: ""
+-        set(value) = prefs.edit().putString("pending_bg_security_events_json", value).apply()
++        set(value) = prefs.edit().putString("pending_bg_security_events_json", value).commit()
+ 
+     var securityAllowlistJson: String
+         get() = prefs.getString("security_allowlist_json", "[]") ?: "[]"
+-        set(value) = prefs.edit().putString("security_allowlist_json", value).apply()
++        set(value) = prefs.edit().putString("security_allowlist_json", value).commit()
+ 
+     private fun normalizeAllowlistPath(raw: String): String {
+         var p = raw.trim().replace('\\', '/')
+@@ -179,7 +179,7 @@ object Settings {
+         val bytes = ByteArray(32)
+         SecureRandom().nextBytes(bytes)
+         val token = bytes.joinToString("") { "%02x".format(it) }
+-        prefs.edit().putString("shortcut_toggle_token", token).apply()
++        prefs.edit().putString("shortcut_toggle_token", token).commit()
+         return token
+     }
+ 
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/UmbrellaSecurityScanner.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/UmbrellaSecurityScanner.kt
+index 3a5c35d..4ec8bec 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/UmbrellaSecurityScanner.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/UmbrellaSecurityScanner.kt
+@@ -19,8 +19,6 @@ import android.provider.DocumentsContract
+ import android.provider.Settings as AndroidSettings
+ import androidx.core.app.ActivityCompat
+ import androidx.core.content.ContextCompat
+-import ir.umbrella.vpn.bg.BoxService
+-import ir.umbrella.vpn.constant.Status
+ import java.io.ByteArrayOutputStream
+ import java.io.File
+ import java.io.FileInputStream
+@@ -369,10 +367,6 @@ object UmbrellaSecurityScanner {
+     }
+ 
+     private fun isOtherVpnTransportActive(context: Context): Boolean {
+-        val coreStatus = BoxService.status.value ?: Status.Stopped
+-        if (coreStatus != Status.Stopped) {
+-            return false
+-        }
+         return runCatching {
+             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                 ?: return@runCatching false
+@@ -380,7 +374,9 @@ object UmbrellaSecurityScanner {
+             val networks = cm.allNetworks
+             networks.any { net ->
+                 val caps = cm.getNetworkCapabilities(net)
+-                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
++                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
++                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
++                        caps.ownerUid != android.os.Process.myUid())
+             }
+         }.getOrDefault(false)
+     }
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
+index 5e4b9b2..b979c63 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
+@@ -59,6 +59,21 @@ class BoxService(
+     companion object {
+         private const val TAG = "UmbrellaBoxService"
+         const val EXTRA_START_CORE = "startCore"
++        private const val EXTRA_CONFIG_PATH = "configPath"
++        private const val EXTRA_SETTINGS_JSON = "settingsJson"
++        private const val EXTRA_PROFILE_NAME = "profileName"
++        private const val EXTRA_ENABLE_RAW_CONFIG = "enableRawConfig"
++        private const val EXTRA_BASE_DIR = "baseDir"
++        private const val EXTRA_WORKING_DIR = "workingDir"
++        private const val EXTRA_TEMP_DIR = "tempDir"
++        private const val EXTRA_GRPC_SERVICE_PORT = "grpcServicePort"
++        private const val EXTRA_GRPC_UTILITY_PORT = "grpcUtilityPort"
++        private const val EXTRA_DEBUG_MODE = "debugMode"
++        private const val EXTRA_NOTIFICATIONS_ENABLED = "notificationsEnabled"
++        private const val EXTRA_DYNAMIC_NOTIFICATION = "dynamicNotification"
++        private const val EXTRA_PER_APP_PROXY_MODE = "perAppProxyMode"
++        private const val EXTRA_PER_APP_INCLUDE = "perAppIncludePackages"
++        private const val EXTRA_PER_APP_EXCLUDE = "perAppExcludePackages"
+ 
+         val status = MutableLiveData(Status.Stopped)
+ 
+@@ -111,6 +126,21 @@ class BoxService(
+         fun start(context: Context, startCore: Boolean = true) {
+             val intent = Settings.serviceIntent(context).apply {
+                 putExtra(EXTRA_START_CORE, startCore)
++                putExtra(EXTRA_CONFIG_PATH, Settings.activeConfigPath)
++                putExtra(EXTRA_SETTINGS_JSON, Settings.activeSettingsJson)
++                putExtra(EXTRA_PROFILE_NAME, Settings.activeProfileName)
++                putExtra(EXTRA_ENABLE_RAW_CONFIG, Settings.activeEnableRawConfig)
++                putExtra(EXTRA_BASE_DIR, Settings.baseDir)
++                putExtra(EXTRA_WORKING_DIR, Settings.workingDir)
++                putExtra(EXTRA_TEMP_DIR, Settings.tempDir)
++                putExtra(EXTRA_GRPC_SERVICE_PORT, Settings.grpcServicePort)
++                putExtra(EXTRA_GRPC_UTILITY_PORT, Settings.grpcUtilityPort)
++                putExtra(EXTRA_DEBUG_MODE, Settings.debugMode)
++                putExtra(EXTRA_NOTIFICATIONS_ENABLED, Settings.notificationsEnabled)
++                putExtra(EXTRA_DYNAMIC_NOTIFICATION, Settings.dynamicNotification)
++                putExtra(EXTRA_PER_APP_PROXY_MODE, Settings.perAppProxyMode)
++                putExtra(EXTRA_PER_APP_INCLUDE, Settings.perAppIncludePackages.joinToString("\n"))
++                putExtra(EXTRA_PER_APP_EXCLUDE, Settings.perAppExcludePackages.joinToString("\n"))
+             }
+             ContextCompat.startForegroundService(context, intent)
+         }
+@@ -128,7 +158,7 @@ class BoxService(
+ 
+     var fileDescriptor: ParcelFileDescriptor? = null
+     private val notification = ServiceNotification(service)
+-    private val binder = ServiceBinder(status)
++    private val binder = ServiceBinder(status) { lastStartError }
+     private var receiverRegistered = false
+     private var startJob: Job? = null
+     private var startedCore = true
+@@ -337,6 +367,7 @@ class BoxService(
+ 
+     @OptIn(DelicateCoroutinesApi::class)
+     internal fun onStartCommand(intent: Intent?): Int {
++        applyStartExtras(intent)
+         val startCore = intent?.getBooleanExtra(EXTRA_START_CORE, true) ?: true
+         if (status.value == Status.Started) {
+             return Service.START_STICKY
+@@ -391,6 +422,49 @@ class BoxService(
+         return Service.START_STICKY
+     }
+ 
++    private fun applyStartExtras(intent: Intent?) {
++        if (intent == null) return
++        intent.getStringExtra(EXTRA_CONFIG_PATH)?.let { Settings.activeConfigPath = it }
++        intent.getStringExtra(EXTRA_SETTINGS_JSON)?.let { Settings.activeSettingsJson = it }
++        intent.getStringExtra(EXTRA_PROFILE_NAME)?.let { Settings.activeProfileName = it }
++        if (intent.hasExtra(EXTRA_ENABLE_RAW_CONFIG)) {
++            Settings.activeEnableRawConfig =
++                intent.getBooleanExtra(EXTRA_ENABLE_RAW_CONFIG, false)
++        }
++        intent.getStringExtra(EXTRA_BASE_DIR)?.takeIf { it.isNotBlank() }
++            ?.let { Settings.baseDir = it }
++        intent.getStringExtra(EXTRA_WORKING_DIR)?.takeIf { it.isNotBlank() }
++            ?.let { Settings.workingDir = it }
++        intent.getStringExtra(EXTRA_TEMP_DIR)?.takeIf { it.isNotBlank() }
++            ?.let { Settings.tempDir = it }
++        intent.getIntExtra(EXTRA_GRPC_SERVICE_PORT, 0).takeIf { it in 1024..65535 }
++            ?.let { Settings.grpcServicePort = it }
++        intent.getIntExtra(EXTRA_GRPC_UTILITY_PORT, 0).takeIf { it in 1024..65535 }
++            ?.let { Settings.grpcUtilityPort = it }
++        if (intent.hasExtra(EXTRA_DEBUG_MODE)) {
++            Settings.debugMode = intent.getBooleanExtra(EXTRA_DEBUG_MODE, false)
++        }
++        if (intent.hasExtra(EXTRA_NOTIFICATIONS_ENABLED)) {
++            Settings.notificationsEnabled =
++                intent.getBooleanExtra(EXTRA_NOTIFICATIONS_ENABLED, true)
++        }
++        if (intent.hasExtra(EXTRA_DYNAMIC_NOTIFICATION)) {
++            Settings.dynamicNotification =
++                intent.getBooleanExtra(EXTRA_DYNAMIC_NOTIFICATION, true)
++        }
++        intent.getStringExtra(EXTRA_PER_APP_PROXY_MODE)?.let {
++            Settings.perAppProxyMode = it
++        }
++        intent.getStringExtra(EXTRA_PER_APP_INCLUDE)?.let {
++            Settings.perAppIncludePackages =
++                it.split('\n').map { pkg -> pkg.trim() }.filter { pkg -> pkg.isNotEmpty() }
++        }
++        intent.getStringExtra(EXTRA_PER_APP_EXCLUDE)?.let {
++            Settings.perAppExcludePackages =
++                it.split('\n').map { pkg -> pkg.trim() }.filter { pkg -> pkg.isNotEmpty() }
++        }
++    }
++
+     fun onBind(intent: Intent): IBinder = binder
+ 
+     fun onDestroy() {
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceBinder.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceBinder.kt
+index 8882b2a..27140ef 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceBinder.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceBinder.kt
+@@ -11,7 +11,10 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.launch
+ 
+-class ServiceBinder(private val status: MutableLiveData<Status>) : IService.Stub() {
++class ServiceBinder(
++    private val status: MutableLiveData<Status>,
++    private val lastError: () -> String? = { null },
++) : IService.Stub() {
+     private val callbacks = RemoteCallbackList<IServiceCallback>()
+     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+     private val logLines = ArrayDeque<String>()
+@@ -50,6 +53,8 @@ class ServiceBinder(private val status: MutableLiveData<Status>) : IService.Stub
+ 
+     override fun getStatus(): Int = (status.value ?: Status.Stopped).ordinal
+ 
++    override fun getLastError(): String? = lastError()
++
+     override fun registerCallback(callback: IServiceCallback) {
+         callbacks.register(callback)
+         val snapshot = synchronized(logLines) { logLines.toList() }
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceConnection.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceConnection.kt
+index a96f42d..5a7f410 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceConnection.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceConnection.kt
+@@ -37,6 +37,9 @@ class ServiceConnection(
+             runCatching { Status.entries[it.status] }.getOrNull()
+         } ?: Status.Stopped
+ 
++    val lastError: String?
++        get() = service?.let { runCatching { it.lastError }.getOrNull() }
++
+     fun connect() {
+         val intent = Intent(context, Settings.serviceClass()).setAction(Action.SERVICE)
+         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
+diff --git a/Android/lib/platform/native.dart b/Android/lib/platform/native.dart
+index 97bd936..bbb6b55 100644
+--- a/Android/lib/platform/native.dart
++++ b/Android/lib/platform/native.dart
+@@ -345,6 +345,11 @@ class NativeBridge {
+     return JsonX.asMap(raw);
+   }
+ 
++  Future<bool> moveTaskToBack() async {
++    final bool? ok = await _invoke<bool>('moveTaskToBack');
++    return ok ?? false;
++  }
++
+   Future<bool> stopCore() async {
+     final bool? ok = await _invoke<bool>('stopCore');
+     return ok ?? false;
+diff --git a/Android/lib/ui/pages/connect_page.dart b/Android/lib/ui/pages/connect_page.dart
+index 40a7019..27904d9 100644
+--- a/Android/lib/ui/pages/connect_page.dart
++++ b/Android/lib/ui/pages/connect_page.dart
+@@ -600,9 +600,7 @@ class _ConnectPageState extends State<ConnectPage> {
+                 SizedBox(height: dense ? AppMetrics.space1 / 2 : AppMetrics.space1),
+                 Text(
+                   Fa.num(
+-                    vpn.usingCachedNodes
+-                        ? 'حالت اینترنت ملی روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
+-                        : 'حالت اینترنت ملی روشن است.',
++'اینترنت ملی فعال',
+                   ),
+                   textAlign: TextAlign.center,
+                   style: (dense
+diff --git a/Android/lib/ui/shell/app_shell.dart b/Android/lib/ui/shell/app_shell.dart
+index deaec40..3ad570e 100644
+--- a/Android/lib/ui/shell/app_shell.dart
++++ b/Android/lib/ui/shell/app_shell.dart
+@@ -657,10 +657,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+     );
+ 
+     return PopScope(
+-      canPop: _index == 0,
++      canPop: _index == 0 && !vpnStatus.active && !vpnStatus.busy,
+       onPopInvokedWithResult: (bool didPop, Object? result) {
+         if (!didPop && _index != 0) {
+           _selectTab(0);
++        } else if (!didPop &&
++            _index == 0 &&
++            (vpnStatus.active || vpnStatus.busy)) {
++          final NativeBridge? native = context.maybeRead<NativeBridge>();
++          if (native != null) {
++            unawaited(native.moveTaskToBack());
++          }
+         }
+       },
+       child: Scaffold(
+diff --git a/Windows/lib/ui/pages/connect_page.dart b/Windows/lib/ui/pages/connect_page.dart
+index b4be02d..f40bd18 100644
+--- a/Windows/lib/ui/pages/connect_page.dart
++++ b/Windows/lib/ui/pages/connect_page.dart
+@@ -529,9 +529,7 @@ class _ConnectPageState extends State<ConnectPage> {
+                           const SizedBox(height: AppMetrics.space1),
+                           Text(
+                             Fa.num(
+-                              vpn.usingCachedNodes
+-                                  ? 'حالت اینترنت ملی روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
+-                                  : 'حالت اینترنت ملی روشن است.',
++'اینترنت ملی فعال',
+                             ),
+                             textAlign: TextAlign.center,
+                             style: Theme.of(context)
