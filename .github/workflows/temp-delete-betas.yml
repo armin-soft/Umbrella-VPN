@@ -5,15 +5,15 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete beta releases and tags except 1.1.0-beta.2
+      - name: Delete beta releases and tags except 1.1.10-beta.2
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           repo=armin-soft/Umbrella-VPN-Releases
-          gh release view 1.1.0-beta.2 --repo $repo
-          gh api repos/$repo/releases --paginate --jq '.[].tag_name' | grep -i beta | grep -vx '1.1.0-beta.2' | while read -r tag; do echo "Deleting release $tag"; gh release delete "$tag" --repo $repo --yes --cleanup-tag || true; done
-          gh api repos/$repo/tags --paginate --jq '.[].name' | grep -i beta | grep -vx '1.1.0-beta.2' | while read -r tag; do echo "Deleting tag $tag"; gh api -X DELETE "repos/$repo/git/refs/tags/$tag" || true; done
+          gh release view 1.1.10-beta.2 --repo $repo || exit 1
+          gh api repos/$repo/releases --paginate --jq '.[].tag_name' | grep -i beta | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting release $tag"; gh release delete "$tag" --repo $repo --yes --cleanup-tag || true; done
+          gh api repos/$repo/tags --paginate --jq '.[].name' | grep -i beta | grep -vx '1.1.10-beta.2' | while read -r tag; do echo "Deleting tag $tag"; gh api -X DELETE "repos/$repo/git/refs/tags/$tag" || true; done
           echo 'Remaining releases:'
           gh release list --repo $repo --limit 50
           echo 'Remaining beta tags:'
