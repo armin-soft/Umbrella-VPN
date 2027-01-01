@@ -11,34 +11,24 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-      - name: Apply beta4 and session fix patches
+      - name: Apply notification patch and gifs
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for P in Umbrella-1.1.10-beta.4-smooth-national.patch Umbrella-session-expired-fix.patch; do
-            echo "== $P"
-            if git apply --reverse --check "$P" 2>/dev/null; then
-              echo "already applied"
-            elif git apply --whitespace=nowarn "$P"; then
-              echo "applied cleanly"
-            else
-              git checkout -- . 2>/dev/null || true
-              git apply --3way --whitespace=nowarn "$P" || true
-              if git diff --name-only --diff-filter=U | grep -q .; then
-                echo "CONFLICTS in $P:"
-                git diff --name-only --diff-filter=U
-                exit 1
-              fi
-              echo "3-way done"
-            fi
-            git checkout -- .github/workflows 2>/dev/null || true
-          done
-          if grep -q "1.1.10-beta.3" Android/pubspec.yaml; then
-            sed -i "s/^version:.*/version: 1.1.10-beta.4+33/" Android/pubspec.yaml
-          fi
-          rm -f Umbrella-1.1.10-beta.4-smooth-national.patch Umbrella-session-expired-fix.patch
+          P=Umbrella-notification-vpn-theme.patch
+          if git apply --reverse --check "$P" 2>/dev/null; then echo already; elif git apply --whitespace=nowarn "$P"; then echo clean; else git checkout -- .; git apply --3way --whitespace=nowarn "$P" || true; if git diff --name-only --diff-filter=U | grep -q .; then git diff --name-only --diff-filter=U; exit 1; fi; fi
+          git checkout -- .github/workflows 2>/dev/null || true
+          curl -fL -o /tmp/gifs.zip https://armin-soft.ir/Umbrella-gifs-no-ring.zip
+          rm -rf /tmp/g && mkdir -p /tmp/g && unzip -q -o /tmp/gifs.zip -d /tmp/g
+          find /tmp/g -maxdepth 3 | head -100
+          SRC=/tmp/g
+          if [ ! -d "$SRC/Android" ]; then for d in /tmp/g/*/; do if [ -d "${d}Android" ]; then SRC="${d%/}"; break; fi; done; fi
+          echo "SRC=$SRC"
+          cp -a "$SRC"/. ./
+          rm -f "$P" Umbrella-gifs-no-ring.zip
+          git checkout -- .github/workflows 2>/dev/null || true
           git add -A -- . ":!.github/workflows"
-          git status --short
-          git commit -m "Apply 1.1.10-beta.4 and session expired fix"
+          git status --short | head -100
+          git commit -m "Apply notification fix and gifs for beta4"
           git push origin HEAD:Default
