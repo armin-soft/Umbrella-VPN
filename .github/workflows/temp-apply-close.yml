@@ -13,10 +13,17 @@ jobs:
           fetch-depth: 0
       - name: Apply patch and commit
         run: |
-          set -euo pipefail
+          set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git apply --3way --exclude=.github/workflows/* Umbrella-connection-modes-bot-emoji.patch
+          if ! git apply --3way --exclude=.github/workflows/* Umbrella-connection-modes-bot-emoji.patch; then
+            echo "===UNMERGED==="
+            git diff --name-only --diff-filter=U
+            echo "===CONFLICT CONTEXT==="
+            grep -n -A 60 -B 20 '<<<<<<<' Telegram-BOT/Core/Telegram/Telegram.php || true
+            exit 1
+          fi
+          set -e
           rm Umbrella-connection-modes-bot-emoji.patch
           sed -i 's/^version:.*/version: 1.1.10-beta.3+32/' Android/pubspec.yaml
           sed -i 's/1.1.10-beta.2/1.1.10-beta.3/g' .github/workflows/beta-1110-android.yml
