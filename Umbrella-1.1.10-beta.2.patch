@@ -1,0 +1,446 @@
+From 41127f7cd4f51e21f254f2ba55da384212cf15eb Mon Sep 17 00:00:00 2001
+From: Armin Soft <arminsofts@gmail.com>
+Date: Fri, 1 Jan 2027 13:01:06 +0000
+Subject: [PATCH] Fix Android core client R8, gateway refresh, precipitation
+ 0.5 - 1.1.10-beta.2
+
+---
+ .github/workflows/beta-1110-android.yml       |  4 +--
+ Android/android/app/build.gradle              |  2 +-
+ Android/android/app/proguard-rules.pro        |  3 ++
+ .../kotlin/ir/umbrella/vpn/MethodHandler.kt   | 11 ++++----
+ .../kotlin/ir/umbrella/vpn/bg/BoxService.kt   |  5 ++--
+ .../ir/umbrella/vpn/bg/ServiceNotification.kt |  4 +--
+ Android/lib/models/models.dart                |  4 +--
+ Android/lib/ui/widgets/brand_widgets.dart     |  4 +--
+ Android/lib/vpn/core_runtime.dart             |  4 ++-
+ Android/pubspec.yaml                          |  2 +-
+ Browser-Extension/manifest.chrome.json        |  2 +-
+ Browser-Extension/manifest.firefox.json       |  2 +-
+ Browser-Extension/package.json                |  2 +-
+ Linux/pubspec.yaml                            |  2 +-
+ Mac-OS/pubspec.yaml                           |  2 +-
+ Telegram-BOT/Core/App/App-Gateway.php         |  2 +-
+ Windows/installer/umbrella.iss                | 28 +++++++++----------
+ Windows/lib/models/models.dart                |  4 +--
+ Windows/lib/ui/widgets/brand_widgets.dart     |  4 +--
+ Windows/packages/umbrella_native/pubspec.yaml |  2 +-
+ Windows/pubspec.yaml                          |  2 +-
+ iOS/pubspec.yaml                              |  2 +-
+ 22 files changed, 51 insertions(+), 46 deletions(-)
+ create mode 100644 Android/android/app/proguard-rules.pro
+
+diff --git a/.github/workflows/beta-1110-android.yml b/.github/workflows/beta-1110-android.yml
+index da26937..20e563f 100644
+--- a/.github/workflows/beta-1110-android.yml
++++ b/.github/workflows/beta-1110-android.yml
+@@ -13,8 +13,8 @@ permissions:
+   actions: read
+ 
+ env:
+-  VERSION: 1.1.10-beta.1
+-  BUILD: '30'
++  VERSION: 1.1.10-beta.2
++  BUILD: '31'
+   RELEASES_REPO: armin-soft/Umbrella-VPN-Releases
+ 
+ jobs:
+diff --git a/Android/android/app/build.gradle b/Android/android/app/build.gradle
+index 0f99c89..ac5dba5 100644
+--- a/Android/android/app/build.gradle
++++ b/Android/android/app/build.gradle
+@@ -38,7 +38,7 @@ def dartDefines = (project.findProperty('dart-defines') ?: '').toString().split(
+         .collect { new String(it.decodeBase64(), 'UTF-8') }
+ 
+ def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '30'
+-def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.1.10-beta.1'
++def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.1.10-beta.2'
+ 
+ android {
+     namespace 'ir.umbrella.vpn'
+diff --git a/Android/android/app/proguard-rules.pro b/Android/android/app/proguard-rules.pro
+new file mode 100644
+index 0000000..b4450a2
+--- /dev/null
++++ b/Android/android/app/proguard-rules.pro
+@@ -0,0 +1,3 @@
++-keep class com.hiddify.core.api.** { *; }
++-keep class com.hiddify.core.Native { *; }
++-keep interface com.hiddify.core._Callback { *; }
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
+index 58aef0e..017e080 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/MethodHandler.kt
+@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
+ import androidx.core.content.FileProvider
+ import com.hiddify.core.api.v2.hcommon.ResponseCode
+ import com.hiddify.core.api.v2.hcore.CoreClient
++import com.hiddify.core.api.v2.hcore.GrpcCoreClient
+ import com.hiddify.core.api.v2.hcore.CoreStates
+ import com.hiddify.core.api.v2.hcore.FetchUrlError
+ import com.hiddify.core.api.v2.hcore.FetchUrlRequest
+@@ -562,8 +563,7 @@ class MethodHandler(
+         val debug = call.argument<Boolean>("debug") ?: Settings.debugMode
+ 
+         val port = ensureUtilityPortReady()
+-        val client = GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = 30L)
+-            .create(CoreClient::class)
++        val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = 30L))
+         val resp = client.Parse().execute(
+             ParseRequest(
+                 content = content,
+@@ -587,8 +587,7 @@ class MethodHandler(
+ 
+         val port = ensureUtilityPortReady()
+         val timeoutSeconds = ((timeoutMs / 1000L) + 10L).coerceAtLeast(20L)
+-        val client = GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = timeoutSeconds)
+-            .create(CoreClient::class)
++        val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = timeoutSeconds))
+         val resp = client.FetchUrl().execute(
+             FetchUrlRequest(
+                 url = url,
+@@ -1036,10 +1035,10 @@ class MethodHandler(
+             return mapOf("ok" to false, "message" to "service not started")
+         }
+         return runCatching {
+-            val client = GrpcClientProvider.coreGrpcClient(
++            val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(
+                 port = Settings.grpcServicePort,
+                 callTimeoutSeconds = 20L,
+-            ).create(CoreClient::class)
++            ))
+             val resp = client.HotReload().execute(
+                 StartRequest(
+                     config_path = configPath,
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
+index 6535040..5e4b9b2 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/BoxService.kt
+@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
+ import androidx.lifecycle.MutableLiveData
+ import com.hiddify.core.api.v2.hcore.ChangeHiddifySettingsRequest
+ import com.hiddify.core.api.v2.hcore.CoreClient
++import com.hiddify.core.api.v2.hcore.GrpcCoreClient
+ import com.hiddify.core.api.v2.hcore.CoreStates
+ import com.hiddify.core.api.v2.hcore.MessageType
+ import com.hiddify.core.api.v2.hcore.StartRequest
+@@ -192,10 +193,10 @@ class BoxService(
+                 val settingsJson = Settings.activeSettingsJson
+                 val configPath = Settings.activeConfigPath
+                 if (configPath.isNotBlank()) {
+-                    val client = GrpcClientProvider.coreGrpcClient(
++                    val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(
+                         port = Settings.grpcServicePort,
+                         callTimeoutSeconds = 45L,
+-                    ).create(CoreClient::class)
++                    ))
+                     if (settingsJson.isNotBlank()) {
+                         val settingsResp = client.ChangeHiddifySettings().execute(
+                             ChangeHiddifySettingsRequest(hiddify_settings_json = settingsJson),
+diff --git a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt
+index 455942a..3838571 100644
+--- a/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt
++++ b/Android/android/app/src/main/kotlin/ir/umbrella/vpn/bg/ServiceNotification.kt
+@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
+ import androidx.core.content.ContextCompat
+ import com.hiddify.core.api.v2.hcommon.Empty
+ import com.hiddify.core.api.v2.hcore.CoreClient
++import com.hiddify.core.api.v2.hcore.GrpcCoreClient
+ import ir.umbrella.vpn.MainActivity
+ import ir.umbrella.vpn.R
+ import ir.umbrella.vpn.Settings
+@@ -579,8 +580,7 @@ class ServiceNotification(
+             while (isActive) {
+                 try {
+                     val client = coreClient
+-                        ?: GrpcClientProvider.coreGrpcClient(Settings.grpcServicePort)
+-                            .create(CoreClient::class)
++                        ?: GrpcCoreClient(GrpcClientProvider.coreGrpcClient(Settings.grpcServicePort))
+                             .also { coreClient = it }
+                     client.GetSystemInfo().execute(Empty())
+                     if (!isActive) break
+diff --git a/Android/lib/models/models.dart b/Android/lib/models/models.dart
+index b4b0a8d..dc52aaf 100644
+--- a/Android/lib/models/models.dart
++++ b/Android/lib/models/models.dart
+@@ -2577,7 +2577,7 @@ class AppSettings {
+     this.occasionEffects = true,
+     this.occasionIcon = false,
+     this.occasionSound = true,
+-    this.occasionIntensity = 0.8,
++    this.occasionIntensity = 0.5,
+     this.checkUpdatesOnStart = true,
+     this.firstName = '',
+     this.lastName = '',
+@@ -3014,7 +3014,7 @@ class AppSettings {
+       occasionEffects: JsonX.boolean(json['occasionEffects'], fallback: true),
+       occasionIcon: JsonX.boolean(json['occasionIcon'], fallback: false),
+       occasionSound: JsonX.boolean(json['occasionSound'], fallback: true),
+-      occasionIntensity: 0.8,
++      occasionIntensity: 0.5,
+       checkUpdatesOnStart: JsonX.boolean(
+         json['checkUpdatesOnStart'],
+         fallback: true,
+diff --git a/Android/lib/ui/widgets/brand_widgets.dart b/Android/lib/ui/widgets/brand_widgets.dart
+index 7c883a1..c8e8795 100644
+--- a/Android/lib/ui/widgets/brand_widgets.dart
++++ b/Android/lib/ui/widgets/brand_widgets.dart
+@@ -182,7 +182,7 @@ class OccasionEffectLayer extends StatefulWidget {
+   const OccasionEffectLayer({
+     super.key,
+     required this.occasion,
+-    this.intensity = 0.8,
++    this.intensity = 0.5,
+   });
+ 
+   final Occasion occasion;
+@@ -291,7 +291,7 @@ class _OccasionEffectPainter extends CustomPainter {
+     required this.effect,
+     required this.colors,
+     required this.seed,
+-    this.intensity = 0.8,
++    this.intensity = 0.5,
+   }) : super(repaint: progress);
+ 
+   final Animation<double> progress;
+diff --git a/Android/lib/vpn/core_runtime.dart b/Android/lib/vpn/core_runtime.dart
+index b2a3b76..23bb1ae 100644
+--- a/Android/lib/vpn/core_runtime.dart
++++ b/Android/lib/vpn/core_runtime.dart
+@@ -315,7 +315,9 @@ class CoreRuntime {
+         throw FormatException(
+           parsed.message.isNotEmpty
+               ? parsed.message
+-              : 'پیکربندی هسته معتبر نبود.',
++              : (bridge.lastError.isNotEmpty
++                  ? bridge.lastError
++                  : 'پیکربندی هسته معتبر نبود.'),
+         );
+       }
+       if (parsed.content.isEmpty) {
+diff --git a/Android/pubspec.yaml b/Android/pubspec.yaml
+index ebd0293..d3fd712 100644
+--- a/Android/pubspec.yaml
++++ b/Android/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: umbrella_vpn
+ description: "فیلترشکن آمبرلا - نسخه اندروید با موتور یکپارچه hiddify-core"
+ publish_to: "none"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ 
+ environment:
+   sdk: ">=3.14.4 <4.0.0"
+diff --git a/Browser-Extension/manifest.chrome.json b/Browser-Extension/manifest.chrome.json
+index fbe71e8..b0e66cf 100644
+--- a/Browser-Extension/manifest.chrome.json
++++ b/Browser-Extension/manifest.chrome.json
+@@ -31,5 +31,5 @@
+     "webRequestAuthProvider"
+   ],
+   "version": "1.1.10",
+-  "version_name": "1.1.10-beta.1"
++  "version_name": "1.1.10-beta.2"
+ }
+diff --git a/Browser-Extension/manifest.firefox.json b/Browser-Extension/manifest.firefox.json
+index 2b8057f..4f2957c 100644
+--- a/Browser-Extension/manifest.firefox.json
++++ b/Browser-Extension/manifest.firefox.json
+@@ -43,5 +43,5 @@
+     "storage"
+   ],
+   "version": "1.1.10",
+-  "version_name": "1.1.10-beta.1"
++  "version_name": "1.1.10-beta.2"
+ }
+diff --git a/Browser-Extension/package.json b/Browser-Extension/package.json
+index 9fc158b..8537c40 100644
+--- a/Browser-Extension/package.json
++++ b/Browser-Extension/package.json
+@@ -6,5 +6,5 @@
+     "build": "node scripts/build.mjs",
+     "check": "node --check background.js && node --check lib/proxy-config.js && node --check popup/popup.js && node --check scripts/build.mjs"
+   },
+-  "version": "1.1.10-beta.1"
++  "version": "1.1.10-beta.2"
+ }
+diff --git a/Linux/pubspec.yaml b/Linux/pubspec.yaml
+index 46efd79..aa9c55b 100644
+--- a/Linux/pubspec.yaml
++++ b/Linux/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: umbrella_vpn
+ description: "فیلترشکن آمبرلا - کلاینت لینوکس با تونل کامل و هسته های چندگانه"
+ publish_to: "none"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ 
+ environment:
+   sdk: ">=3.14.4 <4.0.0"
+diff --git a/Mac-OS/pubspec.yaml b/Mac-OS/pubspec.yaml
+index 2b4294e..30e659f 100644
+--- a/Mac-OS/pubspec.yaml
++++ b/Mac-OS/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: umbrella_vpn
+ description: "فیلترشکن آمبرلا - کلاینت مک با تونل کامل و هسته های چندگانه"
+ publish_to: "none"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ 
+ environment:
+   sdk: ">=3.14.4 <4.0.0"
+diff --git a/Telegram-BOT/Core/App/App-Gateway.php b/Telegram-BOT/Core/App/App-Gateway.php
+index 0f4fe4c..72de65f 100644
+--- a/Telegram-BOT/Core/App/App-Gateway.php
++++ b/Telegram-BOT/Core/App/App-Gateway.php
+@@ -64,7 +64,7 @@ self::fail(503, 'db_unavailable', 'مشکل پایگاه دادهٔ سرور؛ 
+ $Method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+ $Post_Only = [
+ 'auth/start', 'auth/verify', 'auth/cancel', 'auth/resend', 'auth/signout', 'auth/device',
+-'account/refresh', 'account/nightly-report', 'account/bot-link',
++'account/nightly-report', 'account/bot-link',
+ 'filter/save', 'filter/get', 'bypass/save', 'user-settings/save', 'user-settings/get',
+ 'subscription/claim', 'subscription/fetch', 'subscription/purchase', 'subscription/quote',
+ 'wallet/topup', 'wallet/verify', 'wallet/cancel',
+diff --git a/Windows/installer/umbrella.iss b/Windows/installer/umbrella.iss
+index cf6845d..a9f623d 100644
+--- a/Windows/installer/umbrella.iss
++++ b/Windows/installer/umbrella.iss
+@@ -1,6 +1,6 @@
+ #define AppName "Umbrella VPN"
+ #define AppNameEn "Umbrella VPN"
+-#define AppVersion "1.1.10-beta.1"
++#define AppVersion "1.1.10-beta.2"
+ #define AppPublisher "Armin Soft"
+ #define AppExe "UmbrellaVPN.exe"
+ #define AppId "{{8F3D2C41-7B5E-4A19-9C6D-2E4F1A7B8C90}"
+@@ -49,30 +49,30 @@ VersionInfoProductName={#AppNameEn}
+ VersionInfoProductVersion=1.1.10.0
+ 
+ [Languages]
+-Name: "english"; MessagesFile: "compiler:Default.isl"
++Name: "english"
+ 
+ [Tasks]
+-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
+-Name: "autostart"; Description: "Start Umbrella VPN automatically with Windows"; GroupDescription: "Startup:"
++Name: "desktopicon"
++Name: "autostart"
+ 
+ [Files]
+-Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+-Source: "redist\VC_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
++Source: "{#ReleaseDir}\*"
++Source: "redist\VC_redist.x64.exe"
+ 
+ [Icons]
+-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+-Name: "{group}\Uninstall {#AppNameEn}"; Filename: "{uninstallexe}"
+-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
++Name: "{group}\{#AppName}"
++Name: "{group}\Uninstall {#AppNameEn}"
++Name: "{autodesktop}\{#AppName}"
+ 
+ [Registry]
+-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "UmbrellaVPN"; ValueData: """{app}\{#AppExe}"" --autostart --minimized"; Flags: uninsdeletevalue; Tasks: autostart
++Root: HKCU
+ 
+ [Run]
+-Filename: "{tmp}\VC_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ Redistributable..."; Flags: waituntilterminated
+-Filename: "{app}\{#AppExe}"; Description: "Launch Umbrella VPN"; Flags: nowait postinstall skipifsilent
++Filename: "{tmp}\VC_redist.x64.exe"
++Filename: "{app}\{#AppExe}"
+ 
+ [InstallDelete]
+-Type: filesandordirs; Name: "{app}\cores"
++Type: filesandordirs
+ 
+ [UninstallDelete]
+-Type: filesandordirs; Name: "{app}\cores"
++Type: filesandordirs
+diff --git a/Windows/lib/models/models.dart b/Windows/lib/models/models.dart
+index c02aaac..ca5bb97 100644
+--- a/Windows/lib/models/models.dart
++++ b/Windows/lib/models/models.dart
+@@ -3140,7 +3140,7 @@ class AppSettings {
+     this.occasionEffects = true,
+     this.occasionIcon = false,
+     this.occasionSound = true,
+-    this.occasionIntensity = 0.8,
++    this.occasionIntensity = 0.5,
+     this.checkUpdatesOnStart = true,
+     this.firstName = '',
+     this.lastName = '',
+@@ -3647,7 +3647,7 @@ class AppSettings {
+       occasionEffects: JsonX.boolean(json['occasionEffects'], fallback: true),
+       occasionIcon: JsonX.boolean(json['occasionIcon'], fallback: false),
+       occasionSound: JsonX.boolean(json['occasionSound'], fallback: true),
+-      occasionIntensity: 0.8,
++      occasionIntensity: 0.5,
+       checkUpdatesOnStart: JsonX.boolean(
+         json['checkUpdatesOnStart'],
+         fallback: true,
+diff --git a/Windows/lib/ui/widgets/brand_widgets.dart b/Windows/lib/ui/widgets/brand_widgets.dart
+index 56d5094..462e861 100644
+--- a/Windows/lib/ui/widgets/brand_widgets.dart
++++ b/Windows/lib/ui/widgets/brand_widgets.dart
+@@ -181,7 +181,7 @@ class OccasionEffectLayer extends StatefulWidget {
+   const OccasionEffectLayer({
+     super.key,
+     required this.occasion,
+-    this.intensity = 0.8,
++    this.intensity = 0.5,
+   });
+ 
+   final Occasion occasion;
+@@ -290,7 +290,7 @@ class _OccasionEffectPainter extends CustomPainter {
+     required this.effect,
+     required this.colors,
+     required this.seed,
+-    this.intensity = 0.8,
++    this.intensity = 0.5,
+   }) : super(repaint: progress);
+ 
+   final Animation<double> progress;
+diff --git a/Windows/packages/umbrella_native/pubspec.yaml b/Windows/packages/umbrella_native/pubspec.yaml
+index 4c53254..9ce89b6 100644
+--- a/Windows/packages/umbrella_native/pubspec.yaml
++++ b/Windows/packages/umbrella_native/pubspec.yaml
+@@ -1,6 +1,6 @@
+ name: umbrella_native
+ description: "پل بومی ویندوز برای فیلترشکن آمبرلا (تونل، کیل سوییچ، سینی سیستم)"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ publish_to: "none"
+ 
+ environment:
+diff --git a/Windows/pubspec.yaml b/Windows/pubspec.yaml
+index 7f30b7d..01a839b 100644
+--- a/Windows/pubspec.yaml
++++ b/Windows/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: umbrella_vpn
+ description: "فیلترشکن آمبرلا - کلاینت ویندوز با تونل کامل و هسته های چندگانه"
+ publish_to: "none"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ 
+ environment:
+   sdk: ">=3.14.4 <4.0.0"
+diff --git a/iOS/pubspec.yaml b/iOS/pubspec.yaml
+index 125da32..f69e8b2 100644
+--- a/iOS/pubspec.yaml
++++ b/iOS/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: umbrella_vpn
+ description: "فیلترشکن آمبرلا - نسخه آیفون با همان رابط و امکانات"
+ publish_to: "none"
+-version: 1.1.10-beta.1+30
++version: 1.1.10-beta.2+31
+ 
+ environment:
+   sdk: ">=3.14.4 <4.0.0"
+-- 
+2.43.0
+
