@@ -611,6 +611,15 @@ self::fail(502, 'panel_unavailable', 'بررسی حساب در پنل انجام
 
 $Token = (string)($Row['Token'] ?? '');
 
+if ($Token !== '') {
+$Existing = null;
+try { $Existing = self::sessionRow($Token, true); } catch (Throwable) { $Existing = null; }
+if ($Existing === null || (string)($Existing['User_UUID'] ?? '') !== $UUID) {
+error_log('[Umbrella-Bot][Gateway] stored sign-in token was dead; issuing a fresh session token');
+$Token = '';
+}
+}
+
 if ($Token === '') {
 $Token = self::issueToken($Row);
 Database::getInstance()->execute(
@@ -1191,7 +1200,7 @@ return $filter;
 private static function saveUserSettings(array $Body): void {
 $Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
 if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
-$Settings = $Body['settings'] ?? null;
+$Settings = $Body['settings'] ?? $Body;
 if (!is_array($Settings)) self::fail(422, 'invalid_settings', 'تنظیمات ارسال نشد.');
 $UUID = (string)$Session['User_UUID'];
 $Saved = AppUserSettings::save($UUID, $Settings, 'app');
@@ -5106,6 +5115,15 @@ return $Row;
 
 private static function issueToken(array $Row): string {
 $Token = bin2hex(random_bytes(32));
+try {
+Database::getInstance()->execute(
+'INSERT INTO `App_Devices` (`Device_ID`, `User_UUID`, `Client_ID`, `Telegram_ID`, `Device_Name`, `Platform`, `App_Version`, `Phone`, `Is_Trusted`, `Last_Seen_At`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?) '
+. 'ON DUPLICATE KEY UPDATE `Is_Trusted` = 1, `User_UUID` = COALESCE(NULLIF(VALUES(`User_UUID`), \'\'), `User_UUID`), `Client_ID` = COALESCE(NULLIF(VALUES(`Client_ID`), \'\'), `Client_ID`), `Telegram_ID` = COALESCE(NULLIF(VALUES(`Telegram_ID`), 0), `Telegram_ID`), `Last_Seen_At` = VALUES(`Last_Seen_At`)',
+[(string)$Row['Device_ID'], (string)($Row['User_UUID'] ?? ''), (string)($Row['User_UUID'] ?? ''), (int)($Row['Telegram_ID'] ?? 0) > 0 ? (int)$Row['Telegram_ID'] : null, mb_substr((string)($Row['Device_Name'] ?? ''), 0, 190), mb_substr((string)($Row['Platform'] ?? ''), 0, 190), mb_substr((string)($Row['App_Version'] ?? ''), 0, 40), (string)($Row['Phone'] ?? ''), self::tehranNow()]
+);
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Gateway] trusted device upsert on issueToken failed: ' . $Error->getMessage());
+}
 
 Database::getInstance()->execute(
 'INSERT INTO `App_Sessions` (`Token_Hash`, `User_UUID`, `Device_ID`, `Telegram_ID`, `Last_Used_At`)
@@ -5379,12 +5397,29 @@ return ['enabled' => $Enabled, 'key' => $Key, 'test' => false];
 }
 
 private static function bearer(): string {
-$Header = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '');
-
+$Candidates = [
+(string)($_SERVER['HTTP_AUTHORIZATION'] ?? ''),
+(string)($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''),
+];
+if (function_exists('apache_request_headers')) {
+foreach ((array)apache_request_headers() as $Name => $Value) {
+if (strcasecmp((string)$Name, 'Authorization') === 0) $Candidates[] = (string)$Value;
+if (strcasecmp((string)$Name, 'X-Umbrella-Token') === 0) $Candidates[] = 'Bearer ' . trim((string)$Value);
+}
+}
+if (function_exists('getallheaders')) {
+foreach ((array)getallheaders() as $Name => $Value) {
+if (strcasecmp((string)$Name, 'Authorization') === 0) $Candidates[] = (string)$Value;
+if (strcasecmp((string)$Name, 'X-Umbrella-Token') === 0) $Candidates[] = 'Bearer ' . trim((string)$Value);
+}
+}
+$Custom = trim((string)($_SERVER['HTTP_X_UMBRELLA_TOKEN'] ?? ''));
+if ($Custom !== '') $Candidates[] = 'Bearer ' . $Custom;
+foreach ($Candidates as $Header) {
 if (preg_match('/^Bearer\s+(\S+)$/iD', trim($Header), $Match) === 1) {
 return trim($Match[1]);
 }
-
+}
 return '';
 }
 

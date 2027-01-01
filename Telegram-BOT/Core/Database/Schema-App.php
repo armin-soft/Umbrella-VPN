@@ -365,6 +365,14 @@ $Db->execute('UPDATE IGNORE `App_User_Activity` SET `Device_ID` = ? WHERE `Devic
 $Db->execute('DELETE FROM `App_User_Activity` WHERE `Device_ID` = ?', [$LoserDevId]);
 } catch (Throwable) {}
 
+$Remaining = 0;
+try {
+$Remaining = (int)$Db->scalar('SELECT COUNT(*) FROM `App_Sessions` WHERE `Device_ID` = ? AND `Revoked_At` IS NULL', [$LoserDevId], 0);
+} catch (Throwable) { $Remaining = 1; }
+if ($Remaining > 0) {
+error_log('[Umbrella-Bot][AppSchema] dedup kept loser device with active sessions: ' . $LoserDevId);
+continue;
+}
 $Db->execute('DELETE FROM `App_Devices` WHERE `ID` = ?', [$LoserId]);
 $Removed++;
 }

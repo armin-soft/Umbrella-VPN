@@ -82,6 +82,8 @@ class AuthController extends ChangeNotifier {
   String get lastName => _lastName;
 
   String _challenge = '';
+  int _invalidTokenStrikes = 0;
+  DateTime? _lastInvalidTokenAt;
   String get challenge => _challenge;
 
   bool _busy = false;
@@ -250,8 +252,11 @@ class AuthController extends ChangeNotifier {
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
       } else if (!silent) {
         _error = error.message;
       }
@@ -298,8 +303,11 @@ class AuthController extends ChangeNotifier {
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
       } else if (error.status == 404 || error.code == 'route_not_found') {
         _error = 'سرویس لغو سفارش روی سرور در دسترس نیست؛ به روزرسانی سرور پرداخت لازم است.';
       } else {
@@ -334,8 +342,11 @@ class AuthController extends ChangeNotifier {
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
       } else {
         _error = error.message;
       }
@@ -1147,6 +1158,7 @@ class AuthController extends ChangeNotifier {
       );
       if (_session?.token != session.token) return;
       _accountBlocked = false;
+      _invalidTokenStrikes = 0;
       if (pendingActivity.isNotEmpty) {
         ActivityMonitorBuffer.instance.confirmSent(pendingActivity);
       }
@@ -1175,8 +1187,11 @@ class AuthController extends ChangeNotifier {
       } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ برای ادامه دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ برای ادامه دوباره وارد شوید.';
+        }
         notifyListeners();
       }
     } finally {
@@ -1313,8 +1328,11 @@ class AuthController extends ChangeNotifier {
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
         notifyListeners();
       }
       return null;
@@ -1465,8 +1483,11 @@ class AuthController extends ChangeNotifier {
       } else if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
         notifyListeners();
       }
       return false;
@@ -2048,8 +2069,11 @@ class AuthController extends ChangeNotifier {
       if (error.code == 'device_revoked') {
         await _handleDeviceRevoked(error.message);
       } else if (error.needsLogin) {
-        await signOut(callServer: false);
-        _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        if (await _confirmInvalidToken(session.token) &&
+            _session?.token == session.token) {
+          await signOut(callServer: false);
+          _error = 'نشست منقضی شد؛ دوباره وارد شوید.';
+        }
         notifyListeners();
       }
     } catch (_) {
@@ -2156,6 +2180,34 @@ class AuthController extends ChangeNotifier {
         .toList();
     unawaited(_persistNotifications());
     notifyListeners();
+  }
+
+  Future<bool> _confirmInvalidToken(String token) async {
+    final DateTime now = DateTime.now();
+    if (_lastInvalidTokenAt == null ||
+        now.difference(_lastInvalidTokenAt!) > const Duration(minutes: 2)) {
+      _invalidTokenStrikes = 0;
+    }
+    _lastInvalidTokenAt = now;
+    _invalidTokenStrikes++;
+    if (_invalidTokenStrikes < 3) {
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      try {
+        await _gateway.refresh(token);
+        _invalidTokenStrikes = 0;
+        return false;
+      } on ApiError catch (error) {
+        if (!error.needsLogin) {
+          _invalidTokenStrikes = 0;
+          return false;
+        }
+        _invalidTokenStrikes++;
+        return _invalidTokenStrikes >= 3;
+      } catch (_) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> signOut({bool callServer = true}) async {

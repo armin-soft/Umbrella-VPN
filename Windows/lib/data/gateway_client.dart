@@ -85,6 +85,7 @@ class GatewayClient {
         'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
       'Cache-Control': 'no-cache',
       if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
+      if (authToken.isNotEmpty) 'X-Umbrella-Token': authToken,
       'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) UmbrellaVPN/${AppConfig.version}',
       'X-Umbrella-Client': 'Windows-x64/${AppConfig.version}',
@@ -316,7 +317,7 @@ class GatewayClient {
            error.needsLogin ? 'نشست یا مجوز' :
            error.code == 'bad_response' ? 'پاسخ نامعتبر سرور' : 'پاسخ خطای سرور')
         : 'خطای پیش بینی نشده';
-    final String operation = RegExp(r'^[a-z_]+/[a-z_-]+$').hasMatch(route)
+    final String operation = RegExp(r'^[a-z_-]+/[a-z_-]+$').hasMatch(route)
         ? route : 'unknown';
     final String key = '$operation|$kind';
     final DateTime now = DateTime.now();
@@ -358,6 +359,7 @@ class GatewayClient {
         method: 'POST',
         uri: _uri(route),
         jsonPayload: body,
+        authToken: body['token']?.toString() ?? '',
       );
       return _decode(response);
     } on ApiError {
@@ -601,7 +603,7 @@ class GatewayClient {
   ) async {
     await _post('user-settings/save', <String, dynamic>{
       'token': token,
-      ...settings.toJson(),
+      'settings': settings.toJson(),
     });
   }
 

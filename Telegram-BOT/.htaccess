@@ -6,6 +6,8 @@
 </FilesMatch>
 
 RewriteEngine On
+RewriteCond %{HTTP:Authorization} ^(.+)$
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
 # Pay.php loads these fonts; allow only the three shipped TTF files.
 RewriteRule ^Resources/Fonts/Vazirmatn-(Regular|Bold|ExtraBold)\.ttf$ - [L]
 RewriteRule ^(Bot|Core|Config|Database|Tests|Resources)(/|$) - [F,L]
