@@ -7,9 +7,9 @@ require_once __DIR__ . '/Http.php';
 final class Helper {
 private const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 private const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-private const SEPARATOR = '';
+private const SEPARATOR = '☂️☂️☂️☂️☂️☂️☂️☂️☂️';
 
-public const SEPARATOR_LINE = '';
+public const SEPARATOR_LINE = '☂️☂️☂️☂️☂️☂️☂️☂️☂️';
 private const OPERATORS = [
 '0910' => 'همراه اول', '0911' => 'همراه اول', '0912' => 'همراه اول', '0913' => 'همراه اول',
 '0914' => 'همراه اول', '0915' => 'همراه اول', '0916' => 'همراه اول', '0917' => 'همراه اول',

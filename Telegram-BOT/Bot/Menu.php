@@ -116,7 +116,7 @@ $Last = count($Items) - 1;
 $Out = '';
 
 foreach ($Items as $Index => $Item) {
-$Out .= ($Index === $Last ? '' : '') . $Item . "\n";
+$Out .= ($Index === $Last ? '☂️ ' : '🔹 ') . $Item . "\n";
 }
 
 return $Out;

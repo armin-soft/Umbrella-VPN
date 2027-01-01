@@ -1061,7 +1061,7 @@ $Rows = [];
 foreach (self::AUTO_RENEW_PLANS as $Key => $Label) {
 $Price = BotConfig::getPlanPrice((int)$Key);
 $Price_Label = $Price > 0 ? Helper::formatCurrency($Price) : 'قیمت ثبت نشده';
-$Mark = $Current === $Key ? '' : '';
+$Mark = $Current === $Key ? '✅ ' : '☂️ ';
 $Rows[] = [['text' => "{$Mark}فعال: {$Label} - {$Price_Label}", 'callback_data' => 'auto_renew_on_' . $Key]];
 }
 
@@ -1240,7 +1240,7 @@ $Amount = Helper::formatCurrency((float)$Tx['Amount']);
 $Desc = $Tx['Description'] !== '' ? $Tx['Description'] : 'تراکنش';
 $Source_Label = Helper::sourceLabel((string)($Tx['Source'] ?? ''), (string)($Tx['Type'] ?? ''));
 $Type_Label = Helper::actionLabel((string)($Tx['Type'] ?? ''));
-$Sign_Icon = (float)$Tx['Amount'] >= 0 ? '' : '';
+$Sign_Icon = (float)$Tx['Amount'] >= 0 ? '🟢' : '🔴';
 $Balance_After = Helper::formatCurrency((float)($Tx['Balance_After'] ?? 0));
 $Text .= "تراکنش #" . Helper::toPersian((string)(($Page - 1) * 5 + $Index + 1)) . ":\n";
 $Text .= "{$Type_Label}\n";
@@ -1800,7 +1800,7 @@ $Usage_Exp_Label = $Exp_Stamp > 0
 ? (method_exists(Helper::class, 'formatExpirationDateTime') ? Helper::formatExpirationDateTime($Exp_Stamp) : Helper::formatExpirationShort($Exp_Stamp))
 : 'نامشخص';
 $Text .= "<b>تاریخ انقضا:</b> <b>" . $Usage_Exp_Label . "</b>\n";
-$Text .= "<b>آخرین اتصال:</b> " . ($Is_Online ? "" : "") . " <b>" . $Last_Online_Label . "</b>\n";
+$Text .= "<b>آخرین اتصال:</b> " . ($Is_Online ? "🟢" : "⚪") . " <b>" . $Last_Online_Label . "</b>\n";
 
 $Text .= Helper::userFooter();
 $Markup = array_merge(
@@ -2070,7 +2070,7 @@ foreach ($Devices as $Idx => $Dev) {
 $Dev_Id = trim((string)($Dev['Device_ID'] ?? ''));
 $Plat_Raw = (string)($Dev['Platform'] ?? '');
 $Plat_Label = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($Plat_Raw) : ($Plat_Raw !== '' ? $Plat_Raw : 'دستگاه');
-$Plat_Icon = str_contains(strtolower($Plat_Raw), 'android') ? '' : '';
+$Plat_Icon = str_contains(strtolower($Plat_Raw), 'android') ? '📱' : '💻';
 $Name = trim((string)($Dev['Device_Name'] ?? '')) ?: 'دستگاه آمبرلا';
 $Ver = trim((string)($Dev['App_Version'] ?? ''));
 $Dev_Active = (int)($Active_By_Dev[$Dev_Id] ?? 0);

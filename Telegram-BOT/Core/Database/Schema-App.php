@@ -163,12 +163,6 @@ if (isset($UserTgToUuid[$Tg])) {
 $Keys[] = 'uuid:' . $UserTgToUuid[$Tg];
 }
 }
-if ($Phone !== '') {
-$Keys[] = 'phone:' . $Phone;
-foreach ($UserPhoneToKeys[$Phone] ?? [] as $ExtraKey) {
-$Keys[] = $ExtraKey;
-}
-}
 
 foreach (array_unique($Keys) as $Key) {
 if (isset($KeyOwner[$Key])) {
@@ -356,12 +350,12 @@ continue;
 
 try {
 $Db->execute(
-'UPDATE `App_Sessions` SET `Revoked_At` = CURRENT_TIMESTAMP WHERE `Device_ID` = ? AND `Revoked_At` IS NULL',
-[$LoserDevId]
+'UPDATE `App_Sessions` SET `Device_ID` = ? WHERE `Device_ID` = ?',
+[$WinDevId, $LoserDevId]
 );
 } catch (Throwable) {}
-try { $Db->execute('DELETE FROM `App_SignIn_Requests` WHERE `Device_ID` = ?', [$LoserDevId]); } catch (Throwable) {}
-try { $Db->execute('DELETE FROM `App_Notifications` WHERE `Device_ID` = ?', [$LoserDevId]); } catch (Throwable) {}
+try { $Db->execute('UPDATE `App_SignIn_Requests` SET `Device_ID` = ? WHERE `Device_ID` = ?', [$WinDevId, $LoserDevId]); } catch (Throwable) {}
+try { $Db->execute('UPDATE `App_Notifications` SET `Device_ID` = ? WHERE `Device_ID` = ?', [$WinDevId, $LoserDevId]); } catch (Throwable) {}
 try {
 $Db->execute('UPDATE IGNORE `App_Security_Alerts` SET `Device_ID` = ? WHERE `Device_ID` = ?', [$WinDevId, $LoserDevId]);
 $Db->execute('DELETE FROM `App_Security_Alerts` WHERE `Device_ID` = ?', [$LoserDevId]);
@@ -405,13 +399,10 @@ $GenericA = self::isGenericDeviceName($NameA);
 $GenericB = self::isGenericDeviceName($NameB);
 
 if ($PlatA !== '' && $PlatA === $PlatB) {
-if (($GenericA || $GenericB) && $AllowGenericMatch) {
-return true;
+if ($GenericA || $GenericB) {
+return false;
 }
-if (!$GenericA && !$GenericB && $NameA === $NameB) {
-return true;
-}
-if ($GenericA && $GenericB && $AllowGenericMatch) {
+if ($NameA === $NameB) {
 return true;
 }
 

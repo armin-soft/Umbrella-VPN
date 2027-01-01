@@ -29,7 +29,7 @@ if (!in_array($Type, ['sticker', 'video_note'], true)) {
 $RawCaption = (string)($Media['caption'] ?? '');
 if (method_exists('Helper', 'stripZwnj')) $RawCaption = Helper::stripZwnj($RawCaption);
 if (method_exists('Helper', 'digitsToPersian')) $RawCaption = Helper::digitsToPersian($RawCaption);
-$Payload['caption'] = mb_substr($RawCaption, 0, 1024);
+$Payload['caption'] = mb_substr(trim($RawCaption) === '' ? '🎫 پیوست تیکت' : '🎫 ' . ltrim($RawCaption), 0, 1024);
 }
 } elseif ($Type === 'venue') {
 $Method = 'sendVenue';

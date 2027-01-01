@@ -73,7 +73,14 @@ return null;
 }
 }
 
-if ($Status === 404 || ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429)) {
+if ($Status >= 400 && $Status < 500 && $Status !== 408 && $Status !== 429) {
+foreach (self::fullClientList() as $Row) {
+if (self::recordMatchesUuid($Row, $UUID)) return $Row;
+}
+if ($Status === 404 && self::$Last_List_Error !== null) {
+self::$Last_Get_Status = 502;
+error_log('[Umbrella-Bot][Panel-API] get 404 not confirmed by user list; treating as panel unavailable');
+}
 return null;
 }
 

@@ -436,7 +436,7 @@ Repository::releaseCronLock('payment_queue');
 }
 }
 
-const SEPARATOR = "\n";
+const SEPARATOR = "☂️☂️☂️☂️☂️☂️☂️☂️☂️\n";
 
 private static function reportTime(): string {
 $Configured = trim((string)Repository::getSetting('Daily_Report_Time', self::REPORT_TIME));
@@ -529,9 +529,9 @@ $RowUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $RowUname) === 1 ? $Row
 $Name_Link = Helper::mention($Name, $RowTgId, $RowUname) . ($RowUname !== '' ? ' (@' . $RowUname . ')' : '');
 $Gain = (float)($Row['Gain'] ?? 0);
 $Gain_Bar = $Day_Top_Max > 0 ? min(100.0, ($Gain / $Day_Top_Max) * 100.0) : 0.0;
-$Gain_Marks = $Index === 1 ? '' : '';
+$Gain_Marks = $Index === 1 ? '🥇 ' : '🏆 ';
 
-if ($Gain >= 100.0) $Gain_Marks .= '';
+if ($Gain >= 100.0) $Gain_Marks .= '🔥 ';
 
 $Text .= "" . Helper::rankLine($Index, $Name_Link, Helper::formatGB($Gain), -1.0, $Gain_Bar, $Gain_Marks) . "\n";
 }

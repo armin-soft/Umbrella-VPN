@@ -55,10 +55,7 @@ if (method_exists('Helper', 'stripZwnj')) {
 $Text = Helper::stripZwnj($Text);
 }
 $Text = str_replace(["\r\n", "\r"], "\n", $Text);
-$First_Line = trim(explode("\n", trim($Text))[0] ?? '');
-if ($First_Line !== '' && preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $First_Line) !== 1) $Text = '☂️ ' . ltrim($Text);
-$Trimmed = ltrim($Text);
-if ($Trimmed !== '' && preg_match('/^(?:<[^>]+>\s*)*[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Trimmed) !== 1) $Text = self::emojiFor(trim(explode("\n", $Trimmed)[0] ?? '')) . ' ' . $Trimmed;
+$Text = self::decorateLines($Text);
 $Text = Helper::digitsToPersian($Text);
 $Text = static::normalizeStars($Text);
 $Text = static::normalizeLayout($Text);
@@ -204,15 +201,30 @@ return Menu::isNavigationOnly($Markup);
 }
 
 
+private static function decorateLines(string $Text): string {
+$Lines = explode("\n", $Text);
+$InCode = false;
+foreach ($Lines as $I => $Line) {
+$Trimmed = ltrim($Line);
+if (str_starts_with($Trimmed, '```')) { $InCode = !$InCode; continue; }
+if ($InCode || $Trimmed === '') continue;
+if (preg_match('/^(?:☂️\s*){3,}$/u', $Trimmed) === 1) continue;
+if (preg_match('/^(?:<[^>]+>\s*)*[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Trimmed) === 1) continue;
+if (preg_match('/^(?:`|<code>|<pre>|https?:\/\/|tg:\/\/|vless:\/\/|vmess:\/\/|trojan:\/\/|ss:\/\/|hysteria2?:\/\/|tuic:\/\/|wireguard:\/\/|\[)/iu', $Trimmed) === 1) continue;
+$Indent = substr($Line, 0, strlen($Line) - strlen($Trimmed));
+$Lines[$I] = $Indent . self::emojiFor($Trimmed) . ' ' . $Trimmed;
+}
+return implode("\n", $Lines);
+}
 private static function emojiFor(string $Text): string {
 $Map = [
+'قیمت' => '💰', 'مبلغ' => '💰', 'تاریخ' => '📅', 'زمان' => '🕘', 'فصل' => '🍂', 'جهت استفاده' => '👇', 'علت' => '📌', 'نکته' => '💡', 'خطا' => '⚠️', 'هشدار' => '⚠️', 'سلام' => '👋', 'خوش آمدید' => '☂️', 'حجم' => '📦', 'انقضا' => '⏳', 'روز' => '📅', 'شماره' => '🔢', 'نام' => '👤', 'ایمیل' => '✉️', 'موبایل' => '📱', 'تلفن' => '📱',
 'بازگشت به منوی اصلی' => '🏠', 'بازگشت به منوی مدیریت' => '🛠', 'بازگشت' => '🔙', 'صفحه قبل' => '⬅️', 'صفحه بعد' => '➡️',
 'خرید' => '🛒', 'تمدید' => '🔄', 'اشتراک' => '☂️', 'پرداخت' => '💳', 'کیف پول' => '👛', 'شارژ' => '💰', 'اعتبار' => '💰',
 'پروفایل' => '👤', 'کاربر' => '👤', 'پشتیبانی' => '🎧', 'تیکت' => '🎫', 'پاسخ' => '💬', 'کانال' => '📣', 'عضویت' => '✅',
 'دانلود' => '⬇️', 'نصب' => '📲', 'برنامه' => '📱', 'دستگاه' => '📱', 'تنظیمات' => '⚙️', 'مدیریت' => '🛠', 'آمار' => '📊',
 'گزارش' => '📋', 'مصرف' => '📈', 'سرور' => '🖥', 'وضعیت' => '📡', 'امنیت' => '🛡', 'سپر' => '🛡', 'کنترل محتوا' => '🛡',
 'اینترنت ملی' => '🇮🇷', 'رله' => '🌐', 'دامنه' => '🌐', 'عبور مستقیم' => '🚀', 'انتخاب سرور' => '🎯', 'هش پایدار' => '📌',
-'خودکار' => '🤖', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
 'خودکار' => '🤖', 'پروکسی پیش' => '☂️', 'سریع' => '⚡', 'پایدارترین' => '🛡', 'پخش بار' => '⚖️', 'اولین سالم' => '✅', 'بازی' => '🎮', 'استریم' => '▶️', 'حالت اتصال' => '🔌', 'اتصال' => '🔌', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
 'انصراف' => '❌', 'تأیید' => '✅', 'بله' => '✅', 'افزودن' => '➕', 'ویرایش' => '✏️', 'ثبت' => '📝', 'بررسی' => '🔍',
 'تلاش مجدد' => '🔁', 'بروزرسانی' => '🔄', 'به روزرسانی' => '🔄', 'بروز رسانی' => '🔄', 'پشتیبان' => '💾', 'مالی' => '💵',
@@ -226,7 +238,6 @@ return '☂️';
 }
 private static function decorateText(string $Text): string {
 $Text = trim($Text);
-if ($Text === '' || preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Text) === 1) return $Text;
 if ($Text === '' || preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Text) === 1) return $Text;
 return self::emojiFor($Text) . ' ' . $Text;
 }

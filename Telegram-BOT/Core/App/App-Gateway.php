@@ -5078,6 +5078,19 @@ LIMIT 1',
 
 if ($Row === null) return null;
 
+if (($Row['Device_Trusted'] ?? null) === null && ($Row['Revoked_At'] ?? null) === null) {
+try {
+Database::getInstance()->execute(
+'INSERT IGNORE INTO `App_Devices` (`Device_ID`, `User_UUID`, `Client_ID`, `Telegram_ID`, `Is_Trusted`, `Last_Seen_At`) VALUES (?, ?, ?, ?, 1, ?)',
+[(string)$Row['Device_ID'], (string)$Row['User_UUID'], (string)$Row['User_UUID'], (int)($Row['Telegram_ID'] ?? 0) > 0 ? (int)$Row['Telegram_ID'] : null, self::tehranNow()]
+);
+$Row['Device_Trusted'] = 1;
+error_log('[Umbrella-Bot][Gateway] restored missing trusted device row for active session');
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][Gateway] missing device restore failed: ' . $Error->getMessage());
+}
+}
+
 if ((int)($Row['Device_Trusted'] ?? 0) !== 1) {
 self::fail(403, 'device_revoked', 'مجوز این دستگاه لغو شده یا حساب پنلی حذف شده است. اتصال فیلترشکن قطع و از حساب خارج می شوید؛ برای استفاده دوباره وارد شوید.');
 }

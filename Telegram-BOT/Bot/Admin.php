@@ -832,11 +832,11 @@ foreach (array_slice($DeviceRows, 0, 5) as $Idx => $Dev) {
 $PlatRaw = (string)($Dev['Platform'] ?? '');
 $Plat = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($PlatRaw) : $PlatRaw;
 $DevKind = self::deviceCategoryKind($PlatRaw);
-$DevEmoji = $DevKind === 'mobile' ? '' : ($DevKind === 'software' ? '' : '');
+$DevEmoji = $DevKind === 'mobile' ? '📱' : ($DevKind === 'software' ? '💻' : '🖥');
 $LastDevTs = self::monitorTimestamp($Dev['Last_Seen_At'] ?? 0);
 if ($LastDevTs <= 0) $LastDevTs = self::monitorTimestamp($Dev['First_Seen_At'] ?? 0);
 $LastDev = $LastDevTs > 0 ? Helper::formatDateTimeText((string)$LastDevTs) : 'ثبت نشده';
-$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '' : '';
+$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '🔐' : '🔓';
 $Text .= Helper::toPersian((string)($Idx + 1)) . '. ' . $TrustIcon . ' ' . $DevEmoji . ' '
 . self::listText((string)($Dev['Device_Name'] ?? 'دستگاه'))
 . ($Plat !== '' ? ' (' . self::listText($Plat) . ')' : '')
@@ -888,11 +888,11 @@ $Text .= $Line . "\n";
 $TotalAll = $Counts['site'] + $Counts['software'] + $Counts['mobile'];
 $FilterButtons = [
 [
-Menu::button(($Category === 'all' ? '' : '') . 'همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
-Menu::button(($Category === 'site' ? '' : '') . 'سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
+Menu::button(($Category === 'all' ? '✅ ' : '📋 ') . 'همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
+Menu::button(($Category === 'site' ? '✅ ' : '🌐 ') . 'سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
 ],
 [
-Menu::button(($Category === 'app' ? '' : '') . 'اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
+Menu::button(($Category === 'app' ? '✅ ' : '📱 ') . 'اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
 ],
 ];
 
@@ -4010,7 +4010,7 @@ $Lines = [];
 $Rows = [];
 foreach ($List as $Index => $Item) {
 $Num = Helper::toPersian((string)($Index + 1));
-$Status = $Item['enabled'] ? '' : '';
+$Status = $Item['enabled'] ? '🟢' : '🔴';
 $Mark = $Item['id'] === $Selected_Id ? ' ' : '';
 $Lines[] = $Mark . $Num . '. ' . $Status . ' *' . $Item['title'] . '*';
 $Rows[] = [[$Status . ' ' . $Num . '. ' . mb_substr((string)$Item['title'], 0, 28), 'admin_promo_select:' . $Item['id']]];
@@ -4864,9 +4864,9 @@ $No_Mention++;
 $Usage_Short = str_replace(['ترابایت', 'گیگابایت', 'مگابایت'], ['ترا', 'گیگ', 'مگ'], Helper::formatGB($Usage));
 $Marks = '';
 
-if ($Rank_Number === 1) $Marks .= '';
-if ($Share >= 25.0) $Marks .= '';
-if ($Usage >= 100.0) $Marks .= '';
+if ($Rank_Number === 1) $Marks .= '🥇 ';
+if ($Share >= 25.0) $Marks .= '🔥 ';
+if ($Usage >= 100.0) $Marks .= '🔥 ';
 
 $Bar_Percent = $Top_Usage > 0 ? min(100.0, ($Usage / $Top_Usage) * 100.0) : 0.0;
 $Line = Helper::rankLine($Rank_Number, $Name_Display, $Usage_Short, $Share, $Bar_Percent, $Marks);
@@ -5848,7 +5848,7 @@ Repository::setBlocked($Target, $Block);
 $Action = $Block ? 'مسدود' : 'آزاد';
 $Name = self::targetDisplayName($Target, $User);
 $Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['First_Name'] ?? '')) ?: 'کاربر');
-$Action_Mark = $Block ? '' : '';
+$Action_Mark = $Block ? '⛔ ' : '✅ ';
 TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "{$Action_Mark}کاربر {$Name} با موفقیت {$Action} گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربران', $Start_Call)));
 
 TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n\nنکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
@@ -7361,7 +7361,7 @@ if ($Prepared_Users !== []) {
 $Summary .= "\n*نمونه کاربران همگام شده:*\n";
 $Shown = 0;
 foreach ($Prepared_Users as $Uid => $U_Row) {
-$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '' : '';
+$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '🟢 ' : '🔴 ';
 $UnameSync = self::resolveOwnerUsername((int)$Uid);
 $Line = $Status_Icon . $U_Row['Full_Name'] . ' — `' . (int)$Uid . '`' . ($UnameSync !== '' ? ' (@' . $UnameSync . ')' : '') . "\n`" . $U_Row['Client_ID'] . "`\n";
 if (mb_strlen($Summary . $Line) > 2600 || $Shown >= 10) {
@@ -8041,9 +8041,9 @@ $UnameTop = self::cleanUsername((string)($U['Username'] ?? ''));
 $Name_Link = Helper::mention($Name, $TgIdTop, $UnameTop) . ($UnameTop !== '' ? ' (@' . $UnameTop . ')' : '');
 $Recharge = (float)$U['Total_Recharge'];
 $Share = $Recharge_Base > 0 ? ($Recharge / $Recharge_Base) * 100.0 : 0.0;
-$Marks = $Rank === 1 ? '' : '';
+$Marks = $Rank === 1 ? '🥇 ' : '🏆 ';
 
-if ($Share >= 25.0) $Marks .= '';
+if ($Share >= 25.0) $Marks .= '🔥 ';
 
 $Top_Text .= "" . Helper::rankLine($Rank, $Name_Link, Helper::formatCurrency($Recharge), $Share, -1.0, $Marks) . "\n";
 }
