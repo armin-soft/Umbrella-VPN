@@ -11,39 +11,34 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-      - name: Apply beta4 patch
+      - name: Apply beta4 and session fix patches
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          P=Umbrella-1.1.10-beta.4-smooth-national.patch
-          if git apply --reverse --check "$P" 2>/dev/null; then
-            echo "Patch already applied"
-          elif git apply --whitespace=nowarn "$P"; then
-            echo "Patch applied cleanly"
-          else
-            echo "Clean apply failed, trying 3-way"
-            git checkout -- . 2>/dev/null || true
-            git apply --3way --whitespace=nowarn "$P" || true
-            if git diff --name-only --diff-filter=U | grep -q .; then
-              echo "CONFLICTS:"
-              git diff --name-only --diff-filter=U
-              exit 1
+          for P in Umbrella-1.1.10-beta.4-smooth-national.patch Umbrella-session-expired-fix.patch; do
+            echo "== $P"
+            if git apply --reverse --check "$P" 2>/dev/null; then
+              echo "already applied"
+            elif git apply --whitespace=nowarn "$P"; then
+              echo "applied cleanly"
+            else
+              git checkout -- . 2>/dev/null || true
+              git apply --3way --whitespace=nowarn "$P" || true
+              if git diff --name-only --diff-filter=U | grep -q .; then
+                echo "CONFLICTS in $P:"
+                git diff --name-only --diff-filter=U
+                exit 1
+              fi
+              echo "3-way done"
             fi
-            echo "3-way apply done"
-          fi
+            git checkout -- .github/workflows 2>/dev/null || true
+          done
           if grep -q "1.1.10-beta.3" Android/pubspec.yaml; then
             sed -i "s/^version:.*/version: 1.1.10-beta.4+33/" Android/pubspec.yaml
           fi
-          if [ -f .github/workflows/beta-1110-android.yml ]; then
-            sed -i "s/v1.1.10-beta.2/v1.1.10-beta.3/g" .github/workflows/beta-1110-android.yml
-            sed -i "s/VERSION: 1.1.10-beta.3/VERSION: 1.1.10-beta.4/" .github/workflows/beta-1110-android.yml
-            sed -i "s/Publish beta 1.1.10-beta.3/Publish beta 1.1.10-beta.4/" .github/workflows/beta-1110-android.yml
-          fi
-          rm -f "$P"
-          rm -f .github/workflows/temp-apply-1110-beta4.yml
-          rm -f .github/workflows/temp-apply-1110-beta3.yml
-          git add -A
+          rm -f Umbrella-1.1.10-beta.4-smooth-national.patch Umbrella-session-expired-fix.patch
+          git add -A -- . ":!.github/workflows"
           git status --short
-          git commit -m "Apply 1.1.10-beta.4 smooth national patch"
+          git commit -m "Apply 1.1.10-beta.4 and session expired fix"
           git push origin HEAD:Default
