@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 env:
-  VERSION: 1.1.10-beta.3
+  VERSION: 1.1.10-beta.4
   RELEASES_REPO: armin-soft/Umbrella-VPN-Releases
 jobs:
   publish:
@@ -52,7 +52,7 @@ jobs:
             echo "🔒 SHA-256 (Android universal): $UNI"
           } > notes.md
           cat notes.md
-          gh release delete "1.1.10-beta.2" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
+          gh release delete "1.1.10-beta.3" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
           gh release delete "$VERSION" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
           gh release create "$VERSION" *.apk SHA256SUMS.txt --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file notes.md --prerelease
           gh release view "$VERSION" --repo "$RELEASES_REPO"
