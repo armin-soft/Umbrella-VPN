@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.hiddify.core.api.v2.hcommon.Empty
 import com.hiddify.core.api.v2.hcore.CoreClient
+import com.hiddify.core.api.v2.hcore.GrpcCoreClient
 import ir.umbrella.vpn.MainActivity
 import ir.umbrella.vpn.R
 import ir.umbrella.vpn.Settings
@@ -579,8 +580,7 @@ class ServiceNotification(
             while (isActive) {
                 try {
                     val client = coreClient
-                        ?: GrpcClientProvider.coreGrpcClient(Settings.grpcServicePort)
-                            .create(CoreClient::class)
+                        ?: GrpcCoreClient(GrpcClientProvider.coreGrpcClient(Settings.grpcServicePort))
                             .also { coreClient = it }
                     client.GetSystemInfo().execute(Empty())
                     if (!isActive) break

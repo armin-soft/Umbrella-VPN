@@ -64,7 +64,7 @@ self::fail(503, 'db_unavailable', 'مشکل پایگاه دادهٔ سرور؛ �
 $Method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $Post_Only = [
 'auth/start', 'auth/verify', 'auth/cancel', 'auth/resend', 'auth/signout', 'auth/device',
-'account/refresh', 'account/nightly-report', 'account/bot-link',
+'account/nightly-report', 'account/bot-link',
 'filter/save', 'filter/get', 'bypass/save', 'user-settings/save', 'user-settings/get',
 'subscription/claim', 'subscription/fetch', 'subscription/purchase', 'subscription/quote',
 'wallet/topup', 'wallet/verify', 'wallet/cancel',

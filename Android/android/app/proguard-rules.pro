@@ -1,0 +1,3 @@
+-keep class com.hiddify.core.api.** { *; }
+-keep class com.hiddify.core.Native { *; }
+-keep interface com.hiddify.core._Callback { *; }

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.MutableLiveData
 import com.hiddify.core.api.v2.hcore.ChangeHiddifySettingsRequest
 import com.hiddify.core.api.v2.hcore.CoreClient
+import com.hiddify.core.api.v2.hcore.GrpcCoreClient
 import com.hiddify.core.api.v2.hcore.CoreStates
 import com.hiddify.core.api.v2.hcore.MessageType
 import com.hiddify.core.api.v2.hcore.StartRequest
@@ -192,10 +193,10 @@ class BoxService(
                 val settingsJson = Settings.activeSettingsJson
                 val configPath = Settings.activeConfigPath
                 if (configPath.isNotBlank()) {
-                    val client = GrpcClientProvider.coreGrpcClient(
+                    val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(
                         port = Settings.grpcServicePort,
                         callTimeoutSeconds = 45L,
-                    ).create(CoreClient::class)
+                    ))
                     if (settingsJson.isNotBlank()) {
                         val settingsResp = client.ChangeHiddifySettings().execute(
                             ChangeHiddifySettingsRequest(hiddify_settings_json = settingsJson),

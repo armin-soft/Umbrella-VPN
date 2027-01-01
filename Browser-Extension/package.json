@@ -6,5 +6,5 @@
     "build": "node scripts/build.mjs",
     "check": "node --check background.js && node --check lib/proxy-config.js && node --check popup/popup.js && node --check scripts/build.mjs"
   },
-  "version": "1.1.10-beta.1"
+  "version": "1.1.0-beta.2"
 }

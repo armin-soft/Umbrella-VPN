@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.hiddify.core.api.v2.hcommon.ResponseCode
 import com.hiddify.core.api.v2.hcore.CoreClient
+import com.hiddify.core.api.v2.hcore.GrpcCoreClient
 import com.hiddify.core.api.v2.hcore.CoreStates
 import com.hiddify.core.api.v2.hcore.FetchUrlError
 import com.hiddify.core.api.v2.hcore.FetchUrlRequest
@@ -562,8 +563,7 @@ class MethodHandler(
         val debug = call.argument<Boolean>("debug") ?: Settings.debugMode
 
         val port = ensureUtilityPortReady()
-        val client = GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = 30L)
-            .create(CoreClient::class)
+        val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = 30L))
         val resp = client.Parse().execute(
             ParseRequest(
                 content = content,
@@ -587,8 +587,7 @@ class MethodHandler(
 
         val port = ensureUtilityPortReady()
         val timeoutSeconds = ((timeoutMs / 1000L) + 10L).coerceAtLeast(20L)
-        val client = GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = timeoutSeconds)
-            .create(CoreClient::class)
+        val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(port, callTimeoutSeconds = timeoutSeconds))
         val resp = client.FetchUrl().execute(
             FetchUrlRequest(
                 url = url,
@@ -1036,10 +1035,10 @@ class MethodHandler(
             return mapOf("ok" to false, "message" to "service not started")
         }
         return runCatching {
-            val client = GrpcClientProvider.coreGrpcClient(
+            val client = GrpcCoreClient(GrpcClientProvider.coreGrpcClient(
                 port = Settings.grpcServicePort,
                 callTimeoutSeconds = 20L,
-            ).create(CoreClient::class)
+            ))
             val resp = client.HotReload().execute(
                 StartRequest(
                     config_path = configPath,

@@ -315,7 +315,9 @@ class CoreRuntime {
         throw FormatException(
           parsed.message.isNotEmpty
               ? parsed.message
-              : 'پیکربندی هسته معتبر نبود.',
+              : (bridge.lastError.isNotEmpty
+                  ? bridge.lastError
+                  : 'پیکربندی هسته معتبر نبود.'),
         );
       }
       if (parsed.content.isEmpty) {

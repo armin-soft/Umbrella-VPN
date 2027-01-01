@@ -7,7 +7,7 @@ class AppConfig {
   const AppConfig._();
 
   static const String appName = 'فیلترشکن آمبرلا';
-  static const String version = '1.1.10';
+  static const String version = '1.1.0';
   static const int buildNumber = 29;
   static const String _preReleaseDefine = String.fromEnvironment(
     'UMBRELLA_PRERELEASE',

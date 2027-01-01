@@ -3140,7 +3140,7 @@ class AppSettings {
     this.occasionEffects = true,
     this.occasionIcon = false,
     this.occasionSound = true,
-    this.occasionIntensity = 0.8,
+    this.occasionIntensity = 0.5,
     this.checkUpdatesOnStart = true,
     this.firstName = '',
     this.lastName = '',
@@ -3647,7 +3647,7 @@ class AppSettings {
       occasionEffects: JsonX.boolean(json['occasionEffects'], fallback: true),
       occasionIcon: JsonX.boolean(json['occasionIcon'], fallback: false),
       occasionSound: JsonX.boolean(json['occasionSound'], fallback: true),
-      occasionIntensity: 0.8,
+      occasionIntensity: 0.5,
       checkUpdatesOnStart: JsonX.boolean(
         json['checkUpdatesOnStart'],
         fallback: true,
