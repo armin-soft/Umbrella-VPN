@@ -14,10 +14,10 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          grep -Rl "1\.1\.0-beta\.2" --exclude-dir=.git --exclude-dir=.github . | while read f; do sed -i 's/1\.1\.0-beta\.2/1.1.10-beta.2/g' "$f"; echo "bumped $f"; done
-          grep -R "version:" Android/pubspec.yaml
-          grep -R "1\.1\.10-beta\.2" Android/lib/core/app_config.dart | head
+          f=Android/android/app/src/main/kotlin/ir/umbrella/vpn/Settings.kt
+          perl -0777 -pi -e 's/set\(value\) = (prefs\.edit\(\).*?\.commit\(\))/set(value) { $1 }/g' "$f"
+          grep -n "set(value)" "$f"
           git add -A -- . ':!.github/workflows/temp-apply-descriptions.yml'
           git diff --cached --stat
-          git commit -m "Umbrella 1.1.10-beta.2" || echo "nothing to commit"
+          git commit -m "Fix Settings setters return type" || echo "nothing to commit"
           git push origin HEAD:Default
