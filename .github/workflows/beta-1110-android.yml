@@ -1,0 +1,66 @@
+name: Beta 1.1.10 Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      android_run_id:
+        description: Beta signed APK run ID
+        required: true
+        default: '53135843181'
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  VERSION: 1.1.10-beta.1
+  BUILD: '30'
+  RELEASES_REPO: armin-soft/Umbrella-VPN-Releases
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          pattern: UmbrellaVPN-*-signed
+          path: dist
+          merge-multiple: true
+          run-id: ${{ inputs.android_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify APKs and publish Android beta
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          find dist -type f | sort
+          cd dist
+          for f in "UmbrellaVPN-$VERSION-universal.apk" "UmbrellaVPN-$VERSION-arm64-v8a.apk" "UmbrellaVPN-$VERSION-armeabi-v7a.apk" "UmbrellaVPN-$VERSION-x86_64.apk"; do test -s "$f"; done
+          sha256sum UmbrellaVPN-*.apk
+          size_mb() { awk -v b="$(stat -c%s "$1")" 'BEGIN { printf "%.1f", b/1048576 }'; }
+          {
+            echo '<div dir="rtl">'
+            echo ''
+            echo "## نسخه بتای اندروید $VERSION (بیلد $BUILD)"
+            echo ''
+            echo 'این نسخه آزمایشی است. برای بیشتر گوشی‌ها نسخه **arm64-v8a** مناسب است؛ اگر مطمئن نیستید، نسخه **universal** را نصب کنید.'
+            echo ''
+            echo '| فایل | معماری | حجم |'
+            echo '|---|---|---|'
+            echo "| [UmbrellaVPN-$VERSION-universal.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-universal.apk) | همه معماری‌ها | $(size_mb "UmbrellaVPN-$VERSION-universal.apk") MB |"
+            echo "| [UmbrellaVPN-$VERSION-arm64-v8a.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-arm64-v8a.apk) | arm64-v8a | $(size_mb "UmbrellaVPN-$VERSION-arm64-v8a.apk") MB |"
+            echo "| [UmbrellaVPN-$VERSION-armeabi-v7a.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-armeabi-v7a.apk) | armeabi-v7a | $(size_mb "UmbrellaVPN-$VERSION-armeabi-v7a.apk") MB |"
+            echo "| [UmbrellaVPN-$VERSION-x86_64.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-x86_64.apk) | x86_64 | $(size_mb "UmbrellaVPN-$VERSION-x86_64.apk") MB |"
+            echo ''
+            echo '</div>'
+          } > ../notes.md
+          cat ../notes.md
+          if gh release view "$VERSION" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release upload "$VERSION" UmbrellaVPN-*.apk --repo "$RELEASES_REPO" --clobber
+            gh release edit "$VERSION" --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease --latest=false
+          else
+            gh release create "$VERSION" UmbrellaVPN-*.apk --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease --latest=false
+          fi
+          gh release view "$VERSION" --repo "$RELEASES_REPO" --json tagName,name,isPrerelease,url,assets --jq '{tagName,name,isPrerelease,url,assets:[.assets[]|{name,size}]}'
+          test "$(gh release view "$VERSION" --repo "$RELEASES_REPO" --json assets --jq '.assets|length')" = "4"
