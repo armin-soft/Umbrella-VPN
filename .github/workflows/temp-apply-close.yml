@@ -18,10 +18,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           apply_patch() {
             if ! git apply --3way --exclude=.github/workflows/* "$1"; then
-              echo "Resolving conflicts in $1 with union"
+              echo "Resolving conflicts in $1 keeping both sides"
               git diff --name-only --diff-filter=U
               for f in $(git diff --name-only --diff-filter=U); do
-                git checkout --conflict=union -- "$f"
+                sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
                 git add "$f"
               done
             fi
@@ -33,7 +33,6 @@ jobs:
           php -l Telegram-BOT/Core/Telegram/Telegram.php
           php -l Telegram-BOT/Config/Environment.php
           php -l Telegram-BOT/Core/Database/Database.php
-          grep -rn "premiumEmoji" Telegram-BOT/Core/Telegram/Telegram.php | head
           rm Umbrella-connection-modes-bot-emoji.patch Umbrella-bot-db-sms-panel-fix.patch
           sed -i 's/^version:.*/version: 1.1.10-beta.3+32/' Android/pubspec.yaml
           sed -i 's/1.1.10-beta.2/1.1.10-beta.3/g' .github/workflows/beta-1110-android.yml
