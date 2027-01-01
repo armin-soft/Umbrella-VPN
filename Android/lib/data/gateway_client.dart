@@ -564,6 +564,7 @@ class GatewayClient {
       'sign_in_at': json['sign_in_at'],
       'account': json['account'],
       'filter': json['filter'],
+      'user_settings': json['user_settings'],
       'offers': json['offers'],
       if (annMap.isNotEmpty) 'announcement': annMap,
       if (promoMap.isNotEmpty) 'promo_announcement': promoMap,
@@ -608,7 +609,30 @@ class GatewayClient {
           annMap.isNotEmpty ? AppAnnouncement.fromJson(annMap) : null,
       promoAnnouncement:
           promoMap.isNotEmpty ? PromoAnnouncement.fromJson(promoMap) : null,
+      userSettings: UserSettingsSync.fromJson(
+        JsonX.asMap(json['user_settings']),
+      ),
     );
+  }
+
+  Future<UserSettingsSync> getUserSettings(String token) async {
+    final Map<String, dynamic> json = await _get(
+      'user-settings/get',
+      <String, String>{'token': token},
+    );
+    return UserSettingsSync.fromJson(
+      JsonX.asMap(json['user_settings'] ?? json),
+    );
+  }
+
+  Future<void> saveUserSettings(
+    String token,
+    UserSettingsSync settings,
+  ) async {
+    await _post('user-settings/save', <String, dynamic>{
+      'token': token,
+      ...settings.toJson(),
+    });
   }
 
   Future<List<AppNotification>> notifications(

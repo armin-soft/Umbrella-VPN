@@ -3,7 +3,7 @@ package ir.umbrella.vpn.bg
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
-import com.hiddify.core.libbox.InterfaceUpdateListener
+import com.hiddify.core.InterfaceUpdateListenerRef
 import ir.umbrella.vpn.UmbrellaApplication
 import java.net.NetworkInterface
 
@@ -15,7 +15,7 @@ object DefaultNetworkMonitor {
     var onNetworkStateChanged: ((Boolean, String) -> Unit)? = null
 
     @Volatile
-    private var listener: InterfaceUpdateListener? = null
+    private var listener: InterfaceUpdateListenerRef? = null
 
     @Volatile
     private var lastReportedFingerprint: String = ""
@@ -83,7 +83,7 @@ object DefaultNetworkMonitor {
         return DefaultNetworkListener.get()
     }
 
-    fun setListener(listener: InterfaceUpdateListener?) {
+    fun setListener(listener: InterfaceUpdateListenerRef?) {
         this.listener = listener
         checkDefaultInterfaceUpdate(defaultNetwork)
     }

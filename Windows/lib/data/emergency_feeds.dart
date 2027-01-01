@@ -20,7 +20,14 @@ class EmergencyFeeds {
   static const Duration timeout = Duration(seconds: 15);
 
   static const Set<String> supported = <String>{
-    'vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'hy2', 'tuic', 'anytls',
+    'vless', 'xvless', 'svless', 'vmess', 'xvmess', 'svmess', 'trojan',
+    'xtrojan', 'strojan', 'ss', 'ssconf', 'hysteria2', 'hy2', 'hysteria',
+    'tuic', 'anytls', 'juicity', 'sq', 'shadowquic', 'openconnect', 'sstp',
+    'masque', 'shadowtls', 'snell', 'ssh', 'naive', 'naive+https',
+    'naive+quic', 'mieru', 'mierus', 'socks', 'socks5', 'socks4', 'socks4a',
+    'http', 'https', 'phttp', 'phttps', 'wg', 'wireguard', 'awg', 'ovpn',
+    'zedsecure', 'dnst', 'slipnet', 'masterdns', 'soar', 'gooserelay',
+    'tor', 'direct', 'xdirect',
   };
 
   static Future<EmergencyFeedResult> fetch(http.Client client, int index) async {
@@ -60,7 +67,7 @@ class EmergencyFeeds {
       final scheme = raw.split('://').first.toLowerCase();
       return supported.contains(scheme) && _publicHost(node.host) &&
           node.port > 0 && node.port <= 65535;
-    }).take(1000).toList(growable: false);
+    }).toList(growable: false);
     return EmergencyFeedResult(
       nodes: nodes,
       error: nodes.isEmpty ? 'این منبع مسیر پیوندی سازگار ندارد.' : '',

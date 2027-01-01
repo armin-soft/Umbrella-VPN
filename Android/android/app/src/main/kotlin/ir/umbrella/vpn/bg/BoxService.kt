@@ -18,18 +18,24 @@ import com.hiddify.core.api.v2.hcore.CoreClient
 import com.hiddify.core.api.v2.hcore.CoreStates
 import com.hiddify.core.api.v2.hcore.MessageType
 import com.hiddify.core.api.v2.hcore.StartRequest
-import com.hiddify.core.libbox.Notification
-import com.hiddify.core.libbox.PlatformInterface
-import com.hiddify.core.mobile.CoreStoppedListener
-import com.hiddify.core.mobile.Mobile
-import com.hiddify.core.mobile.SetupOptions
+import com.hiddify.core.CoreStoppedListener
+import com.hiddify.core.Notification
+import com.hiddify.core.PlatformInterface
+import com.hiddify.core.clearCoreStoppedListener
+import com.hiddify.core.setCoreStoppedListener
+import com.hiddify.core.setupWithPlatform
+import com.hiddify.core.close as coreClose
+import com.hiddify.core.setup as coreSetup
+import com.hiddify.core.start as coreStart
+import com.hiddify.core.stop as coreStop
+import com.hiddify.core.wake as coreWake
 import ir.umbrella.vpn.R
 import ir.umbrella.vpn.Settings
 import ir.umbrella.vpn.UmbrellaApplication
 import ir.umbrella.vpn.constant.Action
 import ir.umbrella.vpn.constant.Alert
 import ir.umbrella.vpn.constant.Status
-import ir.umbrella.vpn.utils.DeviceMemory
+import ir.umbrella.vpn.utils.coreSetupOptions
 import ir.umbrella.vpn.utils.GrpcClientProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -70,8 +76,6 @@ class BoxService(
         @Volatile
         private var utilitySetupDone = false
 
-        private object IdlePlatformInterface : PlatformInterfaceWrapper
-
         fun ensureUtilityCore(): Int {
             synchronized(mobileLock) {
                 when (status.value ?: Status.Stopped) {
@@ -80,18 +84,12 @@ class BoxService(
                     Status.Stopped -> {}
                 }
                 if (!utilitySetupDone) {
-                    val options = SetupOptions().apply {
-                        basePath = Settings.baseDir
-                        workingDir = Settings.workingDir
-                        tempDir = Settings.tempDir
-                        listen = "127.0.0.1:${Settings.grpcUtilityPort}"
-                        secret = ""
-                        debug = Settings.debugMode
-                        mode = Settings.UTILITY_GRPC_MODE
-                        fixAndroidStack = Bugs.fixAndroidStack
-                        DeviceMemory.applyTo(this)
-                    }
-                    Mobile.setup(options, IdlePlatformInterface)
+                    coreSetup(
+                        coreSetupOptions(
+                            Settings.UTILITY_GRPC_MODE,
+                            "127.0.0.1:${Settings.grpcUtilityPort}",
+                        ),
+                    )
                     utilitySetupDone = true
                     activeUtilityMode = true
                 }
@@ -102,7 +100,7 @@ class BoxService(
         fun shutdownUtilityCore() {
             synchronized(mobileLock) {
                 if (!utilitySetupDone && !activeUtilityMode) return
-                runCatching { Mobile.close(Settings.UTILITY_GRPC_MODE) }
+                runCatching { coreClose(Settings.UTILITY_GRPC_MODE) }
                     .onFailure { Log.w(TAG, "shutdownUtilityCore close(3)", it) }
                 utilitySetupDone = false
                 activeUtilityMode = false
@@ -152,7 +150,7 @@ class BoxService(
 
     private val coreStoppedListener = object : CoreStoppedListener {
         @OptIn(DelicateCoroutinesApi::class)
-        override fun onCoreStopped(messageType: Int, message: String?) {
+        override fun onCoreStopped(messageType: Int, message: String) {
             GlobalScope.launch(Dispatchers.Main) {
                 coreStopped(message)
             }
@@ -173,23 +171,18 @@ class BoxService(
                 synchronized(mobileLock) {
                     shutdownUtilityCore()
                     activePlatformInterface = platformInterface
-                    val options = SetupOptions().apply {
-                        basePath = Settings.baseDir
-                        workingDir = Settings.workingDir
-                        tempDir = Settings.tempDir
-                        listen = "127.0.0.1:${Settings.grpcServicePort}"
-                        secret = ""
-                        debug = Settings.debugMode
-                        mode = Settings.SERVICE_GRPC_MODE
-                        fixAndroidStack = Bugs.fixAndroidStack
-                        DeviceMemory.applyTo(this)
-                    }
-                    Mobile.setup(options, platformInterface)
-                    Mobile.setCoreStoppedListener(coreStoppedListener)
+                    setupWithPlatform(
+                        coreSetupOptions(
+                            Settings.SERVICE_GRPC_MODE,
+                            "127.0.0.1:${Settings.grpcServicePort}",
+                        ),
+                        platformInterface,
+                    )
+                    setCoreStoppedListener(coreStoppedListener)
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e(TAG, "Mobile.setup failed", e)
+                Log.e(TAG, "core setup failed", e)
                 return@coroutineScope StartFailure(Alert.CreateService, e.message ?: e.toString())
             }
 
@@ -232,7 +225,7 @@ class BoxService(
                         return@coroutineScope StartFailure(Alert.StartService, reason)
                     }
                 } else {
-                    Mobile.start("", "")
+                    coreStart("", "")
                 }
                 coroutineContext.ensureActive()
             }
@@ -263,7 +256,7 @@ class BoxService(
                 runCatching { it.close() }
                 fileDescriptor = null
             }
-            runCatching { Mobile.stop() }
+            runCatching { coreStop() }
             startService(startedCore)?.let { teardown(it) }
         }
     }
@@ -271,7 +264,7 @@ class BoxService(
     @RequiresApi(Build.VERSION_CODES.M)
     private fun serviceUpdateIdleMode() {
         if (!UmbrellaApplication.powerManager.isDeviceIdleMode) {
-            runCatching { Mobile.wake() }
+            runCatching { coreWake() }
         }
     }
 
@@ -293,7 +286,7 @@ class BoxService(
         notification.close()
         val runningStart = startJob
         GlobalScope.launch(Dispatchers.IO) {
-            runCatching { Mobile.stop() }
+            runCatching { coreStop() }
             runningStart?.cancelAndJoin()
             teardown(failure)
         }
@@ -322,9 +315,9 @@ class BoxService(
             if (activePlatformInterface === platformInterface) {
                 activePlatformInterface = null
             }
-            Mobile.setCoreStoppedListener(null)
-            for (mode in linkedSetOf(Settings.SERVICE_GRPC_MODE, 2L, 4L)) {
-                runCatching { Mobile.close(mode) }
+            clearCoreStoppedListener()
+            for (mode in linkedSetOf(Settings.SERVICE_GRPC_MODE, 2, 4)) {
+                runCatching { coreClose(mode) }
                     .onFailure { Log.w(TAG, "closing core mode $mode", it) }
             }
         }
@@ -345,7 +338,7 @@ class BoxService(
     internal fun onStartCommand(intent: Intent?): Int {
         val startCore = intent?.getBooleanExtra(EXTRA_START_CORE, true) ?: true
         if (status.value == Status.Started) {
-            return Service.START_NOT_STICKY
+            return Service.START_STICKY
         }
         try {
             notification.showStarting()
@@ -353,7 +346,7 @@ class BoxService(
             Log.e(TAG, "cannot go to foreground", e)
         }
         if (status.value == Status.Starting) {
-            return Service.START_NOT_STICKY
+            return Service.START_STICKY
         }
         if (status.value == Status.Stopping) {
             GlobalScope.launch(Dispatchers.IO) {
@@ -368,7 +361,7 @@ class BoxService(
                     }
                 }
             }
-            return Service.START_NOT_STICKY
+            return Service.START_STICKY
         }
 
         lastStartError = null
@@ -394,7 +387,7 @@ class BoxService(
             startedCore = startCore
             startService(startCore)?.let { teardown(it) }
         }
-        return Service.START_NOT_STICKY
+        return Service.START_STICKY
     }
 
     fun onBind(intent: Intent): IBinder = binder

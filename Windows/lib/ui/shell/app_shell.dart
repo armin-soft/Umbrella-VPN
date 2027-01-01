@@ -13,6 +13,7 @@ import '../../state/auth_controller.dart';
 import '../../state/motion_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/subscription_controller.dart';
+import '../../state/toast_controller.dart';
 import '../../state/update_controller.dart';
 import '../../vpn/vpn_controller.dart';
 import '../pages/about_page.dart';
@@ -363,10 +364,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(_refreshForceUpdate());
     final Occasion? due = await OccasionService.instance.pendingNotice(now);
     if (due == null || !mounted) return;
-    final TrayService? tray = context.maybeRead<TrayService>();
-    final bool sent =
-        tray != null && await tray.balloon(due.notice, due.subtitle);
-    if (sent) await OccasionService.instance.markNoticeShown(due, now);
+    context.maybeRead<ToastController>()?.info(due.notice, due.subtitle);
+    await OccasionService.instance.markNoticeShown(due, now);
   }
 
   @override

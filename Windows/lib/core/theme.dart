@@ -443,8 +443,18 @@ class AppTheme {
       skin.accent,
       dark ? 0.28 : 0.22,
     )!;
-    final Color primary = _readableOn(skin.primary, surface, dark);
-    final Color secondary = _readableOn(skin.secondary, surface, dark);
+    final Color primary = _readableOn(
+      skin.primary,
+      surface,
+      dark,
+      maxLightness: dark ? 0.38 : null,
+    );
+    final Color secondary = _readableOn(
+      skin.secondary,
+      surface,
+      dark,
+      maxLightness: dark ? 0.38 : null,
+    );
     final Color accent = skin.accent;
     final Color soft = dark
         ? Color.lerp(background, primary, 0.28)!
@@ -467,7 +477,12 @@ class AppTheme {
       accent: accent,
       primarySoft: soft,
       primaryDeep: deep,
-      info: _readableOn(skin.accent, surface, dark),
+      info: _readableOn(
+        skin.accent,
+        surface,
+        dark,
+        maxLightness: dark ? 0.38 : null,
+      ),
       onPrimary: _onSkinColor(primary),
     );
     final ColorScheme scheme = (dark ? _darkCache : _lightCache).colorScheme
@@ -495,10 +510,15 @@ class AppTheme {
     Color surface,
     bool dark, {
     double ratio = 4.5,
+    double? maxLightness,
   }) {
     HSLColor hsl = HSLColor.fromColor(color);
+    if (maxLightness != null && hsl.lightness > maxLightness) {
+      hsl = hsl.withLightness(maxLightness);
+    }
     for (int i = 0; i < 40 && _contrast(hsl.toColor(), surface) < ratio; i++) {
-      final double next = (hsl.lightness + (dark ? 0.03 : -0.03)).clamp(0.0, 1.0);
+      double next = (hsl.lightness + (dark ? 0.03 : -0.03)).clamp(0.0, 1.0);
+      if (maxLightness != null && next > maxLightness) next = maxLightness;
       if (next == hsl.lightness) break;
       hsl = hsl.withLightness(next);
     }

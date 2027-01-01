@@ -1066,6 +1066,35 @@ class MaliciousLinkGuard {
     0x011F: 'g', 0x015F: 's',
   };
 
+  static const List<String> trustedInfraSuffixes = <String>[
+    'gstatic.com',
+    'googleapis.com',
+    'googleusercontent.com',
+    'googlevideo.com',
+    'ytimg.com',
+    'ggpht.com',
+    'gvt1.com',
+    'gvt2.com',
+    'connectivitycheck.gstatic.com',
+    'connectivitycheck.android.com',
+    'captive.apple.com',
+    'msftconnecttest.com',
+    'msftncsi.com',
+    'detectportal.firefox.com',
+  ];
+
+  static bool isTrustedInfraHost(String rawHost) {
+    final String h = _normalizeHost(rawHost);
+    if (h.isEmpty) return false;
+    for (final String suffix in trustedInfraSuffixes) {
+      if (h == suffix || h.endsWith('.$suffix')) return true;
+    }
+    return false;
+  }
+
+  static bool isTrustedHost(String rawHost) =>
+      _isTrustedHost(_normalizeHost(rawHost));
+
   static bool _isTrustedHost(String host) {
     final String h = host.toLowerCase();
     if (h.endsWith('.gov.ir') ||

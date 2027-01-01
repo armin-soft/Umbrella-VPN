@@ -256,9 +256,11 @@ class TitleBar extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                Fa.num(current == VpnStatus.connected
-                                    ? OccasionService.instance.connectedTitleBar(current.label)
-                                    : current.label),
+                                Fa.num(
+                                  OccasionService.instance.titleBarLabel(
+                                    current.label,
+                                  ),
+                                ),
                                 maxLines: 1,
                                 softWrap: false,
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: tone),

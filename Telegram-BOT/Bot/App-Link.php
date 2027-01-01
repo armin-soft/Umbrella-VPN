@@ -6,6 +6,7 @@ require_once __DIR__ . '/../Core/App/System-Notifications.php';
 require_once __DIR__ . '/Common.php';
 require_once __DIR__ . '/../Core/App/App-Filter.php';
 require_once __DIR__ . '/../Core/App/App-Bypass.php';
+require_once __DIR__ . '/../Core/App/App-User-Settings.php';
 require_once __DIR__ . '/../Core/App/App-Two-Step.php';
 require_once __DIR__ . '/../Core/Database/Database.php';
 require_once __DIR__ . '/../Core/Server/Umbrella-Panel.php';
@@ -112,6 +113,132 @@ return;
 $settings['domains'] = $next;
 AppBypass::save($UUID, $settings);
 self::bypassMenu($Context);
+}
+
+public static function nationalMenu(Context $Context): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+$Settings = AppUserSettings::load((string)$Account['uuid']);
+$On = !empty($Settings['national_internet_mode']);
+$Text = \Helper::userGreeting($Context, 'حالت اینترنت ملی')
+. 'وضعیت این انتخاب در حساب شما: ' . ($On ? 'روشن' : 'خاموش') . "\n\n"
+. "این حالت برای زمانی است که اینترنت بین المللی محدود یا ناپایدار می شود. وقتی روشن باشد، برنامه هنگام اتصال مسیرهای جایگزین و آخرین پیکربندی سالمی را که پیش تر ذخیره کرده است هم امتحان می کند تا شانس برقراری اتصال بیشتر شود.\n\n"
+. "*راهنمای استفاده:*\n"
+. "• بهتر است پیش از شروع اختلال آن را روشن کنید تا برنامه فرصت ذخیره پیکربندی سالم را داشته باشد.\n"
+. "• هنگام اختلال، اگر اتصال برقرار نشد یک بار اتصال را قطع و دوباره وصل کنید و کمی صبر کنید؛ تلاش دوباره برنامه ممکن است زمان ببرد.\n"
+. "• برای سایت های داخلی می توانید از بخش «عبور مستقیم سایت ها» استفاده کنید تا بدون فیلترشکن باز شوند.\n\n"
+. "محدودیت مهم: اگر اینترنت به طور کامل قطع شود یا فقط چند سایت داخلی مجاز باشند، هیچ برنامه ای نمی تواند به سرور خارجی وصل شود و این حالت هم در چنین وضعی اتصال ایجاد نمی کند.\n\n"
+. 'این انتخاب در حساب شما ذخیره می شود و برنامه آن را در همگام سازی بعدی می خواند؛ کلید همین حالت داخل خود برنامه هم هست و هر دو یک انتخاب را نشان می دهند.'
+. \Helper::userFooter();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+[['text' => $On ? 'خاموش کردن حالت اینترنت ملی' : 'روشن کردن حالت اینترنت ملی', 'callback_data' => 'app_national_toggle']],
+[['text' => 'عبور مستقیم سایت ها', 'callback_data' => 'app_bypass']],
+Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+]));
+}
+
+public static function nationalToggle(Context $Context): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+$UUID = (string)$Account['uuid'];
+$Current = AppUserSettings::load($UUID);
+$Saved = AppUserSettings::save($UUID, ['national_internet_mode' => empty($Current['national_internet_mode'])], 'bot');
+if ($Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, !empty($Saved['national_internet_mode']) ? 'حالت اینترنت ملی روشن و در حساب شما ذخیره شد.' : 'حالت اینترنت ملی خاموش و در حساب شما ذخیره شد.');
+}
+self::nationalMenu($Context);
+}
+
+public static function selectionMenu(Context $Context): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+$Settings = AppUserSettings::load((string)$Account['uuid']);
+$Mode = AppUserSettings::normalizeSelectionMode($Settings['server_selection_mode']);
+$Text = \Helper::userGreeting($Context, 'شیوه انتخاب سرور')
+. 'شیوه فعلی: ' . AppUserSettings::selectionLabel($Mode) . "\n\n"
+. "*خودکار:* برنامه هنگام هر اتصال، سرور پاسخ گوتر را انتخاب می کند. برای بیشتر کاربران همین گزینه مناسب است، ولی ممکن است سرور و نشانی آی پی شما بین اتصال ها عوض شود.\n\n"
+. "*هش پایدار:* انتخاب سرور بر پایه یک هش ثابت از حساب شما انجام می شود تا برنامه تا جای ممکن همان سرور قبلی را نگه دارد و نشانی آی پی کمتر عوض شود. این گزینه وقتی سودمند است که تغییر آی پی باعث خروج پی در پی از حساب سایت ها می شود. اگر آن سرور از دسترس خارج شود، برنامه سرور دیگری برمی گزیند تا اتصال قطع نماند.\n\n"
+. 'این انتخاب در حساب شما ذخیره می شود و برنامه آن را در همگام سازی بعدی می خواند؛ اثر آن از اتصال بعدی دیده می شود.'
+. \Helper::userFooter();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+[['text' => 'خودکار' . ($Mode === AppUserSettings::SELECTION_AUTO ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:auto']],
+[['text' => 'هش پایدار' . ($Mode === AppUserSettings::SELECTION_STABLE_HASH ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:stable_hash']],
+Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+]));
+}
+
+public static function selectionSet(Context $Context, string $Mode): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+if (!in_array($Mode, AppUserSettings::SELECTION_MODES, true)) {
+self::selectionMenu($Context);
+return;
+}
+$Saved = AppUserSettings::save((string)$Account['uuid'], ['server_selection_mode' => $Mode], 'bot');
+if ($Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'شیوه انتخاب سرور روی «' . AppUserSettings::selectionLabel($Saved['server_selection_mode']) . '» ذخیره شد.');
+}
+self::selectionMenu($Context);
+}
+
+public static function resetSettingsAsk(Context $Context): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+$UUID = (string)$Account['uuid'];
+$Settings = AppUserSettings::load($UUID);
+$Filter = AppFilter::load($UUID);
+$Bypass = AppBypass::load($UUID);
+$Text = \Helper::userGreeting($Context, 'بازنشانی تنظیمات')
+. "با تأیید، تنظیمات همگام شده حساب شما به حالت پیش فرض برمی گردد:\n"
+. '• حالت اینترنت ملی: خاموش (اکنون ' . (!empty($Settings['national_internet_mode']) ? 'روشن' : 'خاموش') . ")\n"
+. '• شیوه انتخاب سرور: خودکار (اکنون ' . AppUserSettings::selectionLabel($Settings['server_selection_mode']) . ")\n"
+. '• کنترل محتوا: خاموش و دسته ها و دامنه های سفارشی حذف می شوند (اکنون ' . \Helper::toPersian((string)count($Filter['custom_domains'])) . " دامنه سفارشی)\n"
+. '• عبور مستقیم سایت ها: خاموش و فهرست آن حذف می شود (اکنون ' . \Helper::toPersian((string)count($Bypass['domains'])) . " مقصد)\n\n"
+. "اشتراک، کیف پول، دستگاه های مجاز و تأیید دومرحله ای دست نمی خورند. تنظیمات محلی هر دستگاه، مانند پوسته برنامه، از داخل خود برنامه تغییر می کند و این بازنشانی آن ها را تغییر نمی دهد.\n\n"
+. 'آیا بازنشانی انجام شود؟'
+. \Helper::userFooter();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+[['text' => 'بله، بازنشانی شود', 'callback_data' => 'app_reset_settings_ok'], ['text' => 'انصراف', 'callback_data' => 'user_device_menu']],
+Menu::userHome(),
+]));
+}
+
+public static function resetSettingsConfirm(Context $Context): void {
+$Account = self::accountOrPrompt($Context);
+if ($Account === null) return;
+$UUID = (string)$Account['uuid'];
+AppUserSettings::reset($UUID);
+AppFilter::save($UUID, ['enabled' => false, 'categories' => [], 'custom_domains' => ''], 'bot');
+AppBypass::save($UUID, ['iran' => false, 'domains' => []]);
+if ($Context->CallbackId !== null) {
+TelegramClient::answerCallbackQuery($Context->CallbackId, 'تنظیمات همگام شده حساب شما بازنشانی شد.');
+}
+$Text = \Helper::userGreeting($Context, 'بازنشانی تنظیمات')
+. "تنظیمات همگام شده حساب شما به حالت پیش فرض برگشت: حالت اینترنت ملی خاموش، شیوه انتخاب سرور خودکار، کنترل محتوا خاموش و عبور مستقیم بدون قانون.\n\n"
+. 'برنامه این وضعیت را در همگام سازی بعدی می خواند؛ برای دیدن اثر آن، برنامه را باز کنید و اتصال را دوباره برقرار کنید.'
+. \Helper::userFooter();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+]));
+}
+
+public static function settingsGuide(Context $Context): void {
+$Text = \Helper::userGreeting($Context, 'راهنمای تنظیمات برنامه')
+. "در ربات فقط تنظیماتی را می توانید تغییر دهید که به حساب شما مربوط اند و بین برنامه و ربات همگام می شوند:\n"
+. "• کنترل محتوا و دامنه های سفارشی آن\n"
+. "• عبور مستقیم سایت ها\n"
+. "• حالت اینترنت ملی\n"
+. "• شیوه انتخاب سرور (خودکار یا هش پایدار)\n"
+. "• تأیید دومرحله ای ورود و دستگاه های مجاز\n"
+. "• بازنشانی همین تنظیمات همگام شده\n\n"
+. "تنظیمات مربوط به خود دستگاه، مانند پوسته و رنگ بندی، اجرای خودکار، اعلان ها و صدا، دی ان اس و جزئیات شبکه، فقط از صفحه تنظیمات داخل برنامه روی همان دستگاه تغییر می کنند و در ربات دکمه ای برای آن ها نیست؛ چون ربات به دستگاه شما دسترسی ندارد.\n\n"
+. 'اگر برنامه وصل نمی شود، نخست حالت اینترنت ملی را روشن کنید، سپس اتصال را یک بار قطع و وصل کنید. اگر باز هم وصل نشد، از بخش پشتیبانی تیکت بفرستید و نام سیستم عامل و متن خطای برنامه را بنویسید.'
+. \Helper::userFooter();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+[['text' => 'حالت اینترنت ملی', 'callback_data' => 'app_national']],
+[['text' => 'شیوه انتخاب سرور', 'callback_data' => 'app_selection']],
+Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+]));
 }
 
 public static function filterMenu(Context $Context): void {

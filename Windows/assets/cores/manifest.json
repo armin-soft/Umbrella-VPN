@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updated_at": "2026-11-17",
+  "updated_at": "2027-01-01",
   "note": "تنها هسته این نسخه همان موتور هسته است که از بسته رسمی اش گرفته می شود و در نصب با نام UmbrellaCore.dll ذخیره می شود (لانچر ما کتابخانه را با مسیر بار می کند، پس نامش آزاد است). فایل های اجرایی، لانچرهای آمبرلا هستند که با منابع و آیکون آمبرلا از native/umbrella_launcher.c ساخته می شوند. هیچ هسته دستی دیگری (ایکس ری، سینگ باکس، کلش متا، مایرگارد یا میرو) در بسته نیست؛ همه پروتکل ها و همه قالب های اشتراک را همین یک هسته اجرا می کند. برنامه هیچ چیزی از اینترنت دانلود نمی کند.",
   "app": "UmbrellaVPN.exe",
   "cli": "UmbrellaCli.exe",
@@ -11,12 +11,12 @@
       "role": "همه پروتکل ها و همه قالب های اشتراک با همان موتور hiddify-core",
       "binary": "UmbrellaCli.exe",
       "cli_prefix": "umbrella",
-      "version": "5.9.15",
-      "url": "https://github.com/hiddify/hiddify-core/releases/download/v5.9.15/hiddify-lib-windows-amd64.tar.gz",
+      "version": "6.4.0",
+      "url": "https://github.com/hiddify/hiddify-core/releases/download/v6.4.0/hiddify-lib-windows-amd64.tar.gz",
       "archive": "tgz",
       "inside": "UmbrellaCore.dll",
       "required": true,
-      "sha256": "96736e5c2cdc5c5ad74a0fc57927f5f3461c6b80cf7941527f8a2a6a763fd3e3"
+      "sha256": "1808f70731e3bde4d34d26f3d00488c3b097abb9db1f4a91486de0aba5e3a8c9"
     }
   ]
 }

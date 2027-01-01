@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../Bot/Subscription.php';
 require_once __DIR__ . '/../Payment/ZarinPal.php';
 require_once __DIR__ . '/App-Filter.php';
 require_once __DIR__ . '/App-Bypass.php';
+require_once __DIR__ . '/App-User-Settings.php';
 require_once __DIR__ . '/System-Notifications.php';
 require_once __DIR__ . '/../Commerce/Commerce.php';
 require_once dirname(__DIR__, 2) . '/Config/Environment.php';
@@ -64,7 +65,7 @@ $Method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $Post_Only = [
 'auth/start', 'auth/verify', 'auth/cancel', 'auth/resend', 'auth/signout', 'auth/device',
 'account/refresh', 'account/nightly-report', 'account/bot-link',
-'filter/save', 'filter/get', 'bypass/save',
+'filter/save', 'filter/get', 'bypass/save', 'user-settings/save', 'user-settings/get',
 'subscription/claim', 'subscription/fetch', 'subscription/purchase', 'subscription/quote',
 'wallet/topup', 'wallet/verify', 'wallet/cancel',
 'commerce/discount/validate', 'commerce/referral/apply', 'commerce/gift/purchase',
@@ -94,6 +95,8 @@ if ($Route === 'account/bot-link-status') { self::botMembershipStatus(); return;
 if ($Route === 'filter/save') { self::saveFilter(self::body()); return; }
 if ($Route === 'filter/get') { self::getFilter(self::body()); return; }
 if ($Route === 'bypass/save') { self::saveBypass(self::body()); return; }
+if ($Route === 'user-settings/save') { self::saveUserSettings(self::body()); return; }
+if ($Route === 'user-settings/get') { self::getUserSettings(self::body()); return; }
 if ($Route === 'subscription/offers') { self::subscriptionOffers(); return; }
 if ($Route === 'subscription/claim') { self::claimSubscription(self::body()); return; }
 if ($Route === 'subscription/fetch') { self::fetchSubscription(self::body()); return; }
@@ -1181,7 +1184,24 @@ self::ok(['settings' => self::filterPayload((string)$Session['User_UUID'])]);
 private static function filterPayload(string $UUID): array {
 $filter = AppFilter::loadEffective($UUID);
 $filter['bypass'] = AppBypass::load($UUID);
+$filter['user_settings'] = AppUserSettings::load($UUID);
 return $filter;
+}
+
+private static function saveUserSettings(array $Body): void {
+$Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
+if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
+$Settings = $Body['settings'] ?? null;
+if (!is_array($Settings)) self::fail(422, 'invalid_settings', 'تنظیمات ارسال نشد.');
+$UUID = (string)$Session['User_UUID'];
+$Saved = AppUserSettings::save($UUID, $Settings, 'app');
+self::ok(['settings' => $Saved, 'filter' => self::filterPayload($UUID)]);
+}
+
+private static function getUserSettings(array $Body): void {
+$Session = self::sessionRow((string)($Body['token'] ?? self::bearer()));
+if ($Session === null) self::fail(401, 'invalid_token', 'نشست منقضی شده است.');
+self::ok(['settings' => AppUserSettings::load((string)$Session['User_UUID'])]);
 }
 
 private static function saveBypass(array $Body): void {
@@ -4113,7 +4133,7 @@ private static function ping(): void {
 self::ok([
 'time' => gmdate('c'),
 'version' => '4',
-'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report'],
+'features' => ['signin', 'device_confirm', 'notifications', 'filter', 'offers', 'subscription_fetch', 'paid_plans', 'subscription_purchase', 'activity_monitor', 'support_report', 'app_announcement', 'promo_announcement', 'security_alert', 'nightly_report', 'user_settings'],
 'announcement' => self::announcementPayload(),
 'promo_announcement' => self::promoAnnouncementPayload(),
 'occasion_control' => self::occasionControlPayload(),

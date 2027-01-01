@@ -283,6 +283,13 @@ Future<void> main(List<String> arguments) async {
     });
 
     auth.onFilterChanged = vpn.updateContentFilter;
+    auth.onUserSettingsChanged = (UserSettingsSync remote) {
+      unawaited(() async {
+        await settings.applyRemoteUserSettings(remote);
+        if (vpn.status.active) vpn.scheduleLiveReload();
+      }());
+    };
+    settings.onUserSettingsChanged = auth.saveUserSettings;
     auth.onAccessRevoked = (String reason) {
       if (vpn.status.active) {
         unawaited(vpn.disconnect());

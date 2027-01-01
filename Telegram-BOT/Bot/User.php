@@ -816,10 +816,14 @@ self::categoryMenu($Context, 'حساب کاربری', $Rows);
 
 public static function deviceMenu(Context $Context): void {
 self::categoryMenu($Context, 'دستگاه من', Menu::rows([
+[['حالت اینترنت ملی', 'app_national']],
+[['شیوه انتخاب سرور', 'app_selection']],
 [['کنترل محتوا', 'app_filter']],
 [['عبور مستقیم سایت ها', 'app_bypass']],
 [['تأیید دومرحله ای', 'app_2fa']],
 [['دستگاه های من', 'app_devices']],
+[['راهنمای تنظیمات برنامه', 'app_settings_guide']],
+[['بازنشانی تنظیمات', 'app_reset_settings']],
 ]));
 }
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/malicious_link_guard.dart';
 
 import '../core/app_config.dart';
 import '../core/persian.dart';
@@ -277,6 +278,9 @@ class UmbrellaCore {
       if (matchesSuffix(custom)) {
         return 'custom';
       }
+    }
+    if (MaliciousLinkGuard.isTrustedInfraHost(probe)) {
+      return null;
     }
     for (final String category in filter.activeBotCategories) {
       final _CategoryFilterSpec? spec = _categoryFilterSpecs[category];

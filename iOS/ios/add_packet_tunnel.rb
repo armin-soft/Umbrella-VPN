@@ -22,17 +22,28 @@ unless project.targets.any? { |t| t.name == 'PacketTunnel' }
     config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'PacketTunnel/PacketTunnel.entitlements'
     config.build_settings['SWIFT_VERSION'] = '5.0'
     config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-    config.build_settings['MARKETING_VERSION'] = '1.1.9'
-    config.build_settings['CURRENT_PROJECT_VERSION'] = '29'
+    config.build_settings['MARKETING_VERSION'] = '1.1.10'
+    config.build_settings['CURRENT_PROJECT_VERSION'] = '30'
     config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
   end
-  core = group.new_reference('../Frameworks/HiddifyCore.xcframework')
-  extension.frameworks_build_phase.add_file_reference(core)
-  embed_core = extension.new_copy_files_build_phase('Embed Frameworks')
-  embed_core.symbol_dst_subfolder_spec = :frameworks
-  embed_core.add_file_reference(core)
+  package = project.root_object.package_references.find do |ref|
+    ref.respond_to?(:relative_path) && ref.relative_path == 'Frameworks/HiddifyCore'
+  end
+  unless package
+    package = project.new(Xcodeproj::Project::Object::XCLocalSwiftPackageReference)
+    package.relative_path = 'Frameworks/HiddifyCore'
+    project.root_object.package_references << package
+  end
+  product = extension.package_product_dependencies.find { |dep| dep.product_name == 'HiddifyCore' }
+  unless product
+    product = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+    product.product_name = 'HiddifyCore'
+    extension.package_product_dependencies << product
+    build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+    build_file.product_ref = product
+    extension.frameworks_build_phase.files << build_file
+  end
   extension.build_configurations.each do |config|
-    config.build_settings['FRAMEWORK_SEARCH_PATHS'] = '$(inherited) $(PROJECT_DIR)/Frameworks'
     config.build_settings['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'
   end
   runner.add_dependency(extension)

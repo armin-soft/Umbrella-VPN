@@ -9,15 +9,18 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import com.hiddify.core.libbox.Notification
-import com.hiddify.core.libbox.TunOptions
+import com.hiddify.core.DNSModeDisabled
+import com.hiddify.core.Notification
+import com.hiddify.core.TunOptions
 import ir.umbrella.vpn.Settings
 import ir.umbrella.vpn.UmbrellaApplication
 import ir.umbrella.vpn.constant.PerAppProxyMode
 import ir.umbrella.vpn.ktx.toIpPrefix
-import ir.umbrella.vpn.ktx.toList
 
 class VPNService : VpnService(), PlatformInterfaceWrapper {
+    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+    }
+
     companion object {
         private const val TAG = "UmbrellaVPNService"
     }
@@ -81,71 +84,46 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
             builder.setMetered(false)
         }
 
-        var hasInet4 = false
-        val inet4Address = options.inet4Address
-        while (inet4Address.hasNext()) {
-            hasInet4 = true
-            val address = inet4Address.next()
-            builder.addAddress(address.address(), address.prefix())
+        val hasInet4 = options.inet4Address.isNotEmpty()
+        for (address in options.inet4Address) {
+            builder.addAddress(address.address, address.prefix)
         }
 
-        var hasInet6 = false
-        val inet6Address = options.inet6Address
-        while (inet6Address.hasNext()) {
-            hasInet6 = true
-            val address = inet6Address.next()
-            builder.addAddress(address.address(), address.prefix())
+        val hasInet6 = options.inet6Address.isNotEmpty()
+        for (address in options.inet6Address) {
+            builder.addAddress(address.address, address.prefix)
         }
 
         if (options.autoRoute) {
-            val dnsServerAddress = options.dnsServerAddress
-            while (dnsServerAddress.hasNext()) {
-                builder.addDnsServer(dnsServerAddress.next())
+            if (options.dnsMode != DNSModeDisabled) {
+                options.dnsServerAddress.forEach { builder.addDnsServer(it) }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val inet4RouteAddress = options.inet4RouteAddress
-                if (inet4RouteAddress.hasNext()) {
-                    while (inet4RouteAddress.hasNext()) {
-                        builder.addRoute(inet4RouteAddress.next().toIpPrefix())
-                    }
+                if (options.inet4RouteAddress.isNotEmpty()) {
+                    options.inet4RouteAddress.forEach { builder.addRoute(it.toIpPrefix()) }
                 } else if (hasInet4) {
                     builder.addRoute("0.0.0.0", 0)
                 }
 
-                val inet6RouteAddress = options.inet6RouteAddress
-                if (inet6RouteAddress.hasNext()) {
-                    while (inet6RouteAddress.hasNext()) {
-                        builder.addRoute(inet6RouteAddress.next().toIpPrefix())
-                    }
+                if (options.inet6RouteAddress.isNotEmpty()) {
+                    options.inet6RouteAddress.forEach { builder.addRoute(it.toIpPrefix()) }
                 } else if (hasInet6) {
                     builder.addRoute("::", 0)
                 }
 
-                val inet4RouteExcludeAddress = options.inet4RouteExcludeAddress
-                while (inet4RouteExcludeAddress.hasNext()) {
-                    builder.excludeRoute(inet4RouteExcludeAddress.next().toIpPrefix())
+                options.inet4RouteExcludeAddress.forEach {
+                    builder.excludeRoute(it.toIpPrefix())
                 }
-
-                val inet6RouteExcludeAddress = options.inet6RouteExcludeAddress
-                while (inet6RouteExcludeAddress.hasNext()) {
-                    builder.excludeRoute(inet6RouteExcludeAddress.next().toIpPrefix())
+                options.inet6RouteExcludeAddress.forEach {
+                    builder.excludeRoute(it.toIpPrefix())
                 }
             } else {
-                val inet4RouteAddress = options.inet4RouteRange
-                if (inet4RouteAddress.hasNext()) {
-                    while (inet4RouteAddress.hasNext()) {
-                        val address = inet4RouteAddress.next()
-                        builder.addRoute(address.address(), address.prefix())
-                    }
+                for (address in options.inet4RouteRange) {
+                    builder.addRoute(address.address, address.prefix)
                 }
-
-                val inet6RouteAddress = options.inet6RouteRange
-                if (inet6RouteAddress.hasNext()) {
-                    while (inet6RouteAddress.hasNext()) {
-                        val address = inet6RouteAddress.next()
-                        builder.addRoute(address.address(), address.prefix())
-                    }
+                for (address in options.inet6RouteRange) {
+                    builder.addRoute(address.address, address.prefix)
                 }
             }
 
@@ -199,28 +177,19 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
                     applyExclude(appList)
                 }
             } else {
-                val includePackages = mutableListOf<String>()
-                val includePackage = options.includePackage
-                while (includePackage.hasNext()) {
-                    includePackages.add(includePackage.next())
-                }
+                val includePackages = options.includePackage
                 if (includePackages.isNotEmpty()) {
                     if (!applyInclude(includePackages)) {
                         Log.w(TAG, "core include list empty/self-only/invalid; falling back to full tunnel")
                         applyExclude(emptyList())
                     }
                 } else {
-                    val excludePackages = mutableListOf<String>()
-                    val excludePackage = options.excludePackage
-                    while (excludePackage.hasNext()) {
-                        excludePackages.add(excludePackage.next())
-                    }
-                    applyExclude(excludePackages)
+                    applyExclude(options.excludePackage)
                 }
             }
         }
 
-        if (options.isHTTPProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (options.httpProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             systemProxyAvailable = true
             systemProxyEnabled = Settings.systemProxyEnabled
             if (systemProxyEnabled) {
@@ -228,7 +197,7 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
                     ProxyInfo.buildDirectProxy(
                         options.httpProxyServer,
                         options.httpProxyServerPort,
-                        options.httpProxyBypassDomain.toList(),
+                        options.httpProxyBypassDomain,
                     ),
                 )
             }

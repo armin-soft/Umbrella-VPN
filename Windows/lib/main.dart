@@ -290,6 +290,7 @@ Future<void> main(List<String> arguments) async {
       unawaited(security.scanNow(silent: true));
     };
     vpn.updateSettings(settings.settings);
+    window.isVpnActive = () => vpn.status.active || vpn.status.busy;
     final PowerController power = PowerController(
       readStatus: native.powerStatus,
       enabled: settings.settings.batteryOptimization,
@@ -316,6 +317,13 @@ Future<void> main(List<String> arguments) async {
       await vpn.shutdownForExit();
     };
     auth.onFilterChanged = vpn.updateContentFilter;
+    auth.onUserSettingsChanged = (UserSettingsSync remote) {
+      unawaited(() async {
+        await settings.applyRemoteUserSettings(remote);
+        if (vpn.status.active) vpn.scheduleLiveReload();
+      }());
+    };
+    settings.onUserSettingsChanged = auth.saveUserSettings;
     auth.onAccessRevoked = (String reason) {
       if (vpn.status.active) {
         unawaited(vpn.disconnect());

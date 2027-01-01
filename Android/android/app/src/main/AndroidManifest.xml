@@ -202,6 +202,7 @@
 
         <service
             android:name=".bg.VPNService"
+            android:stopWithTask="false"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">

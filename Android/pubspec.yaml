@@ -1,7 +1,7 @@
 name: umbrella_vpn
 description: "فیلترشکن آمبرلا - نسخه اندروید با موتور یکپارچه hiddify-core"
 publish_to: "none"
-version: 1.1.9-beta.1+29
+version: 1.1.10-beta.1+30
 
 environment:
   sdk: ">=3.14.4 <4.0.0"

@@ -87,6 +87,20 @@ enum NodeProtocol {
   hysteria,
   snell,
   clash,
+  openvpn,
+  openconnect,
+  sstp,
+  ikev2,
+  masque,
+  juicity,
+  shadowquic,
+  trusttunnel,
+  tailscale,
+  tor,
+  dnsTunnel,
+  direct,
+  gooseRelay,
+  shadowsocksConfig,
 }
 
 extension NodeProtocolX on NodeProtocol {
@@ -128,6 +142,34 @@ extension NodeProtocolX on NodeProtocol {
         return 'اسنل';
       case NodeProtocol.clash:
         return 'کلش';
+      case NodeProtocol.openvpn:
+        return 'اوپن وی پی ان';
+      case NodeProtocol.openconnect:
+        return 'اوپن کانکت';
+      case NodeProtocol.sstp:
+        return 'اس اس تی پی';
+      case NodeProtocol.ikev2:
+        return 'آی کی ای وی دو';
+      case NodeProtocol.masque:
+        return 'ماسک';
+      case NodeProtocol.juicity:
+        return 'جویسیتی';
+      case NodeProtocol.shadowquic:
+        return 'شدو کوئیک';
+      case NodeProtocol.trusttunnel:
+        return 'تراست تونل';
+      case NodeProtocol.tailscale:
+        return 'تیل اسکیل';
+      case NodeProtocol.tor:
+        return 'تور';
+      case NodeProtocol.dnsTunnel:
+        return 'تونل دی ان اس';
+      case NodeProtocol.direct:
+        return 'مستقیم';
+      case NodeProtocol.gooseRelay:
+        return 'گوس ریلی';
+      case NodeProtocol.shadowsocksConfig:
+        return 'پیکربندی شادوساکس';
     }
   }
 
@@ -155,6 +197,20 @@ extension NodeProtocolX on NodeProtocol {
       case NodeProtocol.hysteria:
       case NodeProtocol.snell:
       case NodeProtocol.clash:
+      case NodeProtocol.openvpn:
+      case NodeProtocol.openconnect:
+      case NodeProtocol.sstp:
+      case NodeProtocol.ikev2:
+      case NodeProtocol.masque:
+      case NodeProtocol.juicity:
+      case NodeProtocol.shadowquic:
+      case NodeProtocol.trusttunnel:
+      case NodeProtocol.tailscale:
+      case NodeProtocol.tor:
+      case NodeProtocol.dnsTunnel:
+      case NodeProtocol.direct:
+      case NodeProtocol.gooseRelay:
+      case NodeProtocol.shadowsocksConfig:
         return 'singbox';
     }
   }
@@ -1756,6 +1812,80 @@ class SubscriptionOffers {
   static const SubscriptionOffers empty = SubscriptionOffers();
 }
 
+class UserSettingsSync {
+  const UserSettingsSync({
+    this.nationalInternet,
+    this.selectionMode,
+    this.emergencyClient,
+  });
+
+  final bool? nationalInternet;
+  final SelectionMode? selectionMode;
+  final bool? emergencyClient;
+
+  bool get isEmpty =>
+      nationalInternet == null &&
+      selectionMode == null &&
+      emergencyClient == null;
+
+  static SelectionMode? parseSelection(Object? raw) {
+    switch ('${raw ?? ''}'.trim().toLowerCase()) {
+      case 'auto':
+      case 'lowest':
+        return SelectionMode.auto;
+      case 'stable_hash':
+      case 'stable-hash':
+      case 'consistent_hash':
+      case 'consistent-hashing':
+      case 'consistenthash':
+        return SelectionMode.consistentHash;
+      case 'round_robin':
+      case 'round-robin':
+      case 'roundrobin':
+        return SelectionMode.roundRobin;
+      case 'sticky':
+      case 'sticky_sessions':
+      case 'sticky-sessions':
+      case 'stickysession':
+        return SelectionMode.stickySession;
+      default:
+        return null;
+    }
+  }
+
+  static String selectionName(SelectionMode mode) => switch (mode) {
+    SelectionMode.auto => 'auto',
+    SelectionMode.consistentHash => 'stable_hash',
+    SelectionMode.roundRobin => 'round_robin',
+    SelectionMode.stickySession => 'sticky',
+    SelectionMode.manual => 'auto',
+  };
+
+  factory UserSettingsSync.fromJson(Map<String, dynamic> json) {
+    if (json.isEmpty) return const UserSettingsSync();
+    bool? flag(Object? value) =>
+        value == null ? null : JsonX.boolean(value);
+    return UserSettingsSync(
+      nationalInternet: flag(
+        json['national_internet'] ?? json['nationalInternet'],
+      ),
+      selectionMode: parseSelection(
+        json['selection'] ?? json['selection_mode'] ?? json['selectionMode'],
+      ),
+      emergencyClient: flag(
+        json['emergency_client'] ?? json['emergencyClient'],
+      ),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (nationalInternet != null) 'national_internet': nationalInternet,
+    if (selectionMode != null)
+      'selection': selectionName(selectionMode!),
+    if (emergencyClient != null) 'emergency_client': emergencyClient,
+  };
+}
+
 class SessionData {
   const SessionData({
     required this.token,
@@ -1767,6 +1897,7 @@ class SessionData {
     this.announcement,
     this.promoAnnouncement,
     this.signedInAt,
+    this.userSettings = const UserSettingsSync(),
   });
 
   final String token;
@@ -1778,6 +1909,7 @@ class SessionData {
   final AppAnnouncement? announcement;
   final PromoAnnouncement? promoAnnouncement;
   final DateTime? signedInAt;
+  final UserSettingsSync userSettings;
 
   String get ownerKey {
     final String acc = account.uuid.trim();
@@ -1789,6 +1921,7 @@ class SessionData {
 
   SessionData copyWith({
     Account? account,
+    UserSettingsSync? userSettings,
     FilterSettings? filter,
     SubscriptionOffers? offers,
     AppAnnouncement? announcement,
@@ -1804,6 +1937,7 @@ class SessionData {
       announcement: announcement ?? this.announcement,
       promoAnnouncement: promoAnnouncement ?? this.promoAnnouncement,
       signedInAt: signedInAt,
+      userSettings: userSettings ?? this.userSettings,
     );
   }
 
@@ -1817,6 +1951,7 @@ class SessionData {
     if (announcement != null) 'announcement': announcement!.toJson(),
     if (promoAnnouncement != null)
       'promo_announcement': promoAnnouncement!.toJson(),
+    if (!userSettings.isEmpty) 'user_settings': userSettings.toJson(),
     'signed_in_at': signedInAt?.toIso8601String(),
   };
 
@@ -1837,6 +1972,9 @@ class SessionData {
           ? PromoAnnouncement.fromJson(promoRaw)
           : null,
       signedInAt: JsonX.dateTime(json['signed_in_at']),
+      userSettings: UserSettingsSync.fromJson(
+        JsonX.asMap(json['user_settings']),
+      ),
     );
   }
 }
@@ -2406,7 +2544,8 @@ class AppSettings {
     this.batteryOptimization = true,
     this.selectionMode = SelectionMode.auto,
     this.autoFailover = true,
-    this.antiShutdownMode = true,
+    this.antiShutdownMode = false,
+    this.emergencyClientEnabled = true,
     this.stickyMinutes = 30,
     this.tunStack = TunStack.auto,
     this.mtu = AppConfig.defaultMtu,
@@ -2466,6 +2605,7 @@ class AppSettings {
   final SelectionMode selectionMode;
   final bool autoFailover;
   final bool antiShutdownMode;
+  final bool emergencyClientEnabled;
   final int stickyMinutes;
   final TunStack tunStack;
   final int mtu;
@@ -2527,6 +2667,7 @@ class AppSettings {
     SelectionMode? selectionMode,
     bool? autoFailover,
     bool? antiShutdownMode,
+    bool? emergencyClientEnabled,
     int? stickyMinutes,
     TunStack? tunStack,
     int? mtu,
@@ -2594,6 +2735,8 @@ class AppSettings {
       selectionMode: selectionMode ?? this.selectionMode,
       autoFailover: autoFailover ?? this.autoFailover,
       antiShutdownMode: antiShutdownMode ?? this.antiShutdownMode,
+      emergencyClientEnabled:
+          emergencyClientEnabled ?? this.emergencyClientEnabled,
       stickyMinutes: stickyMinutes ?? this.stickyMinutes,
       tunStack: tunStack ?? this.tunStack,
       mtu: mtu ?? this.mtu,
@@ -2687,6 +2830,7 @@ class AppSettings {
     'selectionMode': selectionMode.name,
     'autoFailover': autoFailover,
     'antiShutdownMode': antiShutdownMode,
+    'emergencyClientEnabled': emergencyClientEnabled,
     'stickyMinutes': stickyMinutes,
     'tunStack': tunStack.name,
     'mtu': mtu,
@@ -2809,7 +2953,9 @@ class AppSettings {
       ),
       autoFailover: JsonX.boolean(json['autoFailover'], fallback: true),
       antiShutdownMode:
-          JsonX.boolean(json['antiShutdownMode'], fallback: true),
+          JsonX.boolean(json['antiShutdownMode'], fallback: false),
+      emergencyClientEnabled:
+          JsonX.boolean(json['emergencyClientEnabled'], fallback: true),
       stickyMinutes: JsonX.integer(json['stickyMinutes'], 30),
       tunStack: pick(TunStack.values, json['tunStack'], TunStack.auto),
       mtu: _migratedMtu(json),

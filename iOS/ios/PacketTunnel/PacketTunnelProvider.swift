@@ -47,17 +47,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     let platform = ExtensionPlatformInterface(self)
     platformInterface = platform
-    let setup = MobileSetupOptions()
-    setup.basePath = shared.path
-    setup.fixAndroidStack = false
-    setup.debug = false
-    setup.mode = 4
-    var setupError: NSError?
-    MobileSetup(setup, platform, &setupError)
-    if let setupError { throw setupError }
-    var startError: NSError?
-    MobileStart(configURL.path, config, &startError)
-    if let startError { throw startError }
+    let setup = SetupOptions(
+      basePath: shared.path,
+      workingDir: working.path,
+      tempDir: cache.path,
+      listen: "",
+      secret: "",
+      debug: false,
+      mode: 4,
+      fixAndroidStack: false,
+      memoryLimit: 0,
+      lowMemory: false,
+      appVersion: "",
+      appMarketingVersion: ""
+    )
+    try HiddifyCore.setupWithPlatform(setup, platform)
+    try HiddifyCore.start(configURL.path, config)
     coreStarted = true
   }
 
@@ -66,8 +71,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping () -> Void
   ) {
     if coreStarted {
-      var stopError: NSError?
-      MobileStop(&stopError)
+      try? HiddifyCore.stop()
       coreStarted = false
     }
     platformInterface = nil
@@ -75,10 +79,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   }
 
   override func sleep(completionHandler: @escaping () -> Void) {
+    HiddifyCore.pause()
     completionHandler()
   }
 
-  override func wake() {}
+  override func wake() {
+    HiddifyCore.wake()
+  }
 
   override func handleAppMessage(
     _ messageData: Data,

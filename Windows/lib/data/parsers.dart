@@ -73,6 +73,7 @@ class SubscriptionParser {
       _parseClash(trimmed, sourceId),
       _parseWireguard(trimmed, sourceId),
       _parseMieru(trimmed, sourceId),
+      _parseOpenVpnProfile(trimmed, sourceId),
     ];
     final String uncommented = const LineSplitter()
         .convert(trimmed)
@@ -109,7 +110,7 @@ class SubscriptionParser {
     if (merged.nodes.isEmpty) {
       if (SubscriptionHeaders.looksLikeOpenVpn(trimmed)) {
         merged.problems.add(
-          'پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.',
+          'پیکربندی اوپن وی پی ان خوانده نشد؛ سرور معتبر در آن پیدا نشد.',
         );
         return merged;
       }
@@ -302,7 +303,7 @@ class SubscriptionParser {
     if (report.nodes.isEmpty) {
       if (SubscriptionHeaders.looksLikeOpenVpn(body)) {
         report.problems.add(
-          'پیکربندی اوپن وی پی ان در این نسخه پشتیبانی نمی شود.',
+          'پیکربندی اوپن وی پی ان خوانده نشد؛ سرور معتبر در آن پیدا نشد.',
         );
         return report;
       }
@@ -344,6 +345,13 @@ class SubscriptionParser {
     'mieru',
     'mierus',
     'snell',
+    'shadowtls',
+    'http', 'https', 'phttp', 'phttps',
+    'socks4', 'socks4a', 'socks5h',
+    'juicity', 'gooserelay', 'ssconf', 'direct', 'xdirect',
+    'dnstt', 'masterdns', 'soar', 'slipnet', 'dnst',
+    'masque', 'sq', 'shadowquic', 'tor',
+    'ovpn', 'sstp', 'openconnect', 'zedsecure', 'vpn',
   };
 
   static void _collectUris(Object? value, List<String> out) {
@@ -389,7 +397,38 @@ class SubscriptionParser {
 
       switch (scheme) {
         case 'ovpn':
-          return null;
+        case 'zedsecure':
+        case 'vpn':
+        case 'tor':
+        case 'slipnet':
+        case 'slipnet-enc':
+          return _parseCoreBlobLink(
+            scheme,
+            withoutFragment,
+            name,
+            sourceId,
+            index,
+            rawLink: rawLink,
+          );
+        case 'dnst':
+        case 'masterdns':
+        case 'soar':
+          return _parseCoreBlobLink(
+                scheme,
+                withoutFragment,
+                name,
+                sourceId,
+                index,
+                rawLink: rawLink,
+              ) ??
+              _parseStandard(
+                scheme,
+                withoutFragment,
+                name,
+                sourceId,
+                index,
+                rawLink: rawLink,
+              );
         case 'vless':
         case 'xvless':
         case 'svless':
@@ -418,6 +457,21 @@ class SubscriptionParser {
         case 'phttp':
         case 'phttps':
         case 'snell':
+        case 'juicity':
+        case 'gooserelay':
+        case 'ssconf':
+        case 'direct':
+        case 'xdirect':
+        case 'dnstt':
+        case 'masque':
+        case 'sq':
+        case 'shadowquic':
+        case 'sstp':
+        case 'openconnect':
+        case 'socks4':
+        case 'socks4a':
+        case 'socks5h':
+        case 'shadowtls':
           return _parseStandard(
             scheme,
             withoutFragment,
@@ -445,6 +499,366 @@ class SubscriptionParser {
     }
   }
 
+  static ParseReport _parseOpenVpnProfile(String body, String sourceId) {
+    final ParseReport report = ParseReport(sourceId: sourceId);
+    String profile = body.trim();
+    if (!SubscriptionHeaders.looksLikeOpenVpn(profile)) {
+      final String? decoded = B64.tryDecode(profile);
+      if (decoded == null || !SubscriptionHeaders.looksLikeOpenVpn(decoded)) {
+        return report;
+      }
+      profile = decoded.trim();
+    }
+    final RegExpMatch? remote = RegExp(
+      r'^\s*remote\s+(\[[^\]]+\]|\S+)(?:\s+(\d+))?',
+      multiLine: true,
+    ).firstMatch(profile);
+    if (remote == null) {
+      report.problems.add('پیکربندی اوپن وی پی ان سرور معتبر ندارد.');
+      return report;
+    }
+    final String host = remote.group(1)!.replaceAll(RegExp(r'^\[|\]$'), '');
+    final int port = int.tryParse(remote.group(2) ?? '') ?? 1194;
+    report.nodes.add(
+      VpnNode(
+        id: stableId('$sourceId|ovpn-profile|$host|$port|${profile.length}'),
+        name: 'اوپن وی پی ان $host',
+        protocol: NodeProtocol.openvpn,
+        host: host,
+        port: port,
+        sourceId: sourceId,
+        params: <String, dynamic>{'profile': 'ovpn'},
+        raw: 'ovpn://${B64.encode(profile)}',
+      ),
+    );
+    return report;
+  }
+
+  static List<dynamic> _hostPortParts(String value, int defaultPort) {
+    String text = value.trim();
+    if (text.isEmpty) return <dynamic>['', defaultPort];
+    final Uri? uri = Uri.tryParse(text.contains('://') ? text : '//$text');
+    if (uri != null && uri.host.isNotEmpty) {
+      return <dynamic>[uri.host, uri.hasPort ? uri.port : defaultPort];
+    }
+    text = text.split('/').first.split('?').first;
+    if (text.startsWith('[')) {
+      final int end = text.indexOf(']');
+      if (end > 0) {
+        final String host = text.substring(1, end);
+        final int port = text.length > end + 2
+            ? int.tryParse(text.substring(end + 2)) ?? defaultPort
+            : defaultPort;
+        return <dynamic>[host, port];
+      }
+    }
+    final int colon = text.lastIndexOf(':');
+    if (colon > 0 && text.indexOf(':') == colon) {
+      return <dynamic>[
+        text.substring(0, colon),
+        int.tryParse(text.substring(colon + 1)) ?? defaultPort,
+      ];
+    }
+    return <dynamic>[text, defaultPort];
+  }
+
+  static int _defaultPortForType(String type) {
+    switch (type) {
+      case 'ssh':
+        return 22;
+      case 'socks':
+      case 'socks4':
+      case 'socks4a':
+      case 'socks5':
+      case 'socks5h':
+        return 1080;
+      case 'http':
+      case 'phttp':
+        return 80;
+      case 'wireguard':
+      case 'awg':
+      case 'amnezia':
+        return 51820;
+      case 'openvpn':
+      case 'openvpn-client':
+        return 1194;
+      case 'ikev2':
+      case 'ikev2-client':
+        return 500;
+      case 'dnstt':
+      case 'masterdns':
+      case 'soar':
+      case 'slipnet':
+      case 'dnst':
+        return 53;
+      case 'tor':
+        return 9050;
+      case 'snell':
+        return 8388;
+      case 'ovpn':
+        return 1194;
+      case 'zedsecure':
+        return 500;
+      case 'dnstt':
+      case 'dnst':
+      case 'masterdns':
+      case 'soar':
+      case 'slipnet':
+        return 53;
+      case 'tor':
+        return 9050;
+      case 'socks5h':
+        return 1080;
+      case 'phttp':
+        return 80;
+      case 'phttps':
+      case 'juicity':
+      case 'sq':
+      case 'shadowquic':
+      case 'openconnect':
+      case 'sstp':
+      case 'masque':
+      case 'ssconf':
+      case 'direct':
+      case 'xdirect':
+      case 'gooserelay':
+        return 443;
+      default:
+        return 443;
+    }
+  }
+
+  static List<dynamic> _fallbackHostPort(
+    Map<String, dynamic> proxy,
+    String type,
+  ) {
+    String host = JsonX.text(
+      proxy['server'] ??
+          proxy['address'] ??
+          proxy['domain'] ??
+          proxy['endpoint'] ??
+          proxy['remote'] ??
+          proxy['hostname'] ??
+          proxy['control_url'] ??
+          proxy['url'] ??
+          proxy['server_name'] ??
+          proxy['sni'],
+    );
+    int port = JsonX.integer(
+      proxy['server_port'] ?? proxy['port'] ?? proxy['endpoint_port'],
+    );
+    for (final String key in <String>['remotes', 'peers', 'endpoints']) {
+      if (host.isNotEmpty && port > 0) break;
+      final List<dynamic> values = JsonX.asList(proxy[key]);
+      if (values.isEmpty) continue;
+      final Object? first = values.first;
+      if (first is Map) {
+        final Map<String, dynamic> map = JsonX.asMap(first);
+        if (host.isEmpty) {
+          host = JsonX.text(map['address'] ?? map['server'] ?? map['endpoint']);
+        }
+        if (port <= 0) {
+          port = JsonX.integer(map['port'] ?? map['server_port']);
+        }
+      } else if (host.isEmpty) {
+        final List<dynamic> parts = _hostPortParts(
+          JsonX.text(first),
+          _defaultPortForType(type),
+        );
+        host = parts[0] as String;
+        port = parts[1] as int;
+      }
+    }
+    if (host.contains('://')) {
+      final List<dynamic> parts = _hostPortParts(
+        host,
+        port > 0 ? port : _defaultPortForType(type),
+      );
+      host = parts[0] as String;
+      if (port <= 0) port = parts[1] as int;
+    }
+    const Set<String> placeholderTypes = <String>{
+      'tor', 'tailscale', 'direct', 'openvpn', 'openvpn-client',
+      'openconnect', 'sstp', 'sstp-client', 'ikev2', 'ikev2-client',
+      'masque', 'masque-client', 'dnstt', 'masterdns', 'soar', 'slipnet',
+      'dnst', 'gooserelay', 'ssconf', 'trusttunnel', 'juicity',
+      'shadowquic', 'sq',
+    };
+    if (host.isEmpty && placeholderTypes.contains(type)) {
+      host = '${type.replaceAll('-client', '')}.local';
+    }
+    if (port <= 0 || port > 65535) port = _defaultPortForType(type);
+    return <dynamic>[host, port];
+  }
+
+  static VpnNode? _parseCoreBlobLink(
+    String scheme,
+    String payload,
+    String name,
+    String sourceId,
+    int index, {
+    required String rawLink,
+  }) {
+    final int queryStart = payload.indexOf('?');
+    final String body = queryStart < 0 ? payload : payload.substring(0, queryStart);
+    final Map<String, String> query = queryStart < 0
+        ? <String, String>{}
+        : Uri.splitQueryString(payload.substring(queryStart + 1));
+    final Map<String, dynamic> params = <String, dynamic>{...query};
+
+    VpnNode node(
+      NodeProtocol protocol,
+      String host,
+      int port,
+      String title,
+    ) {
+      return VpnNode(
+        id: stableId('$sourceId|$scheme|$payload|$name'),
+        name: name.isNotEmpty ? name : '$title $host',
+        protocol: protocol,
+        host: host,
+        port: port,
+        sourceId: sourceId,
+        params: params,
+        raw: rawLink,
+      );
+    }
+
+    if (scheme == 'tor') {
+      return node(NodeProtocol.tor, 'tor.local', 9050, 'تور');
+    }
+    if (scheme == 'slipnet-enc') {
+      return null;
+    }
+    if (scheme == 'ovpn') {
+      final String? profile = B64.tryDecode(_decode(body));
+      if (profile == null) return null;
+      final RegExpMatch? remote = RegExp(
+        r'^\s*remote\s+(\[[^\]]+\]|\S+)(?:\s+(\d+))?',
+        multiLine: true,
+      ).firstMatch(profile);
+      if (remote == null) return null;
+      params['username'] = query['user'] ?? query['username'] ?? '';
+      params['password'] = query['pass'] ?? query['password'] ?? '';
+      return node(
+        NodeProtocol.openvpn,
+        remote.group(1)!.replaceAll(RegExp(r'^\[|\]$'), ''),
+        int.tryParse(remote.group(2) ?? '') ?? 1194,
+        'اوپن وی پی ان',
+      );
+    }
+    if (scheme == 'zedsecure') {
+      final String? decoded = B64.tryDecode(_decode(body));
+      final Object? json = decoded == null ? null : _tryJson(decoded);
+      if (json is! Map) return null;
+      final Map<String, dynamic> data = JsonX.asMap(json);
+      final Map<String, dynamic> source = JsonX.asMap(data['s']);
+      if (JsonX.text(source['kind']).toLowerCase() != 'ikev2') return null;
+      final Map<String, dynamic> settings = JsonX.asMap(source['settings']);
+      final String server = JsonX.text(settings['server'])
+          .replaceAll(RegExp(r'^\[|\]$'), '');
+      if (server.isEmpty) return null;
+      params['username'] = JsonX.text(settings['username']);
+      params['password'] = JsonX.text(settings['password']);
+      params['psk'] = JsonX.text(settings['psk']);
+      params['authType'] = JsonX.text(settings['authType']);
+      final String payloadName = JsonX.text(data['n']);
+      return VpnNode(
+        id: stableId('$sourceId|$scheme|$payload'),
+        name: name.isNotEmpty
+            ? name
+            : (payloadName.isNotEmpty ? payloadName : 'آی کی ای وی دو $server'),
+        protocol: NodeProtocol.ikev2,
+        host: server,
+        port: 500,
+        sourceId: sourceId,
+        params: params,
+        raw: rawLink,
+      );
+    }
+    if (scheme == 'vpn') {
+      final String? decoded = B64.tryDecode(_decode(body));
+      String host = 'amnezia.local';
+      int port = 51820;
+      String label = name;
+      if (decoded != null) {
+        final RegExpMatch? endpoint = RegExp(
+          r'Endpoint\s*=\s*(\[[^\]]+\]|[^\s:]+)(?::(\d+))?',
+          caseSensitive: false,
+        ).firstMatch(decoded);
+        if (endpoint != null) {
+          host = endpoint.group(1)!.replaceAll(RegExp(r'^\[|\]$'), '');
+          port = int.tryParse(endpoint.group(2) ?? '') ?? port;
+        }
+        final Object? json = _tryJson(decoded);
+        if (json is Map) {
+          final Map<String, dynamic> data = JsonX.asMap(json);
+          final String hostName = JsonX.text(data['hostName'] ?? data['hostname']);
+          if (host == 'amnezia.local' && hostName.isNotEmpty) host = hostName;
+          if (label.isEmpty) label = JsonX.text(data['name'] ?? data['description']);
+        }
+      }
+      return VpnNode(
+        id: stableId('$sourceId|$scheme|$payload'),
+        name: label.isNotEmpty ? label : 'آمنزیا $host',
+        protocol: NodeProtocol.amnezia,
+        host: host,
+        port: port,
+        sourceId: sourceId,
+        params: params,
+        raw: rawLink,
+      );
+    }
+    if (scheme == 'slipnet') {
+      final String? decoded = B64.tryDecode(_decode(body));
+      if (decoded == null) return null;
+      String host = 'slipnet.local';
+      for (final String field in decoded.split('|')) {
+        final String value = field.trim();
+        if (RegExp(r'^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$').hasMatch(value)) {
+          host = value;
+          break;
+        }
+      }
+      return node(NodeProtocol.dnsTunnel, host, 53, 'تونل دی ان اس');
+    }
+    if (scheme == 'dnst' || scheme == 'masterdns' || scheme == 'soar') {
+      if (body.contains('@') || body.contains('.')) return null;
+      final String? decoded = B64.tryDecode(_decode(body));
+      if (decoded == null) return null;
+      String host = '$scheme.local';
+      String label = name;
+      final Object? json = _tryJson(decoded);
+      if (json is Map) {
+        final Map<String, dynamic> data = JsonX.asMap(json);
+        final Map<String, dynamic> profile = JsonX.asMap(data['profile']);
+        final Map<String, dynamic> server = JsonX.asMap(profile['server']);
+        final Map<String, dynamic> transport = JsonX.asMap(data['transport']);
+        host = JsonX.text(
+          data['domain'] ??
+              transport['domain'] ??
+              server['domain'] ??
+              profile['domain'],
+          host,
+        );
+        if (label.isEmpty) {
+          label = JsonX.text(data['tag'] ?? data['name'] ?? profile['name']);
+        }
+      }
+      return VpnNode(
+        id: stableId('$sourceId|$scheme|$payload'),
+        name: label.isNotEmpty ? label : 'تونل دی ان اس $host',
+        protocol: NodeProtocol.dnsTunnel,
+        host: host,
+        port: 53,
+        sourceId: sourceId,
+        params: params,
+        raw: rawLink,
+      );
+    }
+    return null;
+  }
+
   static String _decode(String value) {
     try {
       return Uri.decodeComponent(value);
@@ -457,7 +871,7 @@ class SubscriptionParser {
 
   static Uri? _tryParseShareUri(String scheme, String decoded) {
     final Uri? direct = Uri.tryParse('$scheme://$decoded');
-    if (direct != null && direct.host.isNotEmpty) {
+    if (direct != null) {
       return direct;
     }
     final RegExpMatch? hopped = RegExp(
@@ -493,17 +907,42 @@ class SubscriptionParser {
     if (parsed == null) {
       return null;
     }
-    final String host = parsed.host;
-    final int port = parsed.hasPort ? parsed.port : _defaultPort(scheme);
-    if (host.isEmpty || port <= 0) {
+    String host = parsed.host;
+    int port = parsed.hasPort ? parsed.port : _defaultPort(scheme);
+    final Map<String, String> query = parsed.queryParameters;
+    String deviceId = '';
+    final String endpoint = query['endpoint'] ?? query['endpoint6'] ?? '';
+    if (endpoint.isNotEmpty &&
+        (host.isEmpty ||
+            (scheme == 'masque' && !host.contains('.') && !host.contains(':')))) {
+      deviceId = host;
+      final List<dynamic> parts = _hostPortParts(endpoint, _defaultPort(scheme));
+      host = parts[0] as String;
+      port = parts[1] as int;
+    }
+    if (host.isEmpty && scheme == 'gooserelay') {
+      final String script = (query['script'] ?? '').split(',').first.trim();
+      host = script.contains('://')
+          ? (Uri.tryParse(script)?.host ?? 'script.google.com')
+          : 'script.google.com';
+      port = 443;
+    }
+    if (host.isEmpty) {
+      host = query['domain'] ?? query['server'] ?? query['host'] ?? '';
+    }
+    if (host.isEmpty && (scheme == 'direct' || scheme == 'xdirect')) {
+      host = 'direct.local';
+      port = 443;
+    }
+    if (host.isEmpty || port <= 0 || port > 65535) {
       return null;
     }
-    final Map<String, String> query = parsed.queryParameters;
     if ((query['sni'] ?? '').toLowerCase() == 'fake_ip_for_sub_link') {
       return null;
     }
     final String user = parsed.userInfo;
     final Map<String, dynamic> params = <String, dynamic>{...query};
+    if (deviceId.isNotEmpty) params['deviceId'] = deviceId;
 
     NodeProtocol protocol;
     String titlePrefix;
@@ -525,8 +964,10 @@ class SubscriptionParser {
       case 'hysteria2':
       case 'hy2':
       case 'hysteria':
-        protocol = NodeProtocol.hysteria2;
-        titlePrefix = 'هیستریا';
+        protocol = scheme == 'hysteria'
+            ? NodeProtocol.hysteria
+            : NodeProtocol.hysteria2;
+        titlePrefix = scheme == 'hysteria' ? 'هیستریا یک' : 'هیستریا';
         params['password'] = _decode(
           user.isNotEmpty
               ? user
@@ -721,7 +1162,12 @@ class SubscriptionParser {
         break;
       case 'socks':
       case 'socks5':
+      case 'socks4':
+      case 'socks4a':
+      case 'socks5h':
         protocol = NodeProtocol.socks;
+        params['version'] =
+            scheme == 'socks4' ? '4' : (scheme == 'socks4a' ? '4a' : '5');
         titlePrefix = 'سوکس';
         final int split = user.indexOf(':');
         params['username'] = split < 0
@@ -754,6 +1200,88 @@ class SubscriptionParser {
         params['password'] = _decode(
           user.isNotEmpty ? user : (query['psk'] ?? query['password'] ?? ''),
         );
+        break;
+      case 'shadowtls':
+        protocol = NodeProtocol.shadowtls;
+        titlePrefix = 'شدو تی ال اس';
+        params['password'] = _decode(
+          user.isNotEmpty ? user : (query['password'] ?? query['psk'] ?? ''),
+        );
+        params['version'] = query['version'] ?? '3';
+        params['security'] ??= 'tls';
+        break;
+      case 'juicity':
+        protocol = NodeProtocol.juicity;
+        titlePrefix = 'جویسیتی';
+        final int juicitySplit = user.indexOf(':');
+        params['uuid'] = juicitySplit < 0
+            ? _decode(user)
+            : _decode(user.substring(0, juicitySplit));
+        params['id'] = params['uuid'];
+        params['password'] = juicitySplit < 0
+            ? (query['password'] ?? '')
+            : _decode(user.substring(juicitySplit + 1));
+        params['security'] ??= 'tls';
+        break;
+      case 'sq':
+      case 'shadowquic':
+        protocol = NodeProtocol.shadowquic;
+        titlePrefix = 'شدو کوئیک';
+        final int shadowSplit = user.indexOf(':');
+        params['username'] = shadowSplit < 0
+            ? _decode(user)
+            : _decode(user.substring(0, shadowSplit));
+        params['password'] = shadowSplit < 0
+            ? (query['password'] ?? '')
+            : _decode(user.substring(shadowSplit + 1));
+        params['security'] ??= 'tls';
+        break;
+      case 'openconnect':
+      case 'sstp':
+        protocol = scheme == 'sstp'
+            ? NodeProtocol.sstp
+            : NodeProtocol.openconnect;
+        titlePrefix = scheme == 'sstp' ? 'اس اس تی پی' : 'اوپن کانکت';
+        final int vpnSplit = user.indexOf(':');
+        params['username'] = vpnSplit < 0
+            ? _decode(user)
+            : _decode(user.substring(0, vpnSplit));
+        params['password'] = vpnSplit < 0
+            ? (query['password'] ?? '')
+            : _decode(user.substring(vpnSplit + 1));
+        params['security'] ??= 'tls';
+        break;
+      case 'masque':
+        protocol = NodeProtocol.masque;
+        titlePrefix = 'ماسک';
+        if (user.isNotEmpty) params['privateKey'] = _decode(user);
+        params['privateKey'] ??=
+            query['privateKey'] ?? query['private_key'] ?? query['key'];
+        params['security'] ??= 'tls';
+        break;
+      case 'dnstt':
+      case 'dnst':
+      case 'masterdns':
+      case 'soar':
+        protocol = NodeProtocol.dnsTunnel;
+        titlePrefix = 'تونل دی ان اس';
+        if (user.isNotEmpty) params['key'] = _decode(user);
+        break;
+      case 'gooserelay':
+        protocol = NodeProtocol.gooseRelay;
+        titlePrefix = 'گوس ریلی';
+        if (user.isNotEmpty) params['key'] = _decode(user);
+        params['key'] ??= query['key'];
+        break;
+      case 'ssconf':
+        protocol = NodeProtocol.shadowsocksConfig;
+        titlePrefix = 'پیکربندی شادوساکس';
+        params['configUrl'] = rawLink;
+        break;
+      case 'direct':
+      case 'xdirect':
+        protocol = NodeProtocol.direct;
+        titlePrefix = 'مستقیم';
         break;
       case 'ss':
       default:
@@ -970,7 +1498,8 @@ class SubscriptionParser {
         'wireguard' => NodeProtocol.wireguard,
         'socks' => NodeProtocol.socks,
         'http' => NodeProtocol.http,
-        'hysteria' => NodeProtocol.hysteria2,
+        'hysteria' => NodeProtocol.hysteria,
+        'direct' => NodeProtocol.direct,
         _ => null,
       };
       if (protocol == null) {
@@ -1262,8 +1791,10 @@ class SubscriptionParser {
       }
       final Map<String, dynamic> raw = JsonX.asMap(item);
       final String type = JsonX.text(raw['type']).toLowerCase();
-      if (type == 'direct' ||
-          type == 'block' ||
+      if (type == 'block' ||
+          type == 'warp' ||
+          type == 'psiphon' ||
+          type == 'aether' ||
           type == 'dns' ||
           type == 'selector' ||
           type == 'urltest') {
@@ -1278,6 +1809,11 @@ class SubscriptionParser {
           server = JsonX.text(peer['address'] ?? peer['server']);
           port = JsonX.integer(peer['port'] ?? peer['server_port']);
         }
+      }
+      if (server.isEmpty || port <= 0) {
+        final List<dynamic> fallback = _fallbackHostPort(raw, type);
+        if (server.isEmpty) server = fallback[0] as String;
+        if (port <= 0) port = fallback[1] as int;
       }
       if (server.isEmpty) {
         continue;
@@ -1310,9 +1846,14 @@ class SubscriptionParser {
       report.problems.add('نوع ${Fa.num(type)} پشتیبانی نمی شود.');
       return report;
     }
-    final String host = JsonX.text(proxy['server']);
-    final int port = JsonX.integer(proxy['port']);
-    if (host.isEmpty || port <= 0) {
+    String host = JsonX.text(proxy['server']);
+    int port = JsonX.integer(proxy['port'] ?? proxy['server_port']);
+    if (host.isEmpty || port <= 0 || port > 65535) {
+      final List<dynamic> fallback = _fallbackHostPort(proxy, type);
+      if (host.isEmpty) host = fallback[0] as String;
+      if (port <= 0 || port > 65535) port = fallback[1] as int;
+    }
+    if (host.isEmpty || port <= 0 || port > 65535) {
       return report;
     }
     final Map<String, dynamic> params = <String, dynamic>{
@@ -1891,33 +2432,85 @@ class SubscriptionParser {
       case 'ss':
       case 'shadowsocks':
         return NodeProtocol.shadowsocks;
+      case 'ssconf':
+        return NodeProtocol.shadowsocksConfig;
       case 'ssh':
         return NodeProtocol.ssh;
       case 'naive':
+      case 'naive+https':
+      case 'naive+quic':
         return NodeProtocol.naive;
       case 'anytls':
         return NodeProtocol.anytls;
       case 'wireguard':
+      case 'wg':
         return NodeProtocol.wireguard;
       case 'amnezia':
       case 'awg':
         return NodeProtocol.amnezia;
       case 'mieru':
+      case 'mierus':
         return NodeProtocol.mieru;
       case 'hysteria2':
       case 'hy2':
-      case 'hysteria':
         return NodeProtocol.hysteria2;
+      case 'hysteria':
+        return NodeProtocol.hysteria;
       case 'tuic':
         return NodeProtocol.tuic;
-      case 'socks5':
       case 'socks':
+      case 'socks4':
+      case 'socks4a':
+      case 'socks5':
+      case 'socks5h':
         return NodeProtocol.socks;
       case 'http':
       case 'https':
+      case 'phttp':
+      case 'phttps':
         return NodeProtocol.http;
+      case 'shadowtls':
+        return NodeProtocol.shadowtls;
       case 'snell':
         return NodeProtocol.snell;
+      case 'openvpn':
+      case 'openvpn-client':
+      case 'ovpn':
+        return NodeProtocol.openvpn;
+      case 'openconnect':
+        return NodeProtocol.openconnect;
+      case 'sstp':
+      case 'sstp-client':
+        return NodeProtocol.sstp;
+      case 'ikev2':
+      case 'ikev2-client':
+      case 'zedsecure':
+        return NodeProtocol.ikev2;
+      case 'masque':
+      case 'masque-client':
+        return NodeProtocol.masque;
+      case 'juicity':
+        return NodeProtocol.juicity;
+      case 'shadowquic':
+      case 'sq':
+        return NodeProtocol.shadowquic;
+      case 'trusttunnel':
+        return NodeProtocol.trusttunnel;
+      case 'tailscale':
+        return NodeProtocol.tailscale;
+      case 'tor':
+        return NodeProtocol.tor;
+      case 'dnstt':
+      case 'masterdns':
+      case 'soar':
+      case 'slipnet':
+      case 'dnst':
+        return NodeProtocol.dnsTunnel;
+      case 'direct':
+      case 'xdirect':
+        return NodeProtocol.direct;
+      case 'gooserelay':
+        return NodeProtocol.gooseRelay;
       default:
         return null;
     }

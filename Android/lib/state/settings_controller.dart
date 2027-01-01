@@ -153,6 +153,10 @@ class SettingsController extends ChangeNotifier {
     return true;
   }
 
+  Future<void> resetToDefaults() async {
+    await update(const AppSettings());
+  }
+
   Future<void> setTheme(ThemePreference theme) async {
     if (_settings.theme == theme) {
       return;
@@ -184,6 +188,47 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setAntiShutdownMode(bool value) async {
     await update(_settings.copyWith(antiShutdownMode: value));
+    _notifyUserSettingsChanged();
+  }
+
+  Future<void> setEmergencyClientEnabled(bool value) async {
+    await update(_settings.copyWith(emergencyClientEnabled: value));
+    _notifyUserSettingsChanged();
+  }
+
+  void Function(UserSettingsSync settings)? onUserSettingsChanged;
+  bool _applyingRemoteUserSettings = false;
+
+  void _notifyUserSettingsChanged() {
+    if (_applyingRemoteUserSettings) return;
+    onUserSettingsChanged?.call(
+      UserSettingsSync(
+        nationalInternet: _settings.antiShutdownMode,
+        selectionMode: _settings.selectionMode,
+        emergencyClient: _settings.emergencyClientEnabled,
+      ),
+    );
+  }
+
+  Future<void> applyRemoteUserSettings(UserSettingsSync remote) async {
+    if (remote.isEmpty) return;
+    final AppSettings next = _settings.copyWith(
+      antiShutdownMode: remote.nationalInternet ?? _settings.antiShutdownMode,
+      selectionMode: remote.selectionMode ?? _settings.selectionMode,
+      emergencyClientEnabled:
+          remote.emergencyClient ?? _settings.emergencyClientEnabled,
+    );
+    if (next.antiShutdownMode == _settings.antiShutdownMode &&
+        next.selectionMode == _settings.selectionMode &&
+        next.emergencyClientEnabled == _settings.emergencyClientEnabled) {
+      return;
+    }
+    _applyingRemoteUserSettings = true;
+    try {
+      await update(next);
+    } finally {
+      _applyingRemoteUserSettings = false;
+    }
   }
 
   Future<void> setFreeCorePorts(bool value) async {
@@ -245,6 +290,7 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setSelectionMode(SelectionMode mode) async {
     await update(_settings.copyWith(selectionMode: mode));
+    _notifyUserSettingsChanged();
   }
 
   Future<void> setServerRegion(String countryCode) async {

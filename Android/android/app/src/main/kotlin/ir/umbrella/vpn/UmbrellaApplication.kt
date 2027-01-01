@@ -6,7 +6,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.os.PowerManager
 import androidx.core.content.getSystemService
-import go.Seq
 
 class UmbrellaApplication : Application() {
     override fun attachBaseContext(base: Context?) {
@@ -32,7 +31,6 @@ class UmbrellaApplication : Application() {
             val app = context.applicationContext as Application
             application = app
             AppCrashRecorder.install(app)
-            Seq.setContext(app)
             initialized = true
             runCatching { ir.umbrella.vpn.bg.UmbrellaBackgroundMonitor.initialize(app) }
         }

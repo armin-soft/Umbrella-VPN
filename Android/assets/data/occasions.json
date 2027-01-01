@@ -26,9 +26,9 @@
       "day": 25,
       "days": 12,
       "icon": "christmas_tree",
-      "tint": "#0B6E2F",
+      "tint": "#0A5C2E",
       "secondary_tint": "#C8102E",
-      "accent_tint": "#FFC72C",
+      "accent_tint": "#A67C00",
       "effect": "snow"
     },
     {

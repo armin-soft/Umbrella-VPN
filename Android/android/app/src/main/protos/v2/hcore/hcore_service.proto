@@ -38,6 +38,25 @@ service Core {
   rpc ListCrashReports (hcommon.Empty) returns (CrashReportList);
   rpc ExportDiagnostics (ExportDiagnosticsRequest) returns (ExportDiagnosticsResponse);
   rpc FetchUrl (FetchUrlRequest) returns (FetchUrlResponse);
+  rpc DownloadFile (DownloadFileRequest) returns (stream DownloadFileProgress);
   rpc StartDeepSearch (DeepSearchRequest) returns (hcommon.Response);
+  rpc CheckServices (ServiceCheckRequest) returns (stream ServiceCheckReport);
+  rpc EncodifyEncode (EncodifyEncodeRequest) returns (EncodifyEncodeResponse);
+  rpc EncodifyDecode (EncodifyDecodeRequest) returns (EncodifyDecodeResponse);
+  rpc ConfigEncrypt (ConfigEncryptRequest) returns (ConfigEncryptResponse);
+  rpc ConfigInspect (ConfigInspectRequest) returns (ConfigInspectResponse);
+  rpc ClearUsedMarks (hcommon.Empty) returns (hcommon.Response);
+  rpc NetworkCheck (hcommon.Empty) returns (stream NetworkCheckReport);
+  rpc FilternetReport (FilternetReportRequest) returns (stream FilternetReportEvent);
+  rpc ConnectionsListener (ConnectionsRequest) returns (stream ConnectionList);
+  rpc CloseConnection (CloseConnectionRequest) returns (hcommon.Response);
+  rpc TestRoute (RouteTestRequest) returns (RouteTestResponse);
+  rpc AppControlListener (hcommon.Empty) returns (stream AppControlRequest);
+  rpc AppControlReply (AppControlResponse) returns (hcommon.Empty);
+  rpc AppControl (AppControlRequest) returns (AppControlResponse);
+  rpc GetCoreVersion (hcommon.Empty) returns (CoreVersionResponse);
+  rpc DisableEgressForwarding (hcommon.Empty) returns (hcommon.Response);
+  rpc AnswerAuthChallenge (AnswerAuthChallengeRequest) returns (hcommon.Response);
+  rpc SignInProxy (SignInProxyRequest) returns (stream SignInProxyInfo);
+  rpc TagInProfile (TagInProfileRequest) returns (TagInProfileResponse);
 }
-

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/malicious_link_guard.dart';
 
 import '../core/app_config.dart';
 import '../models/models.dart';
@@ -188,6 +189,9 @@ class UmbrellaCore {
       if (matchesSuffix(custom)) {
         return 'custom';
       }
+    }
+    if (MaliciousLinkGuard.isTrustedInfraHost(probe)) {
+      return null;
     }
     for (final String category in filter.activeBotCategories) {
       final _CategoryFilterSpec? spec = _categoryFilterSpecs[category];
@@ -1179,7 +1183,7 @@ class UmbrellaCore {
           : AppConfig.connectionTestUrls,
       'url-test-interval': (networkSettings?.antiShutdownMode ?? false)
           ? (batterySaving ? 180 : 60)
-          : (batterySaving ? 1800 : 600),
+          : (batterySaving ? 600 : 180),
       'ipinfo-url': '',
       'keep-top': -1,
       'keep-top-quick': true,

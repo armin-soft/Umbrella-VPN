@@ -342,6 +342,7 @@ class AuthController extends ChangeNotifier {
   bool get purchasingSubscription => _purchasingSubscription;
 
   void Function(FilterSettings filter)? onFilterChanged;
+  void Function(UserSettingsSync settings)? onUserSettingsChanged;
 
   Future<void> Function()? onSubscriptionClaimed;
 
@@ -966,6 +967,9 @@ class AuthController extends ChangeNotifier {
       await _applyAnnouncement(session.announcement, notify: false);
       await _applyPromoAnnouncement(session.promoAnnouncement, notify: false);
       onFilterChanged?.call(session.filter);
+      if (!session.userSettings.isEmpty) {
+        onUserSettingsChanged?.call(session.userSettings);
+      }
       _startHeartbeat();
       _log.add('ورود موفق؛ خوش آمدید ${session.account.displayName}.');
       notifyListeners();
@@ -1342,6 +1346,21 @@ class AuthController extends ChangeNotifier {
         next.effectiveExpiryDate != prev.effectiveExpiryDate;
   }
 
+  Timer? _userSettingsSaveTimer;
+
+  void saveUserSettings(UserSettingsSync settings) {
+    final SessionData? session = _session;
+    if (session == null || settings.isEmpty) return;
+    _userSettingsSaveTimer?.cancel();
+    _userSettingsSaveTimer = Timer(const Duration(milliseconds: 800), () {
+      unawaited(
+        _gateway
+            .saveUserSettings(session.token, settings)
+            .catchError((Object _) {}),
+      );
+    });
+  }
+
   Future<bool> refreshAccount({bool silent = false}) async {
     final SessionData? session = _session;
     if (session == null) {
@@ -1364,6 +1383,7 @@ class AuthController extends ChangeNotifier {
       _session = session.copyWith(
         account: preserved,
         filter: fresh.filter,
+        userSettings: fresh.userSettings,
         offers: fresh.offers,
         announcement: fresh.announcement,
         promoAnnouncement: fresh.promoAnnouncement,
@@ -1375,6 +1395,9 @@ class AuthController extends ChangeNotifier {
       await _applyPromoAnnouncement(fresh.promoAnnouncement, notify: false);
       if (!previousFilter.sameEffectAs(fresh.filter)) {
         onFilterChanged?.call(fresh.filter);
+      }
+      if (!fresh.userSettings.isEmpty) {
+        onUserSettingsChanged?.call(fresh.userSettings);
       }
       if ((prev.canConnect || !silent) && !preserved.canConnect) {
         onAccessRevoked?.call(preserved.accessReason);

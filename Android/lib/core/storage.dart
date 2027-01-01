@@ -220,4 +220,5 @@ class StoreKeys {
   static const String debugLogUntil = 'logs.debugUntil';
   static const String legacyPanelProfile = 'panel-profile.yml';
   static const String roundRobinCursor = 'vpn.roundRobinCursor';
+  static const String hashSeed = 'vpn.hashSeed';
 }

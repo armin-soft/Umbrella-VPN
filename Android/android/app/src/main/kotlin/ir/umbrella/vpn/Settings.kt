@@ -17,8 +17,8 @@ object Settings {
         UmbrellaApplication.application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    const val SERVICE_GRPC_MODE: Long = 4L
-    const val UTILITY_GRPC_MODE: Long = 3L
+    const val SERVICE_GRPC_MODE: Int = 4
+    const val UTILITY_GRPC_MODE: Int = 3
     const val DEFAULT_SERVICE_GRPC_PORT = 17078
     const val DEFAULT_UTILITY_GRPC_PORT = 17079
 

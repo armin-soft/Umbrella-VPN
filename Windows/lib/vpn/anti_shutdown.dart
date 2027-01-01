@@ -95,7 +95,7 @@ class AntiShutdown {
   ];
   static const Duration connectBudget = Duration(minutes: 3);
   static const Duration emergencyBudget = Duration(seconds: 90);
-  static const Duration poolAttemptBudget = Duration(seconds: 35);
+  static const Duration poolAttemptBudget = Duration(seconds: 15);
   static const Duration directAttemptBudget = Duration(seconds: 15);
 
   static String ownerHash(String identity) {
@@ -214,11 +214,11 @@ class AntiShutdown {
       final bool aFailed = failedIds.contains(a.id);
       final bool bFailed = failedIds.contains(b.id);
       if (aFailed != bFailed) return aFailed ? 1 : -1;
-      final int tierCmp = tier(a).compareTo(tier(b));
-      if (tierCmp != 0) return tierCmp;
       final bool aGood = a.id == lastGoodNodeId;
       final bool bGood = b.id == lastGoodNodeId;
       if (aGood != bGood) return aGood ? -1 : 1;
+      final int tierCmp = tier(a).compareTo(tier(b));
+      if (tierCmp != 0) return tierCmp;
       final bool a443 = a.port == 443;
       final bool b443 = b.port == 443;
       if (a443 != b443) return a443 ? -1 : 1;
@@ -439,5 +439,103 @@ class AntiShutdown {
       parts.add('آخرین تشخیص: فیلترینگ یا اختلال مسیر');
     }
     return '${parts.join('؛ ')}.';
+  }
+}
+
+class RelayVariants {
+  const RelayVariants._();
+
+  static const String relayHost = '87.107.104.102';
+  static const Map<int, int> mappedPorts = <int, int>{
+    443: 20443,
+    80: 20080,
+  };
+  static const Set<int> samePorts = <int>{
+    18080,
+    20997,
+    28738,
+    32376,
+    42885,
+    55240,
+  };
+
+  static bool isRelay(VpnNode node) => node.sourceId.startsWith('relay-');
+
+  static int? relayPort(int port) =>
+      mappedPorts[port] ?? (samePorts.contains(port) ? port : null);
+
+  static VpnNode? of(VpnNode node) {
+    if (isRelay(node) || node.disabled) return null;
+    final int? port = relayPort(node.port);
+    if (port == null) return null;
+    final String raw = rewriteLink(node.raw, port);
+    if (raw.isEmpty) return null;
+    return VpnNode(
+      id: '${node.id}§relay',
+      name: '${node.name} (رله ایران)',
+      protocol: node.protocol,
+      host: relayHost,
+      port: port,
+      sourceId: 'relay-${node.sourceId}',
+      params: node.params,
+      favorite: node.favorite,
+      raw: raw,
+    );
+  }
+
+  static String rewriteLink(String raw, int port) {
+    final String link = raw.trim();
+    if (link.isEmpty) return '';
+    if (link.startsWith('{')) {
+      try {
+        final Object? decoded = jsonDecode(link);
+        if (decoded is Map<String, dynamic>) {
+          final Map<String, dynamic> copy = Map<String, dynamic>.of(decoded);
+          bool changed = false;
+          for (final String key in <String>['server', 'address', 'add']) {
+            if (copy[key] is String) {
+              copy[key] = relayHost;
+              changed = true;
+            }
+          }
+          for (final String key in <String>['server_port', 'port']) {
+            if (copy[key] != null) {
+              copy[key] = port;
+              changed = true;
+            }
+          }
+          return changed ? jsonEncode(copy) : '';
+        }
+      } on Object {
+        return '';
+      }
+      return '';
+    }
+    final int sep = link.indexOf('://');
+    if (sep < 0) return '';
+    final String scheme = link.substring(0, sep).toLowerCase();
+    if (scheme == 'vmess' || scheme == 'svmess') {
+      String payload = link.substring(sep + 3);
+      String fragment = '';
+      final int hash = payload.indexOf('#');
+      if (hash >= 0) {
+        fragment = payload.substring(hash);
+        payload = payload.substring(0, hash);
+      }
+      try {
+        final Object? decoded =
+            jsonDecode(utf8.decode(base64.decode(base64.normalize(payload))));
+        if (decoded is! Map<String, dynamic>) return '';
+        final Map<String, dynamic> copy = Map<String, dynamic>.of(decoded)
+          ..['add'] = relayHost
+          ..['port'] = '$port';
+        return '$scheme://${base64.encode(utf8.encode(jsonEncode(copy)))}$fragment';
+      } on Object {
+        return '';
+      }
+    }
+    final Uri? uri = Uri.tryParse(link);
+    if (uri == null || uri.host.isEmpty) return '';
+    return uri.replace(host: relayHost, port: port).toString();
   }
 }

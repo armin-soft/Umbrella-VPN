@@ -3,28 +3,27 @@ package ir.umbrella.vpn.bg
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
-import android.provider.Settings as AndroidSettings
 import android.system.OsConstants
 import android.util.Log
-import androidx.annotation.RequiresApi
-import com.hiddify.core.libbox.AutoRedirectHandler
-import com.hiddify.core.libbox.AutoRedirectSession
-import com.hiddify.core.libbox.BridgeOptions
-import com.hiddify.core.libbox.BridgeSession
-import com.hiddify.core.libbox.ConnectionOwner
-import com.hiddify.core.libbox.InterfaceUpdateListener
-import com.hiddify.core.libbox.Libbox
-import com.hiddify.core.libbox.LocalDNSTransport
-import com.hiddify.core.libbox.NeighborUpdateListener
-import com.hiddify.core.libbox.NetworkInterface as LibboxNetworkInterface
-import com.hiddify.core.libbox.NetworkInterfaceIterator
-import com.hiddify.core.libbox.Notification
-import com.hiddify.core.libbox.PlatformInterface
-import com.hiddify.core.libbox.PlatformUser
-import com.hiddify.core.libbox.ShellSession
-import com.hiddify.core.libbox.StringIterator
-import com.hiddify.core.libbox.TunOptions
-import com.hiddify.core.libbox.WIFIState
+import com.hiddify.core.AutoRedirectHandlerRef
+import com.hiddify.core.AutoRedirectSession
+import com.hiddify.core.BridgeOptions
+import com.hiddify.core.BridgeSession
+import com.hiddify.core.ConnectionOwner
+import com.hiddify.core.InterfaceTypeCellular
+import com.hiddify.core.InterfaceTypeEthernet
+import com.hiddify.core.InterfaceTypeOther
+import com.hiddify.core.InterfaceTypeWIFI
+import com.hiddify.core.InterfaceUpdateListenerRef
+import com.hiddify.core.LocalDNSTransport
+import com.hiddify.core.Notification
+import com.hiddify.core.NeighborUpdateListenerRef
+import com.hiddify.core.PlatformInterface
+import com.hiddify.core.PlatformUser
+import com.hiddify.core.ShellSession
+import com.hiddify.core.TunOptions
+import com.hiddify.core.WIFIState
+import com.hiddify.core.findConnectionOwnerUid
 import ir.umbrella.vpn.UmbrellaApplication
 import java.net.Inet6Address
 import java.net.InetSocketAddress
@@ -33,6 +32,7 @@ import java.net.NetworkInterface
 import java.security.KeyStore
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import com.hiddify.core.NetworkInterface as CoreNetworkInterface
 
 interface PlatformInterfaceWrapper : PlatformInterface {
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
@@ -44,7 +44,6 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         error("openTun requires VPNService")
     }
 
-    @RequiresApi(Build.VERSION_CODES.Q)
     override fun findConnectionOwner(
         ipProtocol: Int,
         sourceAddress: String,
@@ -52,61 +51,72 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         destinationAddress: String,
         destinationPort: Int,
     ): ConnectionOwner {
-        val uid = UmbrellaApplication.connectivity.getConnectionOwnerUid(
-            ipProtocol,
-            InetSocketAddress(sourceAddress, sourcePort),
-            InetSocketAddress(destinationAddress, destinationPort),
-        )
-        val owner = ConnectionOwner()
-        owner.userId = uid
-        if (uid != Process.INVALID_UID) {
-            val packages = UmbrellaApplication.packageManager.getPackagesForUid(uid)
-            owner.userName = packages?.firstOrNull() ?: ""
-            owner.setAndroidPackageNames(StringArray(packages.orEmpty().iterator()))
+        try {
+            val uid =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    UmbrellaApplication.connectivity.getConnectionOwnerUid(
+                        ipProtocol,
+                        InetSocketAddress(sourceAddress, sourcePort),
+                        InetSocketAddress(destinationAddress, destinationPort),
+                    )
+                } else {
+                    findConnectionOwnerUid(
+                        ipProtocol, sourceAddress, sourcePort, destinationAddress, destinationPort,
+                    )
+                }
+            val packages =
+                if (uid != Process.INVALID_UID) {
+                    UmbrellaApplication.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+                } else {
+                    emptyList()
+                }
+            return ConnectionOwner(
+                userId = uid,
+                userName = packages.firstOrNull() ?: "",
+                processPath = "",
+                processPaths = emptyList(),
+                androidPackageNames = packages,
+            )
+        } catch (e: Exception) {
+            Log.e("PlatformInterface", "findConnectionOwner", e)
+            throw e
         }
-        return owner
     }
 
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
         DefaultNetworkMonitor.setListener(listener)
     }
 
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
         DefaultNetworkMonitor.setListener(null)
+        listener?.close()
     }
 
-    override fun getInterfaces(): NetworkInterfaceIterator {
+    override fun getInterfaces(): List<CoreNetworkInterface> {
         val networks = UmbrellaApplication.connectivity.allNetworks
         val networkInterfaces = runCatching {
             NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
         }.getOrDefault(emptyList())
-        val interfaces = mutableListOf<LibboxNetworkInterface>()
+        val interfaces = mutableListOf<CoreNetworkInterface>()
         for (network in networks) {
             val linkProperties = UmbrellaApplication.connectivity.getLinkProperties(network) ?: continue
             val networkCapabilities =
                 UmbrellaApplication.connectivity.getNetworkCapabilities(network) ?: continue
-            val ifName = linkProperties.interfaceName ?: continue
-            val networkInterface = networkInterfaces.find { it.name == ifName } ?: continue
-
-            val boxInterface = LibboxNetworkInterface()
-            boxInterface.name = ifName
-            boxInterface.dnsServer =
-                StringArray(linkProperties.dnsServers.mapNotNull { it.hostAddress }.iterator())
-            boxInterface.type = when {
-                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
-                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
-                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
-                else -> Libbox.InterfaceTypeOther
-            }
-            boxInterface.index = networkInterface.index
-            runCatching {
-                boxInterface.mtu = networkInterface.mtu
-            }.onFailure {
-                Log.w("PlatformInterface", "failed to get mtu for ${boxInterface.name}", it)
-            }
-            boxInterface.addresses = StringArray(
-                networkInterface.interfaceAddresses.mapTo(mutableListOf()) { it.toPrefix() }.iterator(),
-            )
+            val name = linkProperties.interfaceName ?: continue
+            val networkInterface = networkInterfaces.find { it.name == name } ?: continue
+            val type =
+                when {
+                    networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> InterfaceTypeOther
+                    networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
+                    networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
+                    networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
+                    else -> InterfaceTypeOther
+                }
+            val mtu =
+                runCatching { networkInterface.mtu }.getOrElse {
+                    Log.e("PlatformInterface", "failed to get mtu for interface $name", it)
+                    0
+                }
             var dumpFlags = 0
             if (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                 dumpFlags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
@@ -120,27 +130,39 @@ interface PlatformInterfaceWrapper : PlatformInterface {
             if (networkInterface.supportsMulticast()) {
                 dumpFlags = dumpFlags or OsConstants.IFF_MULTICAST
             }
-            boxInterface.flags = dumpFlags
-            boxInterface.metered =
-                !networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            interfaces.add(boxInterface)
+            interfaces.add(
+                CoreNetworkInterface(
+                    index = networkInterface.index,
+                    mtu = mtu,
+                    name = name,
+                    addresses = networkInterface.interfaceAddresses.map { it.toPrefix() },
+                    flags = dumpFlags,
+                    type = type,
+                    dnsServer = linkProperties.dnsServers.mapNotNull { it.hostAddress },
+                    dnsSearchDomain = emptyList(),
+                    gateway = emptyList(),
+                    metered = !networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                ),
+            )
         }
-        return InterfaceArray(interfaces.iterator())
+        return interfaces
     }
 
     override fun underNetworkExtension(): Boolean = false
+
+    override fun underAppStore(): Boolean = false
 
     override fun includeAllNetworks(): Boolean = false
 
     override fun clearDNSCache() {
     }
 
-    override fun readWIFIState(): WIFIState? = null
+    override fun readWIFIState(): WIFIState = WIFIState("", "")
 
     override fun localDNSTransport(): LocalDNSTransport? = LocalResolver
 
     @OptIn(ExperimentalEncodingApi::class)
-    override fun systemCertificates(): StringIterator {
+    override fun systemCertificates(): List<String> {
         val certificates = mutableListOf<String>()
         try {
             val keyStore = KeyStore.getInstance("AndroidCAStore")
@@ -150,25 +172,25 @@ interface PlatformInterfaceWrapper : PlatformInterface {
                 while (aliases.hasMoreElements()) {
                     val cert = keyStore.getCertificate(aliases.nextElement()) ?: continue
                     certificates.add(
-                        "-----BEGIN CERTIFICATE-----\n" +
-                            Base64.encode(cert.encoded) +
-                            "\n-----END CERTIFICATE-----",
+                        "-----BEGIN CERTIFICATE-----\n" + Base64.encode(cert.encoded) + "\n-----END CERTIFICATE-----",
                     )
                 }
             }
         } catch (e: Exception) {
             Log.w("PlatformInterface", "systemCertificates", e)
         }
-        return StringArray(certificates.iterator())
+        return certificates
     }
 
-    override fun startNeighborMonitor(listener: NeighborUpdateListener?) {
+    override fun startNeighborMonitor(listener: NeighborUpdateListenerRef?) {
+        listener?.close()
     }
 
-    override fun closeNeighborMonitor(listener: NeighborUpdateListener?) {
+    override fun closeNeighborMonitor(listener: NeighborUpdateListenerRef?) {
+        listener?.close()
     }
 
-    override fun registerMyInterface(name: String?) {
+    override fun registerMyInterface(name: String) {
     }
 
     override fun usePlatformShell(): Boolean = false
@@ -178,17 +200,17 @@ interface PlatformInterfaceWrapper : PlatformInterface {
     }
 
     override fun openShellSession(
-        user: PlatformUser?,
-        command: String?,
-        environ: StringIterator?,
-        term: String?,
+        user: PlatformUser,
+        command: String,
+        environ: List<String>,
+        term: String,
         rows: Int,
         cols: Int,
-    ): ShellSession {
+    ): ShellSession? {
         error("platform shell not supported")
     }
 
-    override fun lookupUser(username: String?): PlatformUser {
+    override fun lookupUser(username: String): PlatformUser {
         error("platform shell not supported")
     }
 
@@ -200,24 +222,22 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         error("not supported")
     }
 
-    override fun tailscaleHostname(): String = AndroidSettings.Global.getString(
+    override fun tailscaleHostname(): String = android.provider.Settings.Global.getString(
         UmbrellaApplication.application.contentResolver,
-        AndroidSettings.Global.DEVICE_NAME,
+        android.provider.Settings.Global.DEVICE_NAME,
     )?.takeIf { it.isNotBlank() }
         ?: "${Build.MANUFACTURER} ${Build.MODEL}"
 
     override fun usePlatformBridge(): Boolean = false
 
-    override fun createBridge(options: BridgeOptions?): BridgeSession {
+    override fun createBridge(options: BridgeOptions): BridgeSession? {
         error("platform bridge not supported")
     }
 
     override fun usePlatformAutoRedirect(): Boolean = false
 
-    override fun createAutoRedirect(
-        options: ByteArray?,
-        handler: AutoRedirectHandler?,
-    ): AutoRedirectSession {
+    override fun createAutoRedirect(options: ByteArray, handler: AutoRedirectHandlerRef?): AutoRedirectSession? {
+        handler?.close()
         error("platform auto redirect not supported")
     }
 
@@ -225,27 +245,6 @@ interface PlatformInterfaceWrapper : PlatformInterface {
     }
 
     override fun cancelNotification(identifier: String, typeID: Int) {
-    }
-
-    private class InterfaceArray(
-        private val iterator: Iterator<LibboxNetworkInterface>,
-    ) : NetworkInterfaceIterator {
-        override fun hasNext(): Boolean = iterator.hasNext()
-
-        override fun next(): LibboxNetworkInterface = iterator.next()
-    }
-
-    class StringArray(items: List<String>) : StringIterator {
-        private val iterator: Iterator<String> = items.iterator()
-        private val size: Int = items.size
-
-        constructor(iterator: Iterator<String>) : this(iterator.asSequence().toList())
-
-        override fun len(): Int = size
-
-        override fun hasNext(): Boolean = iterator.hasNext()
-
-        override fun next(): String = iterator.next()
     }
 
     private fun InterfaceAddress.toPrefix(): String = if (address is Inet6Address) {

@@ -211,6 +211,9 @@ class ContentBlockServer {
     );
   }
 
+  static bool isTrustedHost(String host) =>
+      MaliciousLinkGuard.isTrustedInfraHost(host);
+
   static BlockedHostDetails classifyBlockedHost(
     String rawHost, {
     FilterSettings? filter,
@@ -571,7 +574,8 @@ class ContentBlockServer {
   }) {
     if (details.domain.isEmpty ||
         details.domain == '127.0.0.1' ||
-        details.domain == 'localhost') {
+        details.domain == 'localhost' ||
+        isTrustedHost(details.domain)) {
       return;
     }
     onIntercepted?.call(

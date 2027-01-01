@@ -11,11 +11,13 @@ class RuntimeConfig {
   static const Set<String> lazyTypes = <String>{
     'vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http', 'hysteria',
     'hysteria2', 'tuic', 'anytls', 'shadowtls', 'ssh', 'naive', 'mieru',
-    'snell', 'trusttunnel', 'sudoku',
+    'snell', 'trusttunnel', 'sudoku', 'juicity', 'shadowquic',
+    'tor', 'dnstt', 'masterdns', 'soar', 'gooserelay',
   };
 
   static const Set<String> lazyEndpointTypes = <String>{
-    'wireguard', 'awg', 'openvpn-client', 'openconnect', 'masque-client', 'warp',
+    'wireguard', 'awg', 'openvpn-client', 'openconnect', 'masque-client',
+    'sstp-client', 'ikev2-client', 'tailscale', 'warp',
   };
 
   static bool _isChainHop(String tag) {
@@ -127,10 +129,26 @@ class RuntimeConfig {
       final String type = '${outbound['type'] ?? ''}';
       final String tag = '${outbound['tag'] ?? ''}';
 
-      if (type == 'balancer' &&
-          outbound['strategy'] == 'sticky-sessions' &&
-          outbound['ttl'] == null) {
-        outbound['ttl'] = '${clampedSticky}m';
+      if (type == 'balancer' && tag == 'balance') {
+        final String strategy = '${coreSettings?['balancer-strategy'] ?? ''}';
+        if (strategy.isNotEmpty) {
+          outbound['strategy'] = strategy;
+        }
+        outbound['tolerance'] = 50;
+        outbound['delay_acceptable_ratio'] = 2;
+        outbound['max_retry'] = 3;
+        outbound['interrupt_exist_connections'] = false;
+        if (outbound['strategy'] == 'sticky-sessions' &&
+            outbound['ttl'] == null) {
+          outbound['ttl'] = '${clampedSticky}m';
+        }
+      }
+      if ((type == 'urltest' || tag == 'lowest') &&
+          type != 'selector' &&
+          type != 'direct' &&
+          type != 'block') {
+        outbound['tolerance'] = 50;
+        outbound['interrupt_exist_connections'] = false;
       }
 
       if (profileTags.contains(tag) && !_isChainHop(tag) && lazyTypes.contains(type)) {
@@ -530,7 +548,10 @@ class RuntimeConfig {
         'rules': <Map<String, dynamic>>[
           match,
           <String, dynamic>{
-            'domain_suffix': <String>['ads.google.com'],
+            'domain_suffix': <String>[
+              'ads.google.com',
+              ...MaliciousLinkGuard.trustedInfraSuffixes,
+            ],
             'invert': true,
           },
         ],
@@ -545,9 +566,6 @@ class RuntimeConfig {
         if (value is! Map<String, dynamic> || value['type'] == 'logical') {
           continue;
         }
-        final String name = '${value['name'] ?? ''}'.trim().toLowerCase();
-        final bool namedAdRule =
-            name == 'umbrella-block-ads' || name == 'umbrella-filter-ads';
         final List<String> ruleSets = _stringValues(value['rule_set']);
         final List<String> adRuleSets = ruleSets
             .where(isAdRuleSetReference)
@@ -560,7 +578,10 @@ class RuntimeConfig {
         if (!blocks) continue;
 
         if (ruleSets.isNotEmpty) {
-          if (adRuleSets.isEmpty) continue;
+          if (adRuleSets.isEmpty) {
+            rules[i] = withGoogleAdsExclusion(value, ruleSets, dns: dns);
+            continue;
+          }
           final List<String> otherRuleSets = ruleSets
               .where((String name) => !isAdRuleSetReference(name))
               .toList(growable: false);
@@ -580,13 +601,11 @@ class RuntimeConfig {
           continue;
         }
 
-        if (namedAdRule) {
-          rules[i] = withGoogleAdsExclusion(
-            value,
-            const <String>[],
-            dns: dns,
-          );
-        }
+        rules[i] = withGoogleAdsExclusion(
+          value,
+          const <String>[],
+          dns: dns,
+        );
       }
     }
 

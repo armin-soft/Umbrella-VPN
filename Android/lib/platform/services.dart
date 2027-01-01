@@ -1305,9 +1305,9 @@ class OccasionService {
     return null;
   }
 
-  String connectedTitleBar(String plain) {
+  String titleBarLabel(String plain) {
     final Occasion? occasion = activeAt(DateTime.now());
-    return occasion == null ? plain : 'متصل (${occasion.title})';
+    return occasion == null ? plain : '$plain (${occasion.title})';
   }
 
   static String noticeKey(Occasion occasion, DateTime now) {
@@ -1362,7 +1362,7 @@ class AppLogger extends ChangeNotifier {
   }
 
   static final RegExp _proxyUriPattern = RegExp(
-    r'\b(?:vless|vmess|trojan|ssr?|hysteria2?|hy2|tuic|wireguard|wg|warp|socks5?|anytls|ssh|mieru)://[^\s\)\]>"\x27،؛]+',
+    r'\b(?:vless|vmess|trojan|ssr?|ssconf|hysteria2?|hy2|tuic|wireguard|wg|warp|socks5h?|socks4a?|anytls|ssh|mieru|juicity|gooserelay|dnstt|masterdns|soar|slipnet(?:-enc)?|dnst|masque|sq|shadowquic|tor|ovpn|sstp|openconnect|zedsecure|vpn|shadowtls|snell|naive(?:\+https|\+quic)?|direct|xdirect|xvless|xtrojan|xvmess|svless|strojan|svmess|awg|mierus|phttps?)://[^\s\)\]>"\x27،؛]+',
     caseSensitive: false,
   );
   static final RegExp _webUriPattern = RegExp(

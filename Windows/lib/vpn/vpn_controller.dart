@@ -263,6 +263,20 @@ class VpnController extends ChangeNotifier {
   );
   bool _balancerCursorRestored = false;
 
+  String get _deviceSeed {
+    if (_device.machineId.isNotEmpty) return _device.machineId;
+    final LocalStore store = LocalStore.instance;
+    if (store.isReady) {
+      final String? saved = store.read(StoreKeys.hashSeed);
+      if (saved != null && saved.isNotEmpty) return saved;
+      final String seed =
+          'umbrella-${_device.hostname}-${DateTime.now().microsecondsSinceEpoch}';
+      unawaited(store.write(StoreKeys.hashSeed, seed));
+      return seed;
+    }
+    return _device.hostname.isNotEmpty ? _device.hostname : 'umbrella-device';
+  }
+
   void _restoreBalancerCursor() {
     if (_balancerCursorRestored || !LocalStore.instance.isReady) return;
     _balancerCursorRestored = true;
@@ -309,7 +323,8 @@ class VpnController extends ChangeNotifier {
       _emergencySession ? _emergencyNodes : _nodes;
 
   void setEmergencyNodes(List<VpnNode> nodes, {required bool enabled}) {
-    _emergencyNodes = enabled ? List<VpnNode>.of(nodes) : <VpnNode>[];
+    final bool allowed = enabled && _settings.emergencyClientEnabled;
+    _emergencyNodes = allowed ? List<VpnNode>.of(nodes) : <VpnNode>[];
     if (!enabled &&
         _emergencySession &&
         (_connectInFlight || _status.active || _status.busy)) {
@@ -537,33 +552,22 @@ class VpnController extends ChangeNotifier {
       );
       return false;
     }
-    for (int attempt = 0; attempt < 3; attempt++) {
+    for (int attempt = 0; attempt < 2; attempt++) {
       final CoreProxySnapshot snapshot = await ClashApi.status(
-        timeout: const Duration(milliseconds: 900),
+        timeout: const Duration(milliseconds: 400),
       );
       if (_cancelRequested || _disposed) return false;
       if (snapshot.reachable && snapshot.selectNow == desired) {
-        if (snapshot.activeDelayMs > 0) return true;
-        if (snapshot.activeTag.isNotEmpty) {
-          final int delay = await ClashApi.testDelay(
-            snapshot.activeTag,
-            timeout: const Duration(seconds: 4),
-          );
-          if (PingService.plausible(delay)) {
-            _setLivePing(delay);
-            return true;
-          }
+        if (PingService.plausible(snapshot.activeDelayMs)) {
+          _setLivePing(snapshot.activeDelayMs);
         }
-        _log.add(
-          'گروه خروجی انتخاب شد ولی مسیر فعال پاسخ نداد.',
-          level: 'error',
-        );
-        return false;
+        return true;
       }
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
     }
-    _log.add('انتخاب گروه خروجی «$desired» در هسته اعمال نشد.', level: 'error');
-    return false;
+    return true;
   }
 
   void updateContentFilter(FilterSettings next) {
@@ -995,7 +999,7 @@ class VpnController extends ChangeNotifier {
     }
     _measuring = false;
     await _corePing.stopAll();
-    final DateTime deadline = DateTime.now().add(const Duration(seconds: 3));
+    final DateTime deadline = DateTime.now().add(const Duration(milliseconds: 600));
     while (DateTime.now().isBefore(deadline)) {
       final List<int> held = await UmbrellaCore.heldReservedPorts();
       if (held.isEmpty) {
@@ -1102,6 +1106,15 @@ class VpnController extends ChangeNotifier {
           unawaited(refreshPings(all: false));
         },
       );
+    }
+    if (previous.emergencyClientEnabled != settings.emergencyClientEnabled) {
+      if (!settings.emergencyClientEnabled) {
+        setEmergencyNodes(const <VpnNode>[], enabled: false);
+      } else {
+        final Future<List<VpnNode>> Function()? loader =
+            EmergencyFeeds.loadForFailover;
+        if (loader != null) unawaited(loader());
+      }
     }
     final bool runtimeChanged = _runtimeSettingsChanged(previous, settings);
     if (runtimeChanged) {
@@ -1414,13 +1427,13 @@ class VpnController extends ChangeNotifier {
                   (balancer.recentlyFailed(a) ? 1 : 0) -
                   (balancer.recentlyFailed(b) ? 1 : 0);
               if (failed != 0) return failed;
-              final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
-              if (favorite != 0) return favorite;
               if (mode == SelectionMode.consistentHash) {
                 return balancer
                     .hashScore(b, deviceSeed)
                     .compareTo(balancer.hashScore(a, deviceSeed));
               }
+              final int favorite = (a.favorite ? 0 : 1) - (b.favorite ? 0 : 1);
+              if (favorite != 0) return favorite;
               return _byPing(a, b);
             });
       for (final VpnNode node in restPool) {
@@ -1513,7 +1526,7 @@ class VpnController extends ChangeNotifier {
     if (emPicked != null && !stages.any((VpnNode n) => n.id == emPicked.id)) {
       stages.add(emPicked);
     }
-    for (final VpnNode node in emDirect) {
+    for (final VpnNode node in emDirect.take(24)) {
       if (!stages.any((VpnNode n) => n.id == node.id)) {
         stages.add(node);
       }
@@ -1528,6 +1541,7 @@ class VpnController extends ChangeNotifier {
         (!_emergencySession &&
             (_settings.selectionMode == SelectionMode.manual ||
                 !_settings.autoFailover));
+    _foreignCoresTerminated = false;
     await _cancelRuntimePrewarm();
     if (_cancelRequested)
       return const ConnectOutcome(
@@ -1609,11 +1623,15 @@ class VpnController extends ChangeNotifier {
     final bool canLoadEmergency =
         requested == null &&
         !_emergencySession &&
+        _settings.emergencyClientEnabled &&
         EmergencyFeeds.loadForFailover != null;
     final bool hasAnyPool =
         _sessionNodes.isNotEmpty ||
         canLoadEmergency ||
-        (requested == null && !_emergencySession && _emergencyNodes.isNotEmpty);
+        (requested == null &&
+            !_emergencySession &&
+            _settings.emergencyClientEnabled &&
+            _emergencyNodes.isNotEmpty);
     if (!hasAnyPool) {
       const String msg =
           'هیچ سروری موجود نیست؛ اشتراک در حال دریافت از سرور است.';
@@ -1624,7 +1642,9 @@ class VpnController extends ChangeNotifier {
         .where((VpnNode node) => usable(node) && !node.disabled)
         .toList();
     final List<VpnNode> usableEmergencyFallback =
-        (requested == null && !_emergencySession)
+        (requested == null &&
+                !_emergencySession &&
+                _settings.emergencyClientEnabled)
         ? _emergencyNodes
               .where((VpnNode node) => usable(node) && !node.disabled)
               .toList()
@@ -1656,9 +1676,7 @@ class VpnController extends ChangeNotifier {
       return const ConnectOutcome(ok: false, message: msg);
     }
 
-    final String deviceSeed = _device.machineId.isNotEmpty
-        ? _device.machineId
-        : _device.hostname;
+    final String deviceSeed = _deviceSeed;
     _restoreBalancerCursor();
     final List<VpnNode> autoStages = requested == null
         ? buildAutoCandidates(
@@ -1703,9 +1721,33 @@ class VpnController extends ChangeNotifier {
             ? _lastGoodNodeId
             : _settings.lastNodeId,
       );
+      final Set<String> seenIdentity = <String>{};
+      final List<VpnNode> deduped = ordered
+          .where(
+            (VpnNode n) =>
+                seenIdentity.add(NodeBalancer.stableIdentity(n)),
+          )
+          .take(12)
+          .toList();
+      final List<VpnNode> relay = deduped
+          .map(RelayVariants.of)
+          .whereType<VpnNode>()
+          .where(usable)
+          .take(6)
+          .toList();
       candidates
         ..clear()
-        ..addAll(ordered);
+        ..addAll(<VpnNode>[
+          if (deduped.isNotEmpty) deduped.first,
+          ...relay,
+          ...deduped.skip(1),
+        ]);
+      if (relay.isNotEmpty) {
+        _log.add(
+          'رله ایران: ${Fa.num(relay.length)} گونه رله پس از مسیر مستقیم '
+          'نخست و پیش از مسیرهای اضطراری آزمایش می شود.',
+        );
+      }
       _log.add(
         'حالت اینترنت ملی: ${Fa.num(candidates.length)} مسیر اشتراک به ترتیب '
         'ریالیتی، ایکس اچ تی تی پی، هیستریا و بقیه پروتکل ها با تست واقعی داده '
@@ -1868,7 +1910,7 @@ class VpnController extends ChangeNotifier {
           return const ConnectOutcome(ok: true, message: 'اتصال برقرار شد.');
         }
         lastMessage = attempt.message;
-        _balancer.markFailed(candidate.id);
+        _balancer.markFailedNode(candidate);
         failedNodes.add(candidate);
         if (attempt.unusable) {
           _unusableInThisRun.add(candidate.id);
@@ -1945,7 +1987,7 @@ class VpnController extends ChangeNotifier {
       profile: _settings.connectionProfile,
       dualConnection: _settings.dualConnection,
     );
-    const int maxAttempts = 10;
+    const int maxAttempts = 24;
     final Set<String> seen = stage.map((VpnNode n) => n.id).toSet();
     final List<VpnNode> more =
         loaded
@@ -2156,12 +2198,12 @@ class VpnController extends ChangeNotifier {
                     !_activeChain.enabled
             ? const Duration(seconds: 20)
             : const Duration(seconds: 60),
-        interval: const Duration(milliseconds: 120),
-        attemptTimeout: const Duration(seconds: 8),
+        interval: const Duration(milliseconds: 60),
+        attemptTimeout: const Duration(seconds: 5),
         probe: (Duration timeout) async {
           final CoreProxySnapshot snapshot = await ClashApi.status(
             since: sessionStart,
-            timeout: const Duration(milliseconds: 800),
+            timeout: const Duration(milliseconds: 400),
           );
           if (_cancelRequested || _disposed) {
             return false;
@@ -2212,7 +2254,7 @@ class VpnController extends ChangeNotifier {
             }
             return false;
           }
-          if (waitClock.elapsed < const Duration(milliseconds: 2500)) {
+          if (waitClock.elapsed < const Duration(milliseconds: 600)) {
             return false;
           }
           final Duration proxyCap = timeout < const Duration(seconds: 5)
@@ -2271,7 +2313,7 @@ class VpnController extends ChangeNotifier {
         continue;
       }
       if (_settings.antiShutdownMode &&
-          !await _trafficReturns(timeout: const Duration(seconds: 8))) {
+          !await _trafficReturns(timeout: const Duration(seconds: 5))) {
         _log.add(
           'مسیر «${AntiShutdown.familyLabelFa(node)}» بالا آمد ولی داده واقعی '
           'از تونل رد نشد؛ مسیر بعدی آزمایش می شود.',
@@ -2323,9 +2365,7 @@ class VpnController extends ChangeNotifier {
       onTunnelConnected?.call();
       _balancer.markConnected(node.id);
       _lastShutdownKind = ShutdownKind.none;
-      if (_settings.antiShutdownMode) {
-        unawaited(_cacheNodes(lastGoodNodeId: node.id));
-      }
+      unawaited(_cacheNodes(lastGoodNodeId: node.id));
       _startTimers(initialPingMs: initialDelayMs);
       unawaited(
         _sound.play(
@@ -2385,7 +2425,11 @@ class VpnController extends ChangeNotifier {
     return _AttemptResult(message: failure);
   }
 
-  Future<void> _terminateForeignCores() async {
+  bool _foreignCoresTerminated = false;
+
+  Future<void> _terminateForeignCores({bool force = false}) async {
+    if (_foreignCoresTerminated && !force) return;
+    _foreignCoresTerminated = true;
     if (!_native.available) {
       return;
     }
@@ -2451,6 +2495,23 @@ class VpnController extends ChangeNotifier {
       case NodeProtocol.http:
       case NodeProtocol.snell:
         return true;
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+      case NodeProtocol.openvpn:
+      case NodeProtocol.openconnect:
+      case NodeProtocol.sstp:
+      case NodeProtocol.ikev2:
+      case NodeProtocol.masque:
+      case NodeProtocol.juicity:
+      case NodeProtocol.shadowquic:
+      case NodeProtocol.trusttunnel:
+      case NodeProtocol.tailscale:
+      case NodeProtocol.tor:
+      case NodeProtocol.dnsTunnel:
+      case NodeProtocol.direct:
+      case NodeProtocol.gooseRelay:
+      case NodeProtocol.shadowsocksConfig:
+        return true;
       case NodeProtocol.clash:
         return false;
     }
@@ -2466,6 +2527,9 @@ class VpnController extends ChangeNotifier {
     final Map<String, dynamic> params = node.params;
     if (!transportSupported(node)) {
       return false;
+    }
+    if (node.raw.trim().toLowerCase().startsWith('vpn://')) {
+      return true;
     }
     switch (node.protocol) {
       case NodeProtocol.vless:
@@ -2503,6 +2567,23 @@ class VpnController extends ChangeNotifier {
         return JsonX.text(params['privateKey']).isNotEmpty &&
             JsonX.text(params['publicKey']).isNotEmpty &&
             JsonX.asList(params['address']).isNotEmpty;
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+      case NodeProtocol.openvpn:
+      case NodeProtocol.openconnect:
+      case NodeProtocol.sstp:
+      case NodeProtocol.ikev2:
+      case NodeProtocol.masque:
+      case NodeProtocol.juicity:
+      case NodeProtocol.shadowquic:
+      case NodeProtocol.trusttunnel:
+      case NodeProtocol.tailscale:
+      case NodeProtocol.tor:
+      case NodeProtocol.dnsTunnel:
+      case NodeProtocol.direct:
+      case NodeProtocol.gooseRelay:
+      case NodeProtocol.shadowsocksConfig:
+        return node.raw.trim().isNotEmpty || params.isNotEmpty;
       case NodeProtocol.clash:
         return false;
     }
@@ -2647,18 +2728,29 @@ class VpnController extends ChangeNotifier {
   List<String> _linkPool(VpnNode chosen) {
     final List<String> pool = <String>[];
     final Set<String> seen = <String>{};
+    final bool balanceMode =
+        _settings.selectionMode == SelectionMode.consistentHash ||
+        _settings.selectionMode == SelectionMode.roundRobin ||
+        _settings.selectionMode == SelectionMode.stickySession;
+    final bool emergency = chosen.sourceId.startsWith('emergency-');
 
     void add(VpnNode n) {
       if (!usable(n)) {
         return;
       }
-      final String link = linkFor(n, batterySaving: _batterySaving).trim();
+      String link = linkFor(n, batterySaving: _batterySaving).trim();
       if (link.isEmpty) {
         return;
       }
       final String key = LinkPreparation.canonicalTarget(link);
       if (!seen.add(key)) {
         return;
+      }
+      if ((balanceMode || _settings.antiShutdownMode || emergency) &&
+          !link.startsWith('{')) {
+        final int hash = link.indexOf('#');
+        final String base = hash < 0 ? link : link.substring(0, hash);
+        link = '$base#${NodeBalancer.stableTag(n)}';
       }
       pool.add(link);
     }
@@ -2669,9 +2761,8 @@ class VpnController extends ChangeNotifier {
           ? <String>[linkFor(chosen, batterySaving: _batterySaving).trim()]
           : pool;
     }
-    add(chosen);
     final List<VpnNode> candidates =
-        (chosen.sourceId.startsWith('emergency-') ? _emergencyNodes : _nodes)
+        (emergency ? _emergencyNodes : _nodes)
             .where((VpnNode n) => !n.disabled && !DirectProfile.handles(n))
             .toList();
     final Map<String, int> originalOrder = <String, int>{
@@ -2693,17 +2784,55 @@ class VpnController extends ChangeNotifier {
       return (originalOrder[a.id] ?? 0).compareTo(originalOrder[b.id] ?? 0);
     }
 
-    if (_settings.antiShutdownMode &&
-        !chosen.sourceId.startsWith('emergency-')) {
+    if (_settings.antiShutdownMode && RelayVariants.isRelay(chosen)) {
+      final int chosenTier = AntiShutdown.tier(chosen);
+      final List<VpnNode> relayPool = candidates
+          .where((VpnNode n) => AntiShutdown.tier(n) == chosenTier)
+          .map(RelayVariants.of)
+          .whereType<VpnNode>()
+          .toList();
+      for (final VpnNode n in AntiShutdown.orderNodes(relayPool).take(32)) {
+        add(n);
+      }
+      if (pool.isEmpty) add(chosen);
+    } else if (_settings.antiShutdownMode && !emergency) {
+      final int chosenTier = AntiShutdown.tier(chosen);
+      final List<VpnNode> sameTier = candidates
+          .where((VpnNode n) => AntiShutdown.tier(n) == chosenTier)
+          .toList();
       for (final VpnNode n in AntiShutdown.orderNodes(
-        candidates,
+        sameTier.isEmpty ? candidates : sameTier,
         lastGoodNodeId: _lastGoodNodeId.isNotEmpty
             ? _lastGoodNodeId
             : _settings.lastNodeId,
-      )) {
+      ).take(32)) {
         add(n);
       }
+    } else if (emergency) {
+      final List<VpnNode> ordered = AntiShutdown.orderNodes(candidates);
+      final int index = ordered.indexWhere(
+        (VpnNode n) =>
+            NodeBalancer.stableIdentity(n) ==
+            NodeBalancer.stableIdentity(chosen),
+      );
+      final int start = index < 0 ? 0 : (index ~/ 96) * 96;
+      for (final VpnNode n in ordered.skip(start).take(96)) {
+        add(n);
+      }
+      if (pool.isEmpty) add(chosen);
+    } else if (balanceMode) {
+      final List<VpnNode> ordered = NodeBalancer.dedupeByIdentity(candidates)
+        ..sort(
+          (VpnNode a, VpnNode b) => NodeBalancer.stableIdentity(
+            a,
+          ).compareTo(NodeBalancer.stableIdentity(b)),
+        );
+      for (final VpnNode n in ordered) {
+        add(n);
+      }
+      if (pool.isEmpty) add(chosen);
     } else {
+      add(chosen);
       final List<VpnNode> pinned =
           candidates.where((VpnNode n) => n.favorite).toList()
             ..sort(rankPoolNode);
@@ -2723,9 +2852,7 @@ class VpnController extends ChangeNotifier {
   }
 
   VpnNode? _pickPrewarmPoolNode() {
-    final String deviceSeed = _device.machineId.isNotEmpty
-        ? _device.machineId
-        : _device.hostname;
+    final String deviceSeed = _deviceSeed;
     final List<VpnNode> stages = buildAutoCandidates(
       personalNodes: _nodes,
       emergencyNodes: const <VpnNode>[],
@@ -2795,7 +2922,7 @@ class VpnController extends ChangeNotifier {
     _prewarmCancelled = true;
     try {
       await running.timeout(
-        const Duration(milliseconds: 250),
+        const Duration(milliseconds: 80),
         onTimeout: () {},
       );
     } catch (_) {
@@ -3054,6 +3181,169 @@ class VpnController extends ChangeNotifier {
 
   static String _hostForLink(String host) =>
       host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+
+  static String _coreLinkFromNode(VpnNode node) {
+    final String raw = node.raw.trim();
+    if (raw.contains('://')) return raw;
+    final Map<String, dynamic> params = node.params;
+    String text(List<String> keys, [String fallback = '']) {
+      for (final String key in keys) {
+        final String value = JsonX.text(params[key]).trim();
+        if (value.isNotEmpty) return value;
+      }
+      return fallback;
+    }
+
+    final String host = node.host.contains(':') && !node.host.startsWith('[')
+        ? '[${node.host}]'
+        : node.host;
+    final String name = Uri.encodeComponent(node.name);
+    final String username = text(<String>['username', 'user']);
+    final String password = text(<String>['password', 'pass', 'psk']);
+    final String sni = text(<String>['sni', 'servername', 'server_name'], node.host);
+    final bool insecure = JsonX.boolean(params['allowInsecure']) ||
+        JsonX.boolean(params['skip-cert-verify']) ||
+        JsonX.boolean(params['insecure']);
+    String auth(String user, String pass) {
+      if (user.isEmpty) return '';
+      return pass.isEmpty
+          ? '${Uri.encodeComponent(user)}@'
+          : '${Uri.encodeComponent(user)}:${Uri.encodeComponent(pass)}@';
+    }
+
+    String withSni(String base) {
+      final List<String> query = <String>[
+        if (sni.isNotEmpty) 'sni=${Uri.encodeQueryComponent(sni)}',
+        if (insecure) 'insecure=1',
+      ];
+      return query.isEmpty ? '$base#$name' : '$base?${query.join('&')}#$name';
+    }
+
+    switch (node.protocol) {
+      case NodeProtocol.juicity:
+        final String uuid = text(<String>['uuid', 'id']);
+        if (uuid.isNotEmpty) {
+          return withSni(
+            'juicity://${Uri.encodeComponent(uuid)}:${Uri.encodeComponent(password)}@$host:${node.port}',
+          );
+        }
+        break;
+      case NodeProtocol.shadowquic:
+        return withSni(
+          'shadowquic://${auth(username, password)}$host:${node.port}',
+        );
+      case NodeProtocol.openconnect:
+        return withSni(
+          'openconnect://${auth(username, password)}$host:${node.port}',
+        );
+      case NodeProtocol.sstp:
+        return withSni('sstp://${auth(username, password)}$host:${node.port}');
+      case NodeProtocol.masque:
+        final String key = text(<String>['privateKey', 'private_key', 'key']);
+        if (key.isNotEmpty) {
+          return withSni(
+            'masque://${Uri.encodeComponent(key)}@$host:${node.port}',
+          );
+        }
+        break;
+      case NodeProtocol.dnsTunnel:
+        final String type = text(<String>['type'], 'dnstt').toLowerCase();
+        final String scheme = <String>{'dnstt', 'masterdns', 'soar', 'dnst'}
+                .contains(type)
+            ? type
+            : 'dnstt';
+        final List<String> query = <String>[
+          if (text(<String>['pubkey', 'public_key', 'publicKey']).isNotEmpty)
+            'pubkey=${Uri.encodeQueryComponent(text(<String>['pubkey', 'public_key', 'publicKey']))}',
+          if (text(<String>['key', 'encryption_key']).isNotEmpty)
+            'key=${Uri.encodeQueryComponent(text(<String>['key', 'encryption_key']))}',
+          if (text(<String>['resolvers', 'resolver']).isNotEmpty)
+            'resolvers=${Uri.encodeQueryComponent(text(<String>['resolvers', 'resolver']))}',
+          if (scheme == 'dnstt') 'domain=${Uri.encodeQueryComponent(node.host)}',
+        ];
+        return query.isEmpty
+            ? '$scheme://$host:${node.port}#$name'
+            : '$scheme://$host:${node.port}?${query.join('&')}#$name';
+      case NodeProtocol.gooseRelay:
+        final String key = text(<String>['key', 'tunnel_key', 'tunnelKey']);
+        final String script = text(<String>['script', 'script_keys']);
+        final List<String> query = <String>[
+          if (script.isNotEmpty) 'script=${Uri.encodeQueryComponent(script)}',
+          if (sni.isNotEmpty && sni != node.host)
+            'sni=${Uri.encodeQueryComponent(sni)}',
+        ];
+        final String base = key.isEmpty
+            ? 'gooserelay://$host:${node.port}'
+            : 'gooserelay://${Uri.encodeComponent(key)}@$host:${node.port}';
+        return query.isEmpty ? '$base#$name' : '$base?${query.join('&')}#$name';
+      case NodeProtocol.shadowsocksConfig:
+        final String configUrl = text(<String>['configUrl', 'url']);
+        if (configUrl.startsWith('ssconf://')) return configUrl;
+        break;
+      case NodeProtocol.direct:
+        return 'direct://$host:${node.port}#$name';
+      case NodeProtocol.tor:
+        return 'tor://#$name';
+      default:
+        break;
+    }
+
+    if (!raw.startsWith('{')) return '';
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return '';
+    }
+    if (decoded is! Map) return '';
+    final Map<String, dynamic> item = JsonX.asMap(decoded);
+    String type = JsonX.text(item['type']).toLowerCase();
+    if (type == 'openvpn') type = 'openvpn-client';
+    if (type == 'sstp') type = 'sstp-client';
+    if (type == 'ikev2') type = 'ikev2-client';
+    item['type'] = type;
+    item['tag'] = node.name;
+    item.remove('name');
+    if (node.host.endsWith('.local') &&
+        <String>{'tor', 'tailscale', 'direct'}.contains(type)) {
+      item.remove('server');
+      item.remove('server_port');
+      item.remove('port');
+    } else {
+      item['server'] = node.host;
+      item['server_port'] = node.port;
+      item.remove('port');
+    }
+    final String itemSni = JsonX.text(
+      item['sni'] ?? item['servername'] ?? item['server-name'] ?? item['server_name'],
+    );
+    if (itemSni.isNotEmpty && item['tls'] == null) {
+      item['tls'] = <String, dynamic>{
+        'enabled': true,
+        'server_name': itemSni,
+        if (insecure) 'insecure': true,
+      };
+    }
+    for (final String key in <String>[
+      'sni', 'servername', 'server-name', 'server_name', 'udp',
+      'skip-cert-verify', 'client-fingerprint', 'allowInsecure',
+    ]) {
+      item.remove(key);
+    }
+    if (item['congestion-controller'] != null) {
+      item['congestion_control'] = item.remove('congestion-controller');
+    }
+    if (item['udp-relay-mode'] != null) {
+      item['udp_relay_mode'] = item.remove('udp-relay-mode');
+    }
+    const Set<String> endpointTypes = <String>{
+      'wireguard', 'awg', 'openvpn-client', 'openconnect', 'sstp-client',
+      'ikev2-client', 'tailscale', 'masque-client',
+    };
+    return jsonEncode(<String, dynamic>{
+      endpointTypes.contains(type) ? 'endpoints' : 'outbounds': <dynamic>[item],
+    });
+  }
 
   static String _linkFromNode(VpnNode node) {
     final Map<String, dynamic> params = node.params;
@@ -3320,6 +3610,23 @@ class VpnController extends ChangeNotifier {
           'snell://${Uri.encodeComponent(text(<String>['password', 'psk']))}@$host:$port',
           query,
         );
+      case NodeProtocol.shadowtls:
+      case NodeProtocol.hysteria:
+      case NodeProtocol.openvpn:
+      case NodeProtocol.openconnect:
+      case NodeProtocol.sstp:
+      case NodeProtocol.ikev2:
+      case NodeProtocol.masque:
+      case NodeProtocol.juicity:
+      case NodeProtocol.shadowquic:
+      case NodeProtocol.trusttunnel:
+      case NodeProtocol.tailscale:
+      case NodeProtocol.tor:
+      case NodeProtocol.dnsTunnel:
+      case NodeProtocol.direct:
+      case NodeProtocol.gooseRelay:
+      case NodeProtocol.shadowsocksConfig:
+        return _coreLinkFromNode(node);
       case NodeProtocol.wireguard:
       case NodeProtocol.amnezia:
       case NodeProtocol.clash:
@@ -3405,7 +3712,7 @@ class VpnController extends ChangeNotifier {
       originalLinks.where((String line) => line.trim().isNotEmpty).toList(),
       resolveEndpoints: _settings.antiShutdownMode,
       expandEndpoints: _settings.antiShutdownMode,
-      budget: const Duration(seconds: 10),
+      budget: const Duration(seconds: 4),
       dohLookup: AntiShutdown.resolveViaDoh,
     );
     if (_settings.antiShutdownMode && prepared.links.length > 1) {
@@ -3424,7 +3731,10 @@ class VpnController extends ChangeNotifier {
       flush: true,
     );
 
-    final ContentBlockServer? blockServer = await ensureBlockServerStarted();
+    final ContentBlockServer? blockServer =
+        (_contentFilter.hasActiveRules || _settings.httpsAdFilter)
+        ? await ensureBlockServerStarted()
+        : null;
     final ({int? filterPort, int? egressPort, String secret, bool broadMode})
     httpsCfg = await _prepareHttpsFilterForSession();
     await _provisioner.ensureDataRuleSets(
@@ -4535,7 +4845,7 @@ class VpnController extends ChangeNotifier {
         }
         _notify();
         if (!_singleNodeSession && _activeNode != null) {
-          _balancer.markFailed(_activeNode!.id);
+          _balancer.markFailedNode(_activeNode!);
         }
         if (_settings.autoFailover && _reconnectAttempts < 5) {
           _reconnectAttempts++;
@@ -5001,7 +5311,7 @@ class VpnController extends ChangeNotifier {
         level: 'warning',
       );
       if (!_singleNodeSession) {
-        _balancer.markFailed(node.id);
+        _balancer.markFailedNode(node);
       }
       if (_settings.autoFailover && _reconnectAttempts < 5) {
         _reconnectAttempts++;
@@ -5062,7 +5372,7 @@ class VpnController extends ChangeNotifier {
     _notify();
     if (_healthFailures >= 2) {
       if (!_singleNodeSession) {
-        _balancer.markFailed(node.id);
+        _balancer.markFailedNode(node);
       }
       if (_settings.autoFailover && _reconnectAttempts < 5) {
         _reconnectAttempts++;
@@ -5611,6 +5921,8 @@ class VpnController extends ChangeNotifier {
     if (_disposed || _shuttingDown) return;
     final BlockedHostDetails details = event.details;
     if (details.domain.isEmpty) return;
+    if (MaliciousLinkGuard.isTrustedInfraHost(details.domain)) return;
+    if (!_contentFilter.hasActiveRules && !details.isSecurityThreat) return;
 
     if (details.isSecurityThreat) {
       _notifyBlockedMaliciousHost(details.domain, details.category);
@@ -5636,6 +5948,11 @@ class VpnController extends ChangeNotifier {
     if (_disposed || _shuttingDown || _blockLaunchInFlight) return;
     final String clean = ContentBlockServer.sanitizeHost(host);
     if (clean.isEmpty || clean == '127.0.0.1' || clean == 'localhost') {
+      return;
+    }
+    if (MaliciousLinkGuard.isTrustedInfraHost(clean)) return;
+    if (!_contentFilter.hasActiveRules &&
+        MaliciousLinkGuard.inspectHost(clean) == null) {
       return;
     }
     final String rootKey = _throttleHostKey(clean);
@@ -5773,6 +6090,7 @@ class VpnController extends ChangeNotifier {
       }
     }
     if (host.isEmpty) return;
+    if (MaliciousLinkGuard.isTrustedInfraHost(host)) return;
 
     final MaliciousLinkMatch? malicious = MaliciousLinkGuard.inspectHost(host);
     if (malicious != null) {
@@ -5788,7 +6106,12 @@ class VpnController extends ChangeNotifier {
     if (!entry.isBlockedEvent) return;
     final String? matchedCategory =
         UmbrellaCore.matchesContentFilterCategory(_contentFilter, host) ??
-        (entry.matchedRuleHint.isNotEmpty ? entry.matchedRuleHint : null);
+        (_contentFilter.hasActiveRules &&
+                _contentFilter.activeBotCategories.contains(
+                  entry.matchedRuleHint,
+                )
+            ? entry.matchedRuleHint
+            : null);
     if (matchedCategory == 'ads') return;
     if (matchedCategory == null && !_contentFilter.hasActiveRules) return;
 
@@ -6132,7 +6455,8 @@ class VpnController extends ChangeNotifier {
     if (cache == null) return false;
     _lastGoodSavedAt = cache.savedAt;
     _lastGoodNodeId = cache.lastGoodNodeId;
-    if (_nodes.isEmpty) {
+    if (_nodes.isEmpty || _nodes.every((VpnNode n) => n.disabled)) {
+      _usingCachedNodes = true;
       await applyNodes(cache.nodes, measure: false, fromCache: true);
       _log.add(
         'اشتراک در دسترس نیست؛ آخرین پیکربندی سالم ذخیره شده '
@@ -6331,15 +6655,6 @@ class VpnController extends ChangeNotifier {
     unawaited(_stopCoreBlockLogMonitor());
     unawaited(_blockServer?.stop());
     unawaited(_stopHttpsFilterProxy());
-    if (_hasTrackedCoreProcesses ||
-        _prewarmProcesses.isNotEmpty ||
-        _prewarmInFlight != null ||
-        _connectInFlight ||
-        _status != VpnStatus.disconnected ||
-        _proxyPort != 0) {
-      unawaited(_stopCores());
-      unawaited(_native.shutdownCores());
-    }
     super.dispose();
   }
 }

@@ -39,7 +39,6 @@ class QuickConnectionPanel extends StatelessWidget {
     final VpnController vpn = context.read<VpnController>();
     final ToastController toasts = context.read<ToastController>();
     final AppSettings cfg = settings.settings;
-    final Color explanationTone = colors.info;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppMetrics.dialogMaxWidth),
@@ -60,9 +59,6 @@ class QuickConnectionPanel extends StatelessWidget {
                   child: SectionHeader(
                     icon: Icons.tune_rounded,
                     title: 'تنظیمات اتصال',
-                    subtitle: auth != null
-                        ? 'تونل کامل، اشتراک گذاری شبکه محلی و کنترل محتوا'
-                        : 'تونل کامل و اشتراک گذاری شبکه محلی',
                     trailing: Pill(
                       label: 'تونل کامل',
                       icon: Icons.shield_rounded,
@@ -84,37 +80,6 @@ class QuickConnectionPanel extends StatelessWidget {
           Divider(height: 1, color: colors.border),
           Padding(
             padding: const EdgeInsets.all(AppMetrics.space4),
-            child: Container(
-              key: const ValueKey<String>('connection-mode-tun-only'),
-              padding: const EdgeInsets.all(AppMetrics.space3),
-              decoration: BoxDecoration(
-                color: explanationTone.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                border: Border.all(
-                  color: explanationTone.withValues(alpha: 0.22),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(Icons.shield_rounded, color: explanationTone, size: AppMetrics.iconSm),
-                  const SizedBox(width: AppMetrics.space2),
-                  Expanded(
-                    child: Text(
-                      Fa.num('همه ترافیک دستگاه فقط از تونل کامل عبور می کند؛ در صورت آماده نشدن تونل اتصال برقرار نمی شود.'),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colors.textPrimary,
-                            height: 1.5,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, color: colors.border),
-          Padding(
-            padding: const EdgeInsets.all(AppMetrics.space4),
             child: AnchoredSelectField<SelectionMode>(
               key: const ValueKey<String>('quick-selection-mode'),
               label: 'پروکسی پیش فرض',
@@ -128,7 +93,6 @@ class QuickConnectionPanel extends StatelessWidget {
                   SelectOption<SelectionMode>(
                     value: mode,
                     label: mode.label,
-                    subtitle: mode.description,
                     icon: mode.icon,
                   ),
               ],
@@ -183,6 +147,24 @@ class QuickConnectionPanel extends StatelessWidget {
               onChanged: (bool value) async {
                 await settings.setAntiShutdownMode(value);
                 if (vpn.status.active) vpn.scheduleLiveReload();
+              },
+            ),
+          ),
+          Divider(height: 1, color: colors.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppMetrics.space3,
+              AppMetrics.space2,
+              AppMetrics.space3,
+              AppMetrics.space2,
+            ),
+            child: ToggleRow(
+              key: const ValueKey<String>('emergency-client-toggle'),
+              icon: Icons.emergency_rounded,
+              title: 'کلاینت اضطراری',
+              value: cfg.emergencyClientEnabled,
+              onChanged: (bool value) async {
+                await settings.setEmergencyClientEnabled(value);
               },
             ),
           ),
@@ -265,14 +247,14 @@ class _LanSharingRow extends StatelessWidget {
           title: Text(
             Fa.num('اشتراک گذاری اتصال'),
           ),
-          subtitle: Text(
-            shared
-                ? 'فعال روی پورت ${Fa.num(port)} در شبکه محلی'
-                : 'اشتراک اینترنت با دستگاه های هم شبکه',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: shared ? colors.primary : colors.textSecondary,
-                ),
-          ),
+          subtitle: shared
+              ? Text(
+                  'فعال روی پورت ${Fa.num(port)} در شبکه محلی',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.primary,
+                      ),
+                )
+              : null,
           onTap: withUiClick(context, onOpenQr),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,

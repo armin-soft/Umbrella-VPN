@@ -104,7 +104,8 @@ class SubscriptionController extends ChangeNotifier {
   bool _disposed = false;
   bool _emergencyEnabled = false;
   int _emergencyGeneration = 0;
-  bool get emergencyEnabled => _auth.signedIn;
+  bool get emergencyEnabled =>
+      _auth.signedIn && _vpn.settings.emergencyClientEnabled;
   DateTime? _emergencyFetchedAt;
   List<VpnNode> get emergencyNodes => _vpn.emergencyNodes;
 
@@ -123,7 +124,12 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   Future<List<VpnNode>> loadEmergencyForFailover() async {
-    if (_disposed || !emergencyEnabled) return const <VpnNode>[];
+    if (_disposed || !emergencyEnabled) {
+      if (!_vpn.settings.emergencyClientEnabled) {
+        _vpn.setEmergencyNodes(const <VpnNode>[], enabled: false);
+      }
+      return const <VpnNode>[];
+    }
     final DateTime? fetchedAt = _emergencyFetchedAt;
     if (fetchedAt != null && _vpn.emergencyNodes.isNotEmpty) {
       return _vpn.emergencyNodes;
@@ -142,9 +148,7 @@ class SubscriptionController extends ChangeNotifier {
       for (int i = 0; i < EmergencyFeeds.urls.length; i++)
         EmergencyFeeds.fetch(_client, i),
     ]);
-    final nodes = <VpnNode>[for (final result in results) ...result.nodes]
-        .take(400)
-        .toList();
+    final nodes = <VpnNode>[for (final result in results) ...result.nodes]        .toList();
     if (_disposed) return nodes;
     if (generation == _emergencyGeneration && emergencyEnabled) {
       _emergencyFetchedAt = DateTime.now();

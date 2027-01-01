@@ -2,7 +2,6 @@ package ir.umbrella.vpn.utils
 
 import android.app.ActivityManager
 import android.content.Context
-import com.hiddify.core.mobile.SetupOptions
 import ir.umbrella.vpn.UmbrellaApplication
 
 object DeviceMemory {
@@ -26,8 +25,4 @@ object DeviceMemory {
             return info.totalMem in 1 until LOW_MEMORY_TOTAL
         }
 
-    fun applyTo(options: SetupOptions) {
-        options.memoryLimit = limit
-        options.lowMemory = isLow
-    }
 }

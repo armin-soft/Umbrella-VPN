@@ -349,9 +349,6 @@ class _ContentControlCardState extends State<ContentControlCard> {
           SectionHeader(
             icon: Icons.gpp_good_rounded,
             title: 'کنترل محتوا',
-            subtitle: auth.signedIn
-                ? 'هر تغییر به صورت خودکار ذخیره و بی درنگ روی اتصال و ربات تلگرام اعمال می شود؛ دسته تبلیغات و ردیاب ها نیز قابل انتخاب است'
-                : 'برای مدیریت و همگام سازی کنترل محتوا ابتدا وارد حساب کاربری خود شوید',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[

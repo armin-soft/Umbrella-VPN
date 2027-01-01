@@ -51,8 +51,15 @@ class NodeBalancer {
     _failures[nodeId] = _clock();
   }
 
+  void markFailedNode(VpnNode node) {
+    _failures[stableIdentity(node)] = _clock();
+    if (node.id.isNotEmpty) {
+      _failures[node.id] = _clock();
+    }
+  }
+
   bool recentlyFailed(VpnNode node, {int cooldownSeconds = 120}) {
-    final DateTime? at = _failures[node.id];
+    final DateTime? at = _failures[stableIdentity(node)] ?? _failures[node.id];
     if (at == null) {
       return false;
     }
@@ -214,22 +221,38 @@ class NodeBalancer {
     if (transport == 'splithttp') transport = 'xhttp';
     return <String>[
       node.protocol.name,
-      node.host.trim().toLowerCase(),
+      node.host.trim().toLowerCase().replaceAll(RegExp(r'\.+$'), ''),
       '${node.port}',
       transport,
       part(p['security']),
-      part(p['mode']),
       part(p['path'] ?? p['serviceName'] ?? p['service_name']),
       part(p['sni'] ?? p['servername']),
       part(p['version']),
     ].join('|');
   }
 
+  static String stableTag(VpnNode node) =>
+      'umbrella-${_fnv1aStatic(stableIdentity(node)).toRadixString(16).padLeft(8, '0')}';
+
+  static int _fnv1aStatic(String value) {
+    int hash = 0x811C9DC5;
+    for (final int byte in value.codeUnits) {
+      hash ^= byte & 0xFF;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+      hash ^= (byte >> 8) & 0xFF;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    hash ^= hash >> 16;
+    hash = (hash * 0x7FEB352D) & 0xFFFFFFFF;
+    hash ^= hash >> 15;
+    return hash;
+  }
+
   int hashScore(VpnNode node, String seed) =>
       _fnv1a('$seed|${stableIdentity(node)}');
 
   List<VpnNode> hashOrder(List<VpnNode> nodes, String seed) {
-    final List<VpnNode> ordered = List<VpnNode>.of(nodes)
+    final List<VpnNode> ordered = dedupeByIdentity(nodes)
       ..sort((VpnNode a, VpnNode b) {
         final int cmp = hashScore(b, seed).compareTo(hashScore(a, seed));
         return cmp != 0
@@ -239,7 +262,13 @@ class NodeBalancer {
     return ordered;
   }
 
-  VpnNode _consistentHash(List<VpnNode> nodes, String seed) {
+  static List<VpnNode> dedupeByIdentity(List<VpnNode> nodes) {
+    final Set<String> seen = <String>{};
+    return nodes.where((VpnNode n) => seen.add(stableIdentity(n))).toList();
+  }
+
+  VpnNode _consistentHash(List<VpnNode> rawNodes, String seed) {
+    final List<VpnNode> nodes = dedupeByIdentity(rawNodes);
     VpnNode? best;
     int bestScore = -1;
     for (final VpnNode node in nodes) {

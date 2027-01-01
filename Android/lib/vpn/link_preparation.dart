@@ -286,6 +286,7 @@ class _EndpointLink {
     'hysteria2',
     'hy2',
     'hysteria',
+    'juicity', 'sq', 'shadowquic', 'openconnect', 'sstp', 'masque', 'shadowtls',
   };
 
   static const Set<String> _supportedUriSchemes = <String>{
@@ -303,6 +304,8 @@ class _EndpointLink {
     'naive+https',
     'naive+quic',
     'anytls',
+    'xvless', 'xtrojan', 'juicity', 'sq', 'shadowquic',
+    'openconnect', 'sstp', 'masque', 'shadowtls', 'snell',
   };
 
   String get _scheme => uri.scheme.toLowerCase();

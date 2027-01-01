@@ -6,6 +6,7 @@ require_once __DIR__ . '/../Core/App/Device-Deletion.php';
 require_once __DIR__ . '/../Core/App/Account-Revocation.php';
 require_once __DIR__ . '/../Core/App/App-Filter.php';
 require_once __DIR__ . '/../Core/App/App-Bypass.php';
+require_once __DIR__ . '/../Core/App/App-User-Settings.php';
 require_once __DIR__ . '/Ticket-Media.php';
 require_once __DIR__ . '/Common.php';
 require_once __DIR__ . '/../Core/Telegram/Telegram.php';
@@ -2403,6 +2404,7 @@ Repository::updateUserSession($Context->UserId, ['Flow' => null]);
 $Uuid = self::appUuidForUser($Id, $User);
 $Filter = $Uuid !== '' ? AppFilter::load($Uuid) : ['enabled' => false, 'categories' => [], 'custom_domains' => []];
 $Bypass = $Uuid !== '' ? AppBypass::load($Uuid) : ['iran' => false, 'domains' => []];
+$User_Settings = $Uuid !== '' ? AppUserSettings::load($Uuid) : AppUserSettings::defaults();
 $Filter_On = !empty($Filter['enabled']) && ($Filter['categories'] !== [] || $Filter['custom_domains'] !== []);
 $Two_Step_Preference = class_exists('AppTwoStep') ? AppTwoStep::userEnabled($Id) : true;
 $Two_Step_Global = class_exists('AppTwoStep') ? AppTwoStep::globalEnabled() : true;
@@ -2420,15 +2422,17 @@ $Text = Helper::adminGreeting($Context, 'تنظیمات برنامه کاربر'
 . 'کاربر: ' . self::listText($Name, 100)
 . "\nشناسه تلگرام: <code>" . $Id . '</code>'
 . "\nشناسه برنامه: " . self::listText($Uuid, 80)
-. "\n\nاز این بخش مدیر می تواند همان چهار قابلیت منوی «دستگاه من» را برای این کاربر تنظیم کند. تغییرها در تنظیمات مشترک برنامه و ربات ذخیره می شوند.";
+. "\n\nاز این بخش مدیر می تواند همان قابلیت های منوی «دستگاه من» را برای این کاربر تنظیم کند. تغییرها در تنظیمات مشترک برنامه و ربات ذخیره می شوند.";
 if (!$Two_Step_Global) {
 $Text .= "\n\nتأیید دومرحله ای سراسری خاموش است؛ ترجیح این کاربر ذخیره می ماند ولی تا روشن شدن تنظیم سراسری اثر ندارد.";
 }
 if ($Uuid === '') {
-$Text .= "\n\nℹکنترل محتوا و عبور مستقیم پس از اتصال حساب برنامه در دسترس خواهند بود.";
+$Text .= "\n\nℹحالت اینترنت ملی، شیوه انتخاب سرور، کنترل محتوا و عبور مستقیم پس از اتصال حساب برنامه در دسترس خواهند بود.";
 }
 $Text .= Helper::adminFooter();
 $Rows = [
+[['text' => 'حالت اینترنت ملی: ' . (!empty($User_Settings['national_internet_mode']) ? 'روشن' : 'خاموش') . ' · تغییر وضعیت', 'callback_data' => 'admin_unat:' . $Id . ':' . max(0, $List_Page)]],
+[['text' => 'شیوه انتخاب سرور: ' . AppUserSettings::selectionLabel($User_Settings['server_selection_mode']) . ' · تغییر شیوه', 'callback_data' => 'admin_usel:' . $Id . ':' . max(0, $List_Page)]],
 [['text' => 'کنترل محتوا: ' . ($Filter_On ? 'روشن' : 'خاموش'), 'callback_data' => 'admin_uaf_menu:' . $Id]],
 [['text' => 'عبور مستقیم: ' . ((($Bypass['iran'] ?? false) || ($Bypass['domains'] ?? []) !== []) ? 'تنظیم شده' : 'بدون قانون') . ' · ' . Helper::toPersian((string)count($Bypass['domains'] ?? [])) . ' دامنه', 'callback_data' => 'admin_ubp:' . $Id . ':0']],
 [['text' => 'تأیید دومرحله ای: ' . ($Two_Step_Preference ? 'روشن' : 'خاموش') . ' · تغییر وضعیت', 'callback_data' => 'admin_u2fa:' . $Id . ':' . max(0, $List_Page)]],
@@ -2438,6 +2442,39 @@ Menu::adminHome(),
 ];
 self::logMenuProblems('user-app-settings', $Rows);
 TelegramClient::editOrSendMessage($Context->ChatId, $Context->MessageId, $Text, TelegramClient::inlineKeyboard($Rows));
+}
+
+public static function userAppNationalToggle(Context $Context, int $Id, int $List_Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'حالت اینترنت ملی کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Current = AppUserSettings::load($Uuid);
+$Saved = AppUserSettings::save($Uuid, ['national_internet_mode' => empty($Current['national_internet_mode'])], 'admin');
+self::logUserAppAction($Context, $Id, 'app_user_national_mode', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16) . ';enabled=' . (int)!empty($Saved['national_internet_mode']));
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, !empty($Saved['national_internet_mode']) ? 'حالت اینترنت ملی برای کاربر روشن شد.' : 'حالت اینترنت ملی برای کاربر خاموش شد.');
+self::userAppSettingsMenu($Context, $Id, max(0, $List_Page));
+}
+
+public static function userAppSelectionCycle(Context $Context, int $Id, int $List_Page = 0): void {
+if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+$User = $Id > 0 ? Repository::getUser($Id) : null;
+$Uuid = is_array($User) ? self::appUuidForUser($Id, $User) : '';
+if (!$User || $Uuid === '') {
+self::showUserAppUnavailable($Context, $Id, 'شیوه انتخاب سرور کاربر', 'admin_uapp:' . max(1, $Id) . ':0');
+return;
+}
+$Current = AppUserSettings::load($Uuid);
+$Next = AppUserSettings::normalizeSelectionMode($Current['server_selection_mode']) === AppUserSettings::SELECTION_STABLE_HASH
+? AppUserSettings::SELECTION_AUTO
+: AppUserSettings::SELECTION_STABLE_HASH;
+$Saved = AppUserSettings::save($Uuid, ['server_selection_mode' => $Next], 'admin');
+self::logUserAppAction($Context, $Id, 'app_user_selection_mode', 'uuid=' . substr(hash('sha256', $Uuid), 0, 16) . ';mode=' . $Saved['server_selection_mode']);
+if ($Context->CallbackId !== null) TelegramClient::answerCallbackQuery($Context->CallbackId, 'شیوه انتخاب سرور کاربر روی «' . AppUserSettings::selectionLabel($Saved['server_selection_mode']) . '» ذخیره شد.');
+self::userAppSettingsMenu($Context, $Id, max(0, $List_Page));
 }
 
 public static function userAppFilterMenu(Context $Context, int $Id, string $Notice = ''): void {

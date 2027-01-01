@@ -33,6 +33,7 @@ enum MessageType {
   ERROR_READING_CONFIG = 13;
   ERROR_EXTENSION = 14;
   HOT_RELOAD_FAILED = 15;
+  EGRESS_FORWARDING_ON = 16;
 }
 
 message CoreInfoResponse {
@@ -127,6 +128,79 @@ message OutboundInfo {
   bool resting = 27;
   string insecure_reason = 28;
   bool deep_search_available = 29;
+  repeated ServerUpgrade needs_upgrade = 30;
+  int64 last_use = 31;
+  optional IpInfo server_ipinfo = 32;
+  bool upload_queued = 33;
+  bool download_queued = 34;
+  optional AuthChallenge auth_challenge = 35;
+  optional TransferCheck transfer_check = 36;
+  repeated FieldError field_errors = 37;
+}
+
+message FieldError {
+  string name = 1;
+  string reason = 2;
+}
+
+message AuthChallenge {
+  string id = 1;
+  string message = 2;
+  string error = 3;
+  repeated AuthField fields = 4;
+  optional AuthBrowser browser = 5;
+}
+
+message AuthBrowser {
+  string url = 1;
+  repeated string callback_prefixes = 2;
+  string final_url = 3;
+  repeated string cookies = 4;
+  repeated string early_cookies = 5;
+  repeated string headers = 6;
+  repeated string alternative_headers = 7;
+}
+
+message AuthField {
+  string key = 1;
+  string name = 2;
+  string label = 3;
+  string kind = 4;
+  string value = 5;
+  repeated AuthChoice options = 6;
+}
+
+message AuthChoice {
+  string value = 1;
+  string label = 2;
+}
+
+message AnswerAuthChallengeRequest {
+  string tag = 1;
+  string id = 2;
+  map<string, string> values = 3;
+  optional AuthBrowserResult browser = 4;
+}
+
+message AuthBrowserResult {
+  string final_url = 1;
+  map<string, string> cookies = 2;
+  map<string, string> headers = 3;
+}
+
+message SignInProxyRequest {
+  string tag = 1;
+  string id = 2;
+}
+
+message SignInProxyInfo {
+  int32 port = 1;
+}
+
+message ServerUpgrade {
+  string id = 1;
+  google.protobuf.Timestamp warn_from = 2;
+  google.protobuf.Timestamp remove_at = 3;
 }
 
 message IpInfo {
@@ -149,10 +223,12 @@ message OutboundGroup {
   bool Is_expand=5;
   repeated OutboundInfo items = 6;
   bool keep_top_picking = 7;
+  repeated string in_use = 8;
 }
 message OutboundGroupList{
   repeated OutboundGroup items = 1;
   optional OutboundInfo chain_hop = 2;
+  repeated OutboundInfo detours = 3;
 }
 
 message WarpAccount {
@@ -184,12 +260,90 @@ message ParseRequest {
   string config_path = 2; 
   string temp_path = 3; 
   bool debug = 4;
+  string hwid = 5;
+  string password = 6;
+  bool unlock = 7;
+}
+
+enum Protection {
+  PROTECTION_NONE = 0;
+  PROTECTION_FIELDS = 1;
+  PROTECTION_FULL = 2;
 }
 
 message ParseResponse {
   hcommon.ResponseCode response_code = 1;
   string content = 2;  
   string message = 3;
+  Protection protection = 4;
+  bool has_password = 5;
+  bool need_password = 6;
+  int32 skipped_links = 7;
+  string skipped_reason = 8;
+  repeated SkippedLink skipped = 9;
+}
+
+message SkippedLink {
+  int32 number = 1;
+  string reason = 2;
+  string name = 3;
+}
+
+message EncodifyEncodeRequest {
+  bytes content = 1;
+  string method = 2;
+  string lang = 3;
+  string secret = 4;
+  string carrier = 5;
+}
+
+message EncodifyEncodeResponse {
+  string text = 1;
+  string error = 2;
+}
+
+message EncodifyDecodeRequest {
+  string text = 1;
+  repeated string secrets = 2;
+}
+
+enum EncodifyStatus {
+  ENCODIFY_NOT_ENCODED = 0;
+  ENCODIFY_DECODED = 1;
+  ENCODIFY_NEED_PASSWORD = 2;
+}
+
+message EncodifyDecodeResponse {
+  EncodifyStatus status = 1;
+  bytes content = 2;
+  string method = 3;
+  string lang = 4;
+  bool locked = 5;
+}
+
+message ConfigEncryptRequest {
+  bytes content = 1;
+  string mode = 2;
+  string password = 3;
+  string public_key = 4;
+}
+
+message ConfigEncryptResponse {
+  string content = 1;
+  string error = 2;
+}
+
+message ConfigInspectRequest {
+  bytes content = 1;
+}
+
+message ConfigInspectResponse {
+  Protection protection = 1;
+  bool has_password = 2;
+  bool can_open = 3;
+  bool is_link = 4;
+  string public_key = 5;
+  string error = 6;
 }
 
 message ChangeHiddifySettingsRequest {
@@ -223,6 +377,7 @@ message UrlTestRequest {
 message SpeedTestRequest {
   string tag = 1;
   int64 size = 2;
+  int32 parallel = 3;
 }
 
 message GenerateWarpConfigRequest {
@@ -249,6 +404,7 @@ enum LogType {
   CORE = 0;
   SERVICE = 1;
   CONFIG = 2;
+  SINGBOX = 3;
 }
 message LogMessage {
   LogLevel level = 1;
@@ -296,6 +452,12 @@ message LANIPResponse {
 message IsAdminResponse {
   bool is_admin = 1;
 }
+
+message CoreVersionResponse {
+  string version = 1;
+  string commit = 2;
+}
+
 
 enum AdminPreference {
   ADMIN_PREFERENCE_UNSET = 0;
@@ -358,6 +520,11 @@ message FetchUrlRequest {
   string url = 1;
   string user_agent = 2;
   int32 timeout_ms = 3;
+  repeated HttpHeader headers = 4;
+  string github_proxy = 5;
+  string proxy = 6;
+  bool vpn = 7;
+  repeated string other_user_agents = 8;
 }
 
 message HttpHeader {
@@ -384,4 +551,260 @@ message FetchUrlResponse {
   bytes body = 3;
   FetchUrlError error = 4;
   string error_detail = 5;
+  string via = 6;
+}
+
+message ServiceCheckRequest {
+  string tag = 1;
+}
+
+enum ServiceCategory {
+  SERVICE_CATEGORY_AI = 0;
+  SERVICE_CATEGORY_STREAMING = 1;
+  SERVICE_CATEGORY_SOCIAL = 2;
+  SERVICE_CATEGORY_IP_REPUTATION = 3;
+}
+
+enum ServiceStatus {
+  SERVICE_STATUS_CHECKING = 0;
+  SERVICE_STATUS_AVAILABLE = 1;
+  SERVICE_STATUS_PARTIAL = 2;
+  SERVICE_STATUS_BLOCKED = 3;
+  SERVICE_STATUS_UNKNOWN = 4;
+  SERVICE_STATUS_FAILED = 5;
+}
+
+message ServiceCheckResult {
+  string id = 1;
+  ServiceCategory category = 2;
+  ServiceStatus status = 3;
+  string region = 4;
+  string detail = 5;
+  string about = 6;
+  repeated ServiceCheckStep steps = 7;
+}
+
+message ServiceCheckStep {
+  string url = 1;
+  int32 code = 2;
+  string location = 3;
+  repeated string redirects = 4;
+  int64 duration_ms = 5;
+  string error = 6;
+  int64 size = 7;
+  string content_type = 8;
+  string server = 9;
+  repeated string found = 10;
+  string excerpt = 11;
+  string method = 12;
+}
+
+message ServiceCheckReport {
+  string tag = 1;
+  repeated ServiceCheckResult results = 2;
+  bool done = 3;
+  string ip = 4;
+  ServiceCheckAddress address = 5;
+}
+
+message ServiceCheckAddress {
+  string ip = 1;
+  string country_code = 2;
+  string country = 3;
+  string region = 4;
+  string city = 5;
+  string asn = 6;
+  string org = 7;
+  string isp = 8;
+  string timezone = 9;
+  double latitude = 10;
+  double longitude = 11;
+  bool datacenter = 12;
+  bool vpn = 13;
+  bool proxy = 14;
+  bool tor = 15;
+  bool mobile = 16;
+  int32 risk_score = 17;
+  string source = 18;
+}
+
+enum NetworkCheckId {
+  NETWORK_CHECK_HTTP = 0;
+  NETWORK_CHECK_SYSTEM_DNS = 1;
+  NETWORK_CHECK_UDP_DNS = 2;
+  NETWORK_CHECK_TLS = 3;
+  NETWORK_CHECK_QUIC = 4;
+  NETWORK_CHECK_IPV6 = 5;
+}
+
+enum NetworkCheckStatus {
+  NETWORK_CHECK_STATUS_CHECKING = 0;
+  NETWORK_CHECK_STATUS_OK = 1;
+  NETWORK_CHECK_STATUS_PARTIAL = 2;
+  NETWORK_CHECK_STATUS_FAILED = 3;
+}
+
+enum NetworkSuggestion {
+  NETWORK_SUGGESTION_UNKNOWN = 0;
+  NETWORK_SUGGESTION_OPEN = 1;
+  NETWORK_SUGGESTION_TLS = 2;
+  NETWORK_SUGGESTION_UDP = 3;
+  NETWORK_SUGGESTION_DNS_TUNNEL = 4;
+  NETWORK_SUGGESTION_CAPTIVE = 5;
+  NETWORK_SUGGESTION_OFFLINE = 6;
+  NETWORK_SUGGESTION_PLAIN = 7;
+}
+
+message NetworkCheckTarget {
+  string name = 1;
+  NetworkCheckStatus status = 2;
+  int64 duration_ms = 3;
+  string detail = 4;
+}
+
+message NetworkCheckResult {
+  NetworkCheckId id = 1;
+  NetworkCheckStatus status = 2;
+  repeated NetworkCheckTarget targets = 3;
+}
+
+message NetworkCheckReport {
+  repeated NetworkCheckResult results = 1;
+  bool done = 2;
+  NetworkSuggestion suggestion = 3;
+}
+
+message FilternetReportRequest {
+  string lang = 1;
+  string region = 2;
+  bool quick = 3;
+}
+
+message FilternetReportEvent {
+  string stage = 1; // region, probes, speedtest, analyze, done
+  int32 percent = 2;
+  string detail = 3;
+  bool done = 4;
+  bytes html = 5;
+}
+
+message Connection {
+  string id = 1;
+  string network = 2;
+  string inbound = 3;
+  string inbound_type = 4;
+  string source = 5;
+  string destination = 6;
+  string host = 7;
+  string protocol = 8;
+  string process = 9;
+  string rule = 10;
+  repeated string chain = 11;
+  int64 upload = 12;
+  int64 download = 13;
+  int64 upload_speed = 14;
+  int64 download_speed = 15;
+  int64 started_at = 16;
+}
+
+message ConnectionsRequest {
+  int32 interval_ms = 1;
+}
+
+message ConnectionList {
+  repeated Connection connections = 1;
+  int64 upload_total = 2;
+  int64 download_total = 3;
+  bool find_process = 4;
+}
+
+message CloseConnectionRequest {
+  string id = 1;
+  bool all = 2;
+}
+
+message TagInProfileRequest {
+  string tag = 1;
+  string config_content = 2;
+}
+
+message TagInProfileResponse {
+  string tag = 1;
+  string error = 2;
+}
+
+message RouteTestRequest {
+  string target = 1;
+  uint32 port = 2;
+  string network = 3;
+  string process = 4;
+  string address = 5;
+  string config_path = 6;
+  string hiddify_settings_json = 7;
+}
+
+message RouteTestDnsRule {
+  int32 index = 1;
+  string rule = 2;
+  string action = 3;
+}
+
+message RouteTestDnsServer {
+  string tag = 1;
+  string type = 2;
+}
+
+message RouteTestResponse {
+  string domain = 1;
+  string destination = 2;
+  string inbound = 3;
+  repeated string addresses = 4;
+  string dns_error = 5;
+  repeated RouteTestDnsRule dns_rules = 6;
+  repeated RouteTestDnsServer dns_servers = 7;
+  int32 rule_index = 8;
+  string rule = 9;
+  string action = 10;
+  string outbound = 11;
+  repeated string chain = 12;
+  string error = 13;
+  bool offline = 14;
+  repeated string missing_rule_sets = 15;
+}
+
+message AppControlRequest {
+  string id = 1;
+  string command = 2;
+  repeated string args = 3;
+}
+
+message AppControlResponse {
+  string id = 1;
+  bool ok = 2;
+  string message = 3;
+}
+
+message DownloadFileRequest {
+  string url = 1;
+  string path = 2;
+  string user_agent = 3;
+  string github_proxy = 4;
+  string proxy = 5;
+  bool vpn = 6;
+}
+
+message DownloadFileProgress {
+  int64 received = 1;
+  int64 total = 2;
+  bool done = 3;
+  FetchUrlError error = 4;
+  string error_detail = 5;
+  int32 status_code = 6;
+  string via = 7;
+}
+
+message TransferCheck {
+  bool passed = 1;
+  int32 time_ms = 2;
+  int64 at = 3;
 }

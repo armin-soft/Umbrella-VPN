@@ -285,11 +285,7 @@ class TitleBar extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       Fa.num(
-                        current == VpnStatus.connected
-                            ? OccasionService.instance.connectedTitleBar(
-                                current.label,
-                              )
-                            : current.label,
+                        OccasionService.instance.titleBarLabel(current.label),
                       ),
                       maxLines: 1,
                       softWrap: false,

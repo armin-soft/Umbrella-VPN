@@ -398,6 +398,12 @@ $Matched = match($Data) {
 'app_menu' => AppFlow::menu($Context),
 'app_device_info' => UserFlow::deviceMenu($Context),
 'app_filter' => AppFlow::filterMenu($Context),
+'app_national' => AppFlow::nationalMenu($Context),
+'app_national_toggle' => AppFlow::nationalToggle($Context),
+'app_selection' => AppFlow::selectionMenu($Context),
+'app_reset_settings' => AppFlow::resetSettingsAsk($Context),
+'app_reset_settings_ok' => AppFlow::resetSettingsConfirm($Context),
+'app_settings_guide' => AppFlow::settingsGuide($Context),
 'app_2fa' => AppFlow::twoStepMenu($Context),
 'app_2fa_on' => AppFlow::setTwoStep($Context, true),
 'app_2fa_off' => AppFlow::setTwoStep($Context, false),
@@ -578,6 +584,21 @@ $Rest = substr($Data, strlen('admin_gfilter_del:'));
 if (preg_match('/^([a-f0-9]{12}):([0-9]+)$/D', $Rest, $Match) === 1) {
 AdminFlow::globalContentFilterDomainDelete($Context, $Match[1], (int)$Match[2]);
 }
+return;
+}
+
+if (preg_match('/^app_selection:(auto|stable_hash)$/D', $Data, $Match) === 1) {
+AppFlow::selectionSet($Context, $Match[1]);
+return;
+}
+
+if (preg_match('/^admin_unat:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match) === 1) {
+AdminFlow::userAppNationalToggle($Context, (int)$Match[1], (int)$Match[2]);
+return;
+}
+
+if (preg_match('/^admin_usel:([1-9][0-9]*):([0-9]+)$/D', $Data, $Match) === 1) {
+AdminFlow::userAppSelectionCycle($Context, (int)$Match[1], (int)$Match[2]);
 return;
 }
 
@@ -1021,6 +1042,10 @@ $Typed_Routes = [
 'تغییرات نسخه' => fn() => UserFlow::changes($Context),
 'حساب آمبرلا' => fn() => AppFlow::menu($Context),
 'کنترل محتوا' => fn() => AppFlow::filterMenu($Context),
+'حالت اینترنت ملی' => fn() => AppFlow::nationalMenu($Context),
+'شیوه انتخاب سرور' => fn() => AppFlow::selectionMenu($Context),
+'بازنشانی تنظیمات' => fn() => AppFlow::resetSettingsAsk($Context),
+'راهنمای تنظیمات برنامه' => fn() => AppFlow::settingsGuide($Context),
 ];
 
 foreach ($Typed_Routes as $Phrase => $Handler) {
