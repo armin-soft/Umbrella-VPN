@@ -661,11 +661,15 @@ Database::getInstance()->execute('DELETE FROM `Scheduled_Jobs` WHERE `ID` = ?', 
 }
 
 public static function logSms(int $User_ID, string $Phone_Number, string $Message, bool $Status): void {
+try {
 Database::getInstance()->execute(
 'INSERT INTO `SMS_Logs` (`User_ID`, `Phone_Number`, `Message`, `Status`, `Created_At`)
 VALUES (?, ?, ?, ?, NOW())',
 [$User_ID, $Phone_Number, $Message, $Status ? 'موفق' : 'ناموفق']
 );
+} catch (Throwable $Error) {
+error_log('[Umbrella-Bot][SMS-Log] ' . $Error->getMessage());
+}
 }
 
 public static function operatorDistribution(): array {

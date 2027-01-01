@@ -1848,6 +1848,30 @@ class UserSettingsSync {
       case 'sticky-sessions':
       case 'stickysession':
         return SelectionMode.stickySession;
+      case 'default_proxy':
+      case 'default-proxy':
+      case 'defaultproxy':
+        return SelectionMode.defaultProxy;
+      case 'fastest':
+        return SelectionMode.fastest;
+      case 'most_stable':
+      case 'most-stable':
+      case 'moststable':
+        return SelectionMode.mostStable;
+      case 'load_balance':
+      case 'load-balance':
+      case 'loadbalance':
+        return SelectionMode.loadBalance;
+      case 'first_healthy':
+      case 'first-healthy':
+      case 'firsthealthy':
+        return SelectionMode.firstHealthy;
+      case 'gaming':
+      case 'game':
+        return SelectionMode.gaming;
+      case 'streaming':
+      case 'stream':
+        return SelectionMode.streaming;
       default:
         return null;
     }
@@ -1859,6 +1883,13 @@ class UserSettingsSync {
     SelectionMode.roundRobin => 'round_robin',
     SelectionMode.stickySession => 'sticky',
     SelectionMode.manual => 'auto',
+    SelectionMode.defaultProxy => 'default_proxy',
+    SelectionMode.fastest => 'fastest',
+    SelectionMode.mostStable => 'most_stable',
+    SelectionMode.loadBalance => 'load_balance',
+    SelectionMode.firstHealthy => 'first_healthy',
+    SelectionMode.gaming => 'gaming',
+    SelectionMode.streaming => 'streaming',
   };
 
   factory UserSettingsSync.fromJson(Map<String, dynamic> json) {
@@ -2331,10 +2362,17 @@ class GeoInfo {
   static const GeoInfo empty = GeoInfo();
 }
 
-enum SelectionMode { auto, roundRobin, consistentHash, stickySession, manual }
+enum SelectionMode { auto, roundRobin, consistentHash, stickySession, manual, defaultProxy, fastest, mostStable, loadBalance, firstHealthy, gaming, streaming }
 
 extension SelectionModeList on SelectionMode {
   static const List<SelectionMode> visible = <SelectionMode>[
+    SelectionMode.defaultProxy,
+    SelectionMode.fastest,
+    SelectionMode.mostStable,
+    SelectionMode.loadBalance,
+    SelectionMode.firstHealthy,
+    SelectionMode.gaming,
+    SelectionMode.streaming,
     SelectionMode.auto,
     SelectionMode.roundRobin,
     SelectionMode.consistentHash,
@@ -2353,6 +2391,20 @@ extension SelectionModeX on SelectionMode {
         return 'هش پایدار';
       case SelectionMode.stickySession:
         return 'نشست چسبنده';
+      case SelectionMode.defaultProxy:
+        return 'پروکسی پیش‌فرض';
+      case SelectionMode.fastest:
+        return 'سریع‌ترین';
+      case SelectionMode.mostStable:
+        return 'پایدارترین';
+      case SelectionMode.loadBalance:
+        return 'پخش بار';
+      case SelectionMode.firstHealthy:
+        return 'اولین سالم';
+      case SelectionMode.gaming:
+        return 'بازی';
+      case SelectionMode.streaming:
+        return 'استریم';
       case SelectionMode.manual:
         return 'انتخاب دستی';
     }
@@ -2368,6 +2420,20 @@ extension SelectionModeX on SelectionMode {
         return 'سرور بر اساس هش پایدار دستگاه انتخاب می شود و تغییر نمی کند.';
       case SelectionMode.stickySession:
         return 'یک سرور برای مدت مشخص نگه داشته می شود تا اتصال ثابت بماند.';
+      case SelectionMode.defaultProxy:
+        return 'پروکسی پیش‌فرض اشتراک بدون جابه‌جایی خودکار استفاده می‌شود.';
+      case SelectionMode.fastest:
+        return 'سرور با کمترین پینگ اندازه‌گیری‌شده انتخاب می‌شود.';
+      case SelectionMode.mostStable:
+        return 'پایدارترین سرور با کمترین نوسان انتخاب می‌شود.';
+      case SelectionMode.loadBalance:
+        return 'اتصال‌ها بین سرورهای سالم پخش می‌شوند تا بار تقسیم شود.';
+      case SelectionMode.firstHealthy:
+        return 'اولین سرور سالم فهرست اشتراک انتخاب می‌شود.';
+      case SelectionMode.gaming:
+        return 'کمترین پینگ و نوسان برای بازی انتخاب می‌شود.';
+      case SelectionMode.streaming:
+        return 'سرور پایدار مناسب پخش ویدیو انتخاب می‌شود.';
       case SelectionMode.manual:
         return 'سرور دلخواه خودتان را از فهرست انتخاب کنید.';
     }
@@ -2383,6 +2449,20 @@ extension SelectionModeX on SelectionMode {
         return Icons.fingerprint_rounded;
       case SelectionMode.stickySession:
         return Icons.push_pin_rounded;
+      case SelectionMode.defaultProxy:
+        return Icons.dns_rounded;
+      case SelectionMode.fastest:
+        return Icons.bolt_rounded;
+      case SelectionMode.mostStable:
+        return Icons.shield_rounded;
+      case SelectionMode.loadBalance:
+        return Icons.balance_rounded;
+      case SelectionMode.firstHealthy:
+        return Icons.health_and_safety_rounded;
+      case SelectionMode.gaming:
+        return Icons.sports_esports_rounded;
+      case SelectionMode.streaming:
+        return Icons.play_circle_rounded;
       case SelectionMode.manual:
         return Icons.touch_app_rounded;
     }
@@ -2398,6 +2478,20 @@ extension SelectionModeX on SelectionMode {
         return 'هش پایدار';
       case SelectionMode.stickySession:
         return 'نشست چسبنده';
+      case SelectionMode.defaultProxy:
+        return 'پروکسی پیش‌فرض';
+      case SelectionMode.fastest:
+        return 'سریع‌ترین';
+      case SelectionMode.mostStable:
+        return 'پایدارترین';
+      case SelectionMode.loadBalance:
+        return 'پخش بار';
+      case SelectionMode.firstHealthy:
+        return 'اولین سالم';
+      case SelectionMode.gaming:
+        return 'بازی';
+      case SelectionMode.streaming:
+        return 'استریم';
       case SelectionMode.manual:
         return 'دستی';
     }

@@ -916,7 +916,7 @@ $Section = static::digitsToPersian($Section);
 
 $Date_Time_Block = static::dateTimeBlock();
 
-return "" . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
+return "☂️ " . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
 . self::SEPARATOR . "\n"
 . $Date_Time_Block . "\n"
 . self::SEPARATOR . "\n";

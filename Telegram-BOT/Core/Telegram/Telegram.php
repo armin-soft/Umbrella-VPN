@@ -57,6 +57,8 @@ $Text = Helper::stripZwnj($Text);
 $Text = str_replace(["\r\n", "\r"], "\n", $Text);
 $First_Line = trim(explode("\n", trim($Text))[0] ?? '');
 if ($First_Line !== '' && preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $First_Line) !== 1) $Text = '☂️ ' . ltrim($Text);
+$Trimmed = ltrim($Text);
+if ($Trimmed !== '' && preg_match('/^(?:<[^>]+>\s*)*[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Trimmed) !== 1) $Text = self::emojiFor(trim(explode("\n", $Trimmed)[0] ?? '')) . ' ' . $Trimmed;
 $Text = Helper::digitsToPersian($Text);
 $Text = static::normalizeStars($Text);
 $Text = static::normalizeLayout($Text);
@@ -211,6 +213,7 @@ $Map = [
 'گزارش' => '📋', 'مصرف' => '📈', 'سرور' => '🖥', 'وضعیت' => '📡', 'امنیت' => '🛡', 'سپر' => '🛡', 'کنترل محتوا' => '🛡',
 'اینترنت ملی' => '🇮🇷', 'رله' => '🌐', 'دامنه' => '🌐', 'عبور مستقیم' => '🚀', 'انتخاب سرور' => '🎯', 'هش پایدار' => '📌',
 'خودکار' => '🤖', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
+'خودکار' => '🤖', 'پروکسی پیش' => '☂️', 'سریع' => '⚡', 'پایدارترین' => '🛡', 'پخش بار' => '⚖️', 'اولین سالم' => '✅', 'بازی' => '🎮', 'استریم' => '▶️', 'حالت اتصال' => '🔌', 'اتصال' => '🔌', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
 'انصراف' => '❌', 'تأیید' => '✅', 'بله' => '✅', 'افزودن' => '➕', 'ویرایش' => '✏️', 'ثبت' => '📝', 'بررسی' => '🔍',
 'تلاش مجدد' => '🔁', 'بروزرسانی' => '🔄', 'به روزرسانی' => '🔄', 'بروز رسانی' => '🔄', 'پشتیبان' => '💾', 'مالی' => '💵',
 'رتبه' => '🏆', 'اطلاع رسانی' => '🔔', 'گزارش شبانه' => '🌙', 'تأیید دومرحله' => '🔐', 'رمز' => '🔑', 'لینک' => '🔗',
@@ -224,6 +227,7 @@ return '☂️';
 private static function decorateText(string $Text): string {
 $Text = trim($Text);
 if ($Text === '' || preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Text) === 1) return $Text;
+if ($Text === '' || preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Text) === 1) return $Text;
 return self::emojiFor($Text) . ' ' . $Text;
 }
 private static function decorateMarkup(array $Markup): array {
@@ -279,6 +283,8 @@ $Plain = mb_substr($Plain, $Cut);
 }
 $Parts[] = $Plain;
 foreach ($Parts as $Index => $Part) {
+$Part = trim($Part);
+if ($Part !== '' && preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Part) !== 1) $Part = self::emojiFor($Part) . ' ' . $Part;
 $Payload = ['chat_id' => $ChatId, 'text' => $Part, 'disable_web_page_preview' => true];
 $Payload['reply_markup'] = $Index === count($Parts) - 1 ? self::decorateMarkup($Markup) : ['inline_keyboard' => []];
 try {
@@ -375,7 +381,9 @@ $Text = Helper::repairMojibake($Text);
 if (method_exists('Helper', 'stripZwnj')) {
 $Text = Helper::stripZwnj($Text);
 }
-$Payload['text'] = Helper::digitsToPersian($Text);
+$Text = Helper::digitsToPersian(trim($Text));
+if ($Text !== '' && preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Text) !== 1) $Text = self::emojiFor($Text) . ' ' . $Text;
+$Payload['text'] = $Text;
 }
 return self::call('answerCallbackQuery', $Payload);
 }

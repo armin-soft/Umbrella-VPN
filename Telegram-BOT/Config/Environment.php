@@ -15,7 +15,7 @@ private static function loadDotEnv(): void {
 if (self::$Loaded) return;
 self::$Loaded = true;
 $Override = getenv('UMBRELLA_ENV_FILE');
-$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 2) . '/.env', dirname(__DIR__, 1) . '/.env'];
+$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 1) . '/.env', dirname(__DIR__, 2) . '/.env'];
 $File = '';
 foreach ($Candidates as $Candidate) {
 if (is_file($Candidate)) { $File = $Candidate; break; }

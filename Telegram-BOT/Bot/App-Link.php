@@ -154,17 +154,26 @@ $Account = self::accountOrPrompt($Context);
 if ($Account === null) return;
 $Settings = AppUserSettings::load((string)$Account['uuid']);
 $Mode = AppUserSettings::normalizeSelectionMode($Settings['server_selection_mode']);
-$Text = \Helper::userGreeting($Context, 'شیوه انتخاب سرور')
-. 'شیوه فعلی: ' . AppUserSettings::selectionLabel($Mode) . "\n\n"
-. "*خودکار:* برنامه هنگام هر اتصال، سرور پاسخ گوتر را انتخاب می کند. برای بیشتر کاربران همین گزینه مناسب است، ولی ممکن است سرور و نشانی آی پی شما بین اتصال ها عوض شود.\n\n"
-. "*هش پایدار:* انتخاب سرور بر پایه یک هش ثابت از حساب شما انجام می شود تا برنامه تا جای ممکن همان سرور قبلی را نگه دارد و نشانی آی پی کمتر عوض شود. این گزینه وقتی سودمند است که تغییر آی پی باعث خروج پی در پی از حساب سایت ها می شود. اگر آن سرور از دسترس خارج شود، برنامه سرور دیگری برمی گزیند تا اتصال قطع نماند.\n\n"
-. 'این انتخاب در حساب شما ذخیره می شود و برنامه آن را در همگام سازی بعدی می خواند؛ اثر آن از اتصال بعدی دیده می شود.'
+$Text = \Helper::userGreeting($Context, 'حالت اتصال')
+. 'حالت فعلی: ' . AppUserSettings::selectionLabel($Mode) . "\n\n"
+. "*پروکسی پیش‌فرض:* پروکسی پیش‌فرض اشتراک بدون جابه‌جایی خودکار استفاده می‌شود.\n"
+. "*سریع‌ترین:* سرور با کمترین پینگ انتخاب می‌شود.\n"
+. "*پایدارترین:* پایدارترین سرور با کمترین نوسان انتخاب می‌شود.\n"
+. "*پخش بار:* اتصال‌ها بین سرورهای سالم پخش می‌شوند.\n"
+. "*اولین سالم:* اولین سرور سالم فهرست اشتراک انتخاب می‌شود.\n"
+. "*بازی:* کمترین پینگ و نوسان برای بازی انتخاب می‌شود.\n"
+. "*استریم:* سرور پایدار مناسب پخش ویدیو انتخاب می‌شود.\n"
+. "*خودکار:* برنامه سرور پاسخ‌گوتر را انتخاب می‌کند.\n"
+. "*هش پایدار:* همان سرور قبلی تا جای ممکن نگه داشته می‌شود.\n\n"
+. 'این انتخاب در حساب شما ذخیره می‌شود و برنامه آن را در همگام‌سازی بعدی می‌خواند؛ اثر آن از اتصال بعدی دیده می‌شود.'
 . \Helper::userFooter();
-self::reply($Context, $Text, TelegramClient::inlineKeyboard([
-[['text' => 'خودکار' . ($Mode === AppUserSettings::SELECTION_AUTO ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:auto']],
-[['text' => 'هش پایدار' . ($Mode === AppUserSettings::SELECTION_STABLE_HASH ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:stable_hash']],
-Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
-]));
+$Rows = [];
+foreach (AppUserSettings::SELECTION_LABELS as $Key => $Label) {
+$Rows[] = [['text' => $Label . ($Mode === $Key ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:' . $Key]];
+}
+$Rows[] = Menu::back('منوی قبلی', 'user_device_menu');
+$Rows[] = Menu::userHome();
+self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));
 }
 
 public static function selectionSet(Context $Context, string $Mode): void {
@@ -236,7 +245,7 @@ $Text = \Helper::userGreeting($Context, 'راهنمای تنظیمات برنا�
 . \Helper::userFooter();
 self::reply($Context, $Text, TelegramClient::inlineKeyboard([
 [['text' => 'حالت اینترنت ملی', 'callback_data' => 'app_national']],
-[['text' => 'شیوه انتخاب سرور', 'callback_data' => 'app_selection']],
+[['text' => 'حالت اتصال', 'callback_data' => 'app_selection']],
 Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
 ]));
 }
@@ -942,6 +951,10 @@ $By_Telegram = \PanelClient::findByTelegramId($Context->UserId);
 if ($By_Telegram !== null) return $By_Telegram;
 
 $User = Repository::getUser($Context->UserId);
+$Client_ID = trim((string)($User['Client_ID'] ?? ''));
+if ($Client_ID !== '' && $Client_ID !== '_') {
+return ['uuid' => $Client_ID, 'name' => (string)($User['Full_Name'] ?? ''), 'phone' => (string)($User['Phone'] ?? ''), 'telegram_id' => $Context->UserId, 'is_active' => true];
+}
 $Phone = \Helper::normalizePhone((string)($User['Phone'] ?? ''));
 if ($Phone === '') return null;
 

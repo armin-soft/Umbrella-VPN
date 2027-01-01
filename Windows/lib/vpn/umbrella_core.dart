@@ -1417,6 +1417,20 @@ class UmbrellaCore {
           'default-proxy': 'balance',
           'balancer-strategy': 'sticky-sessions',
         };
+      case SelectionMode.loadBalance:
+        return const <String, dynamic>{
+          'default-proxy': 'balance',
+          'balancer-strategy': 'round-robin',
+        };
+      case SelectionMode.defaultProxy:
+        return const <String, dynamic>{
+          'default-proxy': 'select',
+        };
+      case SelectionMode.fastest:
+      case SelectionMode.mostStable:
+      case SelectionMode.firstHealthy:
+      case SelectionMode.gaming:
+      case SelectionMode.streaming:
       case SelectionMode.auto:
       case SelectionMode.manual:
       case null:

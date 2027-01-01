@@ -4749,6 +4749,10 @@ Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
 
 public static function databaseResetConfirm(Context $Context): void {
 if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
+if (Environment::get('ALLOW_DB_RESET') !== '1') {
+TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'تنظیم مجدد دیتابیس برای جلوگیری از حذف اشتباهی غیرفعال است.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome()]));
+return;
+}
 
 if ($Context->IsCallback && $Context->CallbackId !== null) {
 TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تنظیم مجدد دیتابیس...', false);

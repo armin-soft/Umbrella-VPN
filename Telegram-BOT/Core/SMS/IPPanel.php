@@ -158,9 +158,7 @@ $Web_Sender_Raw = trim(Environment::getSmsSender());
 $Sender_Raw = trim(method_exists('Environment', 'getOtpSender') ? Environment::getOtpSender() : $Web_Sender_Raw);
 
 if ($Pattern_Code === '') {
-error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است.');
-\Repository::logSms(0, $Phone, 'کد الگوی پیامک تایید تنظیم نشده است', false);
-return false;
+error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است؛ ارسال با وب سرویس جایگزین انجام می شود.');
 }
 
 if ($Api_Key === '' || ($Sender_Raw === '' && $Web_Sender_Raw === '')) {
@@ -184,7 +182,7 @@ $Attempt_Senders[] = '+983000505';
 
 $Ok = false;
 $Last_Status = 0;
-foreach ($Attempt_Senders as $Candidate_Sender) {
+foreach (($Pattern_Code === '' ? [] : $Attempt_Senders) as $Candidate_Sender) {
 $Payload = [
 'sending_type' => 'pattern',
 'from_number' => $Candidate_Sender,
@@ -192,6 +190,7 @@ $Payload = [
 'recipients' => [$Recipient],
 'params' => [
 'Code' => $Code,
+'code' => $Code,
 ],
 ];
 
@@ -224,7 +223,7 @@ break;
 }
 }
 
-if (in_array($Last_Status, [400, 404, 422], true) && $Web_Sender_Raw !== '') {
+if (!$Ok && $Web_Sender_Raw !== '') {
 $Fallback_Payload = [
 'sending_type' => 'webservice',
 'from_number' => self::formatSender($Web_Sender_Raw),

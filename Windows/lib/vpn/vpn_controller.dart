@@ -538,7 +538,8 @@ class VpnController extends ChangeNotifier {
     SelectionMode.roundRobin ||
     SelectionMode.consistentHash ||
     SelectionMode.stickySession => 'balance',
-    SelectionMode.auto || SelectionMode.manual => 'lowest',
+    SelectionMode.loadBalance => 'balance',
+    SelectionMode.auto || SelectionMode.manual || SelectionMode.defaultProxy || SelectionMode.fastest || SelectionMode.mostStable || SelectionMode.firstHealthy || SelectionMode.gaming || SelectionMode.streaming => 'lowest',
   };
 
   Future<bool> _selectAndVerifyOutbound() async {
@@ -1061,6 +1062,13 @@ class VpnController extends ChangeNotifier {
         return _byPing(a, b);
       case SelectionMode.auto:
       case SelectionMode.manual:
+      case SelectionMode.defaultProxy:
+      case SelectionMode.fastest:
+      case SelectionMode.mostStable:
+      case SelectionMode.loadBalance:
+      case SelectionMode.firstHealthy:
+      case SelectionMode.gaming:
+      case SelectionMode.streaming:
         break;
     }
     return _byPing(a, b);
@@ -2060,6 +2068,13 @@ class VpnController extends ChangeNotifier {
       case SelectionMode.stickySession:
       case SelectionMode.auto:
       case SelectionMode.manual:
+      case SelectionMode.defaultProxy:
+      case SelectionMode.fastest:
+      case SelectionMode.mostStable:
+      case SelectionMode.loadBalance:
+      case SelectionMode.firstHealthy:
+      case SelectionMode.gaming:
+      case SelectionMode.streaming:
         rest.sort(_byPing);
     }
     final List<VpnNode> pinned = rest
@@ -2739,7 +2754,8 @@ class VpnController extends ChangeNotifier {
     final bool balanceMode =
         _settings.selectionMode == SelectionMode.consistentHash ||
         _settings.selectionMode == SelectionMode.roundRobin ||
-        _settings.selectionMode == SelectionMode.stickySession;
+        _settings.selectionMode == SelectionMode.stickySession ||
+        _settings.selectionMode == SelectionMode.loadBalance;
     final bool emergency = chosen.sourceId.startsWith('emergency-');
 
     void add(VpnNode n) {

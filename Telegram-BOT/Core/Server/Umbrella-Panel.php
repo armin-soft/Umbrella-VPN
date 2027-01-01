@@ -82,6 +82,10 @@ usleep(250000);
 }
 }
 
+foreach (self::fullClientList() as $Row) {
+if (self::recordMatchesUuid($Row, $UUID)) return $Row;
+}
+error_log('[Umbrella-Bot][Panel-API] get failed uuid=' . $UUID . ' status=' . self::$Last_Get_Status);
 return null;
 }
 

@@ -587,7 +587,7 @@ AdminFlow::globalContentFilterDomainDelete($Context, $Match[1], (int)$Match[2]);
 return;
 }
 
-if (preg_match('/^app_selection:(auto|stable_hash)$/D', $Data, $Match) === 1) {
+if (preg_match('/^app_selection:(auto|stable_hash|default_proxy|fastest|most_stable|load_balance|first_healthy|gaming|streaming)$/D', $Data, $Match) === 1) {
 AppFlow::selectionSet($Context, $Match[1]);
 return;
 }

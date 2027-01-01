@@ -6,7 +6,25 @@ require_once __DIR__ . '/../Database/Database.php';
 final class AppUserSettings {
 public const SELECTION_AUTO = 'auto';
 public const SELECTION_STABLE_HASH = 'stable_hash';
-public const SELECTION_MODES = [self::SELECTION_AUTO, self::SELECTION_STABLE_HASH];
+public const SELECTION_DEFAULT_PROXY = 'default_proxy';
+public const SELECTION_FASTEST = 'fastest';
+public const SELECTION_MOST_STABLE = 'most_stable';
+public const SELECTION_LOAD_BALANCE = 'load_balance';
+public const SELECTION_FIRST_HEALTHY = 'first_healthy';
+public const SELECTION_GAMING = 'gaming';
+public const SELECTION_STREAMING = 'streaming';
+public const SELECTION_MODES = [self::SELECTION_DEFAULT_PROXY, self::SELECTION_FASTEST, self::SELECTION_MOST_STABLE, self::SELECTION_LOAD_BALANCE, self::SELECTION_FIRST_HEALTHY, self::SELECTION_GAMING, self::SELECTION_STREAMING, self::SELECTION_AUTO, self::SELECTION_STABLE_HASH];
+public const SELECTION_LABELS = [
+self::SELECTION_DEFAULT_PROXY => 'پروکسی پیش‌فرض',
+self::SELECTION_FASTEST => 'سریع‌ترین',
+self::SELECTION_MOST_STABLE => 'پایدارترین',
+self::SELECTION_LOAD_BALANCE => 'پخش بار',
+self::SELECTION_FIRST_HEALTHY => 'اولین سالم',
+self::SELECTION_GAMING => 'بازی',
+self::SELECTION_STREAMING => 'استریم',
+self::SELECTION_AUTO => 'خودکار',
+self::SELECTION_STABLE_HASH => 'هش پایدار',
+];
 
 private function __construct() {
 }
@@ -22,16 +40,13 @@ return [
 public static function normalizeSelectionMode(mixed $Value): string {
 $Mode = strtolower(trim((string)$Value));
 $Mode = str_replace(['-', ' '], '_', $Mode);
-if (in_array($Mode, ['stable_hash', 'stablehash', 'hash', 'stable'], true)) {
-return self::SELECTION_STABLE_HASH;
-}
-return self::SELECTION_AUTO;
+$Aliases = ['stablehash' => self::SELECTION_STABLE_HASH, 'hash' => self::SELECTION_STABLE_HASH, 'stable' => self::SELECTION_STABLE_HASH, 'defaultproxy' => self::SELECTION_DEFAULT_PROXY, 'moststable' => self::SELECTION_MOST_STABLE, 'loadbalance' => self::SELECTION_LOAD_BALANCE, 'firsthealthy' => self::SELECTION_FIRST_HEALTHY, 'game' => self::SELECTION_GAMING, 'stream' => self::SELECTION_STREAMING, 'round_robin' => self::SELECTION_LOAD_BALANCE, 'sticky' => self::SELECTION_MOST_STABLE];
+if (isset($Aliases[$Mode])) return $Aliases[$Mode];
+return in_array($Mode, self::SELECTION_MODES, true) ? $Mode : self::SELECTION_AUTO;
 }
 
 public static function selectionLabel(string $Mode): string {
-return self::normalizeSelectionMode($Mode) === self::SELECTION_STABLE_HASH
-? 'هش پایدار'
-: 'خودکار';
+return self::SELECTION_LABELS[self::normalizeSelectionMode($Mode)] ?? 'خودکار';
 }
 
 private static function boolValue(mixed $Value): bool {

@@ -117,7 +117,7 @@ class QuickConnectionPanel extends StatelessWidget {
             padding: const EdgeInsets.all(AppMetrics.space4),
             child: AnchoredSelectField<SelectionMode>(
               key: const ValueKey<String>('quick-selection-mode'),
-              label: 'پروکسی پیش فرض',
+              label: 'حالت اتصال (پروکسی پیش‌فرض)',
               leadingIcon: Icons.alt_route_rounded,
               value: SelectionModeList.visible.contains(cfg.selectionMode)
                   ? cfg.selectionMode

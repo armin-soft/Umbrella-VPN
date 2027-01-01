@@ -156,6 +156,30 @@ class NodeBalancer {
           node: best,
           reason: 'شروع نشست چسبنده با پایدارترین سرور.',
         );
+      case SelectionMode.defaultProxy:
+        return SelectionResult(node: usable.first, reason: 'پروکسی پیش‌فرض اشتراک انتخاب شد.');
+      case SelectionMode.firstHealthy:
+        final VpnNode healthy = usable.where(hasFreshPing).firstOrNull ?? usable.first;
+        return SelectionResult(node: healthy, reason: 'اولین سرور سالم انتخاب شد.');
+      case SelectionMode.fastest:
+      case SelectionMode.gaming:
+      case SelectionMode.mostStable:
+      case SelectionMode.streaming:
+        final List<VpnNode> measured = usable.where(hasFreshPing).toList();
+        if (measured.isEmpty) {
+          return SelectionResult(node: usable.first, reason: 'پینگی اندازه‌گیری نشد؛ اولین سرور سالم انتخاب شد.');
+        }
+        measured.sort((VpnNode a, VpnNode b) => _modeScore(mode, a).compareTo(_modeScore(mode, b)));
+        return SelectionResult(node: measured.first, reason: 'سرور مناسب حالت انتخاب‌شده برگزیده شد.');
+      case SelectionMode.loadBalance:
+        final List<VpnNode> ordered = List<VpnNode>.of(usable)
+          ..sort((VpnNode a, VpnNode b) => stableIdentity(a).compareTo(stableIdentity(b)));
+        final int index = _roundRobinIndex % ordered.length;
+        if (advanceRoundRobin) {
+          _roundRobinIndex = index + 1;
+          onRoundRobinCursorChanged?.call(_roundRobinIndex);
+        }
+        return SelectionResult(node: ordered[index], reason: 'پخش بار بین سرورهای سالم.');
       case SelectionMode.auto:
         final VpnNode? current = _byId(usable, preferredNodeId);
         final VpnNode? best = _bestAuto(usable);
@@ -180,6 +204,24 @@ class NodeBalancer {
           node: best,
           reason: 'پایدارترین سرور با کمترین پینگ انتخاب شد.',
         );
+    }
+  }
+
+  double _modeScore(SelectionMode mode, VpnNode node) {
+    final double stability = node.stability <= 0 ? 0.35 : node.stability;
+    final String proto = node.protocol.name;
+    final bool udp = proto == 'hysteria2' || proto == 'tuic' || proto == 'wireguard' || proto == 'amneziawg';
+    switch (mode) {
+      case SelectionMode.fastest:
+        return node.pingMs.toDouble();
+      case SelectionMode.gaming:
+        return node.pingMs + node.jitterMs * 2.0 - (udp ? 15 : 0);
+      case SelectionMode.mostStable:
+        return (1 - stability) * 1000 + node.jitterMs * 2.0 + node.pingMs * 0.2;
+      case SelectionMode.streaming:
+        return (1 - stability) * 500 + node.pingMs * 0.5 + node.jitterMs + (udp ? 40 : 0);
+      default:
+        return _score(node);
     }
   }
 
@@ -365,6 +407,13 @@ class NodeBalancer {
             (VpnNode a, VpnNode b) =>
                 stableIdentity(a).compareTo(stableIdentity(b)),
           );
+        return ordered[_roundRobinIndex % ordered.length];
+      case SelectionMode.defaultProxy:
+      case SelectionMode.firstHealthy:
+        return usable.where(hasFreshPing).firstOrNull ?? usable.first;
+      case SelectionMode.loadBalance:
+        final List<VpnNode> ordered = List<VpnNode>.of(usable)
+          ..sort((VpnNode a, VpnNode b) => stableIdentity(a).compareTo(stableIdentity(b)));
         return ordered[_roundRobinIndex % ordered.length];
       default:
         return _bestAuto(usable) ?? usable.first;
