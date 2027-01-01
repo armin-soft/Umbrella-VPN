@@ -11,33 +11,23 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-      - name: Apply patches and commit
+      - name: Apply patch and commit
         run: |
           set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          apply_patch() {
-            if ! git apply --3way --exclude=.github/workflows/* "$1"; then
-              echo "Resolving conflicts in $1 keeping both sides"
-              git diff --name-only --diff-filter=U
-              for f in $(git diff --name-only --diff-filter=U); do
-                sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
-                git add "$f"
-              done
-            fi
-          }
-          apply_patch Umbrella-connection-modes-bot-emoji.patch
-          apply_patch Umbrella-bot-db-sms-panel-fix.patch
+          if ! git apply --3way --exclude=.github/workflows/* Umbrella-bot-full-emoji-check.patch; then
+            git diff --name-only --diff-filter=U
+            for f in $(git diff --name-only --diff-filter=U); do
+              sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
+              git add "$f"
+            done
+          fi
           set -e
-          if grep -rn '<<<<<<<' Android/lib Telegram-BOT/Core Telegram-BOT/Handlers Telegram-BOT/Config; then echo "Conflict markers remain"; exit 1; fi
           php -l Telegram-BOT/Core/Telegram/Telegram.php
-          php -l Telegram-BOT/Config/Environment.php
-          php -l Telegram-BOT/Core/Database/Database.php
-          rm Umbrella-connection-modes-bot-emoji.patch Umbrella-bot-db-sms-panel-fix.patch
-          sed -i 's/^version:.*/version: 1.1.10-beta.3+32/' Android/pubspec.yaml
-          grep -n "version:" Android/pubspec.yaml
+          rm Umbrella-bot-full-emoji-check.patch
           git add -A -- . ':!.github/workflows/temp-apply-close.yml'
           git status --short
           git diff --cached --stat
-          git commit -m "Connection modes, bot emoji and db sms panel fix 1.1.10-beta.3"
+          git commit -m "Full emoji bot check"
           git push origin HEAD:Default
