@@ -49,30 +49,30 @@ VersionInfoProductName={#AppNameEn}
 VersionInfoProductVersion=1.1.0.0
 
 [Languages]
-Name: "english"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"
-Name: "autostart"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
+Name: "autostart"; Description: "Start Umbrella VPN automatically with Windows"; GroupDescription: "Startup:"
 
 [Files]
-Source: "{#ReleaseDir}\*"
-Source: "redist\VC_redist.x64.exe"
+Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "redist\VC_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
-Name: "{group}\{#AppName}"
-Name: "{group}\Uninstall {#AppNameEn}"
-Name: "{autodesktop}\{#AppName}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Uninstall {#AppNameEn}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "UmbrellaVPN"; ValueData: """{app}\{#AppExe}"" --autostart --minimized"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{tmp}\VC_redist.x64.exe"
-Filename: "{app}\{#AppExe}"
+Filename: "{tmp}\VC_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ Redistributable..."; Flags: waituntilterminated
+Filename: "{app}\{#AppExe}"; Description: "Launch Umbrella VPN"; Flags: nowait postinstall skipifsilent
 
 [InstallDelete]
-Type: filesandordirs
+Type: filesandordirs; Name: "{app}\cores"
 
 [UninstallDelete]
-Type: filesandordirs
+Type: filesandordirs; Name: "{app}\cores"
