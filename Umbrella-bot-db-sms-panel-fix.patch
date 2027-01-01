@@ -1,0 +1,104 @@
+diff --git a/Telegram-BOT/Bot/Admin.php b/Telegram-BOT/Bot/Admin.php
+index 362ee1c..2fee40e 100644
+--- a/Telegram-BOT/Bot/Admin.php
++++ b/Telegram-BOT/Bot/Admin.php
+@@ -4749,6 +4749,10 @@ Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
+ 
+ public static function databaseResetConfirm(Context $Context): void {
+ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
++if (Environment::get('ALLOW_DB_RESET') !== '1') {
++TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'تنظیم مجدد دیتابیس برای جلوگیری از حذف اشتباهی غیرفعال است.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome()]));
++return;
++}
+ 
+ if ($Context->IsCallback && $Context->CallbackId !== null) {
+ TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تنظیم مجدد دیتابیس...', false);
+diff --git a/Telegram-BOT/Config/Environment.php b/Telegram-BOT/Config/Environment.php
+index d577a27..c1f2681 100644
+--- a/Telegram-BOT/Config/Environment.php
++++ b/Telegram-BOT/Config/Environment.php
+@@ -15,7 +15,7 @@ private static function loadDotEnv(): void {
+ if (self::$Loaded) return;
+ self::$Loaded = true;
+ $Override = getenv('UMBRELLA_ENV_FILE');
+-$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 2) . '/.env', dirname(__DIR__, 1) . '/.env'];
++$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 1) . '/.env', dirname(__DIR__, 2) . '/.env'];
+ $File = '';
+ foreach ($Candidates as $Candidate) {
+ if (is_file($Candidate)) { $File = $Candidate; break; }
+diff --git a/Telegram-BOT/Core/SMS/IPPanel.php b/Telegram-BOT/Core/SMS/IPPanel.php
+index 435006f..192057e 100644
+--- a/Telegram-BOT/Core/SMS/IPPanel.php
++++ b/Telegram-BOT/Core/SMS/IPPanel.php
+@@ -158,9 +158,7 @@ $Web_Sender_Raw = trim(Environment::getSmsSender());
+ $Sender_Raw = trim(method_exists('Environment', 'getOtpSender') ? Environment::getOtpSender() : $Web_Sender_Raw);
+ 
+ if ($Pattern_Code === '') {
+-error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است.');
+-\Repository::logSms(0, $Phone, 'کد الگوی پیامک تایید تنظیم نشده است', false);
+-return false;
++error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است؛ ارسال با وب سرویس جایگزین انجام می شود.');
+ }
+ 
+ if ($Api_Key === '' || ($Sender_Raw === '' && $Web_Sender_Raw === '')) {
+@@ -184,7 +182,7 @@ $Attempt_Senders[] = '+983000505';
+ 
+ $Ok = false;
+ $Last_Status = 0;
+-foreach ($Attempt_Senders as $Candidate_Sender) {
++foreach (($Pattern_Code === '' ? [] : $Attempt_Senders) as $Candidate_Sender) {
+ $Payload = [
+ 'sending_type' => 'pattern',
+ 'from_number' => $Candidate_Sender,
+@@ -192,6 +190,7 @@ $Payload = [
+ 'recipients' => [$Recipient],
+ 'params' => [
+ 'Code' => $Code,
++'code' => $Code,
+ ],
+ ];
+ 
+@@ -224,7 +223,7 @@ break;
+ }
+ }
+ 
+-if (in_array($Last_Status, [400, 404, 422], true) && $Web_Sender_Raw !== '') {
++if (!$Ok && $Web_Sender_Raw !== '') {
+ $Fallback_Payload = [
+ 'sending_type' => 'webservice',
+ 'from_number' => self::formatSender($Web_Sender_Raw),
+diff --git a/Telegram-BOT/Core/Server/Umbrella-Panel.php b/Telegram-BOT/Core/Server/Umbrella-Panel.php
+index 35a459e..92ffcd3 100644
+--- a/Telegram-BOT/Core/Server/Umbrella-Panel.php
++++ b/Telegram-BOT/Core/Server/Umbrella-Panel.php
+@@ -82,6 +82,10 @@ usleep(250000);
+ }
+ }
+ 
++foreach (self::fullClientList() as $Row) {
++if (self::recordMatchesUuid($Row, $UUID)) return $Row;
++}
++error_log('[Umbrella-Bot][Panel-API] get failed uuid=' . $UUID . ' status=' . self::$Last_Get_Status);
+ return null;
+ }
+ 
+diff --git a/Telegram-BOT/Core/Storage/Repository.php b/Telegram-BOT/Core/Storage/Repository.php
+index 5f40edc..4449d90 100644
+--- a/Telegram-BOT/Core/Storage/Repository.php
++++ b/Telegram-BOT/Core/Storage/Repository.php
+@@ -661,11 +661,15 @@ Database::getInstance()->execute('DELETE FROM `Scheduled_Jobs` WHERE `ID` = ?',
+ }
+ 
+ public static function logSms(int $User_ID, string $Phone_Number, string $Message, bool $Status): void {
++try {
+ Database::getInstance()->execute(
+ 'INSERT INTO `SMS_Logs` (`User_ID`, `Phone_Number`, `Message`, `Status`, `Created_At`)
+ VALUES (?, ?, ?, ?, NOW())',
+ [$User_ID, $Phone_Number, $Message, $Status ? 'موفق' : 'ناموفق']
+ );
++} catch (Throwable $Error) {
++error_log('[Umbrella-Bot][SMS-Log] ' . $Error->getMessage());
++}
+ }
+ 
+ public static function operatorDistribution(): array {
