@@ -1,0 +1,640 @@
+diff --git a/Telegram-BOT/Bot/Admin.php b/Telegram-BOT/Bot/Admin.php
+index 362ee1c..cb89d04 100644
+--- a/Telegram-BOT/Bot/Admin.php
++++ b/Telegram-BOT/Bot/Admin.php
+@@ -832,11 +832,11 @@ foreach (array_slice($DeviceRows, 0, 5) as $Idx => $Dev) {
+ $PlatRaw = (string)($Dev['Platform'] ?? '');
+ $Plat = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($PlatRaw) : $PlatRaw;
+ $DevKind = self::deviceCategoryKind($PlatRaw);
+-$DevEmoji = $DevKind === 'mobile' ? '' : ($DevKind === 'software' ? '' : '');
++$DevEmoji = $DevKind === 'mobile' ? '📱' : ($DevKind === 'software' ? '💻' : '🖥');
+ $LastDevTs = self::monitorTimestamp($Dev['Last_Seen_At'] ?? 0);
+ if ($LastDevTs <= 0) $LastDevTs = self::monitorTimestamp($Dev['First_Seen_At'] ?? 0);
+ $LastDev = $LastDevTs > 0 ? Helper::formatDateTimeText((string)$LastDevTs) : 'ثبت نشده';
+-$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '' : '';
++$TrustIcon = (int)($Dev['Is_Trusted'] ?? 0) === 1 ? '🔐' : '🔓';
+ $Text .= Helper::toPersian((string)($Idx + 1)) . '. ' . $TrustIcon . ' ' . $DevEmoji . ' '
+ . self::listText((string)($Dev['Device_Name'] ?? 'دستگاه'))
+ . ($Plat !== '' ? ' (' . self::listText($Plat) . ')' : '')
+@@ -888,11 +888,11 @@ $Text .= $Line . "\n";
+ $TotalAll = $Counts['site'] + $Counts['software'] + $Counts['mobile'];
+ $FilterButtons = [
+ [
+-Menu::button(($Category === 'all' ? '' : '') . 'همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
+-Menu::button(($Category === 'site' ? '' : '') . 'سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
++Menu::button(($Category === 'all' ? '✅ ' : '📋 ') . 'همه (' . Helper::toPersian((string)$TotalAll) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':all'),
++Menu::button(($Category === 'site' ? '✅ ' : '🌐 ') . 'سایت ها (' . Helper::toPersian((string)$Counts['site']) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':site'),
+ ],
+ [
+-Menu::button(($Category === 'app' ? '' : '') . 'اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
++Menu::button(($Category === 'app' ? '✅ ' : '📱 ') . 'اپلیکیشن و نرم افزار (' . Helper::toPersian((string)($Counts['software'] + $Counts['mobile'])) . ')', 'admin_monitor_tab:' . $TargetKey . ':' . $ListPage . ':app'),
+ ],
+ ];
+ 
+@@ -4010,7 +4010,7 @@ $Lines = [];
+ $Rows = [];
+ foreach ($List as $Index => $Item) {
+ $Num = Helper::toPersian((string)($Index + 1));
+-$Status = $Item['enabled'] ? '' : '';
++$Status = $Item['enabled'] ? '🟢' : '🔴';
+ $Mark = $Item['id'] === $Selected_Id ? ' ' : '';
+ $Lines[] = $Mark . $Num . '. ' . $Status . ' *' . $Item['title'] . '*';
+ $Rows[] = [[$Status . ' ' . $Num . '. ' . mb_substr((string)$Item['title'], 0, 28), 'admin_promo_select:' . $Item['id']]];
+@@ -4749,6 +4749,10 @@ Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome(),
+ 
+ public static function databaseResetConfirm(Context $Context): void {
+ if (!$Context->isAdmin()) { self::denyAccess($Context); return; }
++if (Environment::get('ALLOW_DB_RESET') !== '1') {
++TelegramClient::sendMessage($Context->ChatId, Helper::adminGreeting($Context, 'مدیریت دیتابیس') . 'تنظیم مجدد دیتابیس برای جلوگیری از حذف اشتباهی غیرفعال است.' . Helper::adminFooter(), TelegramClient::inlineKeyboard([Menu::back('منوی قبلی', 'منوی سیستم'), Menu::adminHome()]));
++return;
++}
+ 
+ if ($Context->IsCallback && $Context->CallbackId !== null) {
+ TelegramClient::answerCallbackQuery($Context->CallbackId, 'در حال تنظیم مجدد دیتابیس...', false);
+@@ -4860,9 +4864,9 @@ $No_Mention++;
+ $Usage_Short = str_replace(['ترابایت', 'گیگابایت', 'مگابایت'], ['ترا', 'گیگ', 'مگ'], Helper::formatGB($Usage));
+ $Marks = '';
+ 
+-if ($Rank_Number === 1) $Marks .= '';
+-if ($Share >= 25.0) $Marks .= '';
+-if ($Usage >= 100.0) $Marks .= '';
++if ($Rank_Number === 1) $Marks .= '🥇 ';
++if ($Share >= 25.0) $Marks .= '🔥 ';
++if ($Usage >= 100.0) $Marks .= '🔥 ';
+ 
+ $Bar_Percent = $Top_Usage > 0 ? min(100.0, ($Usage / $Top_Usage) * 100.0) : 0.0;
+ $Line = Helper::rankLine($Rank_Number, $Name_Display, $Usage_Short, $Share, $Bar_Percent, $Marks);
+@@ -5844,7 +5848,7 @@ Repository::setBlocked($Target, $Block);
+ $Action = $Block ? 'مسدود' : 'آزاد';
+ $Name = self::targetDisplayName($Target, $User);
+ $Plain_Name = trim((string)($User['Full_Name'] ?? '')) ?: (trim((string)($User['First_Name'] ?? '')) ?: 'کاربر');
+-$Action_Mark = $Block ? '' : '';
++$Action_Mark = $Block ? '⛔ ' : '✅ ';
+ TelegramClient::sendMessage($Context->ChatId, self::header($Context) . "{$Action_Mark}کاربر {$Name} با موفقیت {$Action} گردید." . Helper::adminFooter(), TelegramClient::inlineKeyboard(Menu::adminNav('مسدودیت کاربران', $Start_Call)));
+ 
+ TelegramClient::sendSystemMessage($Target, Helper::frame('کاربر', $Plain_Name, 'وضعیت حساب کاربری', $Target) . ($Block ? "با عرض پوزش شما به طور دائمی مسدود شده اید.\n\n\nنکته:اگر فکر می کنید اشتباهی رخ داده است به پشتیبانی مراجعه کنید." : "مسدودیت شما رفع گردید. خوش آمدید!") . Helper::userFooter(), TelegramClient::inlineKeyboard([
+@@ -7357,7 +7361,7 @@ if ($Prepared_Users !== []) {
+ $Summary .= "\n*نمونه کاربران همگام شده:*\n";
+ $Shown = 0;
+ foreach ($Prepared_Users as $Uid => $U_Row) {
+-$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '' : '';
++$Status_Icon = ((int)$U_Row['Server_Is_Active'] === 1 && (int)$U_Row['Server_Enable'] === 1) ? '🟢 ' : '🔴 ';
+ $UnameSync = self::resolveOwnerUsername((int)$Uid);
+ $Line = $Status_Icon . $U_Row['Full_Name'] . ' — `' . (int)$Uid . '`' . ($UnameSync !== '' ? ' (@' . $UnameSync . ')' : '') . "\n`" . $U_Row['Client_ID'] . "`\n";
+ if (mb_strlen($Summary . $Line) > 2600 || $Shown >= 10) {
+@@ -8037,9 +8041,9 @@ $UnameTop = self::cleanUsername((string)($U['Username'] ?? ''));
+ $Name_Link = Helper::mention($Name, $TgIdTop, $UnameTop) . ($UnameTop !== '' ? ' (@' . $UnameTop . ')' : '');
+ $Recharge = (float)$U['Total_Recharge'];
+ $Share = $Recharge_Base > 0 ? ($Recharge / $Recharge_Base) * 100.0 : 0.0;
+-$Marks = $Rank === 1 ? '' : '';
++$Marks = $Rank === 1 ? '🥇 ' : '🏆 ';
+ 
+-if ($Share >= 25.0) $Marks .= '';
++if ($Share >= 25.0) $Marks .= '🔥 ';
+ 
+ $Top_Text .= "" . Helper::rankLine($Rank, $Name_Link, Helper::formatCurrency($Recharge), $Share, -1.0, $Marks) . "\n";
+ }
+diff --git a/Telegram-BOT/Bot/App-Link.php b/Telegram-BOT/Bot/App-Link.php
+index 926f547..dec1583 100644
+--- a/Telegram-BOT/Bot/App-Link.php
++++ b/Telegram-BOT/Bot/App-Link.php
+@@ -154,17 +154,26 @@ $Account = self::accountOrPrompt($Context);
+ if ($Account === null) return;
+ $Settings = AppUserSettings::load((string)$Account['uuid']);
+ $Mode = AppUserSettings::normalizeSelectionMode($Settings['server_selection_mode']);
+-$Text = \Helper::userGreeting($Context, 'شیوه انتخاب سرور')
+-. 'شیوه فعلی: ' . AppUserSettings::selectionLabel($Mode) . "\n\n"
+-. "*خودکار:* برنامه هنگام هر اتصال، سرور پاسخ گوتر را انتخاب می کند. برای بیشتر کاربران همین گزینه مناسب است، ولی ممکن است سرور و نشانی آی پی شما بین اتصال ها عوض شود.\n\n"
+-. "*هش پایدار:* انتخاب سرور بر پایه یک هش ثابت از حساب شما انجام می شود تا برنامه تا جای ممکن همان سرور قبلی را نگه دارد و نشانی آی پی کمتر عوض شود. این گزینه وقتی سودمند است که تغییر آی پی باعث خروج پی در پی از حساب سایت ها می شود. اگر آن سرور از دسترس خارج شود، برنامه سرور دیگری برمی گزیند تا اتصال قطع نماند.\n\n"
+-. 'این انتخاب در حساب شما ذخیره می شود و برنامه آن را در همگام سازی بعدی می خواند؛ اثر آن از اتصال بعدی دیده می شود.'
++$Text = \Helper::userGreeting($Context, 'حالت اتصال')
++. 'حالت فعلی: ' . AppUserSettings::selectionLabel($Mode) . "\n\n"
++. "*پروکسی پیش‌فرض:* پروکسی پیش‌فرض اشتراک بدون جابه‌جایی خودکار استفاده می‌شود.\n"
++. "*سریع‌ترین:* سرور با کمترین پینگ انتخاب می‌شود.\n"
++. "*پایدارترین:* پایدارترین سرور با کمترین نوسان انتخاب می‌شود.\n"
++. "*پخش بار:* اتصال‌ها بین سرورهای سالم پخش می‌شوند.\n"
++. "*اولین سالم:* اولین سرور سالم فهرست اشتراک انتخاب می‌شود.\n"
++. "*بازی:* کمترین پینگ و نوسان برای بازی انتخاب می‌شود.\n"
++. "*استریم:* سرور پایدار مناسب پخش ویدیو انتخاب می‌شود.\n"
++. "*خودکار:* برنامه سرور پاسخ‌گوتر را انتخاب می‌کند.\n"
++. "*هش پایدار:* همان سرور قبلی تا جای ممکن نگه داشته می‌شود.\n\n"
++. 'این انتخاب در حساب شما ذخیره می‌شود و برنامه آن را در همگام‌سازی بعدی می‌خواند؛ اثر آن از اتصال بعدی دیده می‌شود.'
+ . \Helper::userFooter();
+-self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+-[['text' => 'خودکار' . ($Mode === AppUserSettings::SELECTION_AUTO ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:auto']],
+-[['text' => 'هش پایدار' . ($Mode === AppUserSettings::SELECTION_STABLE_HASH ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:stable_hash']],
+-Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+-]));
++$Rows = [];
++foreach (AppUserSettings::SELECTION_LABELS as $Key => $Label) {
++$Rows[] = [['text' => $Label . ($Mode === $Key ? ' (فعلی)' : ''), 'callback_data' => 'app_selection:' . $Key]];
++}
++$Rows[] = Menu::back('منوی قبلی', 'user_device_menu');
++$Rows[] = Menu::userHome();
++self::reply($Context, $Text, TelegramClient::inlineKeyboard($Rows));
+ }
+ 
+ public static function selectionSet(Context $Context, string $Mode): void {
+@@ -236,7 +245,7 @@ $Text = \Helper::userGreeting($Context, 'راهنمای تنظیمات برنا
+ . \Helper::userFooter();
+ self::reply($Context, $Text, TelegramClient::inlineKeyboard([
+ [['text' => 'حالت اینترنت ملی', 'callback_data' => 'app_national']],
+-[['text' => 'شیوه انتخاب سرور', 'callback_data' => 'app_selection']],
++[['text' => 'حالت اتصال', 'callback_data' => 'app_selection']],
+ Menu::back('منوی قبلی', 'user_device_menu'), Menu::userHome(),
+ ]));
+ }
+@@ -942,6 +951,10 @@ $By_Telegram = \PanelClient::findByTelegramId($Context->UserId);
+ if ($By_Telegram !== null) return $By_Telegram;
+ 
+ $User = Repository::getUser($Context->UserId);
++$Client_ID = trim((string)($User['Client_ID'] ?? ''));
++if ($Client_ID !== '' && $Client_ID !== '_') {
++return ['uuid' => $Client_ID, 'name' => (string)($User['Full_Name'] ?? ''), 'phone' => (string)($User['Phone'] ?? ''), 'telegram_id' => $Context->UserId, 'is_active' => true];
++}
+ $Phone = \Helper::normalizePhone((string)($User['Phone'] ?? ''));
+ if ($Phone === '') return null;
+ 
+diff --git a/Telegram-BOT/Bot/Dispatcher.php b/Telegram-BOT/Bot/Dispatcher.php
+index 43971c2..8fb1ecd 100644
+--- a/Telegram-BOT/Bot/Dispatcher.php
++++ b/Telegram-BOT/Bot/Dispatcher.php
+@@ -587,7 +587,7 @@ AdminFlow::globalContentFilterDomainDelete($Context, $Match[1], (int)$Match[2]);
+ return;
+ }
+ 
+-if (preg_match('/^app_selection:(auto|stable_hash)$/D', $Data, $Match) === 1) {
++if (preg_match('/^app_selection:(auto|stable_hash|default_proxy|fastest|most_stable|load_balance|first_healthy|gaming|streaming)$/D', $Data, $Match) === 1) {
+ AppFlow::selectionSet($Context, $Match[1]);
+ return;
+ }
+diff --git a/Telegram-BOT/Bot/Menu.php b/Telegram-BOT/Bot/Menu.php
+index e654937..35286bb 100644
+--- a/Telegram-BOT/Bot/Menu.php
++++ b/Telegram-BOT/Bot/Menu.php
+@@ -2,10 +2,10 @@
+ declare(strict_types=1);
+ 
+ final class Menu {
+-public const BACK_LABEL = 'بازگشت به منوی قبل';
++public const BACK_LABEL = '🔙 بازگشت به منوی قبل';
+ 
+-public const HOME_LABEL = 'بازگشت به منوی اصلی';
+-public const ADMIN_HOME_LABEL = 'بازگشت به منوی مدیریت';
++public const HOME_LABEL = '🏠 بازگشت به منوی اصلی';
++public const ADMIN_HOME_LABEL = '🛠 بازگشت به منوی مدیریت';
+ 
+ private function __construct() {
+ }
+@@ -93,8 +93,8 @@ return [self::back($Back_Title, $Back_Call), self::userHome()];
+ 
+ public static function pages(int $Page, int $PageCount, string $Prefix): array {
+ $Rows = [];
+-if ($Page > 0) $Rows[] = [self::button('صفحه قبل', $Prefix . ($Page - 1))];
+-if ($Page + 1 < $PageCount) $Rows[] = [self::button('صفحه بعد', $Prefix . ($Page + 1))];
++if ($Page > 0) $Rows[] = [self::button('⬅️ صفحه قبل', $Prefix . ($Page - 1))];
++if ($Page + 1 < $PageCount) $Rows[] = [self::button('➡️ صفحه بعد', $Prefix . ($Page + 1))];
+ return $Rows;
+ }
+ 
+@@ -116,7 +116,7 @@ $Last = count($Items) - 1;
+ $Out = '';
+ 
+ foreach ($Items as $Index => $Item) {
+-$Out .= ($Index === $Last ? '' : '') . $Item . "\n";
++$Out .= ($Index === $Last ? '☂️ ' : '🔹 ') . $Item . "\n";
+ }
+ 
+ return $Out;
+diff --git a/Telegram-BOT/Bot/Scheduler.php b/Telegram-BOT/Bot/Scheduler.php
+index 7fc225d..6917866 100644
+--- a/Telegram-BOT/Bot/Scheduler.php
++++ b/Telegram-BOT/Bot/Scheduler.php
+@@ -436,7 +436,7 @@ Repository::releaseCronLock('payment_queue');
+ }
+ }
+ 
+-const SEPARATOR = "\n";
++const SEPARATOR = "☂️☂️☂️☂️☂️☂️☂️☂️☂️\n";
+ 
+ private static function reportTime(): string {
+ $Configured = trim((string)Repository::getSetting('Daily_Report_Time', self::REPORT_TIME));
+@@ -529,9 +529,9 @@ $RowUname = preg_match('/^[A-Za-z][A-Za-z0-9_]{2,63}$/', $RowUname) === 1 ? $Row
+ $Name_Link = Helper::mention($Name, $RowTgId, $RowUname) . ($RowUname !== '' ? ' (@' . $RowUname . ')' : '');
+ $Gain = (float)($Row['Gain'] ?? 0);
+ $Gain_Bar = $Day_Top_Max > 0 ? min(100.0, ($Gain / $Day_Top_Max) * 100.0) : 0.0;
+-$Gain_Marks = $Index === 1 ? '' : '';
++$Gain_Marks = $Index === 1 ? '🥇 ' : '🏆 ';
+ 
+-if ($Gain >= 100.0) $Gain_Marks .= '';
++if ($Gain >= 100.0) $Gain_Marks .= '🔥 ';
+ 
+ $Text .= "" . Helper::rankLine($Index, $Name_Link, Helper::formatGB($Gain), -1.0, $Gain_Bar, $Gain_Marks) . "\n";
+ }
+diff --git a/Telegram-BOT/Bot/Ticket-Media.php b/Telegram-BOT/Bot/Ticket-Media.php
+index c308e5b..052a759 100644
+--- a/Telegram-BOT/Bot/Ticket-Media.php
++++ b/Telegram-BOT/Bot/Ticket-Media.php
+@@ -29,7 +29,7 @@ if (!in_array($Type, ['sticker', 'video_note'], true)) {
+ $RawCaption = (string)($Media['caption'] ?? '');
+ if (method_exists('Helper', 'stripZwnj')) $RawCaption = Helper::stripZwnj($RawCaption);
+ if (method_exists('Helper', 'digitsToPersian')) $RawCaption = Helper::digitsToPersian($RawCaption);
+-$Payload['caption'] = mb_substr($RawCaption, 0, 1024);
++$Payload['caption'] = mb_substr(trim($RawCaption) === '' ? '🎫 پیوست تیکت' : '🎫 ' . ltrim($RawCaption), 0, 1024);
+ }
+ } elseif ($Type === 'venue') {
+ $Method = 'sendVenue';
+diff --git a/Telegram-BOT/Bot/User.php b/Telegram-BOT/Bot/User.php
+index 289e8fe..1c18ab0 100644
+--- a/Telegram-BOT/Bot/User.php
++++ b/Telegram-BOT/Bot/User.php
+@@ -817,7 +817,7 @@ self::categoryMenu($Context, 'حساب کاربری', $Rows);
+ public static function deviceMenu(Context $Context): void {
+ self::categoryMenu($Context, 'دستگاه من', Menu::rows([
+ [['حالت اینترنت ملی', 'app_national']],
+-[['شیوه انتخاب سرور', 'app_selection']],
++[['حالت اتصال', 'app_selection']],
+ [['کنترل محتوا', 'app_filter']],
+ [['عبور مستقیم سایت ها', 'app_bypass']],
+ [['تأیید دومرحله ای', 'app_2fa']],
+@@ -1061,7 +1061,7 @@ $Rows = [];
+ foreach (self::AUTO_RENEW_PLANS as $Key => $Label) {
+ $Price = BotConfig::getPlanPrice((int)$Key);
+ $Price_Label = $Price > 0 ? Helper::formatCurrency($Price) : 'قیمت ثبت نشده';
+-$Mark = $Current === $Key ? '' : '';
++$Mark = $Current === $Key ? '✅ ' : '☂️ ';
+ $Rows[] = [['text' => "{$Mark}فعال: {$Label} - {$Price_Label}", 'callback_data' => 'auto_renew_on_' . $Key]];
+ }
+ 
+@@ -1240,7 +1240,7 @@ $Amount = Helper::formatCurrency((float)$Tx['Amount']);
+ $Desc = $Tx['Description'] !== '' ? $Tx['Description'] : 'تراکنش';
+ $Source_Label = Helper::sourceLabel((string)($Tx['Source'] ?? ''), (string)($Tx['Type'] ?? ''));
+ $Type_Label = Helper::actionLabel((string)($Tx['Type'] ?? ''));
+-$Sign_Icon = (float)$Tx['Amount'] >= 0 ? '' : '';
++$Sign_Icon = (float)$Tx['Amount'] >= 0 ? '🟢' : '🔴';
+ $Balance_After = Helper::formatCurrency((float)($Tx['Balance_After'] ?? 0));
+ $Text .= "تراکنش #" . Helper::toPersian((string)(($Page - 1) * 5 + $Index + 1)) . ":\n";
+ $Text .= "{$Type_Label}\n";
+@@ -1800,7 +1800,7 @@ $Usage_Exp_Label = $Exp_Stamp > 0
+ ? (method_exists(Helper::class, 'formatExpirationDateTime') ? Helper::formatExpirationDateTime($Exp_Stamp) : Helper::formatExpirationShort($Exp_Stamp))
+ : 'نامشخص';
+ $Text .= "<b>تاریخ انقضا:</b> <b>" . $Usage_Exp_Label . "</b>\n";
+-$Text .= "<b>آخرین اتصال:</b> " . ($Is_Online ? "" : "") . " <b>" . $Last_Online_Label . "</b>\n";
++$Text .= "<b>آخرین اتصال:</b> " . ($Is_Online ? "🟢" : "⚪") . " <b>" . $Last_Online_Label . "</b>\n";
+ 
+ $Text .= Helper::userFooter();
+ $Markup = array_merge(
+@@ -2070,7 +2070,7 @@ foreach ($Devices as $Idx => $Dev) {
+ $Dev_Id = trim((string)($Dev['Device_ID'] ?? ''));
+ $Plat_Raw = (string)($Dev['Platform'] ?? '');
+ $Plat_Label = method_exists('Helper', 'formatPlatform') ? Helper::formatPlatform($Plat_Raw) : ($Plat_Raw !== '' ? $Plat_Raw : 'دستگاه');
+-$Plat_Icon = str_contains(strtolower($Plat_Raw), 'android') ? '' : '';
++$Plat_Icon = str_contains(strtolower($Plat_Raw), 'android') ? '📱' : '💻';
+ $Name = trim((string)($Dev['Device_Name'] ?? '')) ?: 'دستگاه آمبرلا';
+ $Ver = trim((string)($Dev['App_Version'] ?? ''));
+ $Dev_Active = (int)($Active_By_Dev[$Dev_Id] ?? 0);
+diff --git a/Telegram-BOT/Config/Environment.php b/Telegram-BOT/Config/Environment.php
+index d577a27..c1f2681 100644
+--- a/Telegram-BOT/Config/Environment.php
++++ b/Telegram-BOT/Config/Environment.php
+@@ -15,7 +15,7 @@ private static function loadDotEnv(): void {
+ if (self::$Loaded) return;
+ self::$Loaded = true;
+ $Override = getenv('UMBRELLA_ENV_FILE');
+-$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 2) . '/.env', dirname(__DIR__, 1) . '/.env'];
++$Candidates = is_string($Override) && $Override !== '' ? [$Override] : [dirname(__DIR__, 1) . '/.env', dirname(__DIR__, 2) . '/.env'];
+ $File = '';
+ foreach ($Candidates as $Candidate) {
+ if (is_file($Candidate)) { $File = $Candidate; break; }
+diff --git a/Telegram-BOT/Core/App/App-User-Settings.php b/Telegram-BOT/Core/App/App-User-Settings.php
+index 13b574d..a5c1324 100644
+--- a/Telegram-BOT/Core/App/App-User-Settings.php
++++ b/Telegram-BOT/Core/App/App-User-Settings.php
+@@ -6,7 +6,25 @@ require_once __DIR__ . '/../Database/Database.php';
+ final class AppUserSettings {
+ public const SELECTION_AUTO = 'auto';
+ public const SELECTION_STABLE_HASH = 'stable_hash';
+-public const SELECTION_MODES = [self::SELECTION_AUTO, self::SELECTION_STABLE_HASH];
++public const SELECTION_DEFAULT_PROXY = 'default_proxy';
++public const SELECTION_FASTEST = 'fastest';
++public const SELECTION_MOST_STABLE = 'most_stable';
++public const SELECTION_LOAD_BALANCE = 'load_balance';
++public const SELECTION_FIRST_HEALTHY = 'first_healthy';
++public const SELECTION_GAMING = 'gaming';
++public const SELECTION_STREAMING = 'streaming';
++public const SELECTION_MODES = [self::SELECTION_DEFAULT_PROXY, self::SELECTION_FASTEST, self::SELECTION_MOST_STABLE, self::SELECTION_LOAD_BALANCE, self::SELECTION_FIRST_HEALTHY, self::SELECTION_GAMING, self::SELECTION_STREAMING, self::SELECTION_AUTO, self::SELECTION_STABLE_HASH];
++public const SELECTION_LABELS = [
++self::SELECTION_DEFAULT_PROXY => 'پروکسی پیش‌فرض',
++self::SELECTION_FASTEST => 'سریع‌ترین',
++self::SELECTION_MOST_STABLE => 'پایدارترین',
++self::SELECTION_LOAD_BALANCE => 'پخش بار',
++self::SELECTION_FIRST_HEALTHY => 'اولین سالم',
++self::SELECTION_GAMING => 'بازی',
++self::SELECTION_STREAMING => 'استریم',
++self::SELECTION_AUTO => 'خودکار',
++self::SELECTION_STABLE_HASH => 'هش پایدار',
++];
+ 
+ private function __construct() {
+ }
+@@ -22,16 +40,13 @@ return [
+ public static function normalizeSelectionMode(mixed $Value): string {
+ $Mode = strtolower(trim((string)$Value));
+ $Mode = str_replace(['-', ' '], '_', $Mode);
+-if (in_array($Mode, ['stable_hash', 'stablehash', 'hash', 'stable'], true)) {
+-return self::SELECTION_STABLE_HASH;
+-}
+-return self::SELECTION_AUTO;
++$Aliases = ['stablehash' => self::SELECTION_STABLE_HASH, 'hash' => self::SELECTION_STABLE_HASH, 'stable' => self::SELECTION_STABLE_HASH, 'defaultproxy' => self::SELECTION_DEFAULT_PROXY, 'moststable' => self::SELECTION_MOST_STABLE, 'loadbalance' => self::SELECTION_LOAD_BALANCE, 'firsthealthy' => self::SELECTION_FIRST_HEALTHY, 'game' => self::SELECTION_GAMING, 'stream' => self::SELECTION_STREAMING, 'round_robin' => self::SELECTION_LOAD_BALANCE, 'sticky' => self::SELECTION_MOST_STABLE];
++if (isset($Aliases[$Mode])) return $Aliases[$Mode];
++return in_array($Mode, self::SELECTION_MODES, true) ? $Mode : self::SELECTION_AUTO;
+ }
+ 
+ public static function selectionLabel(string $Mode): string {
+-return self::normalizeSelectionMode($Mode) === self::SELECTION_STABLE_HASH
+-? 'هش پایدار'
+-: 'خودکار';
++return self::SELECTION_LABELS[self::normalizeSelectionMode($Mode)] ?? 'خودکار';
+ }
+ 
+ private static function boolValue(mixed $Value): bool {
+diff --git a/Telegram-BOT/Core/SMS/IPPanel.php b/Telegram-BOT/Core/SMS/IPPanel.php
+index 435006f..192057e 100644
+--- a/Telegram-BOT/Core/SMS/IPPanel.php
++++ b/Telegram-BOT/Core/SMS/IPPanel.php
+@@ -158,9 +158,7 @@ $Web_Sender_Raw = trim(Environment::getSmsSender());
+ $Sender_Raw = trim(method_exists('Environment', 'getOtpSender') ? Environment::getOtpSender() : $Web_Sender_Raw);
+ 
+ if ($Pattern_Code === '') {
+-error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است.');
+-\Repository::logSms(0, $Phone, 'کد الگوی پیامک تایید تنظیم نشده است', false);
+-return false;
++error_log('[Umbrella-Bot][Ippanel-Pattern] کد الگو (IPPANEL_OTP_PATTERN) تنظیم نشده است؛ ارسال با وب سرویس جایگزین انجام می شود.');
+ }
+ 
+ if ($Api_Key === '' || ($Sender_Raw === '' && $Web_Sender_Raw === '')) {
+@@ -184,7 +182,7 @@ $Attempt_Senders[] = '+983000505';
+ 
+ $Ok = false;
+ $Last_Status = 0;
+-foreach ($Attempt_Senders as $Candidate_Sender) {
++foreach (($Pattern_Code === '' ? [] : $Attempt_Senders) as $Candidate_Sender) {
+ $Payload = [
+ 'sending_type' => 'pattern',
+ 'from_number' => $Candidate_Sender,
+@@ -192,6 +190,7 @@ $Payload = [
+ 'recipients' => [$Recipient],
+ 'params' => [
+ 'Code' => $Code,
++'code' => $Code,
+ ],
+ ];
+ 
+@@ -224,7 +223,7 @@ break;
+ }
+ }
+ 
+-if (in_array($Last_Status, [400, 404, 422], true) && $Web_Sender_Raw !== '') {
++if (!$Ok && $Web_Sender_Raw !== '') {
+ $Fallback_Payload = [
+ 'sending_type' => 'webservice',
+ 'from_number' => self::formatSender($Web_Sender_Raw),
+diff --git a/Telegram-BOT/Core/Server/Umbrella-Panel.php b/Telegram-BOT/Core/Server/Umbrella-Panel.php
+index 35a459e..92ffcd3 100644
+--- a/Telegram-BOT/Core/Server/Umbrella-Panel.php
++++ b/Telegram-BOT/Core/Server/Umbrella-Panel.php
+@@ -82,6 +82,10 @@ usleep(250000);
+ }
+ }
+ 
++foreach (self::fullClientList() as $Row) {
++if (self::recordMatchesUuid($Row, $UUID)) return $Row;
++}
++error_log('[Umbrella-Bot][Panel-API] get failed uuid=' . $UUID . ' status=' . self::$Last_Get_Status);
+ return null;
+ }
+ 
+diff --git a/Telegram-BOT/Core/Storage/Repository.php b/Telegram-BOT/Core/Storage/Repository.php
+index 5f40edc..4449d90 100644
+--- a/Telegram-BOT/Core/Storage/Repository.php
++++ b/Telegram-BOT/Core/Storage/Repository.php
+@@ -661,11 +661,15 @@ Database::getInstance()->execute('DELETE FROM `Scheduled_Jobs` WHERE `ID` = ?',
+ }
+ 
+ public static function logSms(int $User_ID, string $Phone_Number, string $Message, bool $Status): void {
++try {
+ Database::getInstance()->execute(
+ 'INSERT INTO `SMS_Logs` (`User_ID`, `Phone_Number`, `Message`, `Status`, `Created_At`)
+ VALUES (?, ?, ?, ?, NOW())',
+ [$User_ID, $Phone_Number, $Message, $Status ? 'موفق' : 'ناموفق']
+ );
++} catch (Throwable $Error) {
++error_log('[Umbrella-Bot][SMS-Log] ' . $Error->getMessage());
++}
+ }
+ 
+ public static function operatorDistribution(): array {
+diff --git a/Telegram-BOT/Core/Support/Helper.php b/Telegram-BOT/Core/Support/Helper.php
+index 66b11a2..8d0f1e0 100644
+--- a/Telegram-BOT/Core/Support/Helper.php
++++ b/Telegram-BOT/Core/Support/Helper.php
+@@ -7,9 +7,9 @@ require_once __DIR__ . '/Http.php';
+ final class Helper {
+ private const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+ private const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+-private const SEPARATOR = '';
++private const SEPARATOR = '☂️☂️☂️☂️☂️☂️☂️☂️☂️';
+ 
+-public const SEPARATOR_LINE = '';
++public const SEPARATOR_LINE = '☂️☂️☂️☂️☂️☂️☂️☂️☂️';
+ private const OPERATORS = [
+ '0910' => 'همراه اول', '0911' => 'همراه اول', '0912' => 'همراه اول', '0913' => 'همراه اول',
+ '0914' => 'همراه اول', '0915' => 'همراه اول', '0916' => 'همراه اول', '0917' => 'همراه اول',
+@@ -916,7 +916,7 @@ $Section = static::digitsToPersian($Section);
+ 
+ $Date_Time_Block = static::dateTimeBlock();
+ 
+-return "" . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
++return "☂️ " . $Type . " گرامی " . $Name . " به بخش " . $Section . " خوش آمدید.\n"
+ . self::SEPARATOR . "\n"
+ . $Date_Time_Block . "\n"
+ . self::SEPARATOR . "\n";
+diff --git a/Telegram-BOT/Core/Telegram/Telegram.php b/Telegram-BOT/Core/Telegram/Telegram.php
+index a481127..87d0b83 100644
+--- a/Telegram-BOT/Core/Telegram/Telegram.php
++++ b/Telegram-BOT/Core/Telegram/Telegram.php
+@@ -40,8 +40,8 @@ return $Text;
+ }
+ 
+ private static function normalizeLayout(string $Text): string {
+-$Separator = str_repeat('', 9);
+-$Text = preg_replace('/\s*{5,}(?:\s*{5,})*\s*/u', "\n" . $Separator . "\n", $Text) ?? $Text;
++$Separator = str_repeat('☂️', 9);
++$Text = preg_replace('/\s*(?:☂️\s*){5,}/u', "\n" . $Separator . "\n", $Text) ?? $Text;
+ $Text = preg_replace('/\n{3,}/u', "\n\n", $Text) ?? $Text;
+ return trim($Text);
+ }
+@@ -55,6 +55,7 @@ if (method_exists('Helper', 'stripZwnj')) {
+ $Text = Helper::stripZwnj($Text);
+ }
+ $Text = str_replace(["\r\n", "\r"], "\n", $Text);
++$Text = self::decorateLines($Text);
+ $Text = Helper::digitsToPersian($Text);
+ $Text = static::normalizeStars($Text);
+ $Text = static::normalizeLayout($Text);
+@@ -199,6 +200,61 @@ if (!class_exists('Menu', false)) return false;
+ return Menu::isNavigationOnly($Markup);
+ }
+ 
++
++private static function decorateLines(string $Text): string {
++$Lines = explode("\n", $Text);
++$InCode = false;
++foreach ($Lines as $I => $Line) {
++$Trimmed = ltrim($Line);
++if (str_starts_with($Trimmed, '```')) { $InCode = !$InCode; continue; }
++if ($InCode || $Trimmed === '') continue;
++if (preg_match('/^(?:☂️\s*){3,}$/u', $Trimmed) === 1) continue;
++if (preg_match('/^(?:<[^>]+>\s*)*[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Trimmed) === 1) continue;
++if (preg_match('/^(?:`|<code>|<pre>|https?:\/\/|tg:\/\/|vless:\/\/|vmess:\/\/|trojan:\/\/|ss:\/\/|hysteria2?:\/\/|tuic:\/\/|wireguard:\/\/|\[)/iu', $Trimmed) === 1) continue;
++$Indent = substr($Line, 0, strlen($Line) - strlen($Trimmed));
++$Lines[$I] = $Indent . self::emojiFor($Trimmed) . ' ' . $Trimmed;
++}
++return implode("\n", $Lines);
++}
++private static function emojiFor(string $Text): string {
++$Map = [
++'قیمت' => '💰', 'مبلغ' => '💰', 'تاریخ' => '📅', 'زمان' => '🕘', 'فصل' => '🍂', 'جهت استفاده' => '👇', 'علت' => '📌', 'نکته' => '💡', 'خطا' => '⚠️', 'هشدار' => '⚠️', 'سلام' => '👋', 'خوش آمدید' => '☂️', 'حجم' => '📦', 'انقضا' => '⏳', 'روز' => '📅', 'شماره' => '🔢', 'نام' => '👤', 'ایمیل' => '✉️', 'موبایل' => '📱', 'تلفن' => '📱',
++'بازگشت به منوی اصلی' => '🏠', 'بازگشت به منوی مدیریت' => '🛠', 'بازگشت' => '🔙', 'صفحه قبل' => '⬅️', 'صفحه بعد' => '➡️',
++'خرید' => '🛒', 'تمدید' => '🔄', 'اشتراک' => '☂️', 'پرداخت' => '💳', 'کیف پول' => '👛', 'شارژ' => '💰', 'اعتبار' => '💰',
++'پروفایل' => '👤', 'کاربر' => '👤', 'پشتیبانی' => '🎧', 'تیکت' => '🎫', 'پاسخ' => '💬', 'کانال' => '📣', 'عضویت' => '✅',
++'دانلود' => '⬇️', 'نصب' => '📲', 'برنامه' => '📱', 'دستگاه' => '📱', 'تنظیمات' => '⚙️', 'مدیریت' => '🛠', 'آمار' => '📊',
++'گزارش' => '📋', 'مصرف' => '📈', 'سرور' => '🖥', 'وضعیت' => '📡', 'امنیت' => '🛡', 'سپر' => '🛡', 'کنترل محتوا' => '🛡',
++'اینترنت ملی' => '🇮🇷', 'رله' => '🌐', 'دامنه' => '🌐', 'عبور مستقیم' => '🚀', 'انتخاب سرور' => '🎯', 'هش پایدار' => '📌',
++'خودکار' => '🤖', 'پروکسی پیش' => '☂️', 'سریع' => '⚡', 'پایدارترین' => '🛡', 'پخش بار' => '⚖️', 'اولین سالم' => '✅', 'بازی' => '🎮', 'استریم' => '▶️', 'حالت اتصال' => '🔌', 'اتصال' => '🔌', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
++'انصراف' => '❌', 'تأیید' => '✅', 'بله' => '✅', 'افزودن' => '➕', 'ویرایش' => '✏️', 'ثبت' => '📝', 'بررسی' => '🔍',
++'تلاش مجدد' => '🔁', 'بروزرسانی' => '🔄', 'به روزرسانی' => '🔄', 'بروز رسانی' => '🔄', 'پشتیبان' => '💾', 'مالی' => '💵',
++'رتبه' => '🏆', 'اطلاع رسانی' => '🔔', 'گزارش شبانه' => '🌙', 'تأیید دومرحله' => '🔐', 'رمز' => '🔑', 'لینک' => '🔗',
++'مشاهده' => '👁', 'فهرست' => '📜', 'لیست' => '📜', 'سابقه' => '🕘', 'تراکنش' => '🧾', 'فاکتور' => '🧾', 'هدیه' => '🎁',
++'تخفیف' => '🏷', 'خانواده' => '👨‍👩‍👧', 'دعوت' => '✉️', 'پیام' => '✉️', 'ارسال' => '📤', 'دریافت' => '📥', 'راهنما' => '❓',
++'منوی خدمات' => '☂️', 'منو' => '☰', 'ادامه' => '▶️', 'شروع' => '▶️', 'بستن' => '✖️', 'باز کردن' => '🔓', 'قفل' => '🔒',
++];
++foreach ($Map as $Word => $Emoji) if (str_contains($Text, $Word)) return $Emoji;
++return '☂️';
++}
++private static function decorateText(string $Text): string {
++$Text = trim($Text);
++if ($Text === '' || preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{1F1E6}-\x{1F1FF}]/u', $Text) === 1) return $Text;
++return self::emojiFor($Text) . ' ' . $Text;
++}
++private static function decorateMarkup(array $Markup): array {
++$Rows = $Markup['inline_keyboard'] ?? null;
++if (!is_array($Rows)) return $Markup;
++foreach ($Rows as $I => $Row) {
++if (!is_array($Row)) continue;
++foreach ($Row as $J => $Button) {
++if (is_array($Button) && isset($Button['text']) && is_string($Button['text'])) {
++$Rows[$I][$J]['text'] = self::decorateText($Button['text']);
++}
++}
++}
++$Markup['inline_keyboard'] = $Rows;
++return $Markup;
++}
+ public static function sendSystemMessage(int $Chat_ID, string $Text, array $Markup = []): array {
+ require_once __DIR__ . '/../App/System-Notifications.php';
+ SystemNotifications::mirrorChat($Chat_ID, $Text);
+@@ -213,7 +269,7 @@ $Payload = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ if ($Reply_To !== null) $Payload['reply_to_message_id'] = $Reply_To;
+ return self::call('sendMessage', $Payload);
+ }
+@@ -238,8 +294,10 @@ $Plain = mb_substr($Plain, $Cut);
+ }
+ $Parts[] = $Plain;
+ foreach ($Parts as $Index => $Part) {
++$Part = trim($Part);
++if ($Part !== '' && preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Part) !== 1) $Part = self::emojiFor($Part) . ' ' . $Part;
+ $Payload = ['chat_id' => $ChatId, 'text' => $Part, 'disable_web_page_preview' => true];
+-$Payload['reply_markup'] = $Index === count($Parts) - 1 ? $Markup : ['inline_keyboard' => []];
++$Payload['reply_markup'] = $Index === count($Parts) - 1 ? self::decorateMarkup($Markup) : ['inline_keyboard' => []];
+ try {
+ if ($Index === 0 && $MessageId !== null) {
+ try { $Result = self::call('editMessageText', $Payload + ['message_id' => $MessageId]); }
+@@ -265,7 +323,7 @@ $Payload = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ return self::call('editMessageText', $Payload);
+ }
+ 
+@@ -273,7 +331,7 @@ public static function editMessageReplyMarkup(int $Chat_ID, int $Message_ID, arr
+ return self::call('editMessageReplyMarkup', [
+ 'chat_id' => $Chat_ID,
+ 'message_id' => $Message_ID,
+-'reply_markup' => $Markup,
++'reply_markup' => self::decorateMarkup($Markup),
+ ]);
+ }
+ 
+@@ -282,7 +340,7 @@ return self::call('deleteMessage', ['chat_id' => $Chat_ID, 'message_id' => $Mess
+ }
+ 
+ public static function editOrSendMessage(int $Chat_ID, ?int $Message_ID, string $Text, array $Markup = []): void {
+-$Markup = self::sanitizeMarkup($Markup);
++$Markup = self::decorateMarkup(self::sanitizeMarkup($Markup));
+ 
+ if ($Message_ID !== null) {
+ $Result = self::editMessageText($Chat_ID, $Message_ID, $Text, $Markup);
+@@ -334,7 +392,9 @@ $Text = Helper::repairMojibake($Text);
+ if (method_exists('Helper', 'stripZwnj')) {
+ $Text = Helper::stripZwnj($Text);
+ }
+-$Payload['text'] = Helper::digitsToPersian($Text);
++$Text = Helper::digitsToPersian(trim($Text));
++if ($Text !== '' && preg_match('/^[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Text) !== 1) $Text = self::emojiFor($Text) . ' ' . $Text;
++$Payload['text'] = $Text;
+ }
+ return self::call('answerCallbackQuery', $Payload);
+ }
+@@ -355,14 +415,14 @@ $Fields = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Fields['reply_markup'] = json_encode($Markup, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
++if (!empty($Markup)) $Fields['reply_markup'] = json_encode(self::decorateMarkup($Markup), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+ $Response = HttpClient::postMultipart(self::url('sendPhoto'), $Fields);
+ return $Response['Json'] ?? ['ok' => false];
+ }
+ 
+ $Payload = ['chat_id' => $Chat_ID, 'photo' => $PhotoUrl, 'caption' => self::md(self::trimFooterWithoutKeyboard($Caption, $Markup)), 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ return self::call('sendPhoto', $Payload);
+ }
+ 
+@@ -409,7 +469,7 @@ $Fields = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Fields['reply_markup'] = json_encode($Markup, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
++if (!empty($Markup)) $Fields['reply_markup'] = json_encode(self::decorateMarkup($Markup), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+ $Response = HttpClient::postMultipart(self::url('sendDocument'), $Fields);
+ return $Response['Json'] ?? ['ok' => false];
+ }
+@@ -488,7 +548,7 @@ $Raw_Button_Text = method_exists('Helper', 'repairMojibake') ? Helper::repairMoj
+ if (method_exists('Helper', 'stripZwnj')) {
+ $Raw_Button_Text = Helper::stripZwnj($Raw_Button_Text);
+ }
+-$Text = Helper::digitsToPersian($Raw_Button_Text);
++$Text = self::decorateText(Helper::digitsToPersian($Raw_Button_Text));
+ 
+ if (mb_strlen($Text) > 64) $Text = mb_substr($Text, 0, 61) . '…';
+ 
