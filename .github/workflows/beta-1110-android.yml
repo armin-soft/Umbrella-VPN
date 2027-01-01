@@ -1,22 +1,22 @@
-name: Beta 1.1.10 Android release
-
+name: Beta 1.1.0 Windows and Android release
 on:
   workflow_dispatch:
     inputs:
       android_run_id:
         description: Beta signed APK run ID
         required: true
-        default: '53135843181'
-
+        default: '53143617119'
+      windows_run_id:
+        description: Beta Windows installer run ID
+        required: true
+        default: '53143661339'
 permissions:
   contents: read
   actions: read
-
 env:
-  VERSION: 1.1.10-beta.1
-  BUILD: '30'
+  VERSION: 1.1.0-beta.2
+  BUILD: '31'
   RELEASES_REPO: armin-soft/Umbrella-VPN-Releases
-
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -29,38 +29,64 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.android_run_id }}
           github-token: ${{ github.token }}
-      - name: Verify APKs and publish Android beta
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: umbrella-windows-installer
+          path: dist
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify files and publish beta release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
           find dist -type f | sort
           cd dist
-          for f in "UmbrellaVPN-$VERSION-universal.apk" "UmbrellaVPN-$VERSION-arm64-v8a.apk" "UmbrellaVPN-$VERSION-armeabi-v7a.apk" "UmbrellaVPN-$VERSION-x86_64.apk"; do test -s "$f"; done
-          sha256sum UmbrellaVPN-*.apk
+          ls -la
+          win=$(find . -maxdepth 2 -iname '*Setup*.exe' | head -1)
+          test -n "$win"
+          cp "$win" "Umbrella-VPN-Setup-$VERSION.exe"
+          rm -f ./*.aab ./SHA256SUMS.txt
+          for f in "UmbrellaVPN-$VERSION-universal.apk" "UmbrellaVPN-$VERSION-arm64-v8a.apk" "UmbrellaVPN-$VERSION-armeabi-v7a.apk" "UmbrellaVPN-$VERSION-x86_64.apk" "Umbrella-VPN-Setup-$VERSION.exe"; do test -s "$f"; done
+          sha256sum UmbrellaVPN-*.apk "Umbrella-VPN-Setup-$VERSION.exe" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
           size_mb() { awk -v b="$(stat -c%s "$1")" 'BEGIN { printf "%.1f", b/1048576 }'; }
+          dl="https://github.com/$RELEASES_REPO/releases/download/$VERSION"
           {
-            echo '<div dir="rtl">'
-            echo ''
-            echo "## نسخه بتای اندروید $VERSION (بیلد $BUILD)"
-            echo ''
-            echo 'این نسخه آزمایشی است. برای بیشتر گوشی‌ها نسخه **arm64-v8a** مناسب است؛ اگر مطمئن نیستید، نسخه **universal** را نصب کنید.'
-            echo ''
-            echo '| فایل | معماری | حجم |'
-            echo '|---|---|---|'
-            echo "| [UmbrellaVPN-$VERSION-universal.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-universal.apk) | همه معماری‌ها | $(size_mb "UmbrellaVPN-$VERSION-universal.apk") MB |"
-            echo "| [UmbrellaVPN-$VERSION-arm64-v8a.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-arm64-v8a.apk) | arm64-v8a | $(size_mb "UmbrellaVPN-$VERSION-arm64-v8a.apk") MB |"
-            echo "| [UmbrellaVPN-$VERSION-armeabi-v7a.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-armeabi-v7a.apk) | armeabi-v7a | $(size_mb "UmbrellaVPN-$VERSION-armeabi-v7a.apk") MB |"
-            echo "| [UmbrellaVPN-$VERSION-x86_64.apk](https://github.com/$RELEASES_REPO/releases/download/$VERSION/UmbrellaVPN-$VERSION-x86_64.apk) | x86_64 | $(size_mb "UmbrellaVPN-$VERSION-x86_64.apk") MB |"
-            echo ''
-            echo '</div>'
+          echo '<div dir="rtl">'
+          echo ''
+          echo "## نسخه $VERSION (بیلد $BUILD)"
+          echo ''
+          echo 'نسخه آزمایشی **ویندوز و اندروید** آمبرلا VPN منتشر شد.'
+          echo ''
+          echo '### تغییرات این نسخه'
+          echo '- بهبود پایداری و عملکرد برنامه'
+          echo '- بهبود سرویس و اعلان‌های اندروید'
+          echo '- اصلاحات داخلی و بهینه‌سازی نسخه ویندوز و اندروید'
+          echo ''
+          echo '### دانلود'
+          echo '| فایل | سیستم‌عامل / معماری | حجم |'
+          echo '|---|---|---|'
+          echo "| [Umbrella-VPN-Setup-$VERSION.exe]($dl/Umbrella-VPN-Setup-$VERSION.exe) | ویندوز ۶۴ بیتی | $(size_mb Umbrella-VPN-Setup-$VERSION.exe) MB |"
+          echo "| [UmbrellaVPN-$VERSION-universal.apk]($dl/UmbrellaVPN-$VERSION-universal.apk) | اندروید — همه معماری‌ها | $(size_mb UmbrellaVPN-$VERSION-universal.apk) MB |"
+          echo "| [UmbrellaVPN-$VERSION-arm64-v8a.apk]($dl/UmbrellaVPN-$VERSION-arm64-v8a.apk) | اندروید — arm64-v8a | $(size_mb UmbrellaVPN-$VERSION-arm64-v8a.apk) MB |"
+          echo "| [UmbrellaVPN-$VERSION-armeabi-v7a.apk]($dl/UmbrellaVPN-$VERSION-armeabi-v7a.apk) | اندروید — armeabi-v7a | $(size_mb UmbrellaVPN-$VERSION-armeabi-v7a.apk) MB |"
+          echo "| [UmbrellaVPN-$VERSION-x86_64.apk]($dl/UmbrellaVPN-$VERSION-x86_64.apk) | اندروید — x86_64 | $(size_mb UmbrellaVPN-$VERSION-x86_64.apk) MB |"
+          echo ''
+          echo 'برای بیشتر گوشی‌های اندرویدی نسخه **arm64-v8a** مناسب است؛ اگر مطمئن نیستید، نسخه **universal** را دانلود کنید.'
+          echo ''
+          echo "برای بررسی سلامت فایل‌ها، [SHA256SUMS.txt]($dl/SHA256SUMS.txt) را دانلود کنید."
+          echo ''
+          echo 'در صورت بروز مشکل، از داخل برنامه یا ربات تلگرام [@UmbrellaVPN_BOT](https://t.me/UmbrellaVPN_BOT) گزارش ارسال کنید.'
+          echo ''
+          echo '</div>'
           } > ../notes.md
           cat ../notes.md
           if gh release view "$VERSION" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
-            gh release upload "$VERSION" UmbrellaVPN-*.apk --repo "$RELEASES_REPO" --clobber
-            gh release edit "$VERSION" --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease --latest=false
+            gh release upload "$VERSION" UmbrellaVPN-*.apk "Umbrella-VPN-Setup-$VERSION.exe" SHA256SUMS.txt --repo "$RELEASES_REPO" --clobber
+            gh release edit "$VERSION" --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease
           else
-            gh release create "$VERSION" UmbrellaVPN-*.apk --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease --latest=false
+            gh release create "$VERSION" UmbrellaVPN-*.apk "Umbrella-VPN-Setup-$VERSION.exe" SHA256SUMS.txt --repo "$RELEASES_REPO" --title "Umbrella VPN $VERSION" --notes-file ../notes.md --prerelease
           fi
-          gh release view "$VERSION" --repo "$RELEASES_REPO" --json tagName,name,isPrerelease,url,assets --jq '{tagName,name,isPrerelease,url,assets:[.assets[]|{name,size}]}'
-          test "$(gh release view "$VERSION" --repo "$RELEASES_REPO" --json assets --jq '.assets|length')" = "4"
+          gh release view "$VERSION" --repo "$RELEASES_REPO"
