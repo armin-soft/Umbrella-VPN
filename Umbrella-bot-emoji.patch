@@ -1,0 +1,179 @@
+diff --git a/Telegram-BOT/Bot/Menu.php b/Telegram-BOT/Bot/Menu.php
+index e654937..9953e7c 100644
+--- a/Telegram-BOT/Bot/Menu.php
++++ b/Telegram-BOT/Bot/Menu.php
+@@ -2,10 +2,10 @@
+ declare(strict_types=1);
+ 
+ final class Menu {
+-public const BACK_LABEL = 'بازگشت به منوی قبل';
++public const BACK_LABEL = '🔙 بازگشت به منوی قبل';
+ 
+-public const HOME_LABEL = 'بازگشت به منوی اصلی';
+-public const ADMIN_HOME_LABEL = 'بازگشت به منوی مدیریت';
++public const HOME_LABEL = '🏠 بازگشت به منوی اصلی';
++public const ADMIN_HOME_LABEL = '🛠 بازگشت به منوی مدیریت';
+ 
+ private function __construct() {
+ }
+@@ -93,8 +93,8 @@ return [self::back($Back_Title, $Back_Call), self::userHome()];
+ 
+ public static function pages(int $Page, int $PageCount, string $Prefix): array {
+ $Rows = [];
+-if ($Page > 0) $Rows[] = [self::button('صفحه قبل', $Prefix . ($Page - 1))];
+-if ($Page + 1 < $PageCount) $Rows[] = [self::button('صفحه بعد', $Prefix . ($Page + 1))];
++if ($Page > 0) $Rows[] = [self::button('⬅️ صفحه قبل', $Prefix . ($Page - 1))];
++if ($Page + 1 < $PageCount) $Rows[] = [self::button('➡️ صفحه بعد', $Prefix . ($Page + 1))];
+ return $Rows;
+ }
+ 
+diff --git a/Telegram-BOT/Core/Telegram/Telegram.php b/Telegram-BOT/Core/Telegram/Telegram.php
+index a481127..f0b9066 100644
+--- a/Telegram-BOT/Core/Telegram/Telegram.php
++++ b/Telegram-BOT/Core/Telegram/Telegram.php
+@@ -40,8 +40,8 @@ return $Text;
+ }
+ 
+ private static function normalizeLayout(string $Text): string {
+-$Separator = str_repeat('', 9);
+-$Text = preg_replace('/\s*{5,}(?:\s*{5,})*\s*/u', "\n" . $Separator . "\n", $Text) ?? $Text;
++$Separator = str_repeat('☂️', 9);
++$Text = preg_replace('/\s*(?:☂️\s*){5,}/u', "\n" . $Separator . "\n", $Text) ?? $Text;
+ $Text = preg_replace('/\n{3,}/u', "\n\n", $Text) ?? $Text;
+ return trim($Text);
+ }
+@@ -55,6 +55,8 @@ if (method_exists('Helper', 'stripZwnj')) {
+ $Text = Helper::stripZwnj($Text);
+ }
+ $Text = str_replace(["\r\n", "\r"], "\n", $Text);
++$First_Line = trim(explode("\n", trim($Text))[0] ?? '');
++if ($First_Line !== '' && preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $First_Line) !== 1) $Text = '☂️ ' . ltrim($Text);
+ $Text = Helper::digitsToPersian($Text);
+ $Text = static::normalizeStars($Text);
+ $Text = static::normalizeLayout($Text);
+@@ -199,6 +201,45 @@ if (!class_exists('Menu', false)) return false;
+ return Menu::isNavigationOnly($Markup);
+ }
+ 
++
++private static function emojiFor(string $Text): string {
++$Map = [
++'بازگشت به منوی اصلی' => '🏠', 'بازگشت به منوی مدیریت' => '🛠', 'بازگشت' => '🔙', 'صفحه قبل' => '⬅️', 'صفحه بعد' => '➡️',
++'خرید' => '🛒', 'تمدید' => '🔄', 'اشتراک' => '☂️', 'پرداخت' => '💳', 'کیف پول' => '👛', 'شارژ' => '💰', 'اعتبار' => '💰',
++'پروفایل' => '👤', 'کاربر' => '👤', 'پشتیبانی' => '🎧', 'تیکت' => '🎫', 'پاسخ' => '💬', 'کانال' => '📣', 'عضویت' => '✅',
++'دانلود' => '⬇️', 'نصب' => '📲', 'برنامه' => '📱', 'دستگاه' => '📱', 'تنظیمات' => '⚙️', 'مدیریت' => '🛠', 'آمار' => '📊',
++'گزارش' => '📋', 'مصرف' => '📈', 'سرور' => '🖥', 'وضعیت' => '📡', 'امنیت' => '🛡', 'سپر' => '🛡', 'کنترل محتوا' => '🛡',
++'اینترنت ملی' => '🇮🇷', 'رله' => '🌐', 'دامنه' => '🌐', 'عبور مستقیم' => '🚀', 'انتخاب سرور' => '🎯', 'هش پایدار' => '📌',
++'خودکار' => '🤖', 'روشن' => '🟢', 'خاموش' => '🔴', 'فعال' => '✅', 'غیرفعال' => '⛔', 'حذف' => '🗑', 'لغو' => '❌',
++'انصراف' => '❌', 'تأیید' => '✅', 'بله' => '✅', 'افزودن' => '➕', 'ویرایش' => '✏️', 'ثبت' => '📝', 'بررسی' => '🔍',
++'تلاش مجدد' => '🔁', 'بروزرسانی' => '🔄', 'به روزرسانی' => '🔄', 'بروز رسانی' => '🔄', 'پشتیبان' => '💾', 'مالی' => '💵',
++'رتبه' => '🏆', 'اطلاع رسانی' => '🔔', 'گزارش شبانه' => '🌙', 'تأیید دومرحله' => '🔐', 'رمز' => '🔑', 'لینک' => '🔗',
++'مشاهده' => '👁', 'فهرست' => '📜', 'لیست' => '📜', 'سابقه' => '🕘', 'تراکنش' => '🧾', 'فاکتور' => '🧾', 'هدیه' => '🎁',
++'تخفیف' => '🏷', 'خانواده' => '👨‍👩‍👧', 'دعوت' => '✉️', 'پیام' => '✉️', 'ارسال' => '📤', 'دریافت' => '📥', 'راهنما' => '❓',
++'منوی خدمات' => '☂️', 'منو' => '☰', 'ادامه' => '▶️', 'شروع' => '▶️', 'بستن' => '✖️', 'باز کردن' => '🔓', 'قفل' => '🔒',
++];
++foreach ($Map as $Word => $Emoji) if (str_contains($Text, $Word)) return $Emoji;
++return '☂️';
++}
++private static function decorateText(string $Text): string {
++$Text = trim($Text);
++if ($Text === '' || preg_match('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $Text) === 1) return $Text;
++return self::emojiFor($Text) . ' ' . $Text;
++}
++private static function decorateMarkup(array $Markup): array {
++$Rows = $Markup['inline_keyboard'] ?? null;
++if (!is_array($Rows)) return $Markup;
++foreach ($Rows as $I => $Row) {
++if (!is_array($Row)) continue;
++foreach ($Row as $J => $Button) {
++if (is_array($Button) && isset($Button['text']) && is_string($Button['text'])) {
++$Rows[$I][$J]['text'] = self::decorateText($Button['text']);
++}
++}
++}
++$Markup['inline_keyboard'] = $Rows;
++return $Markup;
++}
+ public static function sendSystemMessage(int $Chat_ID, string $Text, array $Markup = []): array {
+ require_once __DIR__ . '/../App/System-Notifications.php';
+ SystemNotifications::mirrorChat($Chat_ID, $Text);
+@@ -213,7 +254,7 @@ $Payload = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ if ($Reply_To !== null) $Payload['reply_to_message_id'] = $Reply_To;
+ return self::call('sendMessage', $Payload);
+ }
+@@ -239,7 +280,7 @@ $Plain = mb_substr($Plain, $Cut);
+ $Parts[] = $Plain;
+ foreach ($Parts as $Index => $Part) {
+ $Payload = ['chat_id' => $ChatId, 'text' => $Part, 'disable_web_page_preview' => true];
+-$Payload['reply_markup'] = $Index === count($Parts) - 1 ? $Markup : ['inline_keyboard' => []];
++$Payload['reply_markup'] = $Index === count($Parts) - 1 ? self::decorateMarkup($Markup) : ['inline_keyboard' => []];
+ try {
+ if ($Index === 0 && $MessageId !== null) {
+ try { $Result = self::call('editMessageText', $Payload + ['message_id' => $MessageId]); }
+@@ -265,7 +306,7 @@ $Payload = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ return self::call('editMessageText', $Payload);
+ }
+ 
+@@ -273,7 +314,7 @@ public static function editMessageReplyMarkup(int $Chat_ID, int $Message_ID, arr
+ return self::call('editMessageReplyMarkup', [
+ 'chat_id' => $Chat_ID,
+ 'message_id' => $Message_ID,
+-'reply_markup' => $Markup,
++'reply_markup' => self::decorateMarkup($Markup),
+ ]);
+ }
+ 
+@@ -282,7 +323,7 @@ return self::call('deleteMessage', ['chat_id' => $Chat_ID, 'message_id' => $Mess
+ }
+ 
+ public static function editOrSendMessage(int $Chat_ID, ?int $Message_ID, string $Text, array $Markup = []): void {
+-$Markup = self::sanitizeMarkup($Markup);
++$Markup = self::decorateMarkup(self::sanitizeMarkup($Markup));
+ 
+ if ($Message_ID !== null) {
+ $Result = self::editMessageText($Chat_ID, $Message_ID, $Text, $Markup);
+@@ -355,14 +396,14 @@ $Fields = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Fields['reply_markup'] = json_encode($Markup, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
++if (!empty($Markup)) $Fields['reply_markup'] = json_encode(self::decorateMarkup($Markup), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+ $Response = HttpClient::postMultipart(self::url('sendPhoto'), $Fields);
+ return $Response['Json'] ?? ['ok' => false];
+ }
+ 
+ $Payload = ['chat_id' => $Chat_ID, 'photo' => $PhotoUrl, 'caption' => self::md(self::trimFooterWithoutKeyboard($Caption, $Markup)), 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
+ 
+-if (!empty($Markup)) $Payload['reply_markup'] = $Markup;
++if (!empty($Markup)) $Payload['reply_markup'] = self::decorateMarkup($Markup);
+ return self::call('sendPhoto', $Payload);
+ }
+ 
+@@ -409,7 +450,7 @@ $Fields = [
+ 'disable_web_page_preview' => true,
+ ];
+ 
+-if (!empty($Markup)) $Fields['reply_markup'] = json_encode($Markup, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
++if (!empty($Markup)) $Fields['reply_markup'] = json_encode(self::decorateMarkup($Markup), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+ $Response = HttpClient::postMultipart(self::url('sendDocument'), $Fields);
+ return $Response['Json'] ?? ['ok' => false];
+ }
+@@ -488,7 +529,7 @@ $Raw_Button_Text = method_exists('Helper', 'repairMojibake') ? Helper::repairMoj
+ if (method_exists('Helper', 'stripZwnj')) {
+ $Raw_Button_Text = Helper::stripZwnj($Raw_Button_Text);
+ }
+-$Text = Helper::digitsToPersian($Raw_Button_Text);
++$Text = self::decorateText(Helper::digitsToPersian($Raw_Button_Text));
+ 
+ if (mb_strlen($Text) > 64) $Text = mb_substr($Text, 0, 61) . '…';
+ 
