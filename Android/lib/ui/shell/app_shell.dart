@@ -650,10 +650,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
 
     return PopScope(
-      canPop: _index == 0,
+      canPop: _index == 0 && !vpnStatus.active && !vpnStatus.busy,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (!didPop && _index != 0) {
           _selectTab(0);
+        } else if (!didPop &&
+            _index == 0 &&
+            (vpnStatus.active || vpnStatus.busy)) {
+          final NativeBridge? native = context.maybeRead<NativeBridge>();
+          if (native != null) {
+            unawaited(native.moveTaskToBack());
+          }
         }
       },
       child: Scaffold(

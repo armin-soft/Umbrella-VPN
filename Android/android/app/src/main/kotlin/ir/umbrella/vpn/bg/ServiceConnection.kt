@@ -37,6 +37,9 @@ class ServiceConnection(
             runCatching { Status.entries[it.status] }.getOrNull()
         } ?: Status.Stopped
 
+    val lastError: String?
+        get() = service?.let { runCatching { it.lastError }.getOrNull() }
+
     fun connect() {
         val intent = Intent(context, Settings.serviceClass()).setAction(Action.SERVICE)
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)

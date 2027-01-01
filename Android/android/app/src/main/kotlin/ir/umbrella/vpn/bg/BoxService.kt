@@ -59,6 +59,21 @@ class BoxService(
     companion object {
         private const val TAG = "UmbrellaBoxService"
         const val EXTRA_START_CORE = "startCore"
+        private const val EXTRA_CONFIG_PATH = "configPath"
+        private const val EXTRA_SETTINGS_JSON = "settingsJson"
+        private const val EXTRA_PROFILE_NAME = "profileName"
+        private const val EXTRA_ENABLE_RAW_CONFIG = "enableRawConfig"
+        private const val EXTRA_BASE_DIR = "baseDir"
+        private const val EXTRA_WORKING_DIR = "workingDir"
+        private const val EXTRA_TEMP_DIR = "tempDir"
+        private const val EXTRA_GRPC_SERVICE_PORT = "grpcServicePort"
+        private const val EXTRA_GRPC_UTILITY_PORT = "grpcUtilityPort"
+        private const val EXTRA_DEBUG_MODE = "debugMode"
+        private const val EXTRA_NOTIFICATIONS_ENABLED = "notificationsEnabled"
+        private const val EXTRA_DYNAMIC_NOTIFICATION = "dynamicNotification"
+        private const val EXTRA_PER_APP_PROXY_MODE = "perAppProxyMode"
+        private const val EXTRA_PER_APP_INCLUDE = "perAppIncludePackages"
+        private const val EXTRA_PER_APP_EXCLUDE = "perAppExcludePackages"
 
         val status = MutableLiveData(Status.Stopped)
 
@@ -111,6 +126,21 @@ class BoxService(
         fun start(context: Context, startCore: Boolean = true) {
             val intent = Settings.serviceIntent(context).apply {
                 putExtra(EXTRA_START_CORE, startCore)
+                putExtra(EXTRA_CONFIG_PATH, Settings.activeConfigPath)
+                putExtra(EXTRA_SETTINGS_JSON, Settings.activeSettingsJson)
+                putExtra(EXTRA_PROFILE_NAME, Settings.activeProfileName)
+                putExtra(EXTRA_ENABLE_RAW_CONFIG, Settings.activeEnableRawConfig)
+                putExtra(EXTRA_BASE_DIR, Settings.baseDir)
+                putExtra(EXTRA_WORKING_DIR, Settings.workingDir)
+                putExtra(EXTRA_TEMP_DIR, Settings.tempDir)
+                putExtra(EXTRA_GRPC_SERVICE_PORT, Settings.grpcServicePort)
+                putExtra(EXTRA_GRPC_UTILITY_PORT, Settings.grpcUtilityPort)
+                putExtra(EXTRA_DEBUG_MODE, Settings.debugMode)
+                putExtra(EXTRA_NOTIFICATIONS_ENABLED, Settings.notificationsEnabled)
+                putExtra(EXTRA_DYNAMIC_NOTIFICATION, Settings.dynamicNotification)
+                putExtra(EXTRA_PER_APP_PROXY_MODE, Settings.perAppProxyMode)
+                putExtra(EXTRA_PER_APP_INCLUDE, Settings.perAppIncludePackages.joinToString("\n"))
+                putExtra(EXTRA_PER_APP_EXCLUDE, Settings.perAppExcludePackages.joinToString("\n"))
             }
             ContextCompat.startForegroundService(context, intent)
         }
@@ -128,7 +158,7 @@ class BoxService(
 
     var fileDescriptor: ParcelFileDescriptor? = null
     private val notification = ServiceNotification(service)
-    private val binder = ServiceBinder(status)
+    private val binder = ServiceBinder(status) { lastStartError }
     private var receiverRegistered = false
     private var startJob: Job? = null
     private var startedCore = true
@@ -337,6 +367,7 @@ class BoxService(
 
     @OptIn(DelicateCoroutinesApi::class)
     internal fun onStartCommand(intent: Intent?): Int {
+        applyStartExtras(intent)
         val startCore = intent?.getBooleanExtra(EXTRA_START_CORE, true) ?: true
         if (status.value == Status.Started) {
             return Service.START_STICKY
@@ -389,6 +420,49 @@ class BoxService(
             startService(startCore)?.let { teardown(it) }
         }
         return Service.START_STICKY
+    }
+
+    private fun applyStartExtras(intent: Intent?) {
+        if (intent == null) return
+        intent.getStringExtra(EXTRA_CONFIG_PATH)?.let { Settings.activeConfigPath = it }
+        intent.getStringExtra(EXTRA_SETTINGS_JSON)?.let { Settings.activeSettingsJson = it }
+        intent.getStringExtra(EXTRA_PROFILE_NAME)?.let { Settings.activeProfileName = it }
+        if (intent.hasExtra(EXTRA_ENABLE_RAW_CONFIG)) {
+            Settings.activeEnableRawConfig =
+                intent.getBooleanExtra(EXTRA_ENABLE_RAW_CONFIG, false)
+        }
+        intent.getStringExtra(EXTRA_BASE_DIR)?.takeIf { it.isNotBlank() }
+            ?.let { Settings.baseDir = it }
+        intent.getStringExtra(EXTRA_WORKING_DIR)?.takeIf { it.isNotBlank() }
+            ?.let { Settings.workingDir = it }
+        intent.getStringExtra(EXTRA_TEMP_DIR)?.takeIf { it.isNotBlank() }
+            ?.let { Settings.tempDir = it }
+        intent.getIntExtra(EXTRA_GRPC_SERVICE_PORT, 0).takeIf { it in 1024..65535 }
+            ?.let { Settings.grpcServicePort = it }
+        intent.getIntExtra(EXTRA_GRPC_UTILITY_PORT, 0).takeIf { it in 1024..65535 }
+            ?.let { Settings.grpcUtilityPort = it }
+        if (intent.hasExtra(EXTRA_DEBUG_MODE)) {
+            Settings.debugMode = intent.getBooleanExtra(EXTRA_DEBUG_MODE, false)
+        }
+        if (intent.hasExtra(EXTRA_NOTIFICATIONS_ENABLED)) {
+            Settings.notificationsEnabled =
+                intent.getBooleanExtra(EXTRA_NOTIFICATIONS_ENABLED, true)
+        }
+        if (intent.hasExtra(EXTRA_DYNAMIC_NOTIFICATION)) {
+            Settings.dynamicNotification =
+                intent.getBooleanExtra(EXTRA_DYNAMIC_NOTIFICATION, true)
+        }
+        intent.getStringExtra(EXTRA_PER_APP_PROXY_MODE)?.let {
+            Settings.perAppProxyMode = it
+        }
+        intent.getStringExtra(EXTRA_PER_APP_INCLUDE)?.let {
+            Settings.perAppIncludePackages =
+                it.split('\n').map { pkg -> pkg.trim() }.filter { pkg -> pkg.isNotEmpty() }
+        }
+        intent.getStringExtra(EXTRA_PER_APP_EXCLUDE)?.let {
+            Settings.perAppExcludePackages =
+                it.split('\n').map { pkg -> pkg.trim() }.filter { pkg -> pkg.isNotEmpty() }
+        }
     }
 
     fun onBind(intent: Intent): IBinder = binder

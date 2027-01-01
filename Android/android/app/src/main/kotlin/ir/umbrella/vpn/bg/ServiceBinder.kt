@@ -11,7 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class ServiceBinder(private val status: MutableLiveData<Status>) : IService.Stub() {
+class ServiceBinder(
+    private val status: MutableLiveData<Status>,
+    private val lastError: () -> String? = { null },
+) : IService.Stub() {
     private val callbacks = RemoteCallbackList<IServiceCallback>()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val logLines = ArrayDeque<String>()
@@ -49,6 +52,8 @@ class ServiceBinder(private val status: MutableLiveData<Status>) : IService.Stub
     }
 
     override fun getStatus(): Int = (status.value ?: Status.Stopped).ordinal
+
+    override fun getLastError(): String? = lastError()
 
     override fun registerCallback(callback: IServiceCallback) {
         callbacks.register(callback)

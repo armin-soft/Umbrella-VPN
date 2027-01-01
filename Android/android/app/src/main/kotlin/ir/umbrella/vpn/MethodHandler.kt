@@ -90,6 +90,9 @@ class MethodHandler(
                 result.answer(call.method) { handleStopCore() }
             }
             "getCoreStatus" -> result.answerNow(call.method) { buildCoreStatus() }
+            "moveTaskToBack" -> result.answerNow(call.method) {
+                activity.moveTaskToBack(true)
+            }
             "parseConfig" -> scope.launch {
                 result.answer(call.method) { handleParseConfig(call) }
             }
@@ -435,12 +438,12 @@ class MethodHandler(
     private suspend fun awaitServiceStopped(maxWaitMs: Long = 10_000L): Boolean {
         val steps = (maxWaitMs / 50L).toInt().coerceAtLeast(1)
         for (i in 0 until steps) {
-            if ((BoxService.status.value ?: Status.Stopped) == Status.Stopped) {
+            if ((activity.serviceStatus()) == Status.Stopped) {
                 return true
             }
             delay(50)
         }
-        return (BoxService.status.value ?: Status.Stopped) == Status.Stopped
+        return (activity.serviceStatus()) == Status.Stopped
     }
 
     private suspend fun handleStartCore(call: MethodCall): Map<String, Any> {
@@ -451,7 +454,7 @@ class MethodHandler(
         val normalizedMode = ServiceMode.VPN
         val enableRawConfig = call.argument<Boolean>("enableRawConfig") ?: false
 
-        val currentStatus = BoxService.status.value ?: Status.Stopped
+        val currentStatus = activity.serviceStatus()
         if (currentStatus != Status.Stopped && !handleStopCore()) {
             return mapOf(
                 "ok" to false,
@@ -476,11 +479,21 @@ class MethodHandler(
         }
         ServiceNotification.resetSessionState()
         ServiceNotification.cancelStandaloneBalloon()
-        BoxService.lastStartError = null
+        val previousStartError = activity.serviceLastError()
         Settings.activeConfigPath = configPath
         Settings.activeSettingsJson = settingsJson
         Settings.activeProfileName = profileName
         Settings.activeEnableRawConfig = enableRawConfig
+
+        if (!activity.serviceBinderConnected()) {
+            withContext(Dispatchers.Main) {
+                activity.reconnectServiceObserver(force = true)
+            }
+            for (i in 0 until 80) {
+                if (activity.serviceBinderConnected()) break
+                delay(25)
+            }
+        }
 
         withContext(Dispatchers.Main) {
             BoxService.start(activity, startCore = true)
@@ -488,23 +501,24 @@ class MethodHandler(
 
         var entered = false
         for (i in 0 until 120) {
-            val statusNow = BoxService.status.value ?: Status.Stopped
+            val statusNow = activity.serviceStatus()
             if (statusNow != Status.Stopped) {
                 entered = true
                 break
             }
-            if (BoxService.lastStartError != null) {
+            val currentError = activity.serviceLastError()
+            if (currentError != null && currentError != previousStartError) {
                 break
             }
             delay(25)
         }
 
         if (!entered) {
-            val detail = BoxService.lastStartError?.takeIf { it.isNotBlank() }
+            val detail = activity.serviceLastError()?.takeIf { it.isNotBlank() }
                 ?: "سرویس هسته اندروید آماده اجرا نشد."
             return mapOf(
                 "ok" to false,
-                "error" to if (BoxService.lastStartError != null) "start_failed" else "service_start_timeout",
+                "error" to if (activity.serviceLastError() != null) "start_failed" else "service_start_timeout",
                 "message" to detail,
             )
         }
@@ -521,7 +535,7 @@ class MethodHandler(
     }
 
     private suspend fun handleStopCore(): Boolean {
-        val current = BoxService.status.value ?: Status.Stopped
+        val current = activity.serviceStatus()
         if (current == Status.Stopped) return true
 
         if (current != Status.Stopping) {
@@ -533,8 +547,8 @@ class MethodHandler(
     }
 
     private fun buildCoreStatus(): Map<String, Any> {
-        val status = BoxService.status.value ?: Status.Stopped
-        val err = BoxService.lastStartError
+        val status = activity.serviceStatus()
+        val err = activity.serviceLastError()
         return buildMap {
             put("status", status.name)
             put("active", status == Status.Started)
@@ -550,8 +564,10 @@ class MethodHandler(
     }
 
     private suspend fun ensureUtilityPortReady(): Int {
-        if ((BoxService.status.value ?: Status.Stopped) == Status.Stopping) {
-            awaitServiceStopped(5_000L)
+        when (activity.serviceStatus()) {
+            Status.Started, Status.Starting -> return Settings.grpcServicePort
+            Status.Stopping -> awaitServiceStopped(5_000L)
+            Status.Stopped -> Unit
         }
         return BoxService.ensureUtilityCore()
     }
@@ -1023,11 +1039,11 @@ class MethodHandler(
         if (configPath.isBlank() || !File(configPath).exists()) {
             return mapOf("ok" to false, "message" to "missing configPath")
         }
-        var statusNow = BoxService.status.value ?: Status.Stopped
+        var statusNow = activity.serviceStatus()
         if (statusNow == Status.Starting) {
             for (i in 0 until 100) {
                 delay(50)
-                statusNow = BoxService.status.value ?: Status.Stopped
+                statusNow = activity.serviceStatus()
                 if (statusNow != Status.Starting) break
             }
         }

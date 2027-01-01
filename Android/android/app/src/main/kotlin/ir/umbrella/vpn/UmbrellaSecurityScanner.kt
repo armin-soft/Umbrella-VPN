@@ -19,8 +19,6 @@ import android.provider.DocumentsContract
 import android.provider.Settings as AndroidSettings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import ir.umbrella.vpn.bg.BoxService
-import ir.umbrella.vpn.constant.Status
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -378,10 +376,6 @@ object UmbrellaSecurityScanner {
     }
 
     private fun isOtherVpnTransportActive(context: Context): Boolean {
-        val coreStatus = BoxService.status.value ?: Status.Stopped
-        if (coreStatus != Status.Stopped) {
-            return false
-        }
         return runCatching {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return@runCatching false
@@ -389,7 +383,9 @@ object UmbrellaSecurityScanner {
             val networks = cm.allNetworks
             networks.any { net ->
                 val caps = cm.getNetworkCapabilities(net)
-                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                        caps.ownerUid != android.os.Process.myUid())
             }
         }.getOrDefault(false)
     }

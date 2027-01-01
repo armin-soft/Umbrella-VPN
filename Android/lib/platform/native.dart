@@ -345,6 +345,11 @@ class NativeBridge {
     return JsonX.asMap(raw);
   }
 
+  Future<bool> moveTaskToBack() async {
+    final bool? ok = await _invoke<bool>('moveTaskToBack');
+    return ok ?? false;
+  }
+
   Future<bool> stopCore() async {
     final bool? ok = await _invoke<bool>('stopCore');
     return ok ?? false;

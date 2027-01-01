@@ -529,9 +529,7 @@ class _ConnectPageState extends State<ConnectPage> {
                           const SizedBox(height: AppMetrics.space1),
                           Text(
                             Fa.num(
-                              vpn.usingCachedNodes
-                                  ? 'حالت اینترنت ملی روشن است؛ از آخرین پیکربندی سالم ذخیره شده استفاده می شود.'
-                                  : 'حالت اینترنت ملی روشن است.',
+'اینترنت ملی فعال',
                             ),
                             textAlign: TextAlign.center,
                             style: Theme.of(context)

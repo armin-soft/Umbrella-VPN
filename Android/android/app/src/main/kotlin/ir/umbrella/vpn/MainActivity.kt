@@ -164,6 +164,12 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         return true
     }
 
+    fun serviceStatus(): Status = serviceConnection.status
+
+    fun serviceBinderConnected(): Boolean = serviceConnection.isConnected
+
+    fun serviceLastError(): String? = serviceConnection.lastError
+
     fun reconnectServiceObserver(force: Boolean = true) {
         if (force || !serviceConnection.isConnected) {
             serviceConnection.reconnect()
