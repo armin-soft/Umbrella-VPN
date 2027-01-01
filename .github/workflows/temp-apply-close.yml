@@ -11,23 +11,27 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-      - name: Apply patch and commit
+      - name: Apply patches and commit
         run: |
           set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git apply --3way --exclude=.github/workflows/* Umbrella-bot-full-emoji-check.patch; then
-            git diff --name-only --diff-filter=U
-            for f in $(git diff --name-only --diff-filter=U); do
-              sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
-              git add "$f"
-            done
-          fi
+          apply_patch() {
+            if ! git apply --3way --exclude=.github/workflows/* "$1"; then
+              git diff --name-only --diff-filter=U
+              for f in $(git diff --name-only --diff-filter=U); do
+                sed -i -e '/^<<<<<<< /d' -e '/^=======$/d' -e '/^>>>>>>> /d' "$f"
+                git add "$f"
+              done
+            fi
+          }
+          apply_patch Umbrella-bot-full-emoji-check.patch
+          apply_patch Umbrella-bot-logout-fix.patch
           set -e
           php -l Telegram-BOT/Core/Telegram/Telegram.php
-          rm Umbrella-bot-full-emoji-check.patch
+          rm Umbrella-bot-full-emoji-check.patch Umbrella-bot-logout-fix.patch
           git add -A -- . ':!.github/workflows/temp-apply-close.yml'
           git status --short
           git diff --cached --stat
-          git commit -m "Full emoji bot check"
+          git commit -m "Full emoji and logout bot fix"
           git push origin HEAD:Default
