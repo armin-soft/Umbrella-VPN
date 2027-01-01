@@ -9,7 +9,7 @@ on:
       windows_run_id:
         description: Beta Windows installer run ID
         required: true
-        default: '53143661339'
+        default: '53147576686'
 permissions:
   contents: read
   actions: read
@@ -32,8 +32,9 @@ jobs:
       - name: Download Windows artifact
         uses: actions/download-artifact@v4
         with:
-          name: umbrella-windows-installer
+          pattern: UmbrellaVPN-Setup-*
           path: dist
+          merge-multiple: true
           run-id: ${{ inputs.windows_run_id }}
           github-token: ${{ github.token }}
       - name: Verify files and publish beta release
