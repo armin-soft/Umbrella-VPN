@@ -1,0 +1,33 @@
+name: Temp apply 1.1.10-beta.4
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Default
+      - name: Apply beta4 patch
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --whitespace=nowarn Umbrella-1.1.10-beta.4-smooth-national.patch
+          if grep -q "1.1.10-beta.3" Android/pubspec.yaml; then
+            sed -i "s/^version:.*/version: 1.1.10-beta.4+33/" Android/pubspec.yaml
+          fi
+          if [ -f .github/workflows/beta-1110-android.yml ]; then
+            sed -i "s/v1.1.10-beta.2/v1.1.10-beta.3/g" .github/workflows/beta-1110-android.yml
+            sed -i "s/VERSION: 1.1.10-beta.3/VERSION: 1.1.10-beta.4/" .github/workflows/beta-1110-android.yml
+            sed -i "s/Publish beta 1.1.10-beta.3/Publish beta 1.1.10-beta.4/" .github/workflows/beta-1110-android.yml
+          fi
+          rm -f Umbrella-1.1.10-beta.4-smooth-national.patch
+          rm -f .github/workflows/temp-apply-1110-beta4.yml
+          rm -f .github/workflows/temp-apply-1110-beta3.yml
+          git add -A
+          git status --short
+          git commit -m "Apply 1.1.10-beta.4 smooth national patch"
+          git push origin HEAD:Default
