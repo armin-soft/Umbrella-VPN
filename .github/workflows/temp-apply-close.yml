@@ -1,4 +1,4 @@
-name: Apply close patch
+name: Apply modes patch
 on:
   workflow_dispatch:
 permissions:
@@ -16,10 +16,16 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git apply --3way --exclude=.github/workflows/* Umbrella-close-disconnect-national-text.patch
-          rm Umbrella-close-disconnect-national-text.patch
+          git apply --3way --exclude=.github/workflows/* Umbrella-connection-modes-bot-emoji.patch
+          rm Umbrella-connection-modes-bot-emoji.patch
+          sed -i 's/^version:.*/version: 1.1.10-beta.3+32/' Android/pubspec.yaml
+          sed -i 's/1.1.10-beta.2/1.1.10-beta.3/g' .github/workflows/beta-1110-android.yml
+          sed -i '/gh release delete/s/1.1.10-beta.3/1.1.10-beta.2/' .github/workflows/beta-1110-android.yml
+          sed -i '/git push origin :refs\/tags/s/1.1.10-beta.3/1.1.10-beta.2/' .github/workflows/beta-1110-android.yml
+          grep -n "version:" Android/pubspec.yaml
+          grep -n "beta" .github/workflows/beta-1110-android.yml
           git add -A -- . ':!.github/workflows/temp-apply-close.yml'
           git status --short
           git diff --cached --stat
-          git commit -m "Close disconnect national text"
+          git commit -m "Connection modes and bot emoji 1.1.10-beta.3"
           git push origin HEAD:Default
