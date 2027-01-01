@@ -14,23 +14,21 @@ jobs:
         with:
           ref: Default
           fetch-depth: 0
-          token: ${{ secrets.RELEASES_TOKEN }}
-      - name: Apply patch and remove temp files
+      - name: Apply patch, print workflow diffs, remove patch
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          test -f Umbrella-1.1.10-beta.1.patch
-          git apply --stat Umbrella-1.1.10-beta.1.patch
           git apply --check Umbrella-1.1.10-beta.1.patch
           git apply Umbrella-1.1.10-beta.1.patch
-          rm -f Umbrella-1.1.10-beta.1.patch .github/workflows/temp-apply-1110.yml
+          echo "===WORKFLOW-DIFF-BEGIN==="
+          git diff -- .github/workflows/
+          echo "===WORKFLOW-DIFF-END==="
+          git checkout -- .github/workflows/
+          rm -f Umbrella-1.1.10-beta.1.patch
           git add -A
           git status --short
           git diff --cached --stat
-          test ! -e Umbrella-1.1.10-beta.1.patch
-          test ! -e .github/workflows/temp-apply-1110.yml
           git commit -m "Umbrella 1.1.10-beta.1"
           git push origin HEAD:Default
           echo "HEAD=$(git rev-parse HEAD)"
-          git log -1 --oneline
